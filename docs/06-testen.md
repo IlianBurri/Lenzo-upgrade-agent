@@ -23,9 +23,11 @@ Dann vergleichst du mit deiner eigenen Lösung.
 
 Leg eine Tabelle an (`docs/messungen.md` oder ein Sheet):
 
-| Datum | Test # | Grün? | Runden | Dauer | Kosten | Von Hand geschätzt | Notizen |
-|---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| Datum | Repo | Paket | Von → Nach | Grün? | Runden | Dauer | Kosten | Von Hand geschätzt | Notizen |
+|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | |
+
+Mit Abo-Login (statt API-Key) ist «Kosten» nur ein geschätzter API-Gegenwert. Notier, welches von beiden.
 
 ## Woran du merkst, dass es besser wird
 
