@@ -1,0 +1,174 @@
+import { useState } from "react";
+import { api, go, when, useData, type JobInfo, type Run, type Schedule } from "../api";
+import { Dialog, Empty, Field, Icon, Segmented, Switch, useAction } from "../ui";
+
+const DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+interface Draft {
+  name: string; repoId: string; agentId: string; packages: string[]; step: "next" | "latest";
+  maxPackages: number; schedule: Schedule; enabled: boolean;
+}
+
+function ScheduleEditor({ value, onChange }: { value: Schedule; onChange: (s: Schedule) => void }) {
+  const time = "time" in value ? value.time : "06:00";
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <Segmented value={value.kind} onChange={(kind) => onChange(
+        kind === "manual" ? { kind } : kind === "interval" ? { kind, hours: 24 }
+          : kind === "daily" ? { kind, time } : { kind, day: 1, time },
+      )} options={[["manual", "Nur von Hand"], ["daily", "Täglich"], ["weekly", "Wöchentlich"], ["interval", "Intervall"]]} />
+      {value.kind === "daily" && (
+        <div className="row"><span className="muted">um</span>
+          <input type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} style={{ width: 120 }} /></div>
+      )}
+      {value.kind === "weekly" && (
+        <div className="row"><span className="muted">jeden</span>
+          <select value={value.day} onChange={(e) => onChange({ ...value, day: Number(e.target.value) })} style={{ width: 150 }}>
+            {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </select>
+          <span className="muted">um</span>
+          <input type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} style={{ width: 120 }} /></div>
+      )}
+      {value.kind === "interval" && (
+        <div className="row"><span className="muted">alle</span>
+          <input type="number" min={1} max={720} value={value.hours} onChange={(e) => onChange({ ...value, hours: Number(e.target.value) })} style={{ width: 90 }} />
+          <span className="muted">Stunden</span></div>
+      )}
+      {value.kind !== "manual" && <div className="faint small">Läuft nur, solange <code>upgrade-agent serve</code> läuft. Verpasste Termine werden beim nächsten Start einmal nachgeholt.</div>}
+    </div>
+  );
+}
+
+function JobDialog({ job, onClose }: { job?: JobInfo; onClose: () => void }) {
+  const { repos, agents, reload } = useData();
+  const [d, setD] = useState<Draft>(job ?? {
+    name: "", repoId: repos[0]?.id ?? "", agentId: agents[0]?.id ?? "", packages: [], step: "next",
+    maxPackages: 3, schedule: { kind: "weekly", day: 1, time: "06:00" }, enabled: true,
+  });
+  const [pkgText, setPkgText] = useState((job?.packages ?? []).join(", "));
+  const [which, setWhich] = useState<"all" | "some">(job && job.packages.length ? "some" : (job ? "all" : "some"));
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const { busy, run } = useAction();
+
+  const save = async () => {
+    const body = { ...d, packages: which === "all" ? [] : pkgText.split(/[\s,]+/).filter(Boolean) };
+    const ok = await run(() => (job ? api.put(`/api/jobs/${job.id}`, body) : api.post("/api/jobs", body)), "Job gespeichert");
+    if (ok) { await reload(); onClose(); }
+  };
+
+  return (
+    <Dialog wide title={job ? `Job «${job.name}» bearbeiten` : "Neuer Job"} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>Abbrechen</button>
+      <button className="btn primary" disabled={busy || !d.name.trim() || !d.repoId || (which === "some" && !pkgText.trim())} onClick={save}>Speichern</button>
+    </>}>
+      <div className="form">
+        <Field label="Name"><input value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="z. B. EMBERFALL – Three.js wöchentlich" autoFocus /></Field>
+        <div className="form-row">
+          <Field label="Repo">
+            <select value={d.repoId} onChange={(e) => set("repoId", e.target.value)}>
+              {repos.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Agent">
+            <select value={d.agentId} onChange={(e) => set("agentId", e.target.value)}>
+              {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="field">
+          <span className="label">Welche Pakete</span>
+          <Segmented value={which} onChange={setWhich} options={[["some", "Bestimmte Pakete"], ["all", "Alle veralteten"]]} />
+          {which === "some"
+            ? <input value={pkgText} onChange={(e) => setPkgText(e.target.value)} placeholder="three, ws   (oder three@0.175.0)" className="mono" />
+            : <div className="row"><span className="muted">höchstens</span>
+                <input type="number" min={1} max={50} value={d.maxPackages} onChange={(e) => set("maxPackages", Number(e.target.value))} style={{ width: 80 }} />
+                <span className="muted">Pakete pro Auslösung (alphabetisch)</span></div>}
+        </div>
+        <div className="field">
+          <span className="label">Wie weit pro Lauf</span>
+          <Segmented value={d.step} onChange={(v) => set("step", v)} options={[["next", "Nächste Version"], ["latest", "Gleich die neueste"]]} />
+          <span className="hint">«Nächste Version» macht kleine Schritte: weniger Breaking Changes pro Lauf, besser prüfbar.</span>
+        </div>
+        <div className="field"><span className="label">Zeitplan</span><ScheduleEditor value={d.schedule} onChange={(s) => set("schedule", s)} /></div>
+      </div>
+    </Dialog>
+  );
+}
+
+export function Jobs() {
+  const { jobs, repos, agents, runs, reload } = useData();
+  const [editing, setEditing] = useState<JobInfo | "new" | null>(null);
+  const { busy, run } = useAction();
+
+  const toggle = async (j: JobInfo, enabled: boolean) => {
+    const { id, createdAt, scheduleText, lastRunAt, nextRunAt, lastNote, ...rest } = j;
+    if (await run(() => api.put(`/api/jobs/${j.id}`, { ...rest, enabled }), enabled ? "Job aktiviert" : "Job pausiert")) await reload();
+  };
+  const trigger = async (j: JobInfo) => {
+    const started = await run(() => api.post<Run[]>(`/api/jobs/${j.id}/run`));
+    if (started?.length === 1) go(`/runs/${started[0].id}`);
+    else if (started) await reload();
+  };
+  const remove = async (j: JobInfo) => {
+    if (!confirm(`Job «${j.name}» löschen? Bisherige Läufe bleiben erhalten.`)) return;
+    if (await run(() => api.del(`/api/jobs/${j.id}`), "Gelöscht")) await reload();
+  };
+
+  const canCreate = repos.length > 0;
+  return (
+    <>
+      <div className="page-head">
+        <h1>Jobs & Zeitplan</h1>
+        <span className="sub">Was wann automatisch aktualisiert wird</span>
+        <div className="actions"><button className="btn primary" disabled={!canCreate} onClick={() => setEditing("new")}><Icon name="plus" /> Neuer Job</button></div>
+      </div>
+
+      {jobs.length === 0 && (
+        <div className="card"><Empty title="Noch keine Jobs" action={canCreate
+          ? <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" /> Job anlegen</button>
+          : <a className="btn primary" href="#/repos">Zuerst ein Repo hinzufügen</a>}>
+          Ein Job sagt: welches Repo, welche Pakete, welcher Agent und wie oft.
+        </Empty></div>
+      )}
+
+      {jobs.length > 0 && (
+        <div className="card">
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Aktiv</th><th>Job</th><th>Pakete</th><th className="hide-sm">Agent</th><th>Zeitplan</th><th>Nächster Lauf</th><th className="hide-sm">Zuletzt</th><th /></tr></thead>
+              <tbody>
+                {jobs.map((j) => {
+                  const last = runs.find((r) => r.jobId === j.id);
+                  return (
+                    <tr key={j.id}>
+                      <td><Switch checked={j.enabled} onChange={(v) => toggle(j, v)} label="Job aktiv" /></td>
+                      <td><div style={{ fontWeight: 500 }}>{j.name}</div><div className="small muted">{repos.find((r) => r.id === j.repoId)?.name}</div></td>
+                      <td>
+                        {j.packages.length ? <div className="chips">{j.packages.map((p) => <span key={p} className="tag">{p}</span>)}</div>
+                          : <span className="badge blue">alle veralteten (max. {j.maxPackages})</span>}
+                        <div className="small faint">{j.step === "next" ? "nächste Version" : "neueste Version"}</div>
+                      </td>
+                      <td className="hide-sm muted">{agents.find((a) => a.id === j.agentId)?.name}</td>
+                      <td className="nowrap">{j.scheduleText}</td>
+                      <td className="nowrap">{j.enabled && j.nextRunAt ? when(j.nextRunAt) : <span className="faint">–</span>}</td>
+                      <td className="hide-sm small">
+                        {last ? <a href={`#/runs/${last.id}`}>{when(last.createdAt)}</a> : <span className="faint">nie</span>}
+                        {j.lastNote && <div className="faint">{j.lastNote}</div>}
+                      </td>
+                      <td className="num nowrap">
+                        <button className="btn sm" disabled={busy} onClick={() => trigger(j)}><Icon name="play" size={12} /> Jetzt</button>{" "}
+                        <button className="btn ghost sm" onClick={() => setEditing(j)} aria-label="Bearbeiten"><Icon name="edit" size={14} /></button>
+                        <button className="btn ghost sm danger" onClick={() => remove(j)} aria-label="Löschen"><Icon name="trash" size={14} /></button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {editing && <JobDialog job={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+    </>
+  );
+}

@@ -1,0 +1,36 @@
+import { duration, go, money, when, useData, type Run } from "../api";
+import { StatusBadge, Versions } from "../ui";
+
+export function RunTable({ runs }: { runs: Run[] }) {
+  const { repos, agents } = useData();
+  const repoName = (id: string) => repos.find((r) => r.id === id)?.name ?? "(gelöscht)";
+  const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? "(gelöscht)";
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th><th>Paket</th><th>Repo</th><th className="hide-sm">Agent</th>
+            <th className="hide-sm">Auslöser</th><th className="num">Runden</th><th className="num">Dauer</th>
+            <th className="num">Kosten</th><th className="num">Erstellt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={r.id} className="clickable" onClick={() => go(`/runs/${r.id}`)}>
+              <td><StatusBadge status={r.status} /></td>
+              <td><a href={`#/runs/${r.id}`} className="pkg" onClick={(e) => e.stopPropagation()}>{r.pkg}</a> <Versions run={r} /></td>
+              <td>{repoName(r.repoId)}</td>
+              <td className="hide-sm muted">{agentName(r.agentId)}</td>
+              <td className="hide-sm muted">{r.trigger === "schedule" ? "Zeitplan" : "Von Hand"}</td>
+              <td className="num">{r.rounds || "–"}</td>
+              <td className="num nowrap">{duration(r.durationMs)}</td>
+              <td className="num">{r.costUsd ? money(r.costUsd) : "–"}</td>
+              <td className="num nowrap muted">{when(r.createdAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

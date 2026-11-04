@@ -1,0 +1,146 @@
+// Zugriff auf die Server-API und gemeinsamer Zustand mit Live-Updates (SSE).
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule } from "../../src/server/types";
+
+export type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule };
+
+export interface RepoInfo extends Repo {
+  exists: boolean;
+  packageManager: string;
+  branch: string;
+  dirty: boolean;
+  detectedChecks: string[];
+  packageJsonCount: number;
+  upgradeBranches: string[];
+}
+export interface JobInfo extends Job { scheduleText: string }
+export interface Outdated { name: string; current: string; next: string; latest: string; diff: string | null }
+export interface RunFull extends RunDetail { run: Run; log: LogLine[] }
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`);
+  return data as T;
+}
+
+export const api = {
+  get: <T,>(url: string) => request<T>("GET", url),
+  post: <T,>(url: string, body: unknown = {}) => request<T>("POST", url, body),
+  put: <T,>(url: string, body: unknown) => request<T>("PUT", url, body),
+  del: <T,>(url: string) => request<T>("DELETE", url),
+};
+
+// ------------------------------------------------------------------ Zustand
+
+export interface AppData {
+  repos: RepoInfo[];
+  agents: AgentProfile[];
+  jobs: JobInfo[];
+  runs: Run[];
+  loaded: boolean;
+  connected: boolean;
+  reload: () => Promise<void>;
+  /** Live-Logzeilen eines Laufs abonnieren */
+  onLog: (runId: string, fn: (line: LogLine) => void) => () => void;
+}
+
+export const DataContext = createContext<AppData | null>(null);
+export const useData = () => useContext(DataContext)!;
+
+export function useAppData(): AppData {
+  const [repos, setRepos] = useState<RepoInfo[]>([]);
+  const [agents, setAgents] = useState<AgentProfile[]>([]);
+  const [jobs, setJobs] = useState<JobInfo[]>([]);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const logListeners = useRef(new Map<string, Set<(l: LogLine) => void>>());
+
+  const reload = useCallback(async () => {
+    const [r, a, j, ru] = await Promise.all([
+      api.get<RepoInfo[]>("/api/repos"), api.get<AgentProfile[]>("/api/agents"),
+      api.get<JobInfo[]>("/api/jobs"), api.get<Run[]>("/api/runs"),
+    ]);
+    setRepos(r); setAgents(a); setJobs(j); setRuns(ru); setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    void reload();
+    const es = new EventSource("/api/events");
+    es.onopen = () => { setConnected(true); void reload(); };
+    es.onerror = () => setConnected(false);
+    es.onmessage = (msg) => {
+      const e = JSON.parse(msg.data);
+      if (e.type === "run") {
+        setRuns((list) => {
+          const rest = list.filter((r) => r.id !== e.run.id);
+          return [e.run, ...rest].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        });
+        // Nach einem Lauf gibt es evtl. einen neuen Branch im Repo
+        if (!["queued", "running"].includes(e.run.status)) void api.get<RepoInfo[]>("/api/repos").then(setRepos);
+      } else if (e.type === "job") {
+        setJobs((list) => list.map((j) => (j.id === e.job.id ? { ...j, ...e.job } : j)));
+      } else if (e.type === "log") {
+        logListeners.current.get(e.runId)?.forEach((fn) => fn(e.line));
+      }
+    };
+    return () => es.close();
+  }, [reload]);
+
+  const onLog = useCallback((runId: string, fn: (l: LogLine) => void) => {
+    const map = logListeners.current;
+    if (!map.has(runId)) map.set(runId, new Set());
+    map.get(runId)!.add(fn);
+    return () => { map.get(runId)?.delete(fn); };
+  }, []);
+
+  return { repos, agents, jobs, runs, loaded, connected, reload, onLog };
+}
+
+// ------------------------------------------------------------------ Router (Hash)
+
+export function useRoute(): string[] {
+  const read = () => window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const [route, setRoute] = useState(read);
+  useEffect(() => {
+    const fn = () => setRoute(read());
+    window.addEventListener("hashchange", fn);
+    return () => window.removeEventListener("hashchange", fn);
+  }, []);
+  return route;
+}
+
+export const go = (path: string) => { window.location.hash = path; };
+
+// ------------------------------------------------------------------ Formatierung
+
+export const money = (n: number) => `$${n.toFixed(2)}`;
+
+export function duration(ms?: number) {
+  if (ms === undefined) return "–";
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m}:${String(s % 60).padStart(2, "0")} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+export function when(iso?: string) {
+  if (!iso) return "–";
+  const d = new Date(iso);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff >= 0 && diff < 60) return "gerade eben";
+  if (diff >= 0 && diff < 3600) return `vor ${Math.floor(diff / 60)} min`;
+  if (diff < 0 && diff > -86400) return `in ${Math.ceil(-diff / 3600)} h`;
+  return d.toLocaleString("de-CH", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+export const STATUS_TEXT: Record<Run["status"], string> = {
+  queued: "Wartet", running: "Läuft", green: "Grün", red: "Rot", noop: "Aktuell", error: "Fehler", cancelled: "Abgebrochen",
+};
+
+export const isActive = (r: Run) => r.status === "queued" || r.status === "running";
