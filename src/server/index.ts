@@ -15,7 +15,7 @@ import { git } from "../shell.js";
 import { HOME, Store, newId, now } from "./store.js";
 import { Runner, type ServerEvent } from "./runner.js";
 import { describeSchedule, nextRun, validSchedule } from "./schedule.js";
-import type { AgentProfile, Job, Repo } from "./types.js";
+import type { AgentProfile, Job, Repo, Settings } from "./types.js";
 
 const WEB_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
 const MIME: Record<string, string> = {
@@ -126,7 +126,37 @@ export function startServer({ port }: { port: number }) {
 
   // ------------------------------------------------------------ Routen
   const routes: [string, string, Handler][] = [
-    ["GET", "/api/status", () => ({ home: HOME, version: "0.2.0", node: process.version })],
+    ["GET", "/api/status", () => ({
+      home: HOME, version: "0.2.0", node: process.version,
+      // Nur ob etwas gesetzt ist, nie den Wert selbst
+      auth: process.env.ANTHROPIC_API_KEY ? "api-key" : "claude-login",
+      githubToken: !!process.env.GITHUB_TOKEN,
+    })],
+
+    ["GET", "/api/settings", () => store.settings],
+    ["PUT", "/api/settings", (_r, _p, b) => {
+      const patch: Partial<Settings> = {};
+      if (b.theme !== undefined) {
+        if (!["system", "light", "dark"].includes(b.theme)) throw new HttpError(400, "Ungültiges Farbschema.");
+        patch.theme = b.theme;
+      }
+      if (b.density !== undefined) {
+        if (!["comfortable", "compact"].includes(b.density)) throw new HttpError(400, "Ungültige Dichte.");
+        patch.density = b.density;
+      }
+      if (b.defaultAgentId !== undefined) {
+        if (b.defaultAgentId !== "") need(store.agents.get(str(b.defaultAgentId, "Agent")), "Agent");
+        patch.defaultAgentId = b.defaultAgentId;
+      }
+      if (b.defaultVersion !== undefined) {
+        if (b.defaultVersion !== "next" && b.defaultVersion !== "latest") throw new HttpError(400, "Zielversion: next oder latest.");
+        patch.defaultVersion = b.defaultVersion;
+      }
+      if (b.schedulerPaused !== undefined) patch.schedulerPaused = b.schedulerPaused === true;
+      const settings = store.saveSettings(patch);
+      emit({ type: "settings", settings });
+      return settings;
+    }],
 
     ["GET", "/api/repos", () => store.repos.all().map(repoInfo)],
     ["POST", "/api/repos", (_r, _p, b) => {
@@ -161,7 +191,9 @@ export function startServer({ port }: { port: number }) {
     ["DELETE", "/api/agents/:id", (_r, p) => {
       if (store.jobs.all().some((j) => j.agentId === p.id)) throw new HttpError(409, "Dieser Agent wird noch in einem Job benutzt.");
       if (store.agents.all().length <= 1) throw new HttpError(409, "Mindestens ein Agent muss bleiben.");
-      return { ok: need(store.agents.remove(p.id) || undefined, "Agent") };
+      const ok = need(store.agents.remove(p.id) || undefined, "Agent");
+      if (store.settings.defaultAgentId === p.id) emit({ type: "settings", settings: store.saveSettings({ defaultAgentId: "" }) });
+      return { ok };
     }],
 
     ["GET", "/api/jobs", () => store.jobs.all().map(withScheduleText)],

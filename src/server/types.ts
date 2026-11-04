@@ -73,6 +73,8 @@ export interface Run {
   checkResults: { command: string; ok: boolean }[];
   rounds: number;
   costUsd: number;
+  /** Verbrauchte Tokens aller Runden (fehlt bei älteren Läufen) */
+  tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number };
   model?: string;
   createdAt: string;
   startedAt?: string;
@@ -87,6 +89,18 @@ export interface RunDetail {
   report?: string;
   diff?: string;
   changelog?: string;
+}
+
+/** Einstellungen der Oberfläche und Standardwerte, gespeichert in settings.json */
+export interface Settings {
+  theme: "system" | "light" | "dark";
+  density: "comfortable" | "compact";
+  /** Agent, der in «Neuer Lauf» vorausgewählt ist. Leer = der erste. */
+  defaultAgentId: string;
+  /** Vorauswahl der Zielversion in «Neuer Lauf» */
+  defaultVersion: "next" | "latest";
+  /** Hält alle geplanten Jobs an, ohne sie einzeln auszuschalten */
+  schedulerPaused: boolean;
 }
 
 export interface LogLine {

@@ -9,32 +9,42 @@ import { RunDetail } from "./pages/RunDetail";
 import { Jobs } from "./pages/Jobs";
 import { Repos } from "./pages/Repos";
 import { Agents } from "./pages/Agents";
+import { SettingsPage } from "./pages/Settings";
+import { NewRunDialog } from "./pages/NewRun";
+import type { Settings } from "./api";
 
-const NAV = [
-  ["", "Übersicht", "home"],
-  ["runs", "Läufe", "runs"],
-  ["jobs", "Jobs & Zeitplan", "jobs"],
-  ["repos", "Repos", "repos"],
-  ["agents", "Agents", "agents"],
-] as const;
+const NAV: { group: string; items: [string, string, string][] }[] = [
+  { group: "Navigation", items: [["", "Übersicht", "home"], ["runs", "Läufe", "runs"]] },
+  { group: "Verwaltung", items: [["jobs", "Jobs & Zeitplan", "jobs"], ["repos", "Repos", "repos"], ["agents", "Agents", "agents"]] },
+  { group: "System", items: [["settings", "Einstellungen", "settings"]] },
+];
+const TITLES: Record<string, string> = Object.fromEntries(NAV.flatMap((g) => g.items.map(([p, l]) => [p, l])));
 
-function useTheme() {
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    try { return (localStorage.getItem("theme") as "dark" | "light") ?? "dark"; } catch { return "dark"; }
-  });
+/** Setzt Farbschema und Dichte auf <html>. «System» folgt der Einstellung des Betriebssystems. */
+function useAppearance({ theme, density }: Settings) {
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("theme", theme); } catch { /* egal */ }
-  }, [theme]);
-  return [theme, () => setTheme(theme === "dark" ? "light" : "dark")] as const;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const fn = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", fn);
+    return () => mq.removeEventListener("change", fn);
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
+    root.dataset.density = density;
+  }, [theme, density, systemDark]);
 }
 
 function App() {
   const data = useAppData();
   const route = useRoute();
-  const [theme, toggleTheme] = useTheme();
+  useAppearance(data.settings);
   const [section, id, sub] = route;
   const active = data.runs.filter(isActive).length;
+  const [newRun, setNewRun] = useState(false);
+  const current = section ?? "";
+  const runPkg = section === "runs" && id ? data.runs.find((r) => r.id === id)?.pkg ?? id : null;
 
   let page;
   if (section === "runs" && id) page = <RunDetail id={id} tab={sub} />;
@@ -42,29 +52,49 @@ function App() {
   else if (section === "jobs") page = <Jobs />;
   else if (section === "repos") page = <Repos />;
   else if (section === "agents") page = <Agents />;
+  else if (section === "settings") page = <SettingsPage />;
   else page = <Overview />;
 
   return (
     <DataContext.Provider value={data}>
       <div className="app">
         <nav className="sidebar" aria-label="Hauptnavigation">
-          <div className="brand"><span className="brand-mark"><Icon name="up" size={14} /></span><span>upgrade-agent</span></div>
-          {NAV.map(([path, label, icon]) => (
-            <a key={path} href={`#/${path}`} className={`nav-item ${(section ?? "") === path ? "active" : ""}`}>
-              <Icon name={icon} /> {label}
-              {path === "runs" && active > 0 && <span className="count">{active}</span>}
-            </a>
+          <div className="brand"><span className="brand-mark"><Icon name="up" size={16} /></span><span>upgrade-agent</span></div>
+          {NAV.map(({ group, items }) => (
+            <div key={group} role="group" aria-label={group}>
+              <div className="nav-group">{group}</div>
+              {items.map(([path, label, icon]) => (
+                <a key={path} href={`#/${path}`} className={`nav-item ${current === path ? "active" : ""}`}
+                  aria-current={current === path ? "page" : undefined}>
+                  <Icon name={icon} /> {label}
+                  {path === "runs" && active > 0 && <span className="count" aria-label={`${active} aktiv`}>{active}</span>}
+                </a>
+              ))}
+            </div>
           ))}
           <div className="sidebar-foot">
-            {!data.connected && <span className="conn-lost">Verbindung zum Server unterbrochen</span>}
+            {data.settings.schedulerPaused && <a href="#/settings" className="paused-note">Zeitplan pausiert</a>}
             <span className="faint">Version 0.2.0</span>
-            <button className="btn ghost sm" onClick={toggleTheme} style={{ alignSelf: "flex-start", marginLeft: -8 }}>
-              <Icon name={theme === "dark" ? "sun" : "moon"} /> {theme === "dark" ? "Hell" : "Dunkel"}
-            </button>
           </div>
         </nav>
-        <main className="main">{data.loaded ? page : <div className="row muted"><span className="spinner" /> Lade …</div>}</main>
+        <div className="content">
+          <header className="topbar">
+            <nav className="crumbs" aria-label="Pfad">
+              <a href="#/">upgrade-agent</a>
+              <span className="sep">/</span>
+              {runPkg ? <><a href="#/runs">Läufe</a><span className="sep">/</span><span className="here">{runPkg}</span></>
+                : <span className="here">{TITLES[current] ?? "Übersicht"}</span>}
+            </nav>
+            <div className="actions">
+              {!data.connected && <span className="conn-lost small">Verbindung zum Server unterbrochen</span>}
+              <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">Neuer Lauf</span></button>
+              <a className="icon-btn" href="#/settings" aria-label="Einstellungen" title="Einstellungen"><Icon name="settings" /></a>
+            </div>
+          </header>
+          <main className="main">{data.loaded ? page : <div className="row muted"><span className="spinner" /> Lade …</div>}</main>
+        </div>
       </div>
+      {newRun && <NewRunDialog onClose={() => setNewRun(false)} />}
     </DataContext.Provider>
   );
 }

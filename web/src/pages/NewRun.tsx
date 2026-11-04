@@ -6,11 +6,11 @@ import { Dialog, Field, Segmented, useAction } from "../ui";
 export function NewRunDialog({ onClose, repoId: initialRepo, pkg: initialPkg, agentId: initialAgent }: {
   onClose: () => void; repoId?: string; pkg?: string; agentId?: string;
 }) {
-  const { repos, agents } = useData();
+  const { repos, agents, settings } = useData();
   const [repoId, setRepoId] = useState(initialRepo ?? repos[0]?.id ?? "");
-  const [agentId, setAgentId] = useState(initialAgent ?? agents[0]?.id ?? "");
+  const [agentId, setAgentId] = useState(initialAgent ?? (agents.some((a) => a.id === settings.defaultAgentId) ? settings.defaultAgentId : agents[0]?.id) ?? "");
   const [pkg, setPkg] = useState(initialPkg ?? "");
-  const [mode, setMode] = useState<"next" | "latest" | "exact">("next");
+  const [mode, setMode] = useState<"next" | "latest" | "exact">(settings.defaultVersion);
   const [exact, setExact] = useState("");
   const [outdated, setOutdated] = useState<Outdated[] | null>(null);
   const { busy, run } = useAction();

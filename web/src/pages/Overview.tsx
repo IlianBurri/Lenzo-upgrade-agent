@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { duration, isActive, money, when, useData, type Run } from "../api";
-import { Empty, Icon, useToast } from "../ui";
+import { useMemo, useState } from "react";
+import { duration, isActive, money, tokens, totalTokens, when, useData, type Run } from "../api";
+import { Empty, Icon, Segmented, useToast } from "../ui";
+import { bucketByDay, DailyBars, Donut, OUTCOMES, outcomeOf, Sparkline } from "../charts";
 import { RunTable } from "./RunTable";
 import { NewRunDialog } from "./NewRun";
 
@@ -15,9 +16,25 @@ function measurementRows(runs: Run[], repoName: (id: string) => string, agentMod
     .join("\n");
 }
 
+function Tile({ color, label, value, note, spark, sparkLabel }: {
+  color: string; label: string; value: string; note: string; spark: number[]; sparkLabel: string;
+}) {
+  return (
+    <div className={`tile ${color}`}>
+      <div className="tile-label">{label}</div>
+      <div className="tile-row">
+        <div className="tile-value">{value}</div>
+        <Sparkline values={spark} label={sparkLabel} />
+      </div>
+      <div className="tile-note">{note}</div>
+    </div>
+  );
+}
+
 export function Overview() {
   const { runs, jobs, repos, agents } = useData();
   const [newRun, setNewRun] = useState(false);
+  const [range, setRange] = useState<"7" | "30" | "90">("30");
   const toast = useToast();
 
   const recent = runs.filter((r) => Date.now() - Date.parse(r.createdAt) < WEEK);
@@ -26,7 +43,19 @@ export function Overview() {
   const cost = recent.reduce((s, r) => s + r.costUsd, 0);
   const avg = finished.length ? finished.reduce((s, r) => s + (r.durationMs ?? 0), 0) / finished.length : undefined;
   const active = runs.filter(isActive);
+  const recentTokens = recent.reduce((sum, r) => sum + totalTokens(r), 0);
+  const allTokens = runs.reduce((sum, r) => sum + totalTokens(r), 0);
   const upcoming = jobs.filter((j) => j.enabled && j.nextRunAt).sort((a, b) => a.nextRunAt!.localeCompare(b.nextRunAt!)).slice(0, 5);
+
+  // Verläufe der letzten 14 Tage für die Kacheln
+  const days14 = useMemo(() => bucketByDay(runs, 14), [runs]);
+  const chartDays = useMemo(() => bucketByDay(runs, Number(range)), [runs, range]);
+  const shares = useMemo(() => {
+    const counts = { green: 0, red: 0, other: 0 };
+    for (const r of runs) { const o = outcomeOf(r); if (o) counts[o]++; }
+    return OUTCOMES.map((o) => ({ label: o.label, value: counts[o.key], color: o.color }));
+  }, [runs]);
+  const sharesTotal = shares.reduce((s, p) => s + p.value, 0);
 
   const copyMeasurements = async () => {
     const text = measurementRows(
@@ -36,7 +65,7 @@ export function Overview() {
     );
     try {
       await navigator.clipboard.writeText(text);
-      toast("Messungen kopiert – in docs/messungen.md einfügen");
+      toast("Messungen kopiert, in docs/messungen.md einfügen");
     } catch { toast("Kopieren nicht möglich", true); }
   };
 
@@ -46,30 +75,53 @@ export function Overview() {
         <h1>Übersicht</h1>
         <div className="actions">
           <button className="btn" onClick={copyMeasurements} title="Zeilen für docs/messungen.md"><Icon name="copy" /> Messungen kopieren</button>
-          <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> Neuer Lauf</button>
         </div>
       </div>
 
-      <div className="stats">
-        <div className="card stat">
-          <div className="stat-label">Läufe (7 Tage)</div>
-          <div className="stat-value">{recent.length}</div>
-          <div className="stat-note">{active.length ? `${active.length} gerade aktiv` : "keiner aktiv"}</div>
+      <div className="tiles">
+        <Tile color="blue" label="Läufe (7 Tage)" value={String(recent.length)}
+          note={`${active.length ? `${active.length} gerade aktiv` : "keiner aktiv"}, Ø Dauer ${duration(avg)}`}
+          spark={days14.map((d) => d.runs.length)} sparkLabel="Läufe pro Tag, letzte 14 Tage" />
+        <Tile color="green" label="Erfolgsquote (7 Tage)" value={finished.length ? `${Math.round((green / finished.length) * 100)} %` : "–"}
+          note={`${green} von ${finished.length} grün`}
+          spark={days14.map((d) => d.counts.green)} sparkLabel="Grüne Läufe pro Tag, letzte 14 Tage" />
+        <Tile color="cyan" label="Tokens (7 Tage)" value={tokens(recentTokens)}
+          note={`gesamt ${tokens(allTokens)} in ${runs.filter((r) => r.tokens).length} Läufen`}
+          spark={days14.map((d) => d.runs.reduce((sum, r) => sum + totalTokens(r), 0))} sparkLabel="Tokens pro Tag, letzte 14 Tage" />
+        <Tile color="orange" label="Kosten (7 Tage)" value={money(cost)} note="mit Abo nur geschätzt"
+          spark={days14.map((d) => d.cost)} sparkLabel="Kosten pro Tag, letzte 14 Tage" />
+      </div>
+
+      <div className="dash-grid">
+        <div className="card">
+          <div className="card-head">
+            <h2>Läufe pro Tag</h2>
+            <div className="actions">
+              <Segmented value={range} onChange={setRange} options={[["7", "7 T"], ["30", "30 T"], ["90", "90 T"]]} />
+            </div>
+          </div>
+          <div className="card-body" style={{ paddingBottom: 0 }}>
+            <div className="legend">{OUTCOMES.map((o) => <span key={o.key}><span className="swatch" style={{ background: o.color }} />{o.label}</span>)}</div>
+          </div>
+          <DailyBars buckets={chartDays} />
         </div>
-        <div className="card stat">
-          <div className="stat-label">Erfolgsquote</div>
-          <div className="stat-value">{finished.length ? `${Math.round((green / finished.length) * 100)} %` : "–"}</div>
-          <div className="stat-note">{green} von {finished.length} grün</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-label">Kosten (7 Tage)</div>
-          <div className="stat-value">{money(cost)}</div>
-          <div className="stat-note">mit Abo nur geschätzt</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-label">Ø Dauer</div>
-          <div className="stat-value">{duration(avg)}</div>
-          <div className="stat-note">pro abgeschlossenem Lauf</div>
+
+        <div className="card">
+          <div className="card-head"><h2>Ergebnisse</h2><span className="right small muted">alle Läufe</span></div>
+          {sharesTotal === 0 ? <div className="chart-empty">Noch keine abgeschlossenen Läufe.</div> : (
+            <>
+              <div className="donut-wrap">
+                <Donut parts={shares} center={<div><div style={{ fontSize: 26, fontWeight: 600 }}>{sharesTotal}</div><div className="small muted">Läufe</div></div>} />
+              </div>
+              {shares.map((p) => (
+                <div className="share" key={p.label}>
+                  <div className="share-head"><span className="swatch" style={{ background: p.color }} />{p.label}
+                    <b>{p.value} <span className="muted" style={{ fontWeight: 400 }}>({Math.round((p.value / sharesTotal) * 100)} %)</span></b></div>
+                  <div className="share-bar"><div style={{ width: `${(p.value / sharesTotal) * 100}%`, background: p.color }} /></div>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>
 

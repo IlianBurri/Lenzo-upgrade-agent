@@ -1,4 +1,4 @@
-import { duration, go, money, when, useData, type Run } from "../api";
+import { duration, go, money, tokens, totalTokens, when, useData, type Run } from "../api";
 import { StatusBadge, Versions } from "../ui";
 
 export function RunTable({ runs }: { runs: Run[] }) {
@@ -12,7 +12,7 @@ export function RunTable({ runs }: { runs: Run[] }) {
           <tr>
             <th>Status</th><th>Paket</th><th>Repo</th><th className="hide-sm">Agent</th>
             <th className="hide-sm">Auslöser</th><th className="num">Runden</th><th className="num">Dauer</th>
-            <th className="num">Kosten</th><th className="num">Erstellt</th>
+            <th className="num">Tokens</th><th className="num">Kosten</th><th className="num">Erstellt</th>
           </tr>
         </thead>
         <tbody>
@@ -25,6 +25,7 @@ export function RunTable({ runs }: { runs: Run[] }) {
               <td className="hide-sm muted">{r.trigger === "schedule" ? "Zeitplan" : "Von Hand"}</td>
               <td className="num">{r.rounds || "–"}</td>
               <td className="num nowrap">{duration(r.durationMs)}</td>
+              <td className="num nowrap">{tokens(totalTokens(r))}</td>
               <td className="num">{r.costUsd ? money(r.costUsd) : "–"}</td>
               <td className="num nowrap muted">{when(r.createdAt)}</td>
             </tr>
