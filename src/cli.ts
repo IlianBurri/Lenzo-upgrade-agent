@@ -82,15 +82,15 @@ async function main() {
   }
   if (result.diffStat) console.log("\n" + result.diffStat);
   if (result.branch) {
-    console.log(`📄 Report: .upgrade-agent/${result.branch.replace(/\//g, "_")}.md (im Branch ${result.branch})`);
+    console.log(`Report: .upgrade-agent/${result.branch.replace(/\//g, "_")}.md (im Branch ${result.branch})`);
     console.log(values.worktree
-      ? `↩️  Rückgängig: git branch -D ${result.branch}`
-      : `↩️  Rückgängig: git checkout - && git branch -D ${result.branch}`);
+      ? `Rückgängig: git branch -D ${result.branch}`
+      : `Rückgängig: git checkout - && git branch -D ${result.branch}`);
   }
   if (result.status === "red") process.exitCode = 2;
 }
 
 main().catch((err) => {
-  console.error(`\n❌ ${err instanceof Error ? err.message : err}`);
+  console.error(`\nFehler: ${err instanceof Error ? err.message : err}`);
   process.exit(1);
 });

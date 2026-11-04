@@ -1,6 +1,6 @@
 // Der eigentliche KI-Teil: Claude bekommt Changelog + Fehler und repariert den Code.
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import type { CheckResult } from "./shell.js";
+import { childEnv, type CheckResult } from "./shell.js";
 import type { Logger } from "./log.js";
 
 /** Standard-Tools, wenn ein Agent-Profil nichts anderes sagt. */
@@ -46,6 +46,7 @@ Regeln:
 - Ersetze entfernte oder veraltete (deprecated) APIs durch die neuen, wie es Changelog bzw. Migration Guide verlangen.
 - Suche auch nach betroffenen Stellen, die die Checks nicht finden (z. B. umbenannte Optionen, geändertes Verhalten).
 - Falls es einen offiziellen Migration Guide gibt, lies ihn (WebFetch).
+- Schreibe ohne Emojis.
 - Ändere NICHT die Version von ${t.pkg} zurück und deaktiviere keine Tests oder Lint-Regeln.
 - Prüfe deine Arbeit selbst mit diesen Befehlen, bis sie durchlaufen:
 ${t.checks.map((c) => `  - ${c}`).join("\n") || "  - (keine automatischen Checks vorhanden – sei besonders sorgfältig)"}
@@ -82,6 +83,7 @@ export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
       allowedTools: t.allowedTools?.length ? t.allowedTools : DEFAULT_TOOLS,
       permissionMode: "acceptEdits",
       abortController,
+      env: childEnv(),
     },
   })) {
     if (msg.type === "assistant") {

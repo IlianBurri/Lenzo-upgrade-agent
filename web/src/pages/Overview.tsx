@@ -11,7 +11,7 @@ const DONE: Run["status"][] = ["green", "red", "error"];
 function measurementRows(runs: Run[], repoName: (id: string) => string, agentModel: (id: string) => string) {
   return runs
     .filter((r) => r.status === "green" || r.status === "red")
-    .map((r) => `| ${r.createdAt.slice(0, 10)} | ${repoName(r.repoId)} | ${r.pkg} | ${r.from} → ${r.to} | ${r.status === "green" ? "✅" : "❌"} | ${r.rounds} | ${duration(r.durationMs)} | ≈ ${money(r.costUsd)} (${agentModel(r.agentId)}) | ? | Branch ${r.branch ?? "–"} |`)
+    .map((r) => `| ${r.createdAt.slice(0, 10)} | ${repoName(r.repoId)} | ${r.pkg} | ${r.from} → ${r.to} | ${r.status === "green" ? "ja" : "nein"} | ${r.rounds} | ${duration(r.durationMs)} | ≈ ${money(r.costUsd)} (${agentModel(r.agentId)}) | ? | Branch ${r.branch ?? "–"} |`)
     .join("\n");
 }
 
@@ -80,7 +80,7 @@ export function Overview() {
             ? <div className="card-body muted">Nichts in Arbeit.</div>
             : active.map((r) => (
               <a key={r.id} href={`#/runs/${r.id}`} className="list-item" style={{ color: "inherit", textDecoration: "none" }}>
-                {r.status === "running" ? <span className="spinner" /> : <span className="dot" />}
+                {r.status === "running" ? <span className="spinner" /> : <span className="badge">Wartet</span>}
                 <span className="pkg">{r.pkg}</span>
                 <span className="muted small">{repos.find((x) => x.id === r.repoId)?.name}</span>
                 <span className="right muted small">{r.status === "running" ? `seit ${when(r.startedAt)}` : "wartet"}</span>

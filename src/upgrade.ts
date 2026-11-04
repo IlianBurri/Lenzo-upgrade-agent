@@ -96,19 +96,19 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       checkResults: [], rounds: 0, costUsd: 0, changelogChars: 0,
     };
     if (from === to) {
-      log({ kind: "step", text: `✅ ${o.pkg} ist schon auf ${to}. Nichts zu tun.` });
+      log({ kind: "step", text: `${o.pkg} ist schon auf ${to}. Nichts zu tun.` });
       return base;
     }
 
-    log({ kind: "step", text: `📦 ${o.pkg}: ${from} → ${to}   (${pm}, ${locations.length} package.json)` });
+    log({ kind: "step", text: `${o.pkg}: ${from} → ${to}   (${pm}, ${locations.length} package.json)` });
     locations.forEach((l) => log({ kind: "info", text: `• ${path.relative(root, l.file)} (${l.field}: ${l.spec})` }));
     log({
       kind: checks.length ? "info" : "warn",
-      text: `🧪 Checks: ${checks.length ? checks.join(" · ") : "KEINE – ohne Checks kann der Agent nichts prüfen!"}`,
+      text: `Checks: ${checks.length ? checks.join(" · ") : "KEINE – ohne Checks kann der Agent nichts prüfen!"}`,
     });
 
     // 2) Changelog holen
-    log({ kind: "step", text: "📰 Hole Release Notes …" });
+    log({ kind: "step", text: "Release Notes werden geholt …" });
     const changelog = await fetchChangelog(o.pkg, from, to, info);
     log({ kind: "info", text: `${changelog.length} Zeichen Release Notes gefunden.` });
     base.changelogChars = changelog.length;
@@ -123,17 +123,17 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
     }
     const branch = uniqueBranch(`upgrade/${o.pkg.replace(/[@/]/g, "-").replace(/^-/, "")}-${to}`, root);
     git(["checkout", "-b", branch], root);
-    log({ kind: "step", text: `🌿 Branch: ${branch}` });
+    log({ kind: "step", text: `Branch: ${branch}` });
 
     // 4) Version anheben + installieren
     locations.forEach((l) => bumpDependency(l, o.pkg, to));
-    log({ kind: "step", text: `⬆️  ${installCommand(pm)} …` });
+    log({ kind: "step", text: `Installation: ${installCommand(pm)} …` });
     const install = await run(installCommand(pm), root, o.signal);
     stopIfCancelled();
     if (!install.ok) throw new Error("Installation fehlgeschlagen:\n" + install.output);
 
     // 5) Checks → Agent → Checks … bis grün oder Runden aufgebraucht
-    log({ kind: "step", text: "🧪 Checks nach dem Update:" });
+    log({ kind: "step", text: "Checks nach dem Update" });
     let results: CheckResult[] = await runChecks(checks, root, log, o.signal);
     let failures = results.filter((r) => !r.ok);
     const summaries: string[] = [];
@@ -149,12 +149,12 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       // Das Budget gilt für den ganzen Lauf, jede Runde bekommt nur, was noch übrig ist.
       const remaining = budget - totalCost;
       if (remaining <= 0.01) {
-        log({ kind: "warn", text: `💸 Budget von $${budget.toFixed(2)} aufgebraucht – keine weitere Runde.` });
+        log({ kind: "warn", text: `Budget von $${budget.toFixed(2)} aufgebraucht – keine weitere Runde.` });
         break;
       }
       log({
         kind: "step",
-        text: `🤖 Agent – Runde ${round}/${maxRounds} (${failures.length} fehlgeschlagene Checks, Restbudget $${remaining.toFixed(2)})`,
+        text: `Agent – Runde ${round}/${maxRounds} (${failures.length} fehlgeschlagene Checks, Restbudget $${remaining.toFixed(2)})`,
       });
       const outcome = await runAgent({
         cwd: root, pkg: o.pkg, from, to, changelog, checks, failures, round,
@@ -166,7 +166,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       totalCost += outcome.costUsd;
       stopIfCancelled();
 
-      log({ kind: "step", text: `🧪 Checks nach Runde ${round}` });
+      log({ kind: "step", text: `Checks nach Runde ${round}` });
       results = await runChecks(checks, root, log, o.signal); // selbst prüfen, nicht dem Agent glauben
       failures = results.filter((r) => !r.ok);
     }
@@ -195,8 +195,8 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       result.diff = diff.length > MAX_DIFF ? diff.slice(0, MAX_DIFF) + "\n…(gekürzt)" : diff;
     }
 
-    log({ kind: "step", text: ok ? "✅ Fertig – alle Checks grün." : "⚠️  Nicht alle Checks grün – bitte Report ansehen." });
-    log({ kind: "info", text: `💸 Kosten: ca. $${totalCost.toFixed(2)}` });
+    log({ kind: "step", text: ok ? "Fertig – alle Checks bestanden." : "Nicht alle Checks bestanden – bitte Report ansehen." });
+    log({ kind: "info", text: `Kosten: ca. $${totalCost.toFixed(2)}` });
     return result;
   } finally {
     if (useWorktree && existsSync(root)) {
@@ -220,7 +220,7 @@ function buildReport(pkg: string, from: string, to: string, results: CheckResult
   return `# Upgrade ${pkg}: ${from} → ${to}
 
 ## Checks
-${results.map((r) => `- ${r.ok ? "✅" : "❌"} \`${r.command}\``).join("\n") || "- (keine)"}
+${results.map((r) => `- ${r.ok ? "bestanden" : "fehlgeschlagen"}: \`${r.command}\``).join("\n") || "- (keine)"}
 
 ## Was der Agent gemacht hat
 ${summaries.map((s, i) => `### Runde ${i + 1}\n${s}`).join("\n\n")}

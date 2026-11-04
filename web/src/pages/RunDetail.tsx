@@ -79,7 +79,7 @@ export function RunDetail({ id }: { id: string }) {
           {run.checkResults.length > 0 && (
             <div className="chips" style={{ marginTop: 14 }}>
               {run.checkResults.map((c) => (
-                <span key={c.command} className={`badge ${c.ok ? "green" : "red"}`}>{c.ok ? "✓" : "✗"} <span className="mono">{c.command}</span></span>
+                <span key={c.command} className={`badge ${c.ok ? "green" : "red"}`}>{c.ok ? "Bestanden" : "Fehlgeschlagen"}: <span className="mono">{c.command}</span></span>
               ))}
             </div>
           )}
@@ -110,7 +110,7 @@ export function RunDetail({ id }: { id: string }) {
           : <Empty title={active ? "Werden am Ende gespeichert" : "Keine Release Notes"} />)}
       </div>
 
-      {again && repo && <NewRunDialog onClose={() => setAgain(false)} repoId={repo.id} pkg={run.pkg} />}
+      {again && repo && <NewRunDialog onClose={() => setAgain(false)} repoId={repo.id} pkg={run.pkg} agentId={run.agentId} />}
     </>
   );
 }

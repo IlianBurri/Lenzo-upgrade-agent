@@ -246,9 +246,9 @@ export function startServer({ port }: { port: number }) {
 
   server.listen(port, "127.0.0.1", () => {
     runner.start();
-    console.log(`\n🛠️  upgrade-agent läuft auf http://localhost:${port}`);
+    console.log(`\nupgrade-agent läuft auf http://localhost:${port}`);
     console.log(`   Daten: ${HOME}`);
-    if (!existsSync(WEB_DIST)) console.log("   ⚠️  Oberfläche noch nicht gebaut: npm run build");
+    if (!existsSync(WEB_DIST)) console.log("   Hinweis: Oberfläche noch nicht gebaut: npm run build");
     console.log("   Beenden mit Ctrl+C. Geplante Läufe laufen nur, solange dieser Server läuft.\n");
   });
 

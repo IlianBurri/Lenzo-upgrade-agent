@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { api, go, useData, type Outdated, type Run } from "../api";
 import { Dialog, Field, Segmented, useAction } from "../ui";
 
-export function NewRunDialog({ onClose, repoId: initialRepo, pkg: initialPkg }: {
-  onClose: () => void; repoId?: string; pkg?: string;
+export function NewRunDialog({ onClose, repoId: initialRepo, pkg: initialPkg, agentId: initialAgent }: {
+  onClose: () => void; repoId?: string; pkg?: string; agentId?: string;
 }) {
   const { repos, agents } = useData();
   const [repoId, setRepoId] = useState(initialRepo ?? repos[0]?.id ?? "");
-  const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
+  const [agentId, setAgentId] = useState(initialAgent ?? agents[0]?.id ?? "");
   const [pkg, setPkg] = useState(initialPkg ?? "");
   const [mode, setMode] = useState<"next" | "latest" | "exact">("next");
   const [exact, setExact] = useState("");

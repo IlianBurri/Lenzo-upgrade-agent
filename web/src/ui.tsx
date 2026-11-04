@@ -4,6 +4,12 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { STATUS_TEXT, type LogLine, type Run } from "./api";
 
+// ------------------------------------------------------------ Text
+
+/** Entfernt Emojis aus Texten von Agent und älteren Logs (sachliche Darstellung) */
+export const plain = (s: string) =>
+  s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]+ ?/gu, "").trim();
+
 // ------------------------------------------------------------ Icons (Lucide-Stil, inline)
 const PATHS: Record<string, string> = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -18,6 +24,7 @@ const PATHS: Record<string, string> = {
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  up: "M12 19V5M6 11l6-6 6 6",
   left: "M19 12H5M11 6l-6 6 6 6",
   sun: "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z",
   moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
@@ -37,11 +44,11 @@ export function Icon({ name, size = 16 }: { name: keyof typeof PATHS | string; s
 
 // ------------------------------------------------------------ Status
 const STATUS_CLASS: Record<Run["status"], string> = {
-  queued: "", running: "blue running", green: "green", red: "red", noop: "violet", error: "red", cancelled: "amber",
+  queued: "", running: "blue", green: "green", red: "red", noop: "violet", error: "red", cancelled: "amber",
 };
 
 export function StatusBadge({ status }: { status: Run["status"] }) {
-  return <span className={`badge ${STATUS_CLASS[status]}`}><span className="dot" />{STATUS_TEXT[status]}</span>;
+  return <span className={`badge ${STATUS_CLASS[status]}`}>{STATUS_TEXT[status]}</span>;
 }
 
 export function Versions({ run }: { run: Run }) {
@@ -114,7 +121,7 @@ export function useAction() {
 
 // ------------------------------------------------------------ Markdown (Reports kommen vom Agent → bereinigen)
 export function Markdown({ text }: { text: string }) {
-  const html = useMemo(() => DOMPurify.sanitize(marked.parse(text, { async: false }) as string), [text]);
+  const html = useMemo(() => DOMPurify.sanitize(marked.parse(plain(text), { async: false }) as string), [text]);
   return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -151,7 +158,10 @@ export function LogView({ lines, live }: { lines: LogLine[]; live?: boolean }) {
         <div key={i} className={`log-line ${l.kind} ${l.kind === "check" ? (l.ok ? "ok" : "fail") : ""}`}>
           <span className="log-time">{new Date(l.t).toLocaleTimeString("de-CH")}</span>
           <span className="log-text">
-            {l.kind === "check" ? `${l.ok ? "✓" : "✗"} ${l.text}` : l.kind === "tool" ? `→ ${l.text}` : l.text}
+            {l.kind === "check" && <span className="log-tag">{l.ok ? "bestanden" : "fehlgeschlagen"}</span>}
+            {l.kind === "tool" && <span className="log-tag">Tool</span>}
+            {l.kind === "agent" && <span className="log-tag">Agent</span>}
+            {plain(l.text).replace(/^• /, "")}
           </span>
         </div>
       ))}
