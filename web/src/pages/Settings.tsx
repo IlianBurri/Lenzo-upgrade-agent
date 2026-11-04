@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, useData, type Settings } from "../api";
 import { Segmented, Switch, useToast } from "../ui";
+import { LANGUAGES } from "../i18n";
 
 interface Status {
   home: string;
@@ -51,6 +52,11 @@ export function SettingsPage() {
             <Segmented value={settings.theme} onChange={(theme) => save({ theme })}
               options={[["system", "System"], ["light", "Hell"], ["dark", "Dunkel"]]} />
           </Row>
+          <Row title="Sprache" hint="Sprache der Oberfläche. Logs und Reports der Agents bleiben auf Deutsch.">
+            <select value={settings.language} onChange={(e) => save({ language: e.target.value as Settings["language"] })} aria-label="Sprache">
+              {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </select>
+          </Row>
           <Row title="Dichte" hint="Kompakt zeigt mehr Zeilen in Tabellen und Listen.">
             <Segmented value={settings.density} onChange={(density) => save({ density })}
               options={[["comfortable", "Normal"], ["compact", "Kompakt"]]} />
@@ -72,7 +78,11 @@ export function SettingsPage() {
         </section>
 
         <section className="card" aria-labelledby="s-schedule">
-          <div className="card-head"><h2 id="s-schedule">Zeitplan</h2></div>
+          <div className="card-head"><h2 id="s-schedule">Läufe und Zeitplan</h2></div>
+          <Row title="Gleichzeitige Läufe" hint="So viele Upgrades laufen parallel, immer höchstens eines pro Repo. Mehr Läufe verbrauchen das Limit schneller.">
+            <Segmented value={String(settings.maxParallel) as "1" | "2" | "3" | "4"} onChange={(v) => save({ maxParallel: Number(v) })}
+              options={[["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]]} />
+          </Row>
           <Row title="Alle geplanten Jobs pausieren"
             hint={<>Hält {scheduled === 1 ? "den geplanten Job" : `alle ${scheduled} geplanten Jobs`} an, ohne sie einzeln auszuschalten.
               Beim Fortsetzen wird ein verpasster Termin einmal nachgeholt. «Jetzt starten» geht weiterhin.</>}>

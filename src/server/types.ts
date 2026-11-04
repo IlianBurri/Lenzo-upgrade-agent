@@ -101,6 +101,10 @@ export interface Settings {
   defaultVersion: "next" | "latest";
   /** Hält alle geplanten Jobs an, ohne sie einzeln auszuschalten */
   schedulerPaused: boolean;
+  /** So viele Läufe gleichzeitig (in verschiedenen Repos) */
+  maxParallel: number;
+  /** Sprache der Oberfläche */
+  language: "de" | "en" | "fr" | "it";
 }
 
 export interface LogLine {

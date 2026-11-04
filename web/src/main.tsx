@@ -11,10 +11,12 @@ import { Repos } from "./pages/Repos";
 import { Agents } from "./pages/Agents";
 import { SettingsPage } from "./pages/Settings";
 import { NewRunDialog } from "./pages/NewRun";
+import { Usage } from "./pages/Usage";
+import { setLang, t } from "./i18n";
 import type { Settings } from "./api";
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "Navigation", items: [["", "Übersicht", "home"], ["runs", "Läufe", "runs"]] },
+  { group: "Navigation", items: [["", "Übersicht", "home"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
   { group: "Verwaltung", items: [["jobs", "Jobs & Zeitplan", "jobs"], ["repos", "Repos", "repos"], ["agents", "Agents", "agents"]] },
   { group: "System", items: [["settings", "Einstellungen", "settings"]] },
 ];
@@ -40,6 +42,8 @@ function App() {
   const data = useAppData();
   const route = useRoute();
   useAppearance(data.settings);
+  // Sprache vor dem Rendern setzen: t() liest sie global
+  setLang(data.settings.language);
   const [section, id, sub] = route;
   const active = data.runs.filter(isActive).length;
   const [newRun, setNewRun] = useState(false);
@@ -53,6 +57,7 @@ function App() {
   else if (section === "repos") page = <Repos />;
   else if (section === "agents") page = <Agents />;
   else if (section === "settings") page = <SettingsPage />;
+  else if (section === "usage") page = <Usage />;
   else page = <Overview />;
 
   return (

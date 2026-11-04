@@ -13,7 +13,8 @@ export type ServerEvent =
   | { type: "run"; run: Run }
   | { type: "log"; runId: string; line: LogLine }
   | { type: "job"; job: Job }
-  | { type: "settings"; settings: Settings };
+  | { type: "settings"; settings: Settings }
+  | { type: "usage" };
 
 const TICK_MS = 30_000;
 
@@ -25,7 +26,8 @@ export function splitPackage(spec: string): [string, string | undefined] {
 
 export class Runner {
   private queue: string[] = [];
-  private current?: { id: string; abort: AbortController };
+  /** Laufende Läufe (id → Abbruch); höchstens maxParallel, höchstens einer pro Repo */
+  private running = new Map<string, { repoId: string; abort: AbortController }>();
   private timer?: NodeJS.Timeout;
 
   constructor(private store: Store, private emit: (e: ServerEvent) => void) {
@@ -44,7 +46,10 @@ export class Runner {
     void this.tick();
     this.timer = setInterval(() => void this.tick(), TICK_MS);
   }
-  stop() { clearInterval(this.timer); this.current?.abort.abort(); }
+  stop() { clearInterval(this.timer); for (const r of this.running.values()) r.abort.abort(); }
+
+  /** Nach einer Änderung von maxParallel weitere Läufe starten */
+  kick() { void this.next(); }
 
   /** Fällige Jobs auslösen. Verpasste Termine werden einmal nachgeholt. */
   private async tick() {
@@ -118,7 +123,8 @@ export class Runner {
       this.finish(run, { status: "cancelled" });
       return true;
     }
-    if (this.current?.id === id) { this.current.abort.abort(); return true; }
+    const active = this.running.get(id);
+    if (active) { active.abort.abort(); return true; }
     return false;
   }
 
@@ -133,19 +139,25 @@ export class Runner {
   }
 
   private async next() {
-    if (this.current) return;
-    const id = this.queue.shift();
-    if (!id) return;
-    const run = this.store.getRun(id);
-    if (!run || run.status !== "queued") return void this.next();
+    const max = Math.max(1, this.store.settings.maxParallel);
+    while (this.running.size < max) {
+      // Den ersten wartenden Lauf nehmen, dessen Repo gerade frei ist
+      const busyRepos = new Set([...this.running.values()].map((r) => r.repoId));
+      const index = this.queue.findIndex((qid) => {
+        const r = this.store.getRun(qid);
+        return !r || r.status !== "queued" || !busyRepos.has(r.repoId);
+      });
+      if (index < 0) return;
+      const [id] = this.queue.splice(index, 1);
+      const run = this.store.getRun(id);
+      if (!run || run.status !== "queued") continue;
 
-    const abort = new AbortController();
-    this.current = { id, abort };
-    try {
-      await this.execute(run, abort.signal);
-    } finally {
-      this.current = undefined;
-      void this.next();
+      const abort = new AbortController();
+      this.running.set(id, { repoId: run.repoId, abort });
+      void this.execute(run, abort.signal).finally(() => {
+        this.running.delete(id);
+        void this.next();
+      });
     }
   }
 
@@ -179,6 +191,7 @@ export class Runner {
         worktreeDir: path.join(WORKTREES_DIR, run.id),
         log,
         signal,
+        onRateLimit: (limits) => { this.store.saveClaudeLimits(limits); this.emit({ type: "usage" }); },
       });
       this.store.saveRunDetail(run.id, { report: result.report, diff: result.diff, changelog: result.changelog });
       this.finish(run, {

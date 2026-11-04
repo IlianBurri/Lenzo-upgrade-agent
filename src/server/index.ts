@@ -11,7 +11,10 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_TOOLS } from "../agent.js";
 import { detectChecks, detectPackageManager, findPackageJsons } from "../project.js";
 import { outdatedPackages, type OutdatedPackage } from "../outdated.js";
-import { git } from "../shell.js";
+import { git, childEnv } from "../shell.js";
+import { claudeCodeUsage, codexUsage } from "../usage.js";
+import { parseRateLimit } from "../agent.js";
+import { query } from "@anthropic-ai/claude-agent-sdk";
 import { HOME, Store, newId, now } from "./store.js";
 import { Runner, type ServerEvent } from "./runner.js";
 import { describeSchedule, nextRun, validSchedule } from "./schedule.js";
@@ -153,9 +156,53 @@ export function startServer({ port }: { port: number }) {
         patch.defaultVersion = b.defaultVersion;
       }
       if (b.schedulerPaused !== undefined) patch.schedulerPaused = b.schedulerPaused === true;
+      if (b.maxParallel !== undefined) patch.maxParallel = num(b.maxParallel, "Gleichzeitige Läufe", 1, 4);
+      if (b.language !== undefined) {
+        if (!["de", "en", "fr", "it"].includes(b.language)) throw new HttpError(400, "Ungültige Sprache.");
+        patch.language = b.language;
+      }
       const settings = store.saveSettings(patch);
       emit({ type: "settings", settings });
+      if (patch.maxParallel) runner.kick();
       return settings;
+    }],
+
+    ["GET", "/api/usage", async () => {
+      const runs = store.allRuns();
+      const ownDays: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {};
+      for (const r of runs) {
+        if (!r.tokens) continue;
+        const d = new Date(r.createdAt);
+        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const t = (ownDays[day] ??= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+        t.input += r.tokens.input; t.output += r.tokens.output; t.cacheRead += r.tokens.cacheRead; t.cacheWrite += r.tokens.cacheWrite;
+      }
+      const [claudeCode, codex] = await Promise.all([claudeCodeUsage(), codexUsage()]);
+      return {
+        claudeLimits: store.claudeLimits(),
+        auth: process.env.ANTHROPIC_API_KEY ? "api-key" : "claude-login",
+        own: { days: ownDays, costUsd: runs.reduce((s, r) => s + r.costUsd, 0), runs: runs.filter((r) => r.tokens).length },
+        claudeCode,
+        codex,
+      };
+    }],
+    // Holt die aktuelle Auslastung der Claude-Limits mit einer kleinstmöglichen Anfrage
+    ["POST", "/api/usage/claude/check", async () => {
+      if (process.env.ANTHROPIC_API_KEY) throw new HttpError(409, "Mit API-Key gibt es keine Abo-Limits zu prüfen.");
+      let limits = null;
+      for await (const msg of query({
+        prompt: "Antworte nur mit: OK",
+        options: {
+          cwd: HOME, model: "claude-haiku-5-5", tools: [], settingSources: [], maxTurns: 1,
+          permissionMode: "dontAsk", env: childEnv(),
+        },
+      })) {
+        if (msg.type === "rate_limit_event") limits = parseRateLimit((msg as any).rate_limit_info) ?? limits;
+      }
+      if (!limits) throw new HttpError(502, "Claude hat keine Limit-Angaben geschickt.");
+      store.saveClaudeLimits(limits);
+      emit({ type: "usage" });
+      return limits;
     }],
 
     ["GET", "/api/repos", () => store.repos.all().map(repoInfo)],

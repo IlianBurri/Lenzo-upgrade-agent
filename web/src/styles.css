@@ -22,6 +22,9 @@
   --violet: #9b8afb;
   --violet-bg: rgba(155, 138, 251, 0.14);
   --gray: #8b919a;
+  --series-1: #4680ff;
+  --series-2: #cc7322;
+  --series-3: #24a08e;
   --tile-blue: #3d6fe0;
   --tile-green: #1f8a68;
   --tile-orange: #b86e00;
@@ -59,6 +62,9 @@
   --violet: #6d5bd0;
   --violet-bg: rgba(109, 91, 208, 0.1);
   --gray: #8b95a3;
+  --series-1: #3d6fe0;
+  --series-2: #b8691a;
+  --series-3: #00927f;
   --diff-add: rgba(31, 143, 106, 0.1);
   --diff-del: rgba(215, 58, 63, 0.09);
   --grid: rgba(29, 36, 51, 0.08);
@@ -187,6 +193,10 @@ h3 { font-size: 13px; }
 .share-head b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .share-bar { height: 5px; border-radius: 3px; background: var(--bg-hover); margin-top: 6px; overflow: hidden; }
 .share-bar div { height: 100%; border-radius: 3px; }
+.meter { height: 8px; border-radius: 4px; background: var(--bg-hover); overflow: hidden; margin: 8px 0 6px; }
+.meter div { height: 100%; border-radius: 4px; }
+.limit-head { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
+.limit-head b { margin-left: auto; font-size: 18px; font-variant-numeric: tabular-nums; }
 .chart-empty { padding: 48px 16px; text-align: center; color: var(--text-muted); }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head .sub { color: var(--text-muted); font-size: 13px; }

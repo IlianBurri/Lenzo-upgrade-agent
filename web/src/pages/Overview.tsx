@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { duration, isActive, money, tokens, totalTokens, when, useData, type Run } from "../api";
 import { Empty, Icon, Segmented, useToast } from "../ui";
-import { bucketByDay, DailyBars, Donut, OUTCOMES, outcomeOf, Sparkline } from "../charts";
+import { bucketByDay, DailyBars, Donut, Legend, outcomes, outcomeOf, Sparkline } from "../charts";
 import { RunTable } from "./RunTable";
 import { NewRunDialog } from "./NewRun";
 
@@ -53,7 +53,7 @@ export function Overview() {
   const shares = useMemo(() => {
     const counts = { green: 0, red: 0, other: 0 };
     for (const r of runs) { const o = outcomeOf(r); if (o) counts[o]++; }
-    return OUTCOMES.map((o) => ({ label: o.label, value: counts[o.key], color: o.color }));
+    return outcomes().map((o) => ({ label: o.label, value: counts[o.key as keyof typeof counts], color: o.color }));
   }, [runs]);
   const sharesTotal = shares.reduce((s, p) => s + p.value, 0);
 
@@ -101,7 +101,7 @@ export function Overview() {
             </div>
           </div>
           <div className="card-body" style={{ paddingBottom: 0 }}>
-            <div className="legend">{OUTCOMES.map((o) => <span key={o.key}><span className="swatch" style={{ background: o.color }} />{o.label}</span>)}</div>
+            <Legend series={outcomes()} />
           </div>
           <DailyBars buckets={chartDays} />
         </div>

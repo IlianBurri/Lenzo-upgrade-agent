@@ -31,6 +31,7 @@ const PATHS: Record<string, string> = {
   copy: "M8 8h12v12H8zM4 16V4h12",
   branch: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
   x: "M6 6l12 12M18 6 6 18",
+  usage: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   settings: "M4 6h9M17 6h3M14 4v4M4 12h3M11 12h9M8 10v4M4 18h11M19 18h1M16 16v4",
 };
 
