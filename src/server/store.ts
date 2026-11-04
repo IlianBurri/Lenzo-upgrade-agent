@@ -5,11 +5,12 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { DEFAULT_TOOLS } from "../agent.js";
+import { DEFAULT_TOOLS, type ClaudeLimits } from "../agent.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "./types.js";
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system", density: "comfortable", defaultAgentId: "", defaultVersion: "next", schedulerPaused: false,
+  maxParallel: 1, language: "de",
 };
 
 export const HOME = process.env.UPGRADE_AGENT_HOME ?? path.join(os.homedir(), ".upgrade-agent");
@@ -81,6 +82,14 @@ export class Store {
         instructions: "", createdAt: now(),
       });
     }
+  }
+
+  /** Letzte bekannte Auslastung der Claude-Limits (usage.json) */
+  claudeLimits(): ClaudeLimits | null {
+    return readJson<{ claudeLimits?: ClaudeLimits }>(path.join(HOME, "usage.json"), {}).claudeLimits ?? null;
+  }
+  saveClaudeLimits(limits: ClaudeLimits) {
+    writeJson(path.join(HOME, "usage.json"), { claudeLimits: limits });
   }
 
   saveSettings(patch: Partial<Settings>): Settings {

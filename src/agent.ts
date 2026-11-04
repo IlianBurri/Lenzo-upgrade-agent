@@ -25,6 +25,8 @@ export interface AgentTask {
   instructions?: string;
   log: Logger;
   signal?: AbortSignal;
+  /** Wird aufgerufen, wenn das SDK neue Werte zu den Abo-Limits meldet */
+  onRateLimit?: (limits: ClaudeLimits) => void;
 }
 
 /** Verbrauchte Tokens (aus der result-Nachricht des SDK) */
@@ -39,6 +41,37 @@ export const emptyUsage = (): TokenUsage => ({ input: 0, output: 0, cacheRead: 0
 export const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
   input: a.input + b.input, output: a.output + b.output, cacheRead: a.cacheRead + b.cacheRead, cacheWrite: a.cacheWrite + b.cacheWrite,
 });
+
+/** Auslastung der Abo-Limits, wie sie das SDK bei Claude-Abo-Nutzung meldet */
+export interface ClaudeLimitWindow { utilization: number; resetsAt: string; status: string }
+export interface ClaudeLimits {
+  observedAt: string;
+  status: string;
+  fiveHour?: ClaudeLimitWindow;
+  sevenDay?: ClaudeLimitWindow;
+}
+
+/** Wandelt ein rate_limit_event des SDK in ClaudeLimits um (Felder teils undokumentiert, daher defensiv) */
+export function parseRateLimit(info: any): ClaudeLimits | null {
+  if (!info) return null;
+  const win = (w: any): ClaudeLimitWindow | undefined =>
+    w && typeof w.utilization === "number"
+      ? { utilization: w.utilization, resetsAt: new Date((w.resetsAt ?? 0) * 1000).toISOString(), status: w.status ?? "allowed" }
+      : undefined;
+  const windows = info.unifiedWindows ?? {};
+  const limits: ClaudeLimits = {
+    observedAt: new Date().toISOString(),
+    status: info.status ?? "allowed",
+    fiveHour: win(windows.five_hour),
+    sevenDay: win(windows.seven_day),
+  };
+  // Ältere Meldungen ohne unifiedWindows: nur das gemeldete Fenster
+  if (!limits.fiveHour && !limits.sevenDay && typeof info.utilization === "number") {
+    const w = { utilization: info.utilization, resetsAt: new Date((info.resetsAt ?? 0) * 1000).toISOString(), status: info.status };
+    if (info.rateLimitType === "five_hour") limits.fiveHour = w; else limits.sevenDay = w;
+  }
+  return limits;
+}
 
 export interface AgentOutcome {
   summary: string;
@@ -106,6 +139,9 @@ export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
         if (block.type === "text" && block.text.trim()) t.log({ kind: "agent", text: block.text.trim() });
         if (block.type === "tool_use") t.log({ kind: "tool", text: `${block.name} ${describeTool(block.input)}` });
       }
+    } else if (msg.type === "rate_limit_event") {
+      const limits = parseRateLimit((msg as any).rate_limit_info);
+      if (limits) t.onRateLimit?.(limits);
     } else if (msg.type === "result") {
       costUsd = msg.total_cost_usd ?? 0;
       tokens = {

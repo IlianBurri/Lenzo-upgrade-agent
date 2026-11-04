@@ -6,6 +6,7 @@ export type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settin
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system", density: "comfortable", defaultAgentId: "", defaultVersion: "next", schedulerPaused: false,
+  maxParallel: 1, language: "de",
 };
 
 export interface RepoInfo extends Repo {
@@ -47,6 +48,8 @@ export interface AppData {
   jobs: JobInfo[];
   runs: Run[];
   settings: Settings;
+  /** Zählt hoch, wenn der Server neue Nutzungsdaten meldet */
+  usageTick: number;
   /** Ändert Einstellungen sofort (optimistisch) und speichert sie auf dem Server */
   saveSettings: (patch: Partial<Settings>) => Promise<void>;
   loaded: boolean;
@@ -69,6 +72,7 @@ export function useAppData(): AppData {
     try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") }; } catch { return DEFAULT_SETTINGS; }
   });
   const [loaded, setLoaded] = useState(false);
+  const [usageTick, setUsageTick] = useState(0);
   const [connected, setConnected] = useState(false);
   const logListeners = useRef(new Map<string, Set<(l: LogLine) => void>>());
 
@@ -96,6 +100,8 @@ export function useAppData(): AppData {
         if (!["queued", "running"].includes(e.run.status)) void api.get<RepoInfo[]>("/api/repos").then(setRepos);
       } else if (e.type === "job") {
         setJobs((list) => list.map((j) => (j.id === e.job.id ? { ...j, ...e.job } : j)));
+      } else if (e.type === "usage") {
+        setUsageTick((n) => n + 1);
       } else if (e.type === "settings") {
         setSettings(e.settings);
       } else if (e.type === "log") {
@@ -126,7 +132,7 @@ export function useAppData(): AppData {
     }
   }, []);
 
-  return { repos, agents, jobs, runs, settings, saveSettings, loaded, connected, reload, onLog };
+  return { repos, agents, jobs, runs, settings, usageTick, saveSettings, loaded, connected, reload, onLog };
 }
 
 // ------------------------------------------------------------------ Router (Hash)
