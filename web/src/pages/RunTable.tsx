@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { duration, go, money, tokens, totalTokens, when, useData, type Run } from "../api";
 import { StatusBadge, Versions } from "../ui";
 
@@ -10,9 +11,9 @@ export function RunTable({ runs }: { runs: Run[] }) {
       <table>
         <thead>
           <tr>
-            <th>Status</th><th>Paket</th><th>Repo</th><th className="hide-sm">Agent</th>
-            <th className="hide-sm">Auslöser</th><th className="num">Runden</th><th className="num">Dauer</th>
-            <th className="num">Tokens</th><th className="num">Kosten</th><th className="num">Erstellt</th>
+            <th>{t("Status")}</th><th>{t("Paket")}</th><th>{t("Repo")}</th><th className="hide-sm">{t("Agent")}</th>
+            <th className="hide-sm">{t("Auslöser")}</th><th className="num">{t("Runden")}</th><th className="num">{t("Dauer")}</th>
+            <th className="num">{t("Tokens")}</th><th className="num">{t("Kosten")}</th><th className="num">{t("Erstellt")}</th>
           </tr>
         </thead>
         <tbody>

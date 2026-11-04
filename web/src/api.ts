@@ -1,3 +1,4 @@
+import { locale, t } from "./i18n";
 // Zugriff auf die Server-API und gemeinsamer Zustand mit Live-Updates (SSE).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settings } from "../../src/server/types";
@@ -159,7 +160,7 @@ export const totalTokens = (r: Run) => r.tokens ? r.tokens.input + r.tokens.outp
 /** 1234567 → «1.23 Mio.», 45200 → «45.2 k» */
 export function tokens(n: number) {
   if (!n) return "–";
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)} Mio.`;
+  if (n >= 1_000_000) return t("{x} Mio.", { x: (n / 1_000_000).toFixed(2) });
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)} k`;
   return String(n);
 }
@@ -176,14 +177,28 @@ export function when(iso?: string) {
   if (!iso) return "–";
   const d = new Date(iso);
   const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff >= 0 && diff < 60) return "gerade eben";
-  if (diff >= 0 && diff < 3600) return `vor ${Math.floor(diff / 60)} min`;
-  if (diff < 0 && diff > -86400) return `in ${Math.ceil(-diff / 3600)} h`;
-  return d.toLocaleString("de-CH", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+  if (diff >= 0 && diff < 60) return t("gerade eben");
+  if (diff >= 0 && diff < 3600) return t("vor {n} min", { n: Math.floor(diff / 60) });
+  if (diff < 0 && diff > -86400) return t("in {n} h", { n: Math.ceil(-diff / 3600) });
+  return d.toLocaleString(locale(), { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 export const STATUS_TEXT: Record<Run["status"], string> = {
   queued: "Wartet", running: "Läuft", green: "Grün", red: "Rot", noop: "Aktuell", error: "Fehler", cancelled: "Abgebrochen",
 };
+
+/** Zeitplan als Text in der eingestellten Sprache; Wochentage liefert der Browser */
+export function scheduleText(s: Schedule): string {
+  switch (s.kind) {
+    case "manual": return t("nur von Hand");
+    case "interval": return t("alle {n} h", { n: s.hours });
+    case "daily": return t("täglich {time}", { time: s.time });
+    case "weekly": {
+      // 2023-01-01 war ein Sonntag: + day ergibt den gewünschten Wochentag
+      const day = new Date(2023, 0, 1 + s.day).toLocaleDateString(locale(), { weekday: "long" });
+      return t("jeden {day} {time}", { day, time: s.time });
+    }
+  }
+}
 
 export const isActive = (r: Run) => r.status === "queued" || r.status === "running";

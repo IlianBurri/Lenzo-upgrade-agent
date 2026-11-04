@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, useData, type Outdated, type RepoInfo } from "../api";
 import { Dialog, Empty, Field, Icon, useAction } from "../ui";
@@ -17,21 +18,22 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
   };
 
   return (
-    <Dialog title={repo ? `${repo.name} bearbeiten` : "Repo hinzufügen"} onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>Abbrechen</button>
+    <Dialog title={repo ? t("{name} bearbeiten", { name: repo.name }) : t("Repo hinzufügen")} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
       <button className="btn primary" disabled={busy || (!repo && !path.trim())} onClick={save}>{repo ? "Speichern" : "Hinzufügen"}</button>
     </>}>
       <div className="form">
         {!repo && (
-          <Field label="Ordner" hint="Absoluter Pfad zu einem Git-Repo mit package.json, z. B. ~/Dokumente/upgrade-lab/emberfall">
-            <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="/home/…/projekt" autoFocus className="mono" />
+          <Field label={t("Ordner")} hint={t("Absoluter Pfad zu einem Git-Repo mit package.json, z. B. ~/Dokumente/upgrade-lab/emberfall")}>
+            <input value={path} onChange={(e) => setPath(e.target.value)} placeholder={t("/home/…/projekt")} autoFocus className="mono" />
           </Field>
         )}
-        <Field label="Name" hint={repo ? undefined : "Leer lassen = Ordnername"}>
+        <Field label={t("Name")} hint={repo ? undefined : t("Leer lassen = Ordnername")}>
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Checks" hint={<>Ein Befehl pro Zeile, z. B. <code>node scripts/smoke.mjs</code>. Leer = automatisch
-          {repo?.detectedChecks.length ? <> ({repo.detectedChecks.join(", ")})</> : " (typecheck/lint/test/build aus package.json)"}.</>}>
+        <Field label={t("Checks")} hint={t("Ein Befehl pro Zeile, z. B. node scripts/smoke.mjs. Leer = automatisch ({checks}).", {
+          checks: repo?.detectedChecks.length ? repo.detectedChecks.join(", ") : t("typecheck/lint/test/build aus package.json"),
+        })}>
           <textarea value={checks} onChange={(e) => setChecks(e.target.value)} rows={3} />
         </Field>
       </div>
@@ -52,23 +54,23 @@ function OutdatedList({ repo, onUpgrade }: { repo: RepoInfo; onUpgrade: (pkg: st
   if (!list) {
     return (
       <div className="card-body row muted small">
-        {loading ? <><span className="spinner" /> Suche veraltete Pakete …</>
-          : <button className="btn sm" onClick={() => load()}><Icon name="refresh" size={14} /> Veraltete Pakete suchen</button>}
+        {loading ? <><span className="spinner" />{" "}{t("Suche veraltete Pakete …")}</>
+          : <button className="btn sm" onClick={() => load()}><Icon name="refresh" size={14} />{" "}{t("Veraltete Pakete suchen")}</button>}
       </div>
     );
   }
   return (
     <>
       <div className="list-item">
-        <span className="small muted">{list.length ? `${list.length} veraltete Pakete` : "Alle Pakete sind aktuell."}</span>
+        <span className="small muted">{list.length ? t("{n} veraltete Pakete", { n: list.length }) : t("Alle Pakete sind aktuell.")}</span>
         <button className="btn ghost sm right" disabled={loading} onClick={() => load(true)}>
-          {loading ? <span className="spinner" /> : <Icon name="refresh" size={14} />} Neu prüfen
+          {loading ? <span className="spinner" /> : <Icon name="refresh" size={14} />} {t("Neu prüfen")}
         </button>
       </div>
       {list.length > 0 && (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Paket</th><th>Aktuell</th><th>Nächste</th><th>Neueste</th><th>Sprung</th><th /></tr></thead>
+            <thead><tr><th>{t("Paket")}</th><th>{t("Aktuell")}</th><th>{t("Nächste")}</th><th>{t("Neueste")}</th><th>{t("Sprung")}</th><th /></tr></thead>
             <tbody>
               {list.map((o) => (
                 <tr key={o.name}>
@@ -77,7 +79,7 @@ function OutdatedList({ repo, onUpgrade }: { repo: RepoInfo; onUpgrade: (pkg: st
                   <td className="ver">{o.next}</td>
                   <td className="ver">{o.latest}</td>
                   <td><span className={`badge ${o.diff === "major" || o.diff === "premajor" ? "red" : o.diff === "minor" ? "amber" : ""}`}>{o.diff ?? "–"}</span></td>
-                  <td className="num"><button className="btn sm" onClick={() => onUpgrade(o.name)}><Icon name="play" size={12} /> Upgrade</button></td>
+                  <td className="num"><button className="btn sm" onClick={() => onUpgrade(o.name)}><Icon name="play" size={12} />{" "}{t("Upgrade")}</button></td>
                 </tr>
               ))}
             </tbody>
@@ -95,21 +97,21 @@ export function Repos() {
   const { run } = useAction();
 
   const remove = async (r: RepoInfo) => {
-    if (!confirm(`«${r.name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.`)) return;
+    if (!confirm(t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
     if (await run(() => api.del(`/api/repos/${r.id}`), "Entfernt")) await reload();
   };
 
   return (
     <>
       <div className="page-head">
-        <h1>Repos</h1>
-        <span className="sub">Projekte, die der Agent aktualisieren darf</span>
-        <div className="actions"><button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" /> Repo hinzufügen</button></div>
+        <h1>{t("Repos")}</h1>
+        <span className="sub">{t("Projekte, die der Agent aktualisieren darf")}</span>
+        <div className="actions"><button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button></div>
       </div>
 
       {repos.length === 0 && (
-        <div className="card"><Empty title="Noch kein Repo" action={
-          <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" /> Repo hinzufügen</button>
+        <div className="card"><Empty title={t("Noch kein Repo")} action={
+          <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button>
         }>Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.</Empty></div>
       )}
 
@@ -120,28 +122,28 @@ export function Repos() {
               <Icon name="repos" />
               <h2>{r.name}</h2>
               <span className="badge">{r.packageManager}</span>
-              {!r.exists && <span className="badge red">Ordner fehlt</span>}
-              {r.dirty && <span className="badge amber" title="Läufe arbeiten in eigenem Worktree, das stört nicht">ungespeicherte Änderungen</span>}
+              {!r.exists && <span className="badge red">{t("Ordner fehlt")}</span>}
+              {r.dirty && <span className="badge amber" title={t("Läufe arbeiten in eigenem Worktree, das stört nicht")}>{t("ungespeicherte Änderungen")}</span>}
               <div className="actions">
-                <button className="btn ghost sm" onClick={() => setEditing(r)} aria-label="Bearbeiten"><Icon name="edit" size={14} /></button>
-                <button className="btn ghost sm danger" onClick={() => remove(r)} aria-label="Entfernen"><Icon name="trash" size={14} /></button>
+                <button className="btn ghost sm" onClick={() => setEditing(r)} aria-label={t("Bearbeiten")}><Icon name="edit" size={14} /></button>
+                <button className="btn ghost sm danger" onClick={() => remove(r)} aria-label={t("Entfernen")}><Icon name="trash" size={14} /></button>
               </div>
             </div>
             <div className="card-body">
               <dl className="meta" style={{ margin: 0 }}>
-                <div><dt>Ordner</dt><dd className="mono small">{r.path}</dd></div>
-                <div><dt>Ausgecheckt</dt><dd><Icon name="branch" size={13} /> <span className="mono small">{r.branch || "–"}</span><div className="faint small">Upgrades zweigen hiervon ab</div></dd></div>
+                <div><dt>{t("Ordner")}</dt><dd className="mono small">{r.path}</dd></div>
+                <div><dt>{t("Ausgecheckt")}</dt><dd><Icon name="branch" size={13} /> <span className="mono small">{r.branch || "–"}</span><div className="faint small">{t("Upgrades zweigen hiervon ab")}</div></dd></div>
                 <div>
-                  <dt>Checks</dt>
+                  <dt>{t("Checks")}</dt>
                   <dd>
                     {(r.checks.length ? r.checks : r.detectedChecks).map((c) => <div key={c} className="mono small">{c}</div>)}
-                    {!r.checks.length && !r.detectedChecks.length && <span className="badge amber">keine – Agent kann nichts prüfen</span>}
-                    {!r.checks.length && r.detectedChecks.length > 0 && <div className="faint small">automatisch erkannt</div>}
+                    {!r.checks.length && !r.detectedChecks.length && <span className="badge amber">{t("keine – Agent kann nichts prüfen")}</span>}
+                    {!r.checks.length && r.detectedChecks.length > 0 && <div className="faint small">{t("automatisch erkannt")}</div>}
                   </dd>
                 </div>
-                <div><dt>Upgrade-Branches</dt><dd>{r.upgradeBranches.length
+                <div><dt>{t("Upgrade-Branches")}</dt><dd>{r.upgradeBranches.length
                   ? r.upgradeBranches.map((b) => <div key={b} className="mono small">{b}</div>)
-                  : <span className="muted">keine</span>}</dd></div>
+                  : <span className="muted">{t("keine")}</span>}</dd></div>
               </dl>
             </div>
             <div style={{ borderTop: "1px solid var(--border)" }}>

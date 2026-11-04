@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, duration, isActive, money, tokens, totalTokens, when, useData, type LogLine, type RunFull } from "../api";
 import { DiffView, Empty, Icon, LogView, Markdown, StatusBadge, useAction } from "../ui";
@@ -42,8 +43,8 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
     }
   }, [active, run, full, id]);
 
-  if (notFound) return <Empty title="Lauf nicht gefunden" action={<a className="btn" href="#/runs">Zu den Läufen</a>} />;
-  if (!run) return <div className="row muted"><span className="spinner" /> Lade …</div>;
+  if (notFound) return <Empty title={t("Lauf nicht gefunden")} action={<a className="btn" href="#/runs">{t("Zu den Läufen")}</a>} />;
+  if (!run) return <div className="row muted"><span className="spinner" />{" "}{t("Lade …")}</div>;
 
   const repo = repos.find((r) => r.id === run.repoId);
   const agent = agents.find((a) => a.id === run.agentId);
@@ -51,7 +52,7 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
 
   return (
     <>
-      <a href="#/runs" className="back"><Icon name="left" size={14} /> Läufe</a>
+      <a href="#/runs" className="back"><Icon name="left" size={14} />{" "}{t("Läufe")}</a>
       <div className="page-head">
         <h1 className="mono" style={{ fontSize: 20 }}>{run.pkg}</h1>
         <span className="ver" style={{ fontSize: 14 }}>{run.from ? `${run.from} → ${run.to}` : run.version}</span>
@@ -59,10 +60,10 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
         <div className="actions">
           {active && (
             <button className="btn danger" disabled={busy} onClick={() => act(() => api.post(`/api/runs/${id}/cancel`), "Abbruch angefordert")}>
-              <Icon name="stop" /> Abbrechen
+              <Icon name="stop" />{" "}{t("Abbrechen")}
             </button>
           )}
-          {!active && <button className="btn" onClick={() => setAgain(true)}><Icon name="refresh" /> Nochmal</button>}
+          {!active && <button className="btn" onClick={() => setAgain(true)}><Icon name="refresh" />{" "}{t("Nochmal")}</button>}
         </div>
       </div>
 
@@ -71,16 +72,16 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-body">
           <dl className="meta" style={{ margin: 0 }}>
-            <div><dt>Repo</dt><dd>{repo ? <a href="#/repos">{repo.name}</a> : "(gelöscht)"}</dd></div>
-            <div><dt>Agent</dt><dd>{agent?.name ?? "(gelöscht)"}{run.model && <span className="muted small"> · {run.model}</span>}</dd></div>
-            <div><dt>Auslöser</dt><dd>{run.trigger === "schedule" ? `Zeitplan${job ? ` (${job.name})` : ""}` : "Von Hand"}</dd></div>
-            <div><dt>Branch</dt><dd>{run.branch ? <span className="tag">{run.branch}</span> : "–"}</dd></div>
-            <div><dt>Gestartet</dt><dd>{when(run.startedAt ?? run.createdAt)}</dd></div>
-            <div><dt>Dauer</dt><dd>{active ? "läuft …" : duration(run.durationMs)}</dd></div>
-            <div><dt>Runden</dt><dd>{run.rounds || "–"}</dd></div>
-            <div><dt>Kosten</dt><dd>{money(run.costUsd)}</dd></div>
-            <div><dt>Tokens gesamt</dt><dd>{run.tokens ? tokens(totalTokens(run)) : "nicht erfasst"}</dd></div>
-            {run.tokens && <div><dt>Davon</dt><dd className="small muted">
+            <div><dt>{t("Repo")}</dt><dd>{repo ? <a href="#/repos">{repo.name}</a> : "(gelöscht)"}</dd></div>
+            <div><dt>{t("Agent")}</dt><dd>{agent?.name ?? "(gelöscht)"}{run.model && <span className="muted small"> · {run.model}</span>}</dd></div>
+            <div><dt>{t("Auslöser")}</dt><dd>{run.trigger === "schedule" ? `${t("Zeitplan")}${job ? ` (${job.name})` : ""}` : t("Von Hand")}</dd></div>
+            <div><dt>{t("Branch")}</dt><dd>{run.branch ? <span className="tag">{run.branch}</span> : "–"}</dd></div>
+            <div><dt>{t("Gestartet")}</dt><dd>{when(run.startedAt ?? run.createdAt)}</dd></div>
+            <div><dt>{t("Dauer")}</dt><dd>{active ? t("läuft …") : duration(run.durationMs)}</dd></div>
+            <div><dt>{t("Runden")}</dt><dd>{run.rounds || "–"}</dd></div>
+            <div><dt>{t("Kosten")}</dt><dd>{money(run.costUsd)}</dd></div>
+            <div><dt>{t("Tokens gesamt")}</dt><dd>{run.tokens ? tokens(totalTokens(run)) : t("nicht erfasst")}</dd></div>
+            {run.tokens && <div><dt>{t("Davon")}</dt><dd className="small muted">
               Eingabe {tokens(run.tokens.input)}, Ausgabe {tokens(run.tokens.output)}, Cache gelesen {tokens(run.tokens.cacheRead)}, Cache geschrieben {tokens(run.tokens.cacheWrite)}
             </dd></div>}
           </dl>
@@ -93,7 +94,7 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
           )}
           {run.branch && repo && (
             <div className="muted small" style={{ marginTop: 14 }}>
-              Ansehen: <code>git -C {repo.path} diff {run.branch}~1 {run.branch}</code> ·
+              {t("Ansehen:")}{" "}<code>git -C {repo.path} diff {run.branch}~1 {run.branch}</code> ·
               Verwerfen: <code>git -C {repo.path} branch -D {run.branch}</code>
             </div>
           )}
@@ -102,20 +103,20 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
 
       <div className="card">
         <div className="tabs" role="tablist">
-          {([["log", "Log"], ["report", "Report"], ["diff", "Diff"], ["notes", "Release Notes"]] as [Tab, string][]).map(([t, label]) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{label}</button>
+          {([["log", t("Log")], ["report", t("Report")], ["diff", t("Diff")], ["notes", t("Release Notes")]] as [Tab, string][]).map(([key, label]) => (
+            <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "on" : ""} onClick={() => setTab(key)}>{label}</button>
           ))}
         </div>
         {tab === "log" && <LogView lines={log} live={active} />}
         {tab === "report" && (full?.report
           ? <div className="card-body"><Markdown text={full.report} /></div>
-          : <Empty title={active ? "Der Report entsteht am Ende des Laufs" : "Kein Report"} />)}
+          : <Empty title={active ? t("Der Report entsteht am Ende des Laufs") : t("Kein Report")} />)}
         {tab === "diff" && (full?.diff
           ? <>{run.diffStat && <pre className="card-body muted" style={{ margin: 0, borderBottom: "1px solid var(--border)" }}>{run.diffStat}</pre>}<DiffView diff={full.diff} /></>
-          : <Empty title={active ? "Der Diff entsteht am Ende des Laufs" : "Keine Änderungen"}>Lockfiles werden ausgeblendet.</Empty>)}
+          : <Empty title={active ? t("Der Diff entsteht am Ende des Laufs") : t("Keine Änderungen")}>{t("Lockfiles werden ausgeblendet.")}</Empty>)}
         {tab === "notes" && (full?.changelog
           ? <div className="card-body"><Markdown text={full.changelog} /></div>
-          : <Empty title={active ? "Werden am Ende gespeichert" : "Keine Release Notes"} />)}
+          : <Empty title={active ? t("Werden am Ende gespeichert") : t("Keine Release Notes")} />)}
       </div>
 
       {again && repo && <NewRunDialog onClose={() => setAgain(false)} repoId={repo.id} pkg={run.pkg} agentId={run.agentId} />}
