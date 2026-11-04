@@ -22,7 +22,15 @@ upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs"
 
 ## Einrichten
 
-Voraussetzungen: Node 20+, Git und ein Anthropic-API-Key (https://console.anthropic.com).
+Voraussetzungen: Node 20+, Git und Zugang zu Claude, auf eine dieser zwei Arten:
+
+- **Lokal zum Ausprobieren:** dein Claude-Code-Login (Pro/Max-Abo). Wenn `claude` auf dem
+  Rechner angemeldet ist, nutzt das SDK diesen Login automatisch, ganz ohne API-Key.
+  Es entstehen keine Zusatzkosten, aber der Lauf zählt gegen dein Abo-Limit. Die angezeigten
+  Kosten sind dann nur ein geschätzter API-Gegenwert.
+- **Für CI (GitHub Action) und alles, was andere benutzen:** ein Anthropic-API-Key
+  (https://console.anthropic.com). Produkte für andere dürfen laut Anthropic keinen
+  claude.ai-Login verwenden.
 
 ```bash
 cd upgrade-agent
@@ -31,7 +39,7 @@ npm run build
 npm link            # danach gibt es den Befehl "upgrade-agent" überall
 ```
 
-API-Key setzen:
+API-Key setzen (nicht nötig, wenn du den Claude-Code-Login nutzt). Ist er gesetzt, hat er Vorrang:
 ```bash
 # Windows (PowerShell)
 $env:ANTHROPIC_API_KEY="sk-ant-..."
