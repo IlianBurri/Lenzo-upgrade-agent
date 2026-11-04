@@ -77,7 +77,7 @@ export const it: Record<string, string> = {
   "Pfad": "Percorso", "Plan: {p}": "Piano: {p}", "Profile mit Modell, Budget und Regeln": "Profili con modello, budget e regole",
   "Projekte, die der Agent aktualisieren darf": "Progetti che l’agente può aggiornare", "Pro Modell": "Per modello", "Pro Werkzeug": "Per strumento",
   "Release Notes": "Note di rilascio", "Repo": "Repository", "Repo filtern": "Filtra per repository", "Repo hinzufügen": "Aggiungi repository", "Report": "Report", "Repos": "Repository",
-  "Repos, Agents, Jobs, Läufe und Logs. Ändern mit UPGRADE_AGENT_HOME vor dem Start.": "Repository, agenti, job, esecuzioni e log. Modificabile con UPGRADE_AGENT_HOME prima dell’avvio.",
+  "Repos, Agents, Jobs, Läufe und Logs. Ändern mit RELVO_HOME vor dem Start.": "Repository, agenti, job, esecuzioni e log. Modificabile con RELVO_HOME prima dell’avvio.",
   "Rot": "Rosso", "Runden": "Round", "Schliessen": "Chiudi",
   "Schlüssel und Tokens werden nie in der Oberfläche eingegeben oder gespeichert, nur über Umgebungsvariablen gesetzt.": "Chiavi e token non vengono mai inseriti né salvati nell’interfaccia, si impostano solo tramite variabili d’ambiente.",
   "Setzt zurück {rel} ({t})": "Si azzera {rel} ({t})",

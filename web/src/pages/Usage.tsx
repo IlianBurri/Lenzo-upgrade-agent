@@ -61,7 +61,7 @@ export function Usage() {
 
   const count = cacheMode === "fresh" ? fresh : sum;
   const series: Series[] = [
-    { key: "own", label: "upgrade-agent", color: "var(--series-1)" },
+    { key: "own", label: "Relvo", color: "var(--series-1)" },
     { key: "claudeCode", label: "Claude Code", color: "var(--series-2)" },
     { key: "codex", label: "Codex", color: "var(--series-3)" },
   ];
@@ -75,7 +75,7 @@ export function Usage() {
 
   const periodTotal = (d: Record<string, Tok>, n: number) => lastDays(n).reduce((s, date) => s + count(d[isoDay(date)]), 0);
   const rows = [
-    { name: "upgrade-agent", days: data.own.days, total: Object.values(data.own.days).reduce((s, x) => s + count(x), 0), note: t("{n} Läufe, ca. {c}", { n: data.own.runs, c: money(data.own.costUsd) }), available: true },
+    { name: "Relvo", days: data.own.days, total: Object.values(data.own.days).reduce((s, x) => s + count(x), 0), note: t("{n} Läufe, ca. {c}", { n: data.own.runs, c: money(data.own.costUsd) }), available: true },
     { name: "Claude Code", days: data.claudeCode.days, total: count(data.claudeCode.total), note: data.claudeCode.lastActivity ? t("zuletzt {rel}", { rel: relTime(data.claudeCode.lastActivity) }) : "", available: data.claudeCode.available },
     { name: "Codex", days: data.codex.days, total: count(data.codex.total), note: data.codex.lastActivity ? t("zuletzt {rel}", { rel: relTime(data.codex.lastActivity) }) : "", available: data.codex.available },
   ];

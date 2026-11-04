@@ -13,7 +13,7 @@ Ein **Chatbot** antwortet einmal. Ein **Agent** arbeitet in einer Schleife, bis 
 
 Ein Agent besteht aus vier Teilen:
 
-| Teil | Beim upgrade-agent |
+| Teil | Bei Relvo |
 |---|---|
 | **Ziel** | «Mach den Code kompatibel mit three 0.171.0» |
 | **Kontext** | Release Notes, Fehlermeldungen der Checks |

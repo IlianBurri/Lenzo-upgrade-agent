@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// upgrade-agent <paket> [version] [--repo pfad] [--check "befehl"] [--dry-run]
-// upgrade-agent serve [--port 4317]
+// relvo <paket> [version] [--repo pfad] [--check "befehl"] [--dry-run]
+// relvo serve [--port 4317]
 import { parseArgs } from "node:util";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
@@ -8,16 +8,16 @@ import path from "node:path";
 import { runUpgrade } from "./upgrade.js";
 
 const HELP = `
-upgrade-agent – baut Library-Updates inklusive Breaking Changes selbst ein
+Relvo – baut Library-Updates inklusive Breaking Changes selbst ein
 
 Verwendung:
-  upgrade-agent <paket> [version] [optionen]
-  upgrade-agent serve [--port 4317]     Weboberfläche (Repos, Agents, Zeitplan, Reports)
+  relvo <paket> [version] [optionen]
+  relvo serve [--port 4317]     Weboberfläche (Repos, Agents, Zeitplan, Reports)
 
 Beispiele:
-  upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
-  upgrade-agent three next --repo ../emberfall       # nur bis zur nächsten Version
-  upgrade-agent zod 4.7.0 --repo ../Hoverwing-Agent-First-IDE --worktree
+  relvo three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
+  relvo three next --repo ../emberfall       # nur bis zur nächsten Version
+  relvo zod 4.7.0 --repo ../Hoverwing-Agent-First-IDE --worktree
 
 Optionen:
   --repo <pfad>       Projektordner (Standard: aktueller Ordner)
@@ -73,7 +73,7 @@ async function main() {
     model: values.model,
     dryRun: values["dry-run"],
     commit: !values["no-commit"],
-    worktreeDir: values.worktree ? path.join(mkdtempSync(path.join(os.tmpdir(), "upgrade-agent-")), "wt") : undefined,
+    worktreeDir: values.worktree ? path.join(mkdtempSync(path.join(os.tmpdir(), "relvo-")), "wt") : undefined,
   });
 
   if (result.status === "dry-run") {
@@ -82,7 +82,7 @@ async function main() {
   }
   if (result.diffStat) console.log("\n" + result.diffStat);
   if (result.branch) {
-    console.log(`Report: .upgrade-agent/${result.branch.replace(/\//g, "_")}.md (im Branch ${result.branch})`);
+    console.log(`Report: .relvo/${result.branch.replace(/\//g, "_")}.md (im Branch ${result.branch})`);
     console.log(values.worktree
       ? `Rückgängig: git branch -D ${result.branch}`
       : `Rückgängig: git checkout - && git branch -D ${result.branch}`);

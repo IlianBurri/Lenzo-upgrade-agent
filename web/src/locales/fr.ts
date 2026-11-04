@@ -77,7 +77,7 @@ export const fr: Record<string, string> = {
   "Pfad": "Chemin", "Plan: {p}": "Plan : {p}", "Profile mit Modell, Budget und Regeln": "Profils avec modèle, budget et règles",
   "Projekte, die der Agent aktualisieren darf": "Projets que l’agent peut mettre à jour", "Pro Modell": "Par modèle", "Pro Werkzeug": "Par outil",
   "Release Notes": "Notes de version", "Repo": "Dépôt", "Repo filtern": "Filtrer par dépôt", "Repo hinzufügen": "Ajouter un dépôt", "Report": "Rapport", "Repos": "Dépôts",
-  "Repos, Agents, Jobs, Läufe und Logs. Ändern mit UPGRADE_AGENT_HOME vor dem Start.": "Dépôts, agents, jobs, exécutions et journaux. Modifiable avec UPGRADE_AGENT_HOME avant le démarrage.",
+  "Repos, Agents, Jobs, Läufe und Logs. Ändern mit RELVO_HOME vor dem Start.": "Dépôts, agents, jobs, exécutions et journaux. Modifiable avec RELVO_HOME avant le démarrage.",
   "Rot": "Rouge", "Runden": "Tours", "Schliessen": "Fermer",
   "Schlüssel und Tokens werden nie in der Oberfläche eingegeben oder gespeichert, nur über Umgebungsvariablen gesetzt.": "Les clés et jetons ne sont jamais saisis ni stockés dans l’interface, uniquement définis via des variables d’environnement.",
   "Setzt zurück {rel} ({t})": "Réinitialisation {rel} ({t})",

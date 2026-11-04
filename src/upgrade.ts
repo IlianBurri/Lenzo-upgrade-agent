@@ -178,7 +178,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
 
     // 6) Report + Commit
     const report = buildReport(o.pkg, from, to, results, summaries, totalCost);
-    const reportDir = path.join(root, ".upgrade-agent");
+    const reportDir = path.join(root, ".relvo");
     mkdirSync(reportDir, { recursive: true });
     writeFileSync(path.join(reportDir, `${branch.replace(/\//g, "_")}.md`), report);
 
@@ -230,6 +230,6 @@ ${results.map((r) => `- ${r.ok ? "bestanden" : "fehlgeschlagen"}: \`${r.command}
 ${summaries.map((s, i) => `### Runde ${i + 1}\n${s}`).join("\n\n")}
 
 ---
-Kosten: ca. $${cost.toFixed(2)} · erstellt von upgrade-agent
+Kosten: ca. $${cost.toFixed(2)} · erstellt von Relvo
 `;
 }
