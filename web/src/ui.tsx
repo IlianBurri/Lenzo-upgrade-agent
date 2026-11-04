@@ -1,0 +1,194 @@
+// Kleine, wiederverwendbare UI-Bausteine.
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
+import { STATUS_TEXT, type LogLine, type Run } from "./api";
+
+// ------------------------------------------------------------ Icons (Lucide-Stil, inline)
+const PATHS: Record<string, string> = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  runs: "M4 6h16M4 12h16M4 18h10",
+  jobs: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  repos: "M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h6",
+  agents: "M12 8V4M8 4h8M5 8h14v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM9 13h.01M15 13h.01M2 13h3M19 13h3",
+  plus: "M12 5v14M5 12h14",
+  play: "M7 4v16l13-8z",
+  stop: "M6 6h12v12H6z",
+  edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  left: "M19 12H5M11 6l-6 6 6 6",
+  sun: "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z",
+  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
+  copy: "M8 8h12v12H8zM4 16V4h12",
+  branch: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
+  x: "M6 6l12 12M18 6 6 18",
+};
+
+export function Icon({ name, size = 16 }: { name: keyof typeof PATHS | string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name] ?? ""} />
+    </svg>
+  );
+}
+
+// ------------------------------------------------------------ Status
+const STATUS_CLASS: Record<Run["status"], string> = {
+  queued: "", running: "blue running", green: "green", red: "red", noop: "violet", error: "red", cancelled: "amber",
+};
+
+export function StatusBadge({ status }: { status: Run["status"] }) {
+  return <span className={`badge ${STATUS_CLASS[status]}`}><span className="dot" />{STATUS_TEXT[status]}</span>;
+}
+
+export function Versions({ run }: { run: Run }) {
+  if (!run.from) return <span className="ver">{run.version}</span>;
+  return <span className="ver nowrap">{run.from} → {run.to}</span>;
+}
+
+// ------------------------------------------------------------ Dialog
+export function Dialog({ title, onClose, children, footer, wide }: {
+  title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean;
+}) {
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", fn);
+    return () => window.removeEventListener("keydown", fn);
+  }, [onClose]);
+  return (
+    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="card dialog" role="dialog" aria-modal="true" aria-label={title} style={wide ? { maxWidth: 720 } : undefined}>
+        <div className="card-head">
+          <h2>{title}</h2>
+          <div className="actions"><button className="btn ghost sm" onClick={onClose} aria-label="Schliessen"><Icon name="x" /></button></div>
+        </div>
+        <div className="card-body">{children}</div>
+        {footer && <div className="dialog-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ Toast
+const ToastContext = createContext<(text: string, error?: boolean) => void>(() => {});
+export const useToast = () => useContext(ToastContext);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
+  const timer = useRef<number>();
+  const show = (text: string, error = false) => {
+    setToast({ text, error });
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setToast(null), error ? 6000 : 3000);
+  };
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      {toast && <div className={`toast ${toast.error ? "err" : ""}`} role="status">{toast.text}</div>}
+    </ToastContext.Provider>
+  );
+}
+
+/** Führt eine Server-Aktion aus und zeigt Fehler als Toast */
+export function useAction() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const run = async <T,>(fn: () => Promise<T>, success?: string): Promise<T | undefined> => {
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (success) toast(success);
+      return r;
+    } catch (err) {
+      toast((err as Error).message, true);
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, run };
+}
+
+// ------------------------------------------------------------ Markdown (Reports kommen vom Agent → bereinigen)
+export function Markdown({ text }: { text: string }) {
+  const html = useMemo(() => DOMPurify.sanitize(marked.parse(text, { async: false }) as string), [text]);
+  return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// ------------------------------------------------------------ Diff
+export function DiffView({ diff }: { diff: string }) {
+  const lines = diff.split("\n");
+  return (
+    <div className="diff">
+      {lines.map((l, i) => {
+        const cls = l.startsWith("diff --git") ? "file"
+          : l.startsWith("@@") ? "hunk"
+          : l.startsWith("+") && !l.startsWith("+++") ? "add"
+          : l.startsWith("-") && !l.startsWith("---") ? "del" : "";
+        if (l.startsWith("index ") || l.startsWith("--- ") || l.startsWith("+++ ")) return null;
+        return <div key={i} className={cls}>{cls === "file" ? l.replace(/^diff --git a\/(.*) b\/.*$/, "$1") : l || " "}</div>;
+      })}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ Log
+export function LogView({ lines, live }: { lines: LogLine[]; live?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [lines.length]);
+  return (
+    <div className="log" ref={ref}
+      onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
+      {lines.length === 0 && !live && <div className="log-live">Kein Log vorhanden.</div>}
+      {lines.map((l, i) => (
+        <div key={i} className={`log-line ${l.kind} ${l.kind === "check" ? (l.ok ? "ok" : "fail") : ""}`}>
+          <span className="log-time">{new Date(l.t).toLocaleTimeString("de-CH")}</span>
+          <span className="log-text">
+            {l.kind === "check" ? `${l.ok ? "✓" : "✗"} ${l.text}` : l.kind === "tool" ? `→ ${l.text}` : l.text}
+          </span>
+        </div>
+      ))}
+      {live && <div className="log-live"><span className="spinner" /> läuft …</div>}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ Diverses
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="switch" title={label}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
+      <span />
+    </label>
+  );
+}
+
+export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return <div className="empty"><h3>{title}</h3><div>{children}</div>{action}</div>;
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  // <label> um alles herum, damit ein Klick auf die Beschriftung das Feld fokussiert
+  return <label className="field"><span className="label">{label}</span>{children}{hint && <span className="hint">{hint}</span>}</label>;
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: {
+  value: T; options: [T, string][]; onChange: (v: T) => void;
+}) {
+  return (
+    <div className="segmented" role="radiogroup">
+      {options.map(([v, label]) => (
+        <button type="button" key={v} role="radio" aria-checked={v === value} className={v === value ? "on" : ""} onClick={() => onChange(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
