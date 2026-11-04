@@ -12,6 +12,8 @@ export interface AgentTask {
   failures: CheckResult[];
   round: number;
   maxTurns: number;
+  /** Höchstens so viel darf diese Runde kosten, danach bricht das SDK ab. */
+  maxBudgetUsd: number;
   model?: string;
 }
 
@@ -58,6 +60,10 @@ export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
       cwd: t.cwd,
       model: t.model,
       maxTurns: t.maxTurns,
+      maxBudgetUsd: t.maxBudgetUsd,
+      // Nur Einstellungen und CLAUDE.md aus dem Projekt laden, nicht die aus
+      // ~/.claude (dort können Plugins, Hooks und MCP-Server des Nutzers stehen).
+      settingSources: ["project"],
       // Diese Tools darf der Agent ohne Rückfrage benutzen. Er arbeitet auf einem
       // eigenen Git-Branch, du kannst also alles mit git zurücksetzen.
       allowedTools: ["Read", "Edit", "Write", "Glob", "Grep", "Bash", "WebFetch"],
@@ -71,7 +77,10 @@ export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
       }
     } else if (msg.type === "result") {
       costUsd = msg.total_cost_usd ?? 0;
-      summary = msg.subtype === "success" ? msg.result : `(Agent abgebrochen: ${msg.subtype})`;
+      summary =
+        msg.subtype === "success" ? msg.result
+        : msg.subtype === "error_max_budget_usd" ? `(Agent abgebrochen: Budget von $${t.maxBudgetUsd.toFixed(2)} aufgebraucht)`
+        : `(Agent abgebrochen: ${msg.subtype})`;
     }
   }
   return { summary, costUsd };

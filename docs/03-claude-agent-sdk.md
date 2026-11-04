@@ -50,8 +50,10 @@ for await (const msg of query({
 | `cwd` | In welchem Ordner der Agent arbeitet | Immer setzen |
 | `allowedTools` | Tools, die er ohne Rückfrage nutzen darf | So wenig wie möglich |
 | `disallowedTools` | Tools, die verboten sind | z. B. `WebSearch`, wenn er nicht ins Netz soll |
-| `permissionMode` | Wie streng Rückfragen sind (`default`, `acceptEdits`, `plan`, …) | Für Automatik `acceptEdits` + eigener Branch |
+| `permissionMode` | Wie streng Rückfragen sind (`default`, `acceptEdits`, `plan`, `dontAsk`, `auto`, …) | Immer ausdrücklich setzen, sonst gilt die Voreinstellung aus den Settings bzw. `auto`. Für Automatik `acceptEdits` + eigener Branch |
 | `maxTurns` | Maximale Anzahl Schritte | Schützt vor Endlosschleifen und Kosten |
+| `maxBudgetUsd` | Kostendeckel in Dollar, danach bricht der Agent ab (`subtype: "error_max_budget_usd"`) | Gilt pro `query()`. Bei mehreren Runden nur das Restbudget mitgeben |
+| `settingSources` | Welche Settings geladen werden (`user`, `project`, `local`) | Ohne Angabe wird **alles** geladen, auch deine `~/.claude`-Plugins und Hooks. `["project"]` lädt nur Projekt-Settings und CLAUDE.md, `[]` gar nichts |
 | `model` | Welches Claude-Modell | Kleines Modell für einfache, grosses für schwierige Aufgaben |
 | `systemPrompt` | Eigene Grundanweisungen | Für die Rolle des Agents |
 | `mcpServers` | Eigene Tools über MCP anbinden | z. B. Datenbank, Jira, eigene API |
@@ -67,5 +69,6 @@ lohnt sich, wenn der Agent dieselbe Sache immer wieder umständlich mit Bash mac
 
 - `total_cost_usd` aus der `result`-Nachricht immer anzeigen und speichern.
 - `maxTurns` begrenzen (upgrade-agent: 60 pro Runde).
+- `maxBudgetUsd` setzen (upgrade-agent: `--budget`, Standard 2 $ für den ganzen Lauf).
 - Kontext klein halten: Fehlerausgaben kürzen (upgrade-agent schneidet bei 12'000 Zeichen ab).
 - Zum Testen kleine Upgrades nehmen (eine Version statt zehn).
