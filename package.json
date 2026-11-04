@@ -1,0 +1,28 @@
+{
+  "name": "upgrade-agent",
+  "version": "0.1.0",
+  "description": "KI-Agent, der Library-Updates inklusive Breaking Changes selbst einbaut",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "upgrade-agent": "./dist/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "latest",
+    "semver": "^7.6.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/semver": "^7.5.8",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
