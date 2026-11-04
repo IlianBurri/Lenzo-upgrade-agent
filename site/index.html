@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>upgrade-agent: Library-Updates, fertig eingebaut und geprüft</title>
+  <meta name="description" content="Ein Agent liest die Release Notes, passt den Code an und prüft ihn mit deinen eigenen Tests. Ergebnis: ein Branch mit Report.">
+  <link rel="preload" href="fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Zum Inhalt</a>
+
+  <header class="nav">
+    <div class="container nav__inner">
+      <a class="wordmark" href="./">upgrade-agent</a>
+      <ul class="nav__links">
+        <li><a href="#ablauf">Ablauf</a></li>
+        <li><a href="#kontrolle">Kontrolle</a></li>
+        <li><a href="#testlaeufe">Testläufe</a></li>
+      </ul>
+      <a class="btn btn--quiet" href="#warteliste">Warteliste</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero container" aria-labelledby="hero-title">
+      <div class="hero__text">
+        <h1 id="hero-title">Library-Updates, fertig eingebaut und geprüft.</h1>
+        <div class="hero__side">
+          <p class="hero__lead">Ein Agent liest die Release Notes, passt den Code an und testet.</p>
+          <form class="signup" data-endpoint="" novalidate>
+            <label for="email-hero">E-Mail für die Warteliste</label>
+            <div class="signup__row">
+              <input id="email-hero" name="email" type="email" autocomplete="email" placeholder="name@beispiel.ch" required>
+              <button class="btn" type="submit">Eintragen</button>
+            </div>
+            <p class="signup__help" id="email-hero-help" aria-live="polite">Noch nicht aktiv: es wird nichts gespeichert oder gesendet.</p>
+          </form>
+        </div>
+      </div>
+
+      <figure class="shot">
+        <div class="shot__frame" data-kind="product">
+          <img src="images/run-report.png" width="2880" height="1800" alt="Dashboard von upgrade-agent: Lauf three 0.171.0 auf 0.172.0, Status grün, Check node scripts/smoke.mjs bestanden, darunter der Report des Agents.">
+        </div>
+        <figcaption>Ein echter Lauf im lokalen Dashboard: three 0.171.0 auf 0.172.0 im Browser-Spiel EMBERFALL, eine Runde, 2:00 Minuten.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section container" id="ablauf" aria-labelledby="ablauf-title">
+      <div class="section__head">
+        <h2 id="ablauf-title">Vom Changelog zum geprüften Branch.</h2>
+        <p class="section__intro">Jeder Schritt steht im Log, live im Dashboard und danach zum Nachlesen.</p>
+      </div>
+      <div class="flow">
+        <ol class="steps">
+          <li><strong>Version erkennen</strong><span>Liest jede package.json im Repo, auch in Monorepos.</span></li>
+          <li><strong>Release Notes holen</strong><span>Aus npm und den GitHub-Releases zwischen beiden Versionen.</span></li>
+          <li><strong>Eigener Branch</strong><span><code>upgrade/three-0.172.0</code> in einem eigenen Git-Worktree.</span></li>
+          <li><strong>Installieren und prüfen</strong><span>Mit deinen Checks: Tests, Typecheck, Lint, Build.</span></li>
+          <li><strong>Code anpassen</strong><span>Claude repariert, was nicht mehr passt. Höchstens drei Runden.</span></li>
+          <li><strong>Selbst nachprüfen</strong><span>Die Checks laufen danach erneut. Erst dann gilt ein Lauf als grün.</span></li>
+        </ol>
+        <figure class="shot">
+          <div class="shot__frame" data-kind="product">
+            <img src="images/run-log.png" width="2312" height="1250" loading="lazy" alt="Log des Laufs: Zusammenfassung des Agents zum Migration Guide, danach Checks nach Runde 1 mit node scripts/smoke.mjs bestanden und Kosten ca. 0.44 Dollar.">
+          </div>
+          <figcaption>Das Ende des Logs: Der Agent hat den Migration Guide gelesen, nichts musste geändert werden, der Smoke-Test besteht.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section container" id="kontrolle" aria-labelledby="kontrolle-title">
+      <div class="section__head">
+        <h2 id="kontrolle-title">Gemergt wird nur von dir.</h2>
+        <p class="section__intro">Der Agent führt in deinem Repo Befehle aus. Die Grenzen dafür sind eng.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Dein Checkout bleibt unberührt.</dt><dd>Jeder Lauf arbeitet in einem eigenen Git-Worktree. Ungespeicherte Änderungen stören nicht.</dd></div>
+        <div><dt>Ein Branch pro Upgrade.</dt><dd>Mit Commit, Diff und Report. Löschen genügt, um alles zu verwerfen.</dd></div>
+        <div><dt>Eine feste Kostengrenze pro Lauf.</dt><dd>Ist das Budget aufgebraucht, bricht der Agent ab und meldet es im Report.</dd></div>
+        <div><dt>Läuft auf deinem Rechner.</dt><dd>Das Dashboard antwortet nur auf localhost. Deine Daten liegen in einem Ordner in deinem Home-Verzeichnis.</dd></div>
+      </dl>
+    </section>
+
+    <section class="section container" id="zeitplan" aria-labelledby="zeitplan-title">
+      <div class="schedule">
+        <div class="schedule__text">
+          <h2 id="zeitplan-title">Jeden Montag um sechs, oder wann du willst.</h2>
+          <p>Ein Job legt fest: welches Repo, welche Pakete, welcher Agent und wie oft. Mit «nächste Version» geht er in kleinen Schritten vor.</p>
+          <p>Agents sind Profile mit eigenem Modell, Budget, erlaubten Werkzeugen und Anweisungen.</p>
+        </div>
+        <figure class="shot">
+          <div class="shot__frame" data-kind="product">
+            <img src="images/job-dialog.png" width="1440" height="1196" loading="lazy" alt="Dialog Job bearbeiten: Repo emberfall, Agent Standard, Paket three, nächste Version, wöchentlich jeden Montag um 06:00.">
+          </div>
+        </figure>
+        <figure class="shot shot--wide">
+          <div class="shot__frame" data-kind="product">
+            <img src="images/jobs.png" width="2312" height="194" loading="lazy" alt="Jobliste mit dem aktiven Job Three.js jede Woche, nächster Lauf am 09.11.26 um 06:00.">
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section container" id="testlaeufe" aria-labelledby="testlaeufe-title">
+      <div class="section__head">
+        <h2 id="testlaeufe-title">Die ersten Läufe, ohne Auslassungen.</h2>
+        <p class="section__intro">Alle Läufe bisher, an einem eigenen Projekt: EMBERFALL, ein Browser-Spiel mit Three.js.</p>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="testlaeufe-title">
+        <table class="runs-table">
+          <thead>
+            <tr><th scope="col">Datum</th><th scope="col">Paket</th><th scope="col">Version</th><th scope="col">Ergebnis</th><th scope="col" class="num">Runden</th><th scope="col" class="num">Dauer</th><th scope="col" class="num">Kosten*</th><th scope="col">Was passiert ist</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="nowrap">4.11.2026</td><td class="ver">three</td><td class="ver">0.170.0 auf 0.171.0</td><td class="result result--ok">grün</td><td class="num">1</td><td class="num">1:50 min</td><td class="num">$0.50</td>
+              <td class="note">Kein Code geändert. Release Notes Punkt für Punkt mit dem Code verglichen.</td>
+            </tr>
+            <tr class="void">
+              <td class="nowrap">4.11.2026</td><td class="ver">three</td><td class="ver">0.171.0 auf 0.172.0</td><td class="result result--void">ungültig</td><td class="num">3</td><td class="num">2:38 min</td><td class="num">$0.47</td>
+              <td class="note">Fehler im Tool: Das Dashboard gab seinen Port an den Test weiter. Der Agent erkannte das. Behoben.</td>
+            </tr>
+            <tr>
+              <td class="nowrap">4.11.2026</td><td class="ver">three</td><td class="ver">0.171.0 auf 0.172.0</td><td class="result result--ok">grün</td><td class="num">1</td><td class="num">2:00 min</td><td class="num">$0.44</td>
+              <td class="note">Erster Lauf über das Dashboard. Migration Guide gelesen, kein Code geändert.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="runs__foot">* Geschätzter API-Gegenwert, die Läufe liefen über ein Claude-Abo. Ein Upgrade, bei dem der Agent wirklich Code umbauen muss, steht noch aus.</p>
+    </section>
+
+    <section class="section container" id="warteliste" aria-labelledby="warteliste-title">
+      <div class="join">
+        <div>
+          <h2 id="warteliste-title">Bescheid bekommen, sobald es losgeht.</h2>
+          <p>Als Nächstes kommt eine GitHub Action, die jede Woche Pull Requests mit Report öffnet.</p>
+        </div>
+        <form class="signup" data-endpoint="" novalidate>
+          <label for="email-end">E-Mail für die Warteliste</label>
+          <div class="signup__row">
+            <input id="email-end" name="email" type="email" autocomplete="email" placeholder="name@beispiel.ch" required>
+            <button class="btn" type="submit">Eintragen</button>
+          </div>
+          <p class="signup__help" id="email-end-help" aria-live="polite">Noch nicht aktiv: es wird nichts gespeichert oder gesendet.</p>
+          <p class="signup__note">Mehr dazu in der <a href="datenschutz.html">Datenschutzerklärung</a>.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <a class="wordmark" href="./">upgrade-agent</a>
+      <ul class="footer__links">
+        <li><a href="datenschutz.html">Datenschutz</a></li>
+        <li><a href="nutzungsbedingungen.html">Nutzungsbedingungen</a></li>
+      </ul>
+      <p class="muted">Ein Projekt von Ilian Burri. Kontakt: <span class="fill" data-fill="kontakt">Adresse folgt</span></p>
+    </div>
+  </footer>
+
+  <script src="site.js" defer></script>
+</body>
+</html>
