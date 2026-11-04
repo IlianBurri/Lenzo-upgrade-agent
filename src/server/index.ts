@@ -1,0 +1,289 @@
+// HTTP-Server der Weboberfläche: JSON-API, Live-Ereignisse (Server-Sent Events)
+// und die gebaute Oberfläche aus web/dist.
+//
+// Sicherheit: Der Agent darf in den Repos Befehle ausführen. Deshalb hört der
+// Server nur auf 127.0.0.1 und lehnt Anfragen ab, die nicht von localhost kommen
+// (Host- und Origin-Prüfung gegen DNS-Rebinding und fremde Webseiten).
+import http from "node:http";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { DEFAULT_TOOLS } from "../agent.js";
+import { detectChecks, detectPackageManager, findPackageJsons } from "../project.js";
+import { outdatedPackages, type OutdatedPackage } from "../outdated.js";
+import { git } from "../shell.js";
+import { HOME, Store, newId, now } from "./store.js";
+import { Runner, type ServerEvent } from "./runner.js";
+import { describeSchedule, nextRun, validSchedule } from "./schedule.js";
+import type { AgentProfile, Job, Repo } from "./types.js";
+
+const WEB_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
+};
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+type Handler = (req: http.IncomingMessage, params: Record<string, string>, body: any) => unknown | Promise<unknown>;
+
+export function startServer({ port }: { port: number }) {
+  const store = new Store();
+  const clients = new Set<http.ServerResponse>();
+  const emit = (e: ServerEvent) => {
+    const data = `data: ${JSON.stringify(e)}\n\n`;
+    for (const res of clients) res.write(data);
+  };
+  const runner = new Runner(store, emit);
+  const outdatedCache = new Map<string, { at: number; list: OutdatedPackage[] }>();
+
+  // ------------------------------------------------------------ Hilfen
+  const need = <T>(value: T | undefined, what: string): T => {
+    if (value === undefined) throw new HttpError(404, `${what} nicht gefunden.`);
+    return value;
+  };
+  const str = (v: unknown, field: string, { required = true, max = 200 } = {}) => {
+    if (v === undefined || v === null || v === "") {
+      if (required) throw new HttpError(400, `«${field}» fehlt.`);
+      return "";
+    }
+    if (typeof v !== "string" || v.length > max) throw new HttpError(400, `«${field}» ist ungültig.`);
+    return v.trim();
+  };
+  const num = (v: unknown, field: string, min: number, max: number) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < min || n > max) throw new HttpError(400, `«${field}» muss zwischen ${min} und ${max} liegen.`);
+    return n;
+  };
+  const strList = (v: unknown, field: string) => {
+    if (v === undefined) return [];
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 500)) throw new HttpError(400, `«${field}» ist ungültig.`);
+    return (v as string[]).map((x) => x.trim()).filter(Boolean);
+  };
+
+  /** Prüft einen Ordner und gibt die Wurzel des Git-Repos zurück */
+  const resolveRepoPath = (p: string) => {
+    const abs = path.resolve(p.replace(/^~(?=$|\/)/, process.env.HOME ?? "~"));
+    if (!existsSync(abs) || !statSync(abs).isDirectory()) throw new HttpError(400, `Ordner ${abs} gibt es nicht.`);
+    let top: string;
+    try { top = git(["rev-parse", "--show-toplevel"], abs); } catch { throw new HttpError(400, `${abs} ist kein Git-Repo.`); }
+    if (!existsSync(path.join(top, "package.json"))) throw new HttpError(400, `In ${top} gibt es keine package.json.`);
+    return top;
+  };
+
+  const repoInfo = (repo: Repo) => {
+    const pm = detectPackageManager(repo.path);
+    let branch = "", dirty = false, exists = existsSync(repo.path);
+    if (exists) {
+      try {
+        branch = git(["branch", "--show-current"], repo.path) || "(detached)";
+        dirty = git(["status", "--porcelain"], repo.path) !== "";
+      } catch { exists = false; }
+    }
+    return {
+      ...repo, exists, packageManager: pm, branch, dirty,
+      detectedChecks: exists ? detectChecks(repo.path, pm) : [],
+      packageJsonCount: exists ? findPackageJsons(repo.path).length : 0,
+      upgradeBranches: exists
+        ? git(["branch", "--list", "upgrade/*", "--format=%(refname:short)"], repo.path).split("\n").filter(Boolean)
+        : [],
+    };
+  };
+
+  const agentFromBody = (b: any): Omit<AgentProfile, "id" | "createdAt"> => ({
+    name: str(b.name, "Name", { max: 80 }),
+    description: str(b.description, "Beschreibung", { required: false, max: 500 }),
+    model: str(b.model, "Modell", { required: false, max: 100 }),
+    budgetUsd: num(b.budgetUsd, "Budget", 0.05, 50),
+    rounds: num(b.rounds, "Runden", 1, 10),
+    maxTurns: num(b.maxTurns, "Max. Schritte", 5, 300),
+    allowedTools: b.allowedTools === undefined ? DEFAULT_TOOLS : strList(b.allowedTools, "Tools"),
+    instructions: str(b.instructions, "Anweisungen", { required: false, max: 10_000 }),
+  });
+
+  const jobFromBody = (b: any): Omit<Job, "id" | "createdAt"> => {
+    const repoId = str(b.repoId, "Repo");
+    const agentId = str(b.agentId, "Agent");
+    need(store.repos.get(repoId), "Repo");
+    need(store.agents.get(agentId), "Agent");
+    if (!validSchedule(b.schedule)) throw new HttpError(400, "Zeitplan ist ungültig.");
+    if (b.step !== "next" && b.step !== "latest") throw new HttpError(400, "«Schritt» muss next oder latest sein.");
+    const packages = strList(b.packages, "Pakete");
+    if (packages.some((p) => !/^(@[\w.-]+\/)?[\w.-]+(@[\w.-]+)?$/.test(p))) throw new HttpError(400, "Ungültiger Paketname.");
+    const enabled = b.enabled !== false;
+    return {
+      name: str(b.name, "Name", { max: 80 }), repoId, agentId, packages, step: b.step,
+      maxPackages: num(b.maxPackages ?? 3, "Max. Pakete", 1, 50),
+      schedule: b.schedule, enabled,
+      nextRunAt: enabled ? nextRun(b.schedule)?.toISOString() : undefined,
+    };
+  };
+
+  const withScheduleText = (job: Job) => ({ ...job, scheduleText: describeSchedule(job.schedule) });
+
+  // ------------------------------------------------------------ Routen
+  const routes: [string, string, Handler][] = [
+    ["GET", "/api/status", () => ({ home: HOME, version: "0.2.0", node: process.version })],
+
+    ["GET", "/api/repos", () => store.repos.all().map(repoInfo)],
+    ["POST", "/api/repos", (_r, _p, b) => {
+      const repoPath = resolveRepoPath(str(b.path, "Pfad", { max: 1000 }));
+      if (store.repos.all().some((r) => r.path === repoPath)) throw new HttpError(409, "Dieses Repo ist schon eingetragen.");
+      const repo = store.repos.insert({
+        id: newId(), name: str(b.name, "Name", { required: false, max: 80 }) || path.basename(repoPath),
+        path: repoPath, checks: strList(b.checks, "Checks"), createdAt: now(),
+      });
+      return repoInfo(repo);
+    }],
+    ["PUT", "/api/repos/:id", (_r, p, b) => repoInfo(need(store.repos.update(p.id, {
+      name: str(b.name, "Name", { max: 80 }), checks: strList(b.checks, "Checks"),
+    }), "Repo"))],
+    ["DELETE", "/api/repos/:id", (_r, p) => {
+      if (store.jobs.all().some((j) => j.repoId === p.id)) throw new HttpError(409, "Es gibt noch Jobs für dieses Repo.");
+      return { ok: need(store.repos.remove(p.id) || undefined, "Repo") };
+    }],
+    ["GET", "/api/repos/:id/outdated", async (req, p) => {
+      const repo = need(store.repos.get(p.id), "Repo");
+      const fresh = new URL(req.url!, "http://x").searchParams.has("refresh");
+      const cached = outdatedCache.get(repo.id);
+      if (cached && !fresh && Date.now() - cached.at < 10 * 60_000) return cached.list;
+      const list = await outdatedPackages(repo.path);
+      outdatedCache.set(repo.id, { at: Date.now(), list });
+      return list;
+    }],
+
+    ["GET", "/api/agents", () => store.agents.all()],
+    ["POST", "/api/agents", (_r, _p, b) => store.agents.insert({ id: newId(), createdAt: now(), ...agentFromBody(b) })],
+    ["PUT", "/api/agents/:id", (_r, p, b) => need(store.agents.update(p.id, agentFromBody(b)), "Agent")],
+    ["DELETE", "/api/agents/:id", (_r, p) => {
+      if (store.jobs.all().some((j) => j.agentId === p.id)) throw new HttpError(409, "Dieser Agent wird noch in einem Job benutzt.");
+      if (store.agents.all().length <= 1) throw new HttpError(409, "Mindestens ein Agent muss bleiben.");
+      return { ok: need(store.agents.remove(p.id) || undefined, "Agent") };
+    }],
+
+    ["GET", "/api/jobs", () => store.jobs.all().map(withScheduleText)],
+    ["POST", "/api/jobs", (_r, _p, b) => withScheduleText(store.jobs.insert({ id: newId(), createdAt: now(), ...jobFromBody(b) }))],
+    ["PUT", "/api/jobs/:id", (_r, p, b) => withScheduleText(need(runner.updateJob(p.id, jobFromBody(b)), "Job"))],
+    ["DELETE", "/api/jobs/:id", (_r, p) => ({ ok: need(store.jobs.remove(p.id) || undefined, "Job") })],
+    ["POST", "/api/jobs/:id/run", async (_r, p) => runner.triggerJob(p.id, "manual")],
+
+    ["GET", "/api/runs", () => store.allRuns()],
+    ["POST", "/api/runs", (_r, _p, b) => {
+      const repo = need(store.repos.get(str(b.repoId, "Repo")), "Repo");
+      const agent = need(store.agents.get(str(b.agentId, "Agent")), "Agent");
+      const pkg = str(b.pkg, "Paket", { max: 214 });
+      if (!/^(@[\w.-]+\/)?[\w.-]+$/.test(pkg)) throw new HttpError(400, "Ungültiger Paketname.");
+      const version = str(b.version, "Version", { required: false, max: 50 }) || "next";
+      if (!/^(next|latest|\d+\.\d+\.\d+[\w.+-]*)$/.test(version)) throw new HttpError(400, "Version: next, latest oder z. B. 1.2.3");
+      return runner.enqueue({ repoId: repo.id, agentId: agent.id, trigger: "manual", pkg, version });
+    }],
+    ["GET", "/api/runs/:id", (_r, p) => ({
+      run: need(store.getRun(p.id), "Lauf"), ...store.runDetail(p.id), log: store.readLog(p.id),
+    })],
+    ["POST", "/api/runs/:id/cancel", (_r, p) => ({ ok: runner.cancel(p.id) })],
+  ];
+
+  const match = (method: string, url: string) => {
+    for (const [m, pattern, handler] of routes) {
+      if (m !== method) continue;
+      const a = pattern.split("/"), b = url.split("/");
+      if (a.length !== b.length) continue;
+      const params: Record<string, string> = {};
+      if (a.every((part, i) => part.startsWith(":") ? (params[part.slice(1)] = decodeURIComponent(b[i])) !== "" : part === b[i])) {
+        return { handler, params };
+      }
+    }
+    return undefined;
+  };
+
+  // ------------------------------------------------------------ Server
+  const server = http.createServer(async (req, res) => {
+    const send = (status: number, data: unknown) => {
+      res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(data));
+    };
+    try {
+      const host = (req.headers.host ?? "").replace(/:\d+$/, "");
+      if (!LOCAL_HOSTS.has(host)) throw new HttpError(403, "Nur über localhost erreichbar.");
+      const origin = req.headers.origin;
+      if (origin && !LOCAL_HOSTS.has(URL.canParse(origin) ? new URL(origin).hostname : "")) {
+        throw new HttpError(403, "Fremde Herkunft.");
+      }
+
+      const url = new URL(req.url ?? "/", "http://localhost").pathname;
+
+      if (url === "/api/events" && req.method === "GET") {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+        res.write(": verbunden\n\n");
+        clients.add(res);
+        const ping = setInterval(() => res.write(": ping\n\n"), 20_000);
+        req.on("close", () => { clearInterval(ping); clients.delete(res); });
+        return;
+      }
+
+      if (url.startsWith("/api/")) {
+        const found = match(req.method ?? "GET", url);
+        if (!found) throw new HttpError(404, "Unbekannte Adresse.");
+        let body: unknown = {};
+        if (req.method !== "GET") {
+          // Nur JSON annehmen: einfache Formulare fremder Seiten können das nicht senden.
+          if (!String(req.headers["content-type"]).startsWith("application/json")) throw new HttpError(415, "Nur JSON.");
+          body = await readBody(req);
+        }
+        return send(200, await found.handler(req, found.params, body));
+      }
+
+      return serveStatic(url, res);
+    } catch (err) {
+      if (err instanceof HttpError) return send(err.status, { error: err.message });
+      console.error(err);
+      return send(500, { error: err instanceof Error ? err.message : "Interner Fehler" });
+    }
+  });
+
+  server.listen(port, "127.0.0.1", () => {
+    runner.start();
+    console.log(`\n🛠️  upgrade-agent läuft auf http://localhost:${port}`);
+    console.log(`   Daten: ${HOME}`);
+    if (!existsSync(WEB_DIST)) console.log("   ⚠️  Oberfläche noch nicht gebaut: npm run build");
+    console.log("   Beenden mit Ctrl+C. Geplante Läufe laufen nur, solange dieser Server läuft.\n");
+  });
+
+  const shutdown = () => { runner.stop(); server.close(); process.exit(0); };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
+
+function readBody(req: http.IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", (c) => {
+      raw += c;
+      if (raw.length > 1_000_000) { reject(new HttpError(413, "Zu gross.")); req.destroy(); }
+    });
+    req.on("end", () => {
+      try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new HttpError(400, "Ungültiges JSON.")); }
+    });
+  });
+}
+
+function serveStatic(url: string, res: http.ServerResponse) {
+  const file = path.join(WEB_DIST, path.normalize(url).replace(/^(\.\.[/\\])+/, ""));
+  const target = file.startsWith(WEB_DIST) && existsSync(file) && statSync(file).isFile()
+    ? file
+    : path.join(WEB_DIST, "index.html"); // Single-Page-App: alles andere → index.html
+  if (!existsSync(target)) {
+    res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Oberfläche noch nicht gebaut. Im upgrade-agent-Ordner: npm run build");
+  }
+  res.writeHead(200, {
+    "Content-Type": MIME[path.extname(target)] ?? "application/octet-stream",
+    "Cache-Control": target.includes(`${path.sep}assets${path.sep}`) ? "public, max-age=31536000, immutable" : "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'",
+  });
+  res.end(readFileSync(target));
+}

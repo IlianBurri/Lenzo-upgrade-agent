@@ -1,0 +1,98 @@
+// Datenmodell der Weboberfläche. Der Server speichert alles als JSON in
+// ~/.upgrade-agent (oder $UPGRADE_AGENT_HOME), nie in den Projekten selbst.
+
+export interface Repo {
+  id: string;
+  name: string;
+  /** absoluter Pfad zum Git-Repo */
+  path: string;
+  /** Eigene Checks. Leer = automatisch (typecheck/lint/test/build aus package.json) */
+  checks: string[];
+  createdAt: string;
+}
+
+export interface AgentProfile {
+  id: string;
+  name: string;
+  description: string;
+  /** leer = Voreinstellung des SDK */
+  model: string;
+  budgetUsd: number;
+  rounds: number;
+  maxTurns: number;
+  allowedTools: string[];
+  /** wird an den Prompt angehängt */
+  instructions: string;
+  createdAt: string;
+}
+
+export type Schedule =
+  | { kind: "manual" }
+  | { kind: "interval"; hours: number }
+  | { kind: "daily"; time: string }
+  | { kind: "weekly"; day: number; time: string };
+
+export interface Job {
+  id: string;
+  name: string;
+  repoId: string;
+  agentId: string;
+  /** Bestimmte Pakete ("three" oder "three@0.172.0"). Leer = alle veralteten. */
+  packages: string[];
+  /** Wie weit pro Lauf: nächste Version oder gleich die neueste */
+  step: "next" | "latest";
+  /** Höchstens so viele Pakete pro Auslösung (nur bei «alle veralteten») */
+  maxPackages: number;
+  schedule: Schedule;
+  enabled: boolean;
+  lastRunAt?: string;
+  nextRunAt?: string;
+  /** Kurze Info zur letzten Auslösung, z. B. «Alles aktuell» */
+  lastNote?: string;
+  createdAt: string;
+}
+
+export type RunStatus = "queued" | "running" | "green" | "red" | "noop" | "error" | "cancelled";
+
+export interface Run {
+  id: string;
+  jobId?: string;
+  repoId: string;
+  agentId: string;
+  trigger: "manual" | "schedule";
+  pkg: string;
+  /** gewünschte Version: "next", "latest" oder genau */
+  version: string;
+  status: RunStatus;
+  from?: string;
+  to?: string;
+  packageManager?: string;
+  branch?: string;
+  commit?: string;
+  checks: string[];
+  checkResults: { command: string; ok: boolean }[];
+  rounds: number;
+  costUsd: number;
+  model?: string;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+  durationMs?: number;
+  error?: string;
+  diffStat?: string;
+}
+
+/** Was nur in der Detailansicht gebraucht wird (gross, wird separat geladen) */
+export interface RunDetail {
+  report?: string;
+  diff?: string;
+  changelog?: string;
+}
+
+export interface LogLine {
+  /** ISO-Zeit */
+  t: string;
+  kind: string;
+  text: string;
+  ok?: boolean;
+}

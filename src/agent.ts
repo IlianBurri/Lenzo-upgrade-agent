@@ -1,6 +1,10 @@
 // Der eigentliche KI-Teil: Claude bekommt Changelog + Fehler und repariert den Code.
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { CheckResult } from "./shell.js";
+import type { Logger } from "./log.js";
+
+/** Standard-Tools, wenn ein Agent-Profil nichts anderes sagt. */
+export const DEFAULT_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash", "WebFetch"];
 
 export interface AgentTask {
   cwd: string;
@@ -15,6 +19,12 @@ export interface AgentTask {
   /** Höchstens so viel darf diese Runde kosten, danach bricht das SDK ab. */
   maxBudgetUsd: number;
   model?: string;
+  /** Tools, die der Agent ohne Rückfrage benutzen darf (Standard: DEFAULT_TOOLS). */
+  allowedTools?: string[];
+  /** Zusätzliche Anweisungen aus dem Agent-Profil, werden an den Prompt angehängt. */
+  instructions?: string;
+  log: Logger;
+  signal?: AbortSignal;
 }
 
 export interface AgentOutcome {
@@ -46,6 +56,7 @@ Am Ende: Schreibe eine kurze Zusammenfassung auf Deutsch – welche Dateien du g
 ## Release Notes zwischen ${t.from} und ${t.to}
 ${t.changelog}
 
+${t.instructions?.trim() ? `## Zusätzliche Anweisungen\n${t.instructions.trim()}\n` : ""}
 ${failures ? `## Aktuelle Fehler (Runde ${t.round})\n${failures}` : "## Aktueller Stand\nAlle Checks laufen durch. Suche trotzdem nach veralteten APIs laut Changelog und passe sie an."}
 `;
 }
@@ -53,6 +64,8 @@ ${failures ? `## Aktuelle Fehler (Runde ${t.round})\n${failures}` : "## Aktuelle
 export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
   let summary = "";
   let costUsd = 0;
+  const abortController = new AbortController();
+  t.signal?.addEventListener("abort", () => abortController.abort(), { once: true });
 
   for await (const msg of query({
     prompt: buildPrompt(t),
@@ -66,14 +79,15 @@ export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
       settingSources: ["project"],
       // Diese Tools darf der Agent ohne Rückfrage benutzen. Er arbeitet auf einem
       // eigenen Git-Branch, du kannst also alles mit git zurücksetzen.
-      allowedTools: ["Read", "Edit", "Write", "Glob", "Grep", "Bash", "WebFetch"],
+      allowedTools: t.allowedTools?.length ? t.allowedTools : DEFAULT_TOOLS,
       permissionMode: "acceptEdits",
+      abortController,
     },
   })) {
     if (msg.type === "assistant") {
       for (const block of msg.message.content) {
-        if (block.type === "text" && block.text.trim()) console.log(`  🤖 ${block.text.trim().split("\n")[0]}`);
-        if (block.type === "tool_use") console.log(`  🔧 ${block.name} ${describeTool(block.input)}`);
+        if (block.type === "text" && block.text.trim()) t.log({ kind: "agent", text: block.text.trim() });
+        if (block.type === "tool_use") t.log({ kind: "tool", text: `${block.name} ${describeTool(block.input)}` });
       }
     } else if (msg.type === "result") {
       costUsd = msg.total_cost_usd ?? 0;
