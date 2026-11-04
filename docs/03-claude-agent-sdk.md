@@ -14,6 +14,11 @@ npm install @anthropic-ai/claude-agent-sdk
 export ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
+Ohne `ANTHROPIC_API_KEY` nimmt das SDK den Login von Claude Code (`claude` im Terminal,
+Pro/Max-Abo). Für eigene Tests reicht das. In der `system`/`init`-Nachricht steht dann
+`apiKeySource: "none"`, und `total_cost_usd` ist nur ein geschätzter API-Gegenwert.
+Für Produkte, die andere benutzen, und für CI brauchst du einen API-Key.
+
 ## Das kleinste mögliche Agent-Programm
 
 ```ts
