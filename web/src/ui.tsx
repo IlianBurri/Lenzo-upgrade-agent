@@ -1,3 +1,4 @@
+import { locale, t } from "./i18n";
 // Kleine, wiederverwendbare UI-Bausteine.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { marked } from "marked";
@@ -50,7 +51,7 @@ const STATUS_CLASS: Record<Run["status"], string> = {
 };
 
 export function StatusBadge({ status }: { status: Run["status"] }) {
-  return <span className={`badge ${STATUS_CLASS[status]}`}>{STATUS_TEXT[status]}</span>;
+  return <span className={`badge ${STATUS_CLASS[status]}`}>{t(STATUS_TEXT[status])}</span>;
 }
 
 export function Versions({ run }: { run: Run }) {
@@ -72,7 +73,7 @@ export function Dialog({ title, onClose, children, footer, wide }: {
       <div className="card dialog" role="dialog" aria-modal="true" aria-label={title} style={wide ? { maxWidth: 720 } : undefined}>
         <div className="card-head">
           <h2>{title}</h2>
-          <div className="actions"><button className="btn ghost sm" onClick={onClose} aria-label="Schliessen"><Icon name="x" /></button></div>
+          <div className="actions"><button className="btn ghost sm" onClick={onClose} aria-label={t("Schliessen")}><Icon name="x" /></button></div>
         </div>
         <div className="card-body">{children}</div>
         {footer && <div className="dialog-foot">{footer}</div>}
@@ -155,19 +156,19 @@ export function LogView({ lines, live }: { lines: LogLine[]; live?: boolean }) {
   return (
     <div className="log" ref={ref}
       onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
-      {lines.length === 0 && !live && <div className="log-live">Kein Log vorhanden.</div>}
+      {lines.length === 0 && !live && <div className="log-live">{t("Kein Log vorhanden.")}</div>}
       {lines.map((l, i) => (
         <div key={i} className={`log-line ${l.kind} ${l.kind === "check" ? (l.ok ? "ok" : "fail") : ""}`}>
-          <span className="log-time">{new Date(l.t).toLocaleTimeString("de-CH")}</span>
+          <span className="log-time">{new Date(l.t).toLocaleTimeString(locale())}</span>
           <span className="log-text">
             {l.kind === "check" && <span className="log-tag">{l.ok ? "bestanden" : "fehlgeschlagen"}</span>}
-            {l.kind === "tool" && <span className="log-tag">Tool</span>}
-            {l.kind === "agent" && <span className="log-tag">Agent</span>}
+            {l.kind === "tool" && <span className="log-tag">{t("Tool")}</span>}
+            {l.kind === "agent" && <span className="log-tag">{t("Agent")}</span>}
             {plain(l.text).replace(/^• /, "")}
           </span>
         </div>
       ))}
-      {live && <div className="log-live"><span className="spinner" /> läuft …</div>}
+      {live && <div className="log-live"><span className="spinner" />{" "}{t("läuft …")}</div>}
     </div>
   );
 }

@@ -63,40 +63,40 @@ function App() {
   return (
     <DataContext.Provider value={data}>
       <div className="app">
-        <nav className="sidebar" aria-label="Hauptnavigation">
+        <nav className="sidebar" aria-label={t("Hauptnavigation")}>
           <div className="brand"><span className="brand-mark"><Icon name="up" size={16} /></span><span>upgrade-agent</span></div>
           {NAV.map(({ group, items }) => (
-            <div key={group} role="group" aria-label={group}>
-              <div className="nav-group">{group}</div>
+            <div key={group} role="group" aria-label={t(group)}>
+              <div className="nav-group">{t(group)}</div>
               {items.map(([path, label, icon]) => (
                 <a key={path} href={`#/${path}`} className={`nav-item ${current === path ? "active" : ""}`}
                   aria-current={current === path ? "page" : undefined}>
-                  <Icon name={icon} /> {label}
+                  <Icon name={icon} /> {t(label)}
                   {path === "runs" && active > 0 && <span className="count" aria-label={`${active} aktiv`}>{active}</span>}
                 </a>
               ))}
             </div>
           ))}
           <div className="sidebar-foot">
-            {data.settings.schedulerPaused && <a href="#/settings" className="paused-note">Zeitplan pausiert</a>}
-            <span className="faint">Version 0.2.0</span>
+            {data.settings.schedulerPaused && <a href="#/settings" className="paused-note">{t("Zeitplan pausiert")}</a>}
+            <span className="faint">{t("Version 0.2.0")}</span>
           </div>
         </nav>
         <div className="content">
           <header className="topbar">
-            <nav className="crumbs" aria-label="Pfad">
+            <nav className="crumbs" aria-label={t("Pfad")}>
               <a href="#/">upgrade-agent</a>
               <span className="sep">/</span>
-              {runPkg ? <><a href="#/runs">Läufe</a><span className="sep">/</span><span className="here">{runPkg}</span></>
-                : <span className="here">{TITLES[current] ?? "Übersicht"}</span>}
+              {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span><span className="here">{runPkg}</span></>
+                : <span className="here">{t(TITLES[current] ?? "Übersicht")}</span>}
             </nav>
             <div className="actions">
-              {!data.connected && <span className="conn-lost small">Verbindung zum Server unterbrochen</span>}
-              <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">Neuer Lauf</span></button>
-              <a className="icon-btn" href="#/settings" aria-label="Einstellungen" title="Einstellungen"><Icon name="settings" /></a>
+              {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
+              <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>
+              <a className="icon-btn" href="#/settings" aria-label={t("Einstellungen")} title={t("Einstellungen")}><Icon name="settings" /></a>
             </div>
           </header>
-          <main className="main">{data.loaded ? page : <div className="row muted"><span className="spinner" /> Lade …</div>}</main>
+          <main className="main">{data.loaded ? page : <div className="row muted"><span className="spinner" />{" "}{t("Lade …")}</div>}</main>
         </div>
       </div>
       {newRun && <NewRunDialog onClose={() => setNewRun(false)} />}

@@ -1,5 +1,7 @@
+import { t } from "../i18n";
 import { useMemo, useState } from "react";
 import { duration, isActive, money, tokens, totalTokens, when, useData, type Run } from "../api";
+import { scheduleText } from "../api";
 import { Empty, Icon, Segmented, useToast } from "../ui";
 import { bucketByDay, DailyBars, Donut, Legend, outcomes, outcomeOf, Sparkline } from "../charts";
 import { RunTable } from "./RunTable";
@@ -12,7 +14,7 @@ const DONE: Run["status"][] = ["green", "red", "error"];
 function measurementRows(runs: Run[], repoName: (id: string) => string, agentModel: (id: string) => string) {
   return runs
     .filter((r) => r.status === "green" || r.status === "red")
-    .map((r) => `| ${r.createdAt.slice(0, 10)} | ${repoName(r.repoId)} | ${r.pkg} | ${r.from} → ${r.to} | ${r.status === "green" ? "ja" : "nein"} | ${r.rounds} | ${duration(r.durationMs)} | ≈ ${money(r.costUsd)} (${agentModel(r.agentId)}) | ? | Branch ${r.branch ?? "–"} |`)
+    .map((r) => `| ${r.createdAt.slice(0, 10)} | ${repoName(r.repoId)} | ${r.pkg} | ${r.from} → ${r.to} | ${r.status === "green" ? t("ja") : t("nein")} | ${r.rounds} | ${duration(r.durationMs)} | ≈ ${money(r.costUsd)} (${agentModel(r.agentId)}) | ? | Branch ${r.branch ?? "–"} |`)
     .join("\n");
 }
 
@@ -72,32 +74,32 @@ export function Overview() {
   return (
     <>
       <div className="page-head">
-        <h1>Übersicht</h1>
+        <h1>{t("Übersicht")}</h1>
         <div className="actions">
-          <button className="btn" onClick={copyMeasurements} title="Zeilen für docs/messungen.md"><Icon name="copy" /> Messungen kopieren</button>
+          <button className="btn" onClick={copyMeasurements} title={t("Zeilen für docs/messungen.md")}><Icon name="copy" />{" "}{t("Messungen kopieren")}</button>
         </div>
       </div>
 
       <div className="tiles">
-        <Tile color="blue" label="Läufe (7 Tage)" value={String(recent.length)}
-          note={`${active.length ? `${active.length} gerade aktiv` : "keiner aktiv"}, Ø Dauer ${duration(avg)}`}
-          spark={days14.map((d) => d.runs.length)} sparkLabel="Läufe pro Tag, letzte 14 Tage" />
-        <Tile color="green" label="Erfolgsquote (7 Tage)" value={finished.length ? `${Math.round((green / finished.length) * 100)} %` : "–"}
-          note={`${green} von ${finished.length} grün`}
-          spark={days14.map((d) => d.counts.green)} sparkLabel="Grüne Läufe pro Tag, letzte 14 Tage" />
-        <Tile color="cyan" label="Tokens (7 Tage)" value={tokens(recentTokens)}
-          note={`gesamt ${tokens(allTokens)} in ${runs.filter((r) => r.tokens).length} Läufen`}
-          spark={days14.map((d) => d.runs.reduce((sum, r) => sum + totalTokens(r), 0))} sparkLabel="Tokens pro Tag, letzte 14 Tage" />
-        <Tile color="orange" label="Kosten (7 Tage)" value={money(cost)} note="mit Abo nur geschätzt"
-          spark={days14.map((d) => d.cost)} sparkLabel="Kosten pro Tag, letzte 14 Tage" />
+        <Tile color="blue" label={t("Läufe (7 Tage)")} value={String(recent.length)}
+          note={`${active.length ? t("{n} gerade aktiv", { n: active.length }) : t("keiner aktiv")}, ${t("Ø Dauer {d}", { d: duration(avg) })}`}
+          spark={days14.map((d) => d.runs.length)} sparkLabel={t("Läufe pro Tag, letzte 14 Tage")} />
+        <Tile color="green" label={t("Erfolgsquote (7 Tage)")} value={finished.length ? `${Math.round((green / finished.length) * 100)} %` : "–"}
+          note={t("{g} von {n} grün", { g: green, n: finished.length })}
+          spark={days14.map((d) => d.counts.green)} sparkLabel={t("Grüne Läufe pro Tag, letzte 14 Tage")} />
+        <Tile color="cyan" label={t("Tokens (7 Tage)")} value={tokens(recentTokens)}
+          note={t("gesamt {x} in {n} Läufen", { x: tokens(allTokens), n: runs.filter((r) => r.tokens).length })}
+          spark={days14.map((d) => d.runs.reduce((sum, r) => sum + totalTokens(r), 0))} sparkLabel={t("Tokens pro Tag, letzte 14 Tage")} />
+        <Tile color="orange" label={t("Kosten (7 Tage)")} value={money(cost)} note={t("mit Abo nur geschätzt")}
+          spark={days14.map((d) => d.cost)} sparkLabel={t("Kosten pro Tag, letzte 14 Tage")} />
       </div>
 
       <div className="dash-grid">
         <div className="card">
           <div className="card-head">
-            <h2>Läufe pro Tag</h2>
+            <h2>{t("Läufe pro Tag")}</h2>
             <div className="actions">
-              <Segmented value={range} onChange={setRange} options={[["7", "7 T"], ["30", "30 T"], ["90", "90 T"]]} />
+              <Segmented value={range} onChange={setRange} options={[["7", t("7 T")], ["30", t("30 T")], ["90", t("90 T")]]} />
             </div>
           </div>
           <div className="card-body" style={{ paddingBottom: 0 }}>
@@ -107,11 +109,11 @@ export function Overview() {
         </div>
 
         <div className="card">
-          <div className="card-head"><h2>Ergebnisse</h2><span className="right small muted">alle Läufe</span></div>
-          {sharesTotal === 0 ? <div className="chart-empty">Noch keine abgeschlossenen Läufe.</div> : (
+          <div className="card-head"><h2>{t("Ergebnisse")}</h2><span className="right small muted">{t("alle Läufe")}</span></div>
+          {sharesTotal === 0 ? <div className="chart-empty">{t("Noch keine abgeschlossenen Läufe.")}</div> : (
             <>
               <div className="donut-wrap">
-                <Donut parts={shares} center={<div><div style={{ fontSize: 26, fontWeight: 600 }}>{sharesTotal}</div><div className="small muted">Läufe</div></div>} />
+                <Donut parts={shares} center={<div><div style={{ fontSize: 26, fontWeight: 600 }}>{sharesTotal}</div><div className="small muted">{t("Läufe")}</div></div>} />
               </div>
               {shares.map((p) => (
                 <div className="share" key={p.label}>
@@ -127,12 +129,12 @@ export function Overview() {
 
       <div className="grid-2" style={{ marginBottom: 16 }}>
         <div className="card">
-          <div className="card-head"><h2>Gerade aktiv</h2></div>
+          <div className="card-head"><h2>{t("Gerade aktiv")}</h2></div>
           {active.length === 0
-            ? <div className="card-body muted">Nichts in Arbeit.</div>
+            ? <div className="card-body muted">{t("Nichts in Arbeit.")}</div>
             : active.map((r) => (
               <a key={r.id} href={`#/runs/${r.id}`} className="list-item" style={{ color: "inherit", textDecoration: "none" }}>
-                {r.status === "running" ? <span className="spinner" /> : <span className="badge">Wartet</span>}
+                {r.status === "running" ? <span className="spinner" /> : <span className="badge">{t("Wartet")}</span>}
                 <span className="pkg">{r.pkg}</span>
                 <span className="muted small">{repos.find((x) => x.id === r.repoId)?.name}</span>
                 <span className="right muted small">{r.status === "running" ? `seit ${when(r.startedAt)}` : "wartet"}</span>
@@ -140,14 +142,14 @@ export function Overview() {
             ))}
         </div>
         <div className="card">
-          <div className="card-head"><h2>Nächste geplante Läufe</h2><div className="actions"><a href="#/jobs" className="small">Alle Jobs</a></div></div>
+          <div className="card-head"><h2>{t("Nächste geplante Läufe")}</h2><div className="actions"><a href="#/jobs" className="small">{t("Alle Jobs")}</a></div></div>
           {upcoming.length === 0
-            ? <div className="card-body muted">Kein Job mit Zeitplan aktiv. <a href="#/jobs">Job anlegen</a></div>
+            ? <div className="card-body muted">{t("Kein Job mit Zeitplan aktiv.")}{" "}<a href="#/jobs">{t("Job anlegen")}</a></div>
             : upcoming.map((j) => (
               <div key={j.id} className="list-item">
                 <Icon name="jobs" />
                 <span>{j.name}</span>
-                <span className="muted small">{j.scheduleText}</span>
+                <span className="muted small">{scheduleText(j.schedule)}</span>
                 <span className="right small nowrap">{when(j.nextRunAt)}</span>
               </div>
             ))}
@@ -155,12 +157,12 @@ export function Overview() {
       </div>
 
       <div className="card">
-        <div className="card-head"><h2>Letzte Läufe</h2><div className="actions"><a href="#/runs" className="small">Alle Läufe</a></div></div>
+        <div className="card-head"><h2>{t("Letzte Läufe")}</h2><div className="actions"><a href="#/runs" className="small">{t("Alle Läufe")}</a></div></div>
         {runs.length === 0
-          ? <Empty title="Noch keine Läufe" action={
-              <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> Ersten Lauf starten</button>
+          ? <Empty title={t("Noch keine Läufe")} action={
+              <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" />{" "}{t("Ersten Lauf starten")}</button>
             }>
-              {repos.length === 0 ? "Füge zuerst unter «Repos» ein Projekt hinzu." : "Starte ein Upgrade von Hand oder lege einen Job mit Zeitplan an."}
+              {repos.length === 0 ? t("Füge zuerst unter «Repos» ein Projekt hinzu.") : t("Starte ein Upgrade von Hand oder lege einen Job mit Zeitplan an.")}
             </Empty>
           : <RunTable runs={runs.slice(0, 8)} />}
       </div>
