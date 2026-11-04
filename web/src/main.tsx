@@ -33,11 +33,11 @@ function App() {
   const data = useAppData();
   const route = useRoute();
   const [theme, toggleTheme] = useTheme();
-  const [section, id] = route;
+  const [section, id, sub] = route;
   const active = data.runs.filter(isActive).length;
 
   let page;
-  if (section === "runs" && id) page = <RunDetail id={id} />;
+  if (section === "runs" && id) page = <RunDetail id={id} tab={sub} />;
   else if (section === "runs") page = <Runs />;
   else if (section === "jobs") page = <Jobs />;
   else if (section === "repos") page = <Repos />;
