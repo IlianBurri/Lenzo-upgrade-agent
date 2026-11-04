@@ -325,7 +325,7 @@ export function startServer({ port }: { port: number }) {
 
   server.listen(port, "127.0.0.1", () => {
     runner.start();
-    console.log(`\nupgrade-agent läuft auf http://localhost:${port}`);
+    console.log(`\nRelvo läuft auf http://localhost:${port}`);
     console.log(`   Daten: ${HOME}`);
     if (!existsSync(WEB_DIST)) console.log("   Hinweis: Oberfläche noch nicht gebaut: npm run build");
     console.log("   Beenden mit Ctrl+C. Geplante Läufe laufen nur, solange dieser Server läuft.\n");
@@ -356,7 +356,7 @@ function serveStatic(url: string, res: http.ServerResponse) {
     : path.join(WEB_DIST, "index.html"); // Single-Page-App: alles andere → index.html
   if (!existsSync(target)) {
     res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
-    return res.end("Oberfläche noch nicht gebaut. Im upgrade-agent-Ordner: npm run build");
+    return res.end("Oberfläche noch nicht gebaut. Im Projektordner: npm run build");
   }
   res.writeHead(200, {
     "Content-Type": MIME[path.extname(target)] ?? "application/octet-stream",

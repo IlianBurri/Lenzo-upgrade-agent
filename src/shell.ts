@@ -15,13 +15,13 @@ const MAX_OUTPUT = 12_000;
 
 /**
  * Umgebung für Checks und den Agent: wie die eigene, aber ohne Variablen, die
- * nur für upgrade-agent selbst gelten. Sonst startet z. B. ein Testserver im
+ * nur für Relvo selbst gelten. Sonst startet z. B. ein Testserver im
  * Projekt auf dem PORT des Dashboards und kollidiert damit.
  */
 export function childEnv(extra: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined && !["PORT", "HOST", "UPGRADE_AGENT_HOME"].includes(k)) env[k] = v;
+    if (v !== undefined && !["PORT", "HOST", "RELVO_HOME", "UPGRADE_AGENT_HOME"].includes(k)) env[k] = v;
   }
   return { ...env, ...extra };
 }

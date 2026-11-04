@@ -1,11 +1,11 @@
 {
-  "name": "upgrade-agent",
+  "name": "relvo",
   "version": "0.2.0",
-  "description": "KI-Agent, der Library-Updates inklusive Breaking Changes selbst einbaut",
+  "description": "Relvo: baut Library-Updates inklusive Breaking Changes selbst ein",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "upgrade-agent": "./dist/cli.js"
+    "relvo": "./dist/cli.js"
   },
   "engines": {
     "node": ">=20"

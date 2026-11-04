@@ -64,7 +64,7 @@ function App() {
     <DataContext.Provider value={data}>
       <div className="app">
         <nav className="sidebar" aria-label={t("Hauptnavigation")}>
-          <div className="brand"><span className="brand-mark"><Icon name="up" size={16} /></span><span>upgrade-agent</span></div>
+          <div className="brand"><span className="brand-mark"><Icon name="up" size={16} /></span><span>Relvo</span></div>
           {NAV.map(({ group, items }) => (
             <div key={group} role="group" aria-label={t(group)}>
               <div className="nav-group">{t(group)}</div>
@@ -85,7 +85,7 @@ function App() {
         <div className="content">
           <header className="topbar">
             <nav className="crumbs" aria-label={t("Pfad")}>
-              <a href="#/">upgrade-agent</a>
+              <a href="#/">Relvo</a>
               <span className="sep">/</span>
               {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span><span className="here">{runPkg}</span></>
                 : <span className="here">{t(TITLES[current] ?? "Übersicht")}</span>}

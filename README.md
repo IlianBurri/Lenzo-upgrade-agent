@@ -1,11 +1,11 @@
-# upgrade-agent
+# Relvo
 
 Ein KI-Agent, der Library-Updates **inklusive Breaking Changes** selbst einbaut.
-Dependabot erhöht nur die Versionsnummer. `upgrade-agent` liest die Release Notes,
+Dependabot erhöht nur die Versionsnummer. Relvo liest die Release Notes,
 passt deinen Code an, lässt deine Checks laufen und bessert nach, bis alles grün ist.
 
 ```
-upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs"
+relvo three --repo ../emberfall --check "node scripts/smoke.mjs"
 ```
 
 📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](docs/README.md)
@@ -17,8 +17,8 @@ upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs"
 3. Er erstellt einen eigenen Git-Branch `upgrade/<paket>-<version>`, deine `main` bleibt unberührt.
 4. Er hebt die Version an und installiert.
 5. Er lässt die Checks laufen, gibt die Fehler und das Changelog an Claude (Agent SDK) weiter, und Claude repariert den Code.
-6. **upgrade-agent prüft selbst nochmal** (er glaubt dem Agent nicht einfach) und wiederholt das bis zu 3 Runden.
-7. Am Ende schreibt er einen Report nach `.upgrade-agent/…md` und macht einen Commit.
+6. **Relvo prüft selbst nochmal** (er glaubt dem Agent nicht einfach) und wiederholt das bis zu 3 Runden.
+7. Am Ende schreibt er einen Report nach `.relvo/…md` und macht einen Commit.
 
 ## Einrichten
 
@@ -33,10 +33,10 @@ Voraussetzungen: Node 20+, Git und Zugang zu Claude, auf eine dieser zwei Arten:
   claude.ai-Login verwenden.
 
 ```bash
-cd upgrade-agent
+cd upgrade-agent  # Ordnername bleibt
 npm install
 npm run build
-npm link            # danach gibt es den Befehl "upgrade-agent" überall
+npm link            # danach gibt es den Befehl "relvo" überall
 ```
 
 API-Key setzen (nicht nötig, wenn du den Claude-Code-Login nutzt). Ist er gesetzt, hat er Vorrang:
@@ -70,16 +70,16 @@ git add -A && git commit -m "test: smoke test"
 
 Dann zuerst ohne Änderungen schauen, was kommt:
 ```bash
-upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
+relvo three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
 ```
 Und dann wirklich:
 ```bash
-upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs"
+relvo three --repo ../emberfall --check "node scripts/smoke.mjs"
 ```
 Danach `npm start` und eine Runde **selbst spielen**. Der Smoke-Test findet Abstürze,
 aber keine Grafikfehler (z. B. falsche Farben oder Licht).
 
-**Tipp:** Fang mit einem kleinen Schritt an (`upgrade-agent three 0.171.0 …`) und
+**Tipp:** Fang mit einem kleinen Schritt an (`relvo three 0.171.0 …`) und
 mach erst danach den grossen Sprung auf die neueste Version.
 
 ### Test 2: Hoverwing (pnpm-Monorepo)
@@ -89,8 +89,8 @@ Gute erste Kandidaten sind Pakete mit vielen Breaking Changes, z. B. `openai`, `
 oder `@modelcontextprotocol/sdk`:
 
 ```bash
-upgrade-agent openai --repo ../Hoverwing-Agent-First-IDE --dry-run
-upgrade-agent openai --repo ../Hoverwing-Agent-First-IDE
+relvo openai --repo ../Hoverwing-Agent-First-IDE --dry-run
+relvo openai --repo ../Hoverwing-Agent-First-IDE
 ```
 E2E-Tests (`test:e2e`) laufen nicht automatisch mit. Starte sie danach von Hand.
 
@@ -113,13 +113,13 @@ Landingpage («Three.js-Upgrade in 4 Minuten statt 2 Stunden»).
 | `--dry-run` | Nur Changelog holen, nichts ändern |
 | `--no-commit` | Nicht automatisch committen |
 
-Als Version geht auch `next` (nur bis zur nächsten Version, z. B. `upgrade-agent three next`).
+Als Version geht auch `next` (nur bis zur nächsten Version, z. B. `relvo three next`).
 
 ## Weboberfläche
 
 ```bash
 npm run build           # einmal, baut auch die Oberfläche
-upgrade-agent serve     # oder: npm run serve
+relvo serve     # oder: npm run serve
 ```
 
 Dann http://localhost:4317 öffnen. Dort kannst du:
@@ -137,8 +137,9 @@ Wichtig zu wissen:
   Der Branch `upgrade/…` bleibt im Repo, gemergt wird nur von dir.
 - Es läuft immer nur **ein Lauf gleichzeitig**, weitere warten in der Warteschlange.
 - Geplante Jobs laufen nur, **solange `serve` läuft**. Verpasste Termine werden beim Start einmal nachgeholt.
-- Daten (Repos, Agents, Jobs, Läufe, Logs) liegen in `~/.upgrade-agent/`, nicht in deinen Projekten.
-  Anderer Ort: `UPGRADE_AGENT_HOME=/pfad upgrade-agent serve`.
+- Daten (Repos, Agents, Jobs, Läufe, Logs) liegen in `~/.relvo/`, nicht in deinen Projekten.
+  Anderer Ort: `RELVO_HOME=/pfad relvo serve`.
+  Wer schon Daten im alten Ordner `~/.upgrade-agent/` hat (Name vor Relvo), behält ihn, bis `~/.relvo/` existiert.
 - Der Server hört nur auf `127.0.0.1` und lehnt Anfragen von anderen Webseiten ab, denn der Agent darf
   in deinen Repos Befehle ausführen. Nicht ins Netz freigeben.
 
@@ -154,7 +155,7 @@ git branch -D upgrade/three-<version>  # Upgrade-Branch löschen (Name steht am 
 
 ## Nächste Schritte (Phase 2)
 
-- [x] Lokale Weboberfläche mit Zeitplan, Agent-Profilen und Reports (`upgrade-agent serve`)
+- [x] Lokale Weboberfläche mit Zeitplan, Agent-Profilen und Reports (`relvo serve`)
 - [ ] GitHub Action: läuft wöchentlich und öffnet automatisch einen Pull Request
 - [ ] Report als PR-Beschreibung
 - [ ] Mehrere Pakete in einem Durchlauf

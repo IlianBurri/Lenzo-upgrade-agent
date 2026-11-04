@@ -1,5 +1,5 @@
 // Datenmodell der Weboberfläche. Der Server speichert alles als JSON in
-// ~/.upgrade-agent (oder $UPGRADE_AGENT_HOME), nie in den Projekten selbst.
+// ~/.relvo (oder $RELVO_HOME), nie in den Projekten selbst.
 
 export interface Repo {
   id: string;

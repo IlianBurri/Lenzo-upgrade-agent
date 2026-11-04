@@ -102,7 +102,7 @@ export function SettingsPage() {
               <Row title={t("GitHub-Token")} hint={t("Ohne Token erlaubt GitHub 60 Anfragen pro Stunde für Release Notes. Setzen über die Umgebungsvariable GITHUB_TOKEN vor dem Start.")}>
                 <span className={`badge ${status.githubToken ? "green" : ""}`}>{status.githubToken ? "Gesetzt" : "Nicht gesetzt"}</span>
               </Row>
-              <Row title={t("Datenordner")} hint={t("Repos, Agents, Jobs, Läufe und Logs. Ändern mit UPGRADE_AGENT_HOME vor dem Start.")}>
+              <Row title={t("Datenordner")} hint={t("Repos, Agents, Jobs, Läufe und Logs. Ändern mit RELVO_HOME vor dem Start.")}>
                 <code className="setting__value">{status.home}</code>
               </Row>
               <Row title={t("Version")}>

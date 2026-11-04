@@ -73,7 +73,7 @@ lohnt sich, wenn der Agent dieselbe Sache immer wieder umständlich mit Bash mac
 ## Kosten im Griff behalten
 
 - `total_cost_usd` aus der `result`-Nachricht immer anzeigen und speichern.
-- `maxTurns` begrenzen (upgrade-agent: 60 pro Runde).
-- `maxBudgetUsd` setzen (upgrade-agent: `--budget`, Standard 2 $ für den ganzen Lauf).
-- Kontext klein halten: Fehlerausgaben kürzen (upgrade-agent schneidet bei 12'000 Zeichen ab).
+- `maxTurns` begrenzen (Relvo: 60 pro Runde).
+- `maxBudgetUsd` setzen (Relvo: `--budget`, Standard 2 $ für den ganzen Lauf).
+- Kontext klein halten: Fehlerausgaben kürzen (Relvo schneidet bei 12'000 Zeichen ab).
 - Zum Testen kleine Upgrades nehmen (eine Version statt zehn).

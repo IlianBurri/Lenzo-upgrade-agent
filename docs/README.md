@@ -1,7 +1,7 @@
-# Anleitung: KI-Agents bauen (am Beispiel upgrade-agent)
+# Anleitung: KI-Agents bauen (am Beispiel Relvo)
 
 Eine praktische Anleitung, wie man eigene KI-Agents baut, die echte Arbeit erledigen,
-geschrieben anhand des upgrade-agents in diesem Repo.
+geschrieben anhand von Relvo in diesem Repo.
 
 | Kapitel | Inhalt |
 |---|---|
