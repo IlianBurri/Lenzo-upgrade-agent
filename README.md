@@ -1,0 +1,118 @@
+# upgrade-agent
+
+Ein KI-Agent, der Library-Updates **inklusive Breaking Changes** selbst einbaut.
+Dependabot erhöht nur die Versionsnummer. `upgrade-agent` liest die Release Notes,
+passt deinen Code an, lässt deine Checks laufen und bessert nach, bis alles grün ist.
+
+```
+upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs"
+```
+
+📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](docs/README.md)
+
+## So funktioniert's
+
+1. Er findet heraus, in welchen `package.json` das Paket steht und welche Version du hast.
+2. Er holt die Release Notes zwischen alter und neuer Version (npm-Registry + GitHub-Releases).
+3. Er erstellt einen eigenen Git-Branch `upgrade/<paket>-<version>`, deine `main` bleibt unberührt.
+4. Er hebt die Version an und installiert.
+5. Er lässt die Checks laufen, gibt die Fehler und das Changelog an Claude (Agent SDK) weiter, und Claude repariert den Code.
+6. **upgrade-agent prüft selbst nochmal** (er glaubt dem Agent nicht einfach) und wiederholt das bis zu 3 Runden.
+7. Am Ende schreibt er einen Report nach `.upgrade-agent/…md` und macht einen Commit.
+
+## Einrichten
+
+Voraussetzungen: Node 20+, Git und ein Anthropic-API-Key (https://console.anthropic.com).
+
+```bash
+cd upgrade-agent
+npm install
+npm run build
+npm link            # danach gibt es den Befehl "upgrade-agent" überall
+```
+
+API-Key setzen:
+```bash
+# Windows (PowerShell)
+$env:ANTHROPIC_API_KEY="sk-ant-..."
+# macOS/Linux
+export ANTHROPIC_API_KEY="sk-ant-..."
+```
+Optional `GITHUB_TOKEN` setzen, damit GitHub dich beim Abrufen der Releases nicht drosselt.
+
+> ⚠️ Der Agent darf Dateien ändern und Befehle ausführen, aber nur auf dem neuen Branch.
+> Lass ihn nur auf **deine eigenen** Repos los und schau dir den Diff an, bevor du mergst.
+
+## Testplan
+
+### Test 1: EMBERFALL (Three.js 0.170.0 → neueste)
+
+EMBERFALL hat keine Tests, deshalb gibt es zuerst einen Smoke-Test, der das Spiel
+im Browser öffnet und auf Fehler prüft:
+
+```bash
+cd ../emberfall
+mkdir scripts
+cp ../upgrade-agent/examples/emberfall-smoke.mjs scripts/smoke.mjs
+npm install --save-dev playwright
+npx playwright install chromium
+node scripts/smoke.mjs        # muss VOR dem Upgrade ✅ zeigen!
+git add -A && git commit -m "test: smoke test"
+```
+
+Dann zuerst ohne Änderungen schauen, was kommt:
+```bash
+upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
+```
+Und dann wirklich:
+```bash
+upgrade-agent three --repo ../emberfall --check "node scripts/smoke.mjs"
+```
+Danach `npm start` und eine Runde **selbst spielen**. Der Smoke-Test findet Abstürze,
+aber keine Grafikfehler (z. B. falsche Farben oder Licht).
+
+**Tipp:** Fang mit einem kleinen Schritt an (`upgrade-agent three 0.171.0 …`) und
+mach erst danach den grossen Sprung auf die neueste Version.
+
+### Test 2: Hoverwing (pnpm-Monorepo)
+
+Hier erkennt der Agent die Checks automatisch (`typecheck`, `lint`, `test`, `build`).
+Gute erste Kandidaten sind Pakete mit vielen Breaking Changes, z. B. `openai`, `zod`
+oder `@modelcontextprotocol/sdk`:
+
+```bash
+upgrade-agent openai --repo ../Hoverwing-Agent-First-IDE --dry-run
+upgrade-agent openai --repo ../Hoverwing-Agent-First-IDE
+```
+E2E-Tests (`test:e2e`) laufen nicht automatisch mit. Starte sie danach von Hand.
+
+### Was du notieren solltest (für später, Warteliste/Pitch)
+
+Für jedes Upgrade: Wie lange hätte es von Hand gedauert, wie lange hat der Agent gebraucht,
+was hat er gekostet, und hat es geklappt? Genau diese Zahlen brauchst du später für die
+Landingpage («Three.js-Upgrade in 4 Minuten statt 2 Stunden»).
+
+## Optionen
+
+| Option | Bedeutung |
+|---|---|
+| `--repo <pfad>` | Projektordner (Standard: aktueller Ordner) |
+| `--check "<befehl>"` | Eigener Check, mehrfach möglich |
+| `--rounds <n>` | Max. Nachbesserungs-Runden (Standard 3) |
+| `--model <name>` | Claude-Modell |
+| `--dry-run` | Nur Changelog holen, nichts ändern |
+| `--no-commit` | Nicht automatisch committen |
+
+## Rückgängig machen
+
+```bash
+git checkout -                       # zurück auf deinen alten Branch
+git branch -D upgrade/three-<version>  # Upgrade-Branch löschen (Name steht am Ende der Ausgabe)
+```
+
+## Nächste Schritte (Phase 2)
+
+- [ ] GitHub Action: läuft wöchentlich und öffnet automatisch einen Pull Request
+- [ ] Report als PR-Beschreibung
+- [ ] Mehrere Pakete in einem Durchlauf
+- [ ] Python/pip-Support

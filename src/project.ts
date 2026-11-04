@@ -1,0 +1,78 @@
+// Erkennt, wie ein Projekt aufgebaut ist: Paketmanager, wo die Abhängigkeit
+// steht, welche Checks (Typecheck, Tests, Build …) es gibt.
+import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
+import path from "node:path";
+
+export type PackageManager = "npm" | "pnpm" | "yarn";
+
+export interface DependencyLocation {
+  /** Pfad zur package.json */
+  file: string;
+  /** dependencies, devDependencies, … */
+  field: string;
+  /** Version, wie sie dort steht, z. B. "^1.2.0" oder "0.170.0" */
+  spec: string;
+}
+
+const DEP_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "out", "build", ".next", "coverage"]);
+
+export function detectPackageManager(root: string): PackageManager {
+  if (existsSync(path.join(root, "pnpm-lock.yaml"))) return "pnpm";
+  if (existsSync(path.join(root, "yarn.lock"))) return "yarn";
+  return "npm";
+}
+
+/** Sucht alle package.json im Repo (ohne node_modules usw.). */
+export function findPackageJsons(root: string, depth = 4): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, level: number) => {
+    if (level > depth) return;
+    for (const entry of readdirSync(dir)) {
+      if (SKIP_DIRS.has(entry)) continue;
+      const full = path.join(dir, entry);
+      if (entry === "package.json") out.push(full);
+      else if (statSync(full).isDirectory()) walk(full, level + 1);
+    }
+  };
+  walk(root, 0);
+  return out;
+}
+
+export function findDependency(root: string, pkg: string): DependencyLocation[] {
+  const found: DependencyLocation[] = [];
+  for (const file of findPackageJsons(root)) {
+    const json = JSON.parse(readFileSync(file, "utf8"));
+    for (const field of DEP_FIELDS) {
+      const spec = json[field]?.[pkg];
+      if (typeof spec === "string" && !spec.startsWith("workspace:")) {
+        found.push({ file, field, spec });
+      }
+    }
+  }
+  return found;
+}
+
+/** Setzt die neue Version und behält ein ^ oder ~ davor bei. */
+export function bumpDependency(loc: DependencyLocation, pkg: string, version: string) {
+  const raw = readFileSync(loc.file, "utf8");
+  const json = JSON.parse(raw);
+  const prefix = /^[\^~]/.test(loc.spec) ? loc.spec[0] : "";
+  json[loc.field][pkg] = prefix + version;
+  const indent = raw.match(/^(\s+)"/m)?.[1] ?? "  ";
+  writeFileSync(loc.file, JSON.stringify(json, null, indent) + "\n");
+}
+
+export function installCommand(pm: PackageManager): string {
+  return pm === "npm" ? "npm install --no-audit --no-fund" : `${pm} install`;
+}
+
+/** Nimmt die üblichen Scripts aus der Root-package.json als Checks. */
+export function detectChecks(root: string, pm: PackageManager): string[] {
+  const file = path.join(root, "package.json");
+  if (!existsSync(file)) return [];
+  const scripts: Record<string, string> = JSON.parse(readFileSync(file, "utf8")).scripts ?? {};
+  return ["typecheck", "lint", "test", "build"]
+    .filter((name) => scripts[name])
+    .map((name) => `${pm} run ${name}`);
+}

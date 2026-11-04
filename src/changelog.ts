@@ -1,0 +1,71 @@
+// Holt die Release Notes zwischen der alten und der neuen Version.
+// Idee: Über die npm-Registry das GitHub-Repo und die Veröffentlichungsdaten
+// der Versionen finden, dann alle GitHub-Releases in diesem Zeitraum nehmen.
+// Das funktioniert auch bei Libraries mit eigenen Tag-Namen (Three.js: "r171").
+import semver from "semver";
+
+const MAX_CHARS = 40_000;
+
+interface RegistryInfo {
+  latest: string;
+  versions: string[];
+  time: Record<string, string>;
+  repo?: { owner: string; name: string };
+}
+
+export async function registryInfo(pkg: string): Promise<RegistryInfo> {
+  const res = await fetch(`https://registry.npmjs.org/${pkg.replace("/", "%2F")}`);
+  if (!res.ok) throw new Error(`npm-Registry: ${pkg} nicht gefunden (${res.status})`);
+  const data: any = await res.json();
+  const url: string = data.repository?.url ?? "";
+  const m = url.match(/github\.com[/:]([^/]+)\/([^/.#]+)/);
+  return {
+    latest: data["dist-tags"]?.latest,
+    versions: Object.keys(data.versions ?? {}),
+    time: data.time ?? {},
+    repo: m ? { owner: m[1], name: m[2] } : undefined,
+  };
+}
+
+/** "^0.170.0" → "0.170.0" (die tatsächlich gemeinte Version) */
+export function currentVersion(spec: string, versions: string[]): string | null {
+  return semver.minVersion(spec)?.version ?? semver.maxSatisfying(versions, spec);
+}
+
+export async function fetchChangelog(
+  pkg: string,
+  from: string,
+  to: string,
+  info: RegistryInfo,
+): Promise<string> {
+  if (!info.repo) return `(Kein GitHub-Repo für ${pkg} gefunden – der Agent soll selbst nach einem Changelog suchen.)`;
+  const since = Date.parse(info.time[from] ?? "1970-01-01");
+  const until = Date.parse(info.time[to] ?? new Date().toISOString()) + 24 * 3600 * 1000; // +1 Tag, weil das GitHub-Release oft kurz nach npm kommt
+
+  const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+
+  const notes: string[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const res = await fetch(
+      `https://api.github.com/repos/${info.repo.owner}/${info.repo.name}/releases?per_page=100&page=${page}`,
+      { headers },
+    );
+    if (!res.ok) break;
+    const releases: any[] = await res.json();
+    if (releases.length === 0) break;
+    for (const r of releases) {
+      const t = Date.parse(r.published_at ?? r.created_at);
+      if (t > since && t <= until && r.body) notes.push(`## ${r.name || r.tag_name}\n${r.body}`);
+    }
+    const oldest = Date.parse(releases.at(-1).published_at ?? releases.at(-1).created_at);
+    if (oldest < since) break;
+  }
+
+  if (notes.length === 0) {
+    return `(Keine GitHub-Releases zwischen ${from} und ${to} gefunden. Repo: https://github.com/${info.repo.owner}/${info.repo.name})`;
+  }
+  // Älteste zuerst, damit der Agent die Änderungen in der richtigen Reihenfolge liest.
+  const text = notes.reverse().join("\n\n");
+  return text.length > MAX_CHARS ? text.slice(0, MAX_CHARS) + "\n\n…(gekürzt)" : text;
+}
