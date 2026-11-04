@@ -48,7 +48,7 @@ function App() {
     <DataContext.Provider value={data}>
       <div className="app">
         <nav className="sidebar" aria-label="Hauptnavigation">
-          <div className="brand"><span className="brand-mark"><Icon name="arrow" size={14} /></span><span>upgrade-agent</span></div>
+          <div className="brand"><span className="brand-mark"><Icon name="up" size={14} /></span><span>upgrade-agent</span></div>
           {NAV.map(([path, label, icon]) => (
             <a key={path} href={`#/${path}`} className={`nav-item ${(section ?? "") === path ? "active" : ""}`}>
               <Icon name={icon} /> {label}
@@ -56,10 +56,8 @@ function App() {
             </a>
           ))}
           <div className="sidebar-foot">
-            <span className="conn">
-              <span className={`dot ${data.connected ? "on" : "off"}`} />
-              {data.connected ? "Server verbunden" : "Keine Verbindung"}
-            </span>
+            {!data.connected && <span className="conn-lost">Verbindung zum Server unterbrochen</span>}
+            <span className="faint">Version 0.2.0</span>
             <button className="btn ghost sm" onClick={toggleTheme} style={{ alignSelf: "flex-start", marginLeft: -8 }}>
               <Icon name={theme === "dark" ? "sun" : "moon"} /> {theme === "dark" ? "Hell" : "Dunkel"}
             </button>

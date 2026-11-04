@@ -117,7 +117,7 @@ export function Agents() {
                   <div><dt>Runden</dt><dd>{a.rounds} × {a.maxTurns}</dd></div>
                 </dl>
                 <div className="chips">{a.allowedTools.map((t) => <span key={t} className="tag">{t}</span>)}</div>
-                {a.instructions && <div className="small muted ellipsis" title={a.instructions}>📝 {a.instructions}</div>}
+                {a.instructions && <div className="small muted ellipsis" title={a.instructions}><span className="faint">Anweisungen: </span>{a.instructions}</div>}
                 <div className="small faint">
                   {own.length ? `${green}/${own.length} Läufe grün` : "Noch keine Läufe"} · in {jobs.filter((j) => j.agentId === a.id).length} Jobs
                 </div>

@@ -7,6 +7,9 @@
 - [ ] EMBERFALL: Smoke-Test einrichten, three 0.170 → 0.171 → neueste
 - [ ] Hoverwing: openai, zod, @modelcontextprotocol/sdk
 - [ ] 5 Läufe messen (→ [06-testen.md](06-testen.md))
+- [x] Lokale Weboberfläche (`upgrade-agent serve`): Repos, Agent-Profile, Jobs mit Zeitplan,
+      Live-Log, Reports, Diffs. Jeder Lauf in eigenem Git-Worktree. Später die Basis für das
+      Dashboard der GitHub App (Phase 4).
 
 ### Phase 2 – GitHub-Bot
 - [ ] GitHub Action: läuft wöchentlich (`schedule`) oder von Hand (`workflow_dispatch`)

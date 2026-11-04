@@ -160,7 +160,7 @@ export class Runner {
     Object.assign(run, { status: "running", startedAt: now(), model: agent.model || undefined });
     this.store.saveRun(run);
     this.emit({ type: "run", run });
-    log({ kind: "step", text: `▶️  ${run.pkg} (${run.version}) in ${repo.name} mit Agent «${agent.name}»` });
+    log({ kind: "step", text: `Start: ${run.pkg} (${run.version}) in ${repo.name} mit Agent «${agent.name}»` });
 
     try {
       const result = await runUpgrade({

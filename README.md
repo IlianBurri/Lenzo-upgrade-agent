@@ -109,8 +109,41 @@ Landingpage («Three.js-Upgrade in 4 Minuten statt 2 Stunden»).
 | `--rounds <n>` | Max. Nachbesserungs-Runden (Standard 3) |
 | `--model <name>` | Claude-Modell |
 | `--budget <usd>` | Max. Kosten für den ganzen Lauf in Dollar (Standard 2) |
+| `--worktree` | In eigenem Git-Worktree arbeiten, dein Checkout bleibt unberührt |
 | `--dry-run` | Nur Changelog holen, nichts ändern |
 | `--no-commit` | Nicht automatisch committen |
+
+Als Version geht auch `next` (nur bis zur nächsten Version, z. B. `upgrade-agent three next`).
+
+## Weboberfläche
+
+```bash
+npm run build           # einmal, baut auch die Oberfläche
+upgrade-agent serve     # oder: npm run serve
+```
+
+Dann http://localhost:4317 öffnen. Dort kannst du:
+
+- **Repos** eintragen (Ordner mit Git + package.json), Checks festlegen und veraltete Pakete sehen
+- **Agents** anlegen: Profile mit Modell, Budget, Runden, erlaubten Tools und Zusatzanweisungen
+- **Jobs** mit Zeitplan anlegen (täglich, wöchentlich, alle N Stunden): bestimmte Pakete oder «alle veralteten»
+- **Läufe** live verfolgen (Log), danach Report, Diff und Release Notes ansehen, Läufe abbrechen
+- **Messungen kopieren**: Zeilen im Format von `docs/messungen.md`
+
+Wichtig zu wissen:
+
+- Jeder Lauf arbeitet in einem **eigenen Git-Worktree** und zweigt vom gerade ausgecheckten Branch ab.
+  Ungespeicherte Änderungen in deinem Checkout stören nicht und werden nie angefasst.
+  Der Branch `upgrade/…` bleibt im Repo, gemergt wird nur von dir.
+- Es läuft immer nur **ein Lauf gleichzeitig**, weitere warten in der Warteschlange.
+- Geplante Jobs laufen nur, **solange `serve` läuft**. Verpasste Termine werden beim Start einmal nachgeholt.
+- Daten (Repos, Agents, Jobs, Läufe, Logs) liegen in `~/.upgrade-agent/`, nicht in deinen Projekten.
+  Anderer Ort: `UPGRADE_AGENT_HOME=/pfad upgrade-agent serve`.
+- Der Server hört nur auf `127.0.0.1` und lehnt Anfragen von anderen Webseiten ab, denn der Agent darf
+  in deinen Repos Befehle ausführen. Nicht ins Netz freigeben.
+
+Entwicklung an der Oberfläche: `npm run serve` und daneben `npm run dev:web` (Vite mit Hot Reload auf
+Port 5173, leitet `/api` an den Server weiter).
 
 ## Rückgängig machen
 
@@ -121,6 +154,7 @@ git branch -D upgrade/three-<version>  # Upgrade-Branch löschen (Name steht am 
 
 ## Nächste Schritte (Phase 2)
 
+- [x] Lokale Weboberfläche mit Zeitplan, Agent-Profilen und Reports (`upgrade-agent serve`)
 - [ ] GitHub Action: läuft wöchentlich und öffnet automatisch einen Pull Request
 - [ ] Report als PR-Beschreibung
 - [ ] Mehrere Pakete in einem Durchlauf

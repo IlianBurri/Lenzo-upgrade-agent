@@ -12,6 +12,20 @@ export interface CheckResult {
 }
 
 const MAX_OUTPUT = 12_000;
+
+/**
+ * Umgebung für Checks und den Agent: wie die eigene, aber ohne Variablen, die
+ * nur für upgrade-agent selbst gelten. Sonst startet z. B. ein Testserver im
+ * Projekt auf dem PORT des Dashboards und kollidiert damit.
+ */
+export function childEnv(extra: Record<string, string> = {}): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v !== undefined && !["PORT", "HOST", "UPGRADE_AGENT_HOME"].includes(k)) env[k] = v;
+  }
+  return { ...env, ...extra };
+}
+
 const IS_WINDOWS = process.platform === "win32";
 
 export function run(command: string, cwd: string, signal?: AbortSignal): Promise<CheckResult> {
@@ -22,7 +36,7 @@ export function run(command: string, cwd: string, signal?: AbortSignal): Promise
       cwd,
       shell: true,
       detached: !IS_WINDOWS,
-      env: { ...process.env, CI: "1", FORCE_COLOR: "0" },
+      env: childEnv({ CI: "1", FORCE_COLOR: "0" }),
     });
     let output = "";
     const append = (d: Buffer) => {
