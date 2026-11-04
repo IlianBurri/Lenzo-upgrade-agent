@@ -5,7 +5,11 @@ import { NewRunDialog } from "./NewRun";
 
 type Tab = "log" | "report" | "diff" | "notes";
 
-export function RunDetail({ id }: { id: string }) {
+const TABS: Tab[] = ["log", "report", "diff", "notes"];
+
+/** `tab` kommt aus der Adresse (#/runs/<id>/log), damit sich jede Ansicht verlinken lässt */
+export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) {
+  const wanted = TABS.includes(linkedTab as Tab) ? (linkedTab as Tab) : undefined;
   const { runs, repos, agents, jobs, onLog } = useData();
   const [full, setFull] = useState<RunFull | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -26,10 +30,10 @@ export function RunDetail({ id }: { id: string }) {
       if (!alive) return;
       setFull(f);
       setLog((live) => [...f.log, ...live.filter((l) => !f.log.some((x) => x.t === l.t && x.text === l.text))]);
-      setTab(f.report && !isActive(f.run) ? "report" : "log");
+      setTab(wanted ?? (f.report && !isActive(f.run) ? "report" : "log"));
     }, () => alive && setNotFound(true));
     return () => { alive = false; off(); };
-  }, [id, onLog]);
+  }, [id, onLog, wanted]);
 
   // Wenn der Lauf fertig wird: Report und Diff nachladen
   useEffect(() => {

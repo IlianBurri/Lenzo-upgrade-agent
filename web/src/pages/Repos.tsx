@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, useData, type Outdated, type RepoInfo } from "../api";
 import { Dialog, Empty, Field, Icon, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
@@ -47,12 +47,13 @@ function OutdatedList({ repo, onUpgrade }: { repo: RepoInfo; onUpgrade: (pkg: st
     try { setList(await api.get<Outdated[]>(`/api/repos/${repo.id}/outdated${refresh ? "?refresh" : ""}`)); }
     finally { setLoading(false); }
   };
+  // Automatisch laden; der Server hält das Ergebnis 10 Minuten im Zwischenspeicher
+  useEffect(() => { void load(); }, [repo.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!list) {
     return (
-      <div className="card-body">
-        <button className="btn sm" disabled={loading} onClick={() => load()}>
-          {loading ? <span className="spinner" /> : <Icon name="refresh" size={14} />} Veraltete Pakete suchen
-        </button>
+      <div className="card-body row muted small">
+        {loading ? <><span className="spinner" /> Suche veraltete Pakete …</>
+          : <button className="btn sm" onClick={() => load()}><Icon name="refresh" size={14} /> Veraltete Pakete suchen</button>}
       </div>
     );
   }
