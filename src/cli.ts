@@ -25,6 +25,7 @@ Optionen:
   --check <befehl>    Eigener Check, mehrfach möglich (Standard: typecheck/lint/test/build aus package.json)
   --rounds <n>        Wie oft der Agent maximal nachbessern darf (Standard: 3)
   --model <name>      Claude-Modell (Standard: Voreinstellung des SDK)
+  --budget <usd>      Maximale Kosten für den ganzen Lauf in Dollar (Standard: 2)
   --dry-run           Nur anzeigen, was passieren würde (holt Changelog, ändert nichts)
   --no-commit         Änderungen nicht committen
   -h, --help          Diese Hilfe
@@ -38,6 +39,7 @@ async function main() {
       check: { type: "string", multiple: true },
       rounds: { type: "string", default: "3" },
       model: { type: "string" },
+      budget: { type: "string", default: "2" },
       "dry-run": { type: "boolean", default: false },
       "no-commit": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
@@ -97,14 +99,22 @@ async function main() {
   const summaries: string[] = [];
   let totalCost = 0;
   const maxRounds = Number(values.rounds);
+  const budget = Number(values.budget);
+  if (!(budget > 0)) throw new Error(`--budget muss eine Zahl grösser 0 sein, nicht "${values.budget}".`);
 
   for (let round = 1; round <= maxRounds; round++) {
     // Runde 1 läuft immer (auch wenn alles grün ist), damit veraltete APIs gefunden werden.
     if (round > 1 && failures.length === 0) break;
-    console.log(`\n🤖 Agent – Runde ${round}/${maxRounds} (${failures.length} fehlgeschlagene Checks)`);
+    // Das Budget gilt für den ganzen Lauf, jede Runde bekommt nur, was noch übrig ist.
+    const remaining = budget - totalCost;
+    if (remaining <= 0.01) {
+      console.log(`\n💸 Budget von $${budget.toFixed(2)} aufgebraucht – keine weitere Runde.`);
+      break;
+    }
+    console.log(`\n🤖 Agent – Runde ${round}/${maxRounds} (${failures.length} fehlgeschlagene Checks, Restbudget $${remaining.toFixed(2)})`);
     const outcome = await runAgent({
       cwd: root, pkg, from, to, changelog, checks, failures, round,
-      maxTurns: 60, model: values.model,
+      maxTurns: 60, maxBudgetUsd: remaining, model: values.model,
     });
     summaries.push(outcome.summary);
     totalCost += outcome.costUsd;

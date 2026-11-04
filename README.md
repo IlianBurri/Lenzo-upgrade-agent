@@ -100,6 +100,7 @@ Landingpage («Three.js-Upgrade in 4 Minuten statt 2 Stunden»).
 | `--check "<befehl>"` | Eigener Check, mehrfach möglich |
 | `--rounds <n>` | Max. Nachbesserungs-Runden (Standard 3) |
 | `--model <name>` | Claude-Modell |
+| `--budget <usd>` | Max. Kosten für den ganzen Lauf in Dollar (Standard 2) |
 | `--dry-run` | Nur Changelog holen, nichts ändern |
 | `--no-commit` | Nicht automatisch committen |
 
