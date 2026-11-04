@@ -17,14 +17,24 @@ export async function registryInfo(pkg: string): Promise<RegistryInfo> {
   const res = await fetch(`https://registry.npmjs.org/${pkg.replace("/", "%2F")}`);
   if (!res.ok) throw new Error(`npm-Registry: ${pkg} nicht gefunden (${res.status})`);
   const data: any = await res.json();
-  const url: string = data.repository?.url ?? "";
-  const m = url.match(/github\.com[/:]([^/]+)\/([^/.#]+)/);
   return {
     latest: data["dist-tags"]?.latest,
     versions: Object.keys(data.versions ?? {}),
     time: data.time ?? {},
-    repo: m ? { owner: m[1], name: m[2] } : undefined,
+    repo: parseGithubRepo(data.repository),
   };
+}
+
+/**
+ * "git+https://github.com/mrdoob/three.js.git" → { owner: "mrdoob", name: "three.js" }
+ * Auch die Kurzform "github:owner/name" bzw. "owner/name" (als String) geht.
+ */
+export function parseGithubRepo(repository: unknown): { owner: string; name: string } | undefined {
+  const url = typeof repository === "string" ? repository : String((repository as any)?.url ?? "");
+  const m =
+    url.match(/github\.com[/:]([^/]+)\/([^/#?]+?)(?:\.git)?(?:[/#?]|$)/) ??
+    url.match(/^(?:github:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
+  return m ? { owner: m[1], name: m[2] } : undefined;
 }
 
 /** "^0.170.0" → "0.170.0" (die tatsächlich gemeinte Version) */
@@ -39,8 +49,11 @@ export async function fetchChangelog(
   info: RegistryInfo,
 ): Promise<string> {
   if (!info.repo) return `(Kein GitHub-Repo für ${pkg} gefunden – der Agent soll selbst nach einem Changelog suchen.)`;
-  const since = Date.parse(info.time[from] ?? "1970-01-01");
-  const until = Date.parse(info.time[to] ?? new Date().toISOString()) + 24 * 3600 * 1000; // +1 Tag, weil das GitHub-Release oft kurz nach npm kommt
+  // +1 Tag an beiden Enden, weil das GitHub-Release oft kurz nach npm kommt:
+  // So fällt das Release der alten Version heraus und das der neuen ist dabei.
+  const DAY = 24 * 3600 * 1000;
+  const since = Date.parse(info.time[from] ?? "1970-01-01") + DAY;
+  const until = Date.parse(info.time[to] ?? new Date().toISOString()) + DAY;
 
   const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -51,7 +64,11 @@ export async function fetchChangelog(
       `https://api.github.com/repos/${info.repo.owner}/${info.repo.name}/releases?per_page=100&page=${page}`,
       { headers },
     );
-    if (!res.ok) break;
+    if (!res.ok) {
+      // Z. B. 403 = Rate-Limit ohne GITHUB_TOKEN. Nicht als «keine Releases» verschweigen.
+      notes.push(`(GitHub-API antwortete mit ${res.status} – Release Notes sind evtl. unvollständig. Tipp: GITHUB_TOKEN setzen.)`);
+      break;
+    }
     const releases: any[] = await res.json();
     if (releases.length === 0) break;
     for (const r of releases) {
