@@ -7,12 +7,13 @@ import { git } from "../shell.js";
 import type { LogEvent } from "../log.js";
 import { Store, WORKTREES_DIR, newId, now } from "./store.js";
 import { nextRun } from "./schedule.js";
-import type { Job, LogLine, Run } from "./types.js";
+import type { Job, LogLine, Run, Settings } from "./types.js";
 
 export type ServerEvent =
   | { type: "run"; run: Run }
   | { type: "log"; runId: string; line: LogLine }
-  | { type: "job"; job: Job };
+  | { type: "job"; job: Job }
+  | { type: "settings"; settings: Settings };
 
 const TICK_MS = 30_000;
 
@@ -47,6 +48,7 @@ export class Runner {
 
   /** Fällige Jobs auslösen. Verpasste Termine werden einmal nachgeholt. */
   private async tick() {
+    if (this.store.settings.schedulerPaused) return;
     for (const job of this.store.jobs.all()) {
       if (!job.enabled || job.schedule.kind === "manual") continue;
       if (!job.nextRunAt) {
@@ -183,7 +185,7 @@ export class Runner {
         status: result.status === "dry-run" ? "noop" : result.status,
         from: result.from, to: result.to, packageManager: result.packageManager,
         branch: result.branch, commit: result.commit, checks: result.checks,
-        checkResults: result.checkResults, rounds: result.rounds, costUsd: result.costUsd,
+        checkResults: result.checkResults, rounds: result.rounds, costUsd: result.costUsd, tokens: result.tokens,
         diffStat: result.diffStat,
       });
     } catch (err) {

@@ -7,7 +7,7 @@ import {
   detectPackageManager, findDependency, bumpDependency, installCommand, detectChecks, type PackageManager,
 } from "./project.js";
 import { run, runChecks, git, type CheckResult } from "./shell.js";
-import { runAgent } from "./agent.js";
+import { runAgent, addUsage, emptyUsage, type TokenUsage } from "./agent.js";
 import { consoleLogger, type Logger } from "./log.js";
 
 export interface UpgradeOptions {
@@ -48,6 +48,7 @@ export interface UpgradeResult {
   checkResults: { command: string; ok: boolean }[];
   rounds: number;
   costUsd: number;
+  tokens: TokenUsage;
   changelogChars: number;
   changelog?: string;
   branch?: string;
@@ -93,7 +94,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
     const checks = o.checks?.length ? o.checks : detectChecks(root, pm);
     const base: UpgradeResult = {
       status: "noop", pkg: o.pkg, from, to, packageManager: pm, checks,
-      checkResults: [], rounds: 0, costUsd: 0, changelogChars: 0,
+      checkResults: [], rounds: 0, costUsd: 0, tokens: emptyUsage(), changelogChars: 0,
     };
     if (from === to) {
       log({ kind: "step", text: `${o.pkg} ist schon auf ${to}. Nichts zu tun.` });
@@ -138,6 +139,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
     let failures = results.filter((r) => !r.ok);
     const summaries: string[] = [];
     let totalCost = 0;
+    let tokens = emptyUsage();
     let rounds = 0;
     const maxRounds = o.rounds ?? 3;
     const budget = o.budgetUsd ?? 2;
@@ -164,6 +166,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       rounds = round;
       summaries.push(outcome.summary);
       totalCost += outcome.costUsd;
+      tokens = addUsage(tokens, outcome.tokens);
       stopIfCancelled();
 
       log({ kind: "step", text: `Checks nach Runde ${round}` });
@@ -183,7 +186,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       ...base,
       status: ok ? "green" : "red",
       checkResults: results.map((r) => ({ command: r.command, ok: r.ok })),
-      rounds, costUsd: totalCost, branch, report,
+      rounds, costUsd: totalCost, tokens, branch, report,
     };
 
     if (o.commit !== false) {
@@ -196,7 +199,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
     }
 
     log({ kind: "step", text: ok ? "Fertig – alle Checks bestanden." : "Nicht alle Checks bestanden – bitte Report ansehen." });
-    log({ kind: "info", text: `Kosten: ca. $${totalCost.toFixed(2)}` });
+    log({ kind: "info", text: `Kosten: ca. $${totalCost.toFixed(2)}, Tokens: ${(tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite).toLocaleString("de-CH")}` });
     return result;
   } finally {
     if (useWorktree && existsSync(root)) {

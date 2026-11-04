@@ -6,7 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DEFAULT_TOOLS } from "../agent.js";
-import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail } from "./types.js";
+import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "./types.js";
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "system", density: "comfortable", defaultAgentId: "", defaultVersion: "next", schedulerPaused: false,
+};
 
 export const HOME = process.env.UPGRADE_AGENT_HOME ?? path.join(os.homedir(), ".upgrade-agent");
 const RUNS_DIR = path.join(HOME, "runs");
@@ -54,12 +58,15 @@ export class Store {
   agents: Collection<AgentProfile>;
   jobs: Collection<Job>;
   private runs = new Map<string, Run>();
+  private settingsFile = path.join(HOME, "settings.json");
+  settings: Settings;
 
   constructor() {
     for (const dir of [HOME, RUNS_DIR, WORKTREES_DIR]) mkdirSync(dir, { recursive: true });
     this.repos = new Collection<Repo>(path.join(HOME, "repos.json"));
     this.agents = new Collection<AgentProfile>(path.join(HOME, "agents.json"));
     this.jobs = new Collection<Job>(path.join(HOME, "jobs.json"));
+    this.settings = { ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>(this.settingsFile, {}) };
 
     for (const f of readdirSync(RUNS_DIR)) {
       if (!f.endsWith(".run.json")) continue;
@@ -74,6 +81,12 @@ export class Store {
         instructions: "", createdAt: now(),
       });
     }
+  }
+
+  saveSettings(patch: Partial<Settings>): Settings {
+    this.settings = { ...this.settings, ...patch };
+    writeJson(this.settingsFile, this.settings);
+    return this.settings;
   }
 
   allRuns(): Run[] {

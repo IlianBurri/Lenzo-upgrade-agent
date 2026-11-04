@@ -27,9 +27,23 @@ export interface AgentTask {
   signal?: AbortSignal;
 }
 
+/** Verbrauchte Tokens (aus der result-Nachricht des SDK) */
+export interface TokenUsage {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
+export const emptyUsage = (): TokenUsage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+export const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
+  input: a.input + b.input, output: a.output + b.output, cacheRead: a.cacheRead + b.cacheRead, cacheWrite: a.cacheWrite + b.cacheWrite,
+});
+
 export interface AgentOutcome {
   summary: string;
   costUsd: number;
+  tokens: TokenUsage;
 }
 
 function buildPrompt(t: AgentTask): string {
@@ -65,6 +79,7 @@ ${failures ? `## Aktuelle Fehler (Runde ${t.round})\n${failures}` : "## Aktuelle
 export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
   let summary = "";
   let costUsd = 0;
+  let tokens = emptyUsage();
   const abortController = new AbortController();
   t.signal?.addEventListener("abort", () => abortController.abort(), { once: true });
 
@@ -93,13 +108,19 @@ export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
       }
     } else if (msg.type === "result") {
       costUsd = msg.total_cost_usd ?? 0;
+      tokens = {
+        input: msg.usage?.input_tokens ?? 0,
+        output: msg.usage?.output_tokens ?? 0,
+        cacheRead: msg.usage?.cache_read_input_tokens ?? 0,
+        cacheWrite: msg.usage?.cache_creation_input_tokens ?? 0,
+      };
       summary =
         msg.subtype === "success" ? msg.result
         : msg.subtype === "error_max_budget_usd" ? `(Agent abgebrochen: Budget von $${t.maxBudgetUsd.toFixed(2)} aufgebraucht)`
         : `(Agent abgebrochen: ${msg.subtype})`;
     }
   }
-  return { summary, costUsd };
+  return { summary, costUsd, tokens };
 }
 
 function describeTool(input: unknown): string {

@@ -1,8 +1,12 @@
 // Zugriff auf die Server-API und gemeinsamer Zustand mit Live-Updates (SSE).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule } from "../../src/server/types";
+import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settings } from "../../src/server/types";
 
-export type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule };
+export type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settings };
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "system", density: "comfortable", defaultAgentId: "", defaultVersion: "next", schedulerPaused: false,
+};
 
 export interface RepoInfo extends Repo {
   exists: boolean;
@@ -42,6 +46,9 @@ export interface AppData {
   agents: AgentProfile[];
   jobs: JobInfo[];
   runs: Run[];
+  settings: Settings;
+  /** Ändert Einstellungen sofort (optimistisch) und speichert sie auf dem Server */
+  saveSettings: (patch: Partial<Settings>) => Promise<void>;
   loaded: boolean;
   connected: boolean;
   reload: () => Promise<void>;
@@ -57,16 +64,20 @@ export function useAppData(): AppData {
   const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [jobs, setJobs] = useState<JobInfo[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
+  const [settings, setSettings] = useState<Settings>(() => {
+    // Zuletzt bekannte Einstellungen sofort nutzen, damit das Farbschema nicht flackert
+    try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") }; } catch { return DEFAULT_SETTINGS; }
+  });
   const [loaded, setLoaded] = useState(false);
   const [connected, setConnected] = useState(false);
   const logListeners = useRef(new Map<string, Set<(l: LogLine) => void>>());
 
   const reload = useCallback(async () => {
-    const [r, a, j, ru] = await Promise.all([
+    const [r, a, j, ru, s] = await Promise.all([
       api.get<RepoInfo[]>("/api/repos"), api.get<AgentProfile[]>("/api/agents"),
-      api.get<JobInfo[]>("/api/jobs"), api.get<Run[]>("/api/runs"),
+      api.get<JobInfo[]>("/api/jobs"), api.get<Run[]>("/api/runs"), api.get<Settings>("/api/settings"),
     ]);
-    setRepos(r); setAgents(a); setJobs(j); setRuns(ru); setLoaded(true);
+    setRepos(r); setAgents(a); setJobs(j); setRuns(ru); setSettings(s); setLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -85,6 +96,8 @@ export function useAppData(): AppData {
         if (!["queued", "running"].includes(e.run.status)) void api.get<RepoInfo[]>("/api/repos").then(setRepos);
       } else if (e.type === "job") {
         setJobs((list) => list.map((j) => (j.id === e.job.id ? { ...j, ...e.job } : j)));
+      } else if (e.type === "settings") {
+        setSettings(e.settings);
       } else if (e.type === "log") {
         logListeners.current.get(e.runId)?.forEach((fn) => fn(e.line));
       }
@@ -99,7 +112,21 @@ export function useAppData(): AppData {
     return () => { map.get(runId)?.delete(fn); };
   }, []);
 
-  return { repos, agents, jobs, runs, loaded, connected, reload, onLog };
+  useEffect(() => {
+    try { localStorage.setItem("settings", JSON.stringify(settings)); } catch { /* egal */ }
+  }, [settings]);
+
+  const saveSettings = useCallback(async (patch: Partial<Settings>) => {
+    setSettings((s) => ({ ...s, ...patch }));
+    try {
+      setSettings(await api.put<Settings>("/api/settings", patch));
+    } catch (err) {
+      setSettings(await api.get<Settings>("/api/settings"));
+      throw err;
+    }
+  }, []);
+
+  return { repos, agents, jobs, runs, settings, saveSettings, loaded, connected, reload, onLog };
 }
 
 // ------------------------------------------------------------------ Router (Hash)
@@ -120,6 +147,16 @@ export const go = (path: string) => { window.location.hash = path; };
 // ------------------------------------------------------------------ Formatierung
 
 export const money = (n: number) => `$${n.toFixed(2)}`;
+
+export const totalTokens = (r: Run) => r.tokens ? r.tokens.input + r.tokens.output + r.tokens.cacheRead + r.tokens.cacheWrite : 0;
+
+/** 1234567 → «1.23 Mio.», 45200 → «45.2 k» */
+export function tokens(n: number) {
+  if (!n) return "–";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)} Mio.`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)} k`;
+  return String(n);
+}
 
 export function duration(ms?: number) {
   if (ms === undefined) return "–";

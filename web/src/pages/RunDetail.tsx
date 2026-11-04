@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, duration, isActive, money, when, useData, type LogLine, type RunFull } from "../api";
+import { api, duration, isActive, money, tokens, totalTokens, when, useData, type LogLine, type RunFull } from "../api";
 import { DiffView, Empty, Icon, LogView, Markdown, StatusBadge, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
 
@@ -79,6 +79,10 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
             <div><dt>Dauer</dt><dd>{active ? "läuft …" : duration(run.durationMs)}</dd></div>
             <div><dt>Runden</dt><dd>{run.rounds || "–"}</dd></div>
             <div><dt>Kosten</dt><dd>{money(run.costUsd)}</dd></div>
+            <div><dt>Tokens gesamt</dt><dd>{run.tokens ? tokens(totalTokens(run)) : "nicht erfasst"}</dd></div>
+            {run.tokens && <div><dt>Davon</dt><dd className="small muted">
+              Eingabe {tokens(run.tokens.input)}, Ausgabe {tokens(run.tokens.output)}, Cache gelesen {tokens(run.tokens.cacheRead)}, Cache geschrieben {tokens(run.tokens.cacheWrite)}
+            </dd></div>}
           </dl>
           {run.checkResults.length > 0 && (
             <div className="chips" style={{ marginTop: 14 }}>
