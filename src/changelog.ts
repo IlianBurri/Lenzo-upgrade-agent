@@ -6,15 +6,21 @@ import semver from "semver";
 
 const MAX_CHARS = 40_000;
 
-interface RegistryInfo {
+export interface RegistryInfo {
   latest: string;
   versions: string[];
   time: Record<string, string>;
   repo?: { owner: string; name: string };
 }
 
-export async function registryInfo(pkg: string): Promise<RegistryInfo> {
-  const res = await fetch(`https://registry.npmjs.org/${pkg.replace("/", "%2F")}`);
+/**
+ * Holt die Paketdaten aus der npm-Registry. Mit `short` kommt die kleine
+ * Variante (ohne Veröffentlichungsdaten und Repo), reicht für «Was ist veraltet?».
+ */
+export async function registryInfo(pkg: string, short = false): Promise<RegistryInfo> {
+  const res = await fetch(`https://registry.npmjs.org/${pkg.replace("/", "%2F")}`, {
+    headers: short ? { Accept: "application/vnd.npm.install-v1+json" } : {},
+  });
   if (!res.ok) throw new Error(`npm-Registry: ${pkg} nicht gefunden (${res.status})`);
   const data: any = await res.json();
   return {
@@ -35,6 +41,21 @@ export function parseGithubRepo(repository: unknown): { owner: string; name: str
     url.match(/github\.com[/:]([^/]+)\/([^/#?]+?)(?:\.git)?(?:[/#?]|$)/) ??
     url.match(/^(?:github:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
   return m ? { owner: m[1], name: m[2] } : undefined;
+}
+
+/**
+ * Zielversion bestimmen: "latest" = neueste, "next" = nächste stabile Version
+ * nach der aktuellen (für kleine Schritte), sonst genau die angegebene.
+ */
+export function pickVersion(wanted: string, from: string, info: RegistryInfo): string {
+  if (wanted === "latest") return info.latest;
+  if (wanted === "next") {
+    const newer = info.versions
+      .filter((v) => !semver.prerelease(v) && semver.gt(v, from) && semver.lte(v, info.latest))
+      .sort(semver.compare);
+    return newer[0] ?? from;
+  }
+  return wanted;
 }
 
 /** "^0.170.0" → "0.170.0" (die tatsächlich gemeinte Version) */
