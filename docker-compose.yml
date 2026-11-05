@@ -28,7 +28,8 @@ services:
     restart: unless-stopped
     depends_on: [relvo]
     environment:
-      RELVO_DOMAIN: ${RELVO_DOMAIN:?RELVO_DOMAIN in .env setzen}
+      # Nur für Weg A nötig. Ohne Wert startet Caddy nicht (Relvo selbst schon).
+      RELVO_DOMAIN: ${RELVO_DOMAIN:-}
     ports:
       - "80:80"
       - "443:443"
