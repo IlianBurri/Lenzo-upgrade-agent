@@ -82,6 +82,32 @@ HandleLidSwitchExternalPower=ignore
 
 Docker und Tailscale starten nach einem Neustart von selbst, Relvo wegen `restart: unless-stopped` auch.
 
+## Weg B auf Proxmox
+
+Auf einem Proxmox-Server bekommt Relvo eine eigene **VM**. Eine VM ist besser als ein LXC-Container:
+Der Agent führt Befehle aus, und eine VM ist vom Proxmox-Host vollständig getrennt (ein LXC teilt
+sich den Kernel mit dem Host). Docker und Tailscale laufen in der VM ohne Sonderkonfiguration.
+
+1. **VM anlegen** (Proxmox-Oberfläche → «Create VM»):
+   - ISO: Debian 12 (netinst) oder Ubuntu Server 24.04
+   - 2 vCPU, 4 GB RAM (mit Browser-Tests), 32 GB Disk, Netzwerk «vmbr0»
+   - Bei der Installation: SSH-Server an, keine Desktop-Umgebung
+   - In den VM-Optionen «Start at boot» einschalten, damit Relvo nach einem Neustart des Hosts wieder läuft
+   - Optional unter «Options → QEMU Guest Agent» einschalten und in der VM `sudo apt install qemu-guest-agent`
+2. **Per SSH in die VM**, dann wie bei Weg B: Docker, Tailscale, `git clone`, `.env`, `docker compose up -d --build`,
+   `tailscale serve --bg 4317`. Den Abschnitt «Gerät wach halten» brauchst du nicht.
+3. **Backups**: In Proxmox unter «Datacenter → Backup» einen täglichen Job für die VM anlegen.
+   Damit sind auch alle Relvo-Daten (Volume `relvo-data`) gesichert.
+
+**Alternative LXC-Container** (spart etwas RAM, ist aber weniger getrennt): unprivilegierter Debian-12-Container
+mit den Optionen `nesting=1,keyctl=1`. Für Tailscale zusätzlich auf dem Proxmox-Host in
+`/etc/pve/lxc/<ID>.conf`:
+
+```
+lxc.cgroup2.devices.allow: c 10:200 rwm
+lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
+```
+
 ## Auf dem Handy
 
 - Adresse öffnen und mit dem Passwort anmelden. Die Sitzung hält 30 Tage.
