@@ -88,7 +88,7 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
           {run.checkResults.length > 0 && (
             <div className="chips" style={{ marginTop: 14 }}>
               {run.checkResults.map((c) => (
-                <span key={c.command} className={`badge ${c.ok ? "green" : "red"}`}>{c.ok ? "Bestanden" : "Fehlgeschlagen"}: <span className="mono">{c.command}</span></span>
+                <span key={c.command} className={`badge ${c.ok ? "green" : "red"}`}>{c.ok ? t("Bestanden") : t("Fehlgeschlagen")}: <span className="mono">{c.command}</span></span>
               ))}
             </div>
           )}

@@ -9,6 +9,7 @@ interface Status {
   node: string;
   auth: "api-key" | "claude-login";
   githubToken: boolean;
+  authRequired?: boolean;
 }
 
 /** Eine Zeile: links Beschriftung und Erklärung, rechts das Bedienelement */
@@ -31,7 +32,7 @@ export function SettingsPage() {
 
   useEffect(() => { api.get<Status>("/api/status").then(setStatus, () => setStatus(null)); }, []);
 
-  const save = async (patch: Partial<Settings>, message = "Gespeichert") => {
+  const save = async (patch: Partial<Settings>, message = t("Gespeichert")) => {
     try { await saveSettings(patch); toast(message); }
     catch (err) { toast((err as Error).message, true); }
   };
@@ -97,10 +98,10 @@ export function SettingsPage() {
               <Row title={t("Anmeldung bei Claude")} hint={status.auth === "api-key"
                 ? t("ANTHROPIC_API_KEY ist gesetzt. Kosten werden über den API-Key abgerechnet.")
                 : t("Kein ANTHROPIC_API_KEY gesetzt. Das SDK nutzt deinen Claude-Code-Login, Kosten sind dann nur geschätzt.")}>
-                <span className="badge">{status.auth === "api-key" ? "API-Key" : "Claude-Code-Login"}</span>
+                <span className="badge">{status.auth === "api-key" ? t("API-Key") : t("Claude-Code-Login")}</span>
               </Row>
               <Row title={t("GitHub-Token")} hint={t("Ohne Token erlaubt GitHub 60 Anfragen pro Stunde für Release Notes. Setzen über die Umgebungsvariable GITHUB_TOKEN vor dem Start.")}>
-                <span className={`badge ${status.githubToken ? "green" : ""}`}>{status.githubToken ? "Gesetzt" : "Nicht gesetzt"}</span>
+                <span className={`badge ${status.githubToken ? "green" : ""}`}>{status.githubToken ? t("Gesetzt") : t("Nicht gesetzt")}</span>
               </Row>
               <Row title={t("Datenordner")} hint={t("Repos, Agents, Jobs, Läufe und Logs. Ändern mit RELVO_HOME vor dem Start.")}>
                 <code className="setting__value">{status.home}</code>
@@ -109,6 +110,11 @@ export function SettingsPage() {
                 <span className="setting__value">{status.version}, Node {status.node}</span>
               </Row>
             </>
+          )}
+          {status?.authRequired && (
+            <Row title={t("Abmelden")} hint={t("Beendet die Sitzung auf diesem Gerät.")}>
+              <button className="btn" onClick={() => api.post("/api/logout").then(() => window.dispatchEvent(new Event("relvo:logout")))}>{t("Abmelden")}</button>
+            </Row>
           )}
           <div className="card-body faint small" style={{ borderTop: "1px solid var(--border)" }}>
             {t("Schlüssel und Tokens werden nie in der Oberfläche eingegeben oder gespeichert, nur über Umgebungsvariablen gesetzt.")}

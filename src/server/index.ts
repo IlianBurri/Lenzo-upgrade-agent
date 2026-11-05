@@ -19,11 +19,15 @@ import { HOME, Store, newId, now } from "./store.js";
 import { Runner, type ServerEvent } from "./runner.js";
 import { describeSchedule, nextRun, validSchedule } from "./schedule.js";
 import type { AgentProfile, Job, Repo, Settings } from "./types.js";
+import { Auth } from "./auth.js";
+import { cloneRepo, repoNameFromUrl, updateRepo, validRepoUrl } from "./remote.js";
+import { mkdirSync } from "node:fs";
 
 const WEB_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
 };
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -33,8 +37,24 @@ class HttpError extends Error {
 
 type Handler = (req: http.IncomingMessage, params: Record<string, string>, body: any) => unknown | Promise<unknown>;
 
-export function startServer({ port }: { port: number }) {
+export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1" }: { port: number; host?: string }) {
+  // Lokal (Standard) wie bisher. Sobald Relvo von aussen erreichbar ist (eigener
+  // Server, Docker, Tailscale), ist ein Passwort Pflicht.
+  const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
+  const password = process.env.RELVO_PASSWORD || undefined;
+  if (!local && !password) {
+    console.error("\nRelvo soll auf " + host + " lauschen, aber RELVO_PASSWORD ist nicht gesetzt.");
+    console.error("Ohne Passwort könnte jeder im Netz Agents in deinen Repos starten. Abbruch.\n");
+    process.exit(1);
+  }
+  if (password && password.length < 12) {
+    console.error("\nRELVO_PASSWORD ist zu kurz (mindestens 12 Zeichen). Abbruch.\n");
+    process.exit(1);
+  }
+  // Erlaubte Hostnamen im Fernbetrieb, z. B. «relvo.example.ch,mein-pc.tail1234.ts.net». Leer = alle.
+  const allowedHosts = new Set((process.env.RELVO_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
   const store = new Store();
+  const auth = new Auth(HOME, password, process.env.RELVO_TRUST_PROXY === "1");
   const clients = new Set<http.ServerResponse>();
   const emit = (e: ServerEvent) => {
     const data = `data: ${JSON.stringify(e)}\n\n`;
@@ -134,6 +154,7 @@ export function startServer({ port }: { port: number }) {
       // Nur ob etwas gesetzt ist, nie den Wert selbst
       auth: process.env.ANTHROPIC_API_KEY ? "api-key" : "claude-login",
       githubToken: !!process.env.GITHUB_TOKEN,
+      authRequired: auth.enabled,
     })],
 
     ["GET", "/api/settings", () => store.settings],
@@ -206,12 +227,28 @@ export function startServer({ port }: { port: number }) {
     }],
 
     ["GET", "/api/repos", () => store.repos.all().map(repoInfo)],
-    ["POST", "/api/repos", (_r, _p, b) => {
-      const repoPath = resolveRepoPath(str(b.path, "Pfad", { max: 1000 }));
+    ["POST", "/api/repos", async (_r, _p, b) => {
+      let url: string | undefined;
+      let repoPath: string;
+      if (b.url) {
+        // Klonen per URL (für den Betrieb auf einem Server)
+        url = str(b.url, "URL", { max: 300 }).replace(/\/$/, "");
+        if (!validRepoUrl(url)) throw new HttpError(400, "Bitte eine HTTPS-Adresse wie https://github.com/name/repo angeben.");
+        if (store.repos.all().some((r) => r.url === url)) throw new HttpError(409, "Dieses Repo ist schon eingetragen.");
+        const base = path.join(HOME, "repos");
+        mkdirSync(base, { recursive: true });
+        let dest = path.join(base, repoNameFromUrl(url));
+        for (let i = 2; existsSync(dest); i++) dest = path.join(base, `${repoNameFromUrl(url)}-${i}`);
+        try { await cloneRepo(url, dest); }
+        catch (err) { throw new HttpError(400, `Klonen fehlgeschlagen: ${(err as Error).message}`); }
+        repoPath = resolveRepoPath(dest);
+      } else {
+        repoPath = resolveRepoPath(str(b.path, "Pfad", { max: 1000 }));
+      }
       if (store.repos.all().some((r) => r.path === repoPath)) throw new HttpError(409, "Dieses Repo ist schon eingetragen.");
       const repo = store.repos.insert({
         id: newId(), name: str(b.name, "Name", { required: false, max: 80 }) || path.basename(repoPath),
-        path: repoPath, checks: strList(b.checks, "Checks"), createdAt: now(),
+        path: repoPath, url, checks: strList(b.checks, "Checks"), createdAt: now(),
       });
       return repoInfo(repo);
     }],
@@ -225,6 +262,7 @@ export function startServer({ port }: { port: number }) {
     ["GET", "/api/repos/:id/outdated", async (req, p) => {
       const repo = need(store.repos.get(p.id), "Repo");
       const fresh = new URL(req.url!, "http://x").searchParams.has("refresh");
+      if (fresh && repo.url) await updateRepo(repo.url, repo.path).catch(() => { /* offline: alter Stand */ });
       const cached = outdatedCache.get(repo.id);
       if (cached && !fresh && Date.now() - cached.at < 10 * 60_000) return cached.list;
       const list = await outdatedPackages(repo.path);
@@ -285,14 +323,39 @@ export function startServer({ port }: { port: number }) {
       res.end(JSON.stringify(data));
     };
     try {
-      const host = (req.headers.host ?? "").replace(/:\d+$/, "");
-      if (!LOCAL_HOSTS.has(host)) throw new HttpError(403, "Nur über localhost erreichbar.");
+      const reqHost = (req.headers.host ?? "").replace(/:\d+$/, "").toLowerCase();
       const origin = req.headers.origin;
-      if (origin && !LOCAL_HOSTS.has(URL.canParse(origin) ? new URL(origin).hostname : "")) {
-        throw new HttpError(403, "Fremde Herkunft.");
+      const originHost = origin && URL.canParse(origin) ? new URL(origin).hostname.toLowerCase() : origin ? "" : undefined;
+      if (local) {
+        if (!LOCAL_HOSTS.has(reqHost)) throw new HttpError(403, "Nur über localhost erreichbar.");
+        if (originHost !== undefined && !LOCAL_HOSTS.has(originHost)) throw new HttpError(403, "Fremde Herkunft.");
+      } else {
+        if (allowedHosts.size && !allowedHosts.has(reqHost)) throw new HttpError(403, "Unbekannter Hostname.");
+        // Schreibende Anfragen nur von derselben Adresse (zusätzlich zum SameSite-Cookie)
+        if (originHost !== undefined && originHost !== reqHost) throw new HttpError(403, "Fremde Herkunft.");
       }
 
       const url = new URL(req.url ?? "/", "http://localhost").pathname;
+
+      // Sitzung: ohne Anmeldung erreichbar
+      if (url === "/api/session" && req.method === "GET") {
+        return send(200, { authRequired: auth.enabled, authenticated: auth.isAuthenticated(req) });
+      }
+      if (url === "/api/login" && req.method === "POST") {
+        if (!String(req.headers["content-type"]).startsWith("application/json")) throw new HttpError(415, "Nur JSON.");
+        const body = (await readBody(req)) as { password?: unknown };
+        try {
+          res.setHeader("Set-Cookie", auth.login(req, body.password));
+        } catch (err) {
+          throw new HttpError((err as { status?: number }).status ?? 401, (err as Error).message);
+        }
+        return send(200, { ok: true });
+      }
+      if (url === "/api/logout" && req.method === "POST") {
+        res.setHeader("Set-Cookie", auth.logout(req));
+        return send(200, { ok: true });
+      }
+      if (url.startsWith("/api/") && !auth.isAuthenticated(req)) throw new HttpError(401, "Bitte anmelden.");
 
       if (url === "/api/events" && req.method === "GET") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
@@ -323,9 +386,9 @@ export function startServer({ port }: { port: number }) {
     }
   });
 
-  server.listen(port, "127.0.0.1", () => {
+  server.listen(port, host, () => {
     runner.start();
-    console.log(`\nRelvo läuft auf http://localhost:${port}`);
+    console.log(`\nRelvo läuft auf http://${local ? "localhost" : host}:${port}${auth.enabled ? " (mit Passwort)" : ""}`);
     console.log(`   Daten: ${HOME}`);
     if (!existsSync(WEB_DIST)) console.log("   Hinweis: Oberfläche noch nicht gebaut: npm run build");
     console.log("   Beenden mit Ctrl+C. Geplante Läufe laufen nur, solange dieser Server läuft.\n");

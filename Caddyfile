@@ -1,0 +1,15 @@
+# HTTPS für Relvo auf einem eigenen Server (Weg A). Caddy holt das Zertifikat
+# automatisch, sobald die Domain auf den Server zeigt.
+{$RELVO_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	# flush_interval -1: Live-Log (Server-Sent Events) sofort durchreichen
+	reverse_proxy relvo:4317 {
+		flush_interval -1
+	}
+}

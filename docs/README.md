@@ -13,5 +13,6 @@ geschrieben anhand von Relvo in diesem Repo.
 | [6. Testen & Messen](06-testen.md) | Test-Set, Kennzahlen, Messtabelle |
 | [7. Eigenen Agent bauen](07-eigenen-agent-bauen.md) | Wochenend-Rezept + typische Probleme |
 | [8. Vom Tool zum Produkt](08-vom-tool-zum-produkt.md) | Roadmap, GitHub Action, Warteliste, Interviews, Rechtliches |
+| [9. Dauerhaft laufen lassen](09-hosting.md) | Docker, eigener Server mit HTTPS oder Tailscale, Login, Handy |
 
 Vorlage zum Kopieren: [`examples/agent-template.ts`](../examples/agent-template.ts)

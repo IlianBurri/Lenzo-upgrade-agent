@@ -63,7 +63,7 @@ export function Overview() {
     const text = measurementRows(
       runs.slice().reverse(),
       (id) => repos.find((r) => r.id === id)?.name ?? "?",
-      (id) => agents.find((a) => a.id === id)?.model || "Standardmodell",
+      (id) => agents.find((a) => a.id === id)?.model || t("Standardmodell"),
     );
     try {
       await navigator.clipboard.writeText(text);

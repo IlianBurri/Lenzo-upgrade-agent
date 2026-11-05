@@ -143,6 +143,9 @@ Wichtig zu wissen:
 - Der Server hört nur auf `127.0.0.1` und lehnt Anfragen von anderen Webseiten ab, denn der Agent darf
   in deinen Repos Befehle ausführen. Nicht ins Netz freigeben.
 
+**Dauerhaft laufen lassen und vom Handy steuern** (eigener Server oder Gerät zu Hause mit Tailscale,
+mit Passwort, Docker und HTTPS): siehe [docs/09-hosting.md](docs/09-hosting.md).
+
 Entwicklung an der Oberfläche: `npm run serve` und daneben `npm run dev:web` (Vite mit Hot Reload auf
 Port 5173, leitet `/api` an den Server weiter).
 

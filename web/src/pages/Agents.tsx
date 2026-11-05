@@ -81,11 +81,11 @@ export function Agents() {
 
   const remove = async (a: AgentProfile) => {
     if (!confirm(t("Agent «{name}» löschen?", { name: a.name }))) return;
-    if (await run(() => api.del(`/api/agents/${a.id}`), "Gelöscht")) await reload();
+    if (await run(() => api.del(`/api/agents/${a.id}`), t("Gelöscht"))) await reload();
   };
   const duplicate = async (a: AgentProfile) => {
     const { id: _id, createdAt: _c, ...rest } = a;
-    if (await run(() => api.post("/api/agents", { ...rest, name: `${a.name} (Kopie)` }), "Kopiert")) await reload();
+    if (await run(() => api.post("/api/agents", { ...rest, name: t("{name} (Kopie)", { name: a.name }) }), t("Kopiert"))) await reload();
   };
 
   return (

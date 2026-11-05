@@ -1,0 +1,9 @@
+node_modules
+dist
+web/dist
+site
+docs
+examples
+.git
+.env
+*.log

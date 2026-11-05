@@ -30,6 +30,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
+  // Sitzung abgelaufen: die Oberfläche zeigt wieder die Anmeldung
+  if (res.status === 401 && url !== "/api/login") window.dispatchEvent(new Event("relvo:logout"));
   if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`);
   return data as T;
 }

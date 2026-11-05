@@ -28,7 +28,8 @@ Optionen:
   --worktree          In eigenem Git-Worktree arbeiten (dein Checkout bleibt unberührt)
   --dry-run           Nur anzeigen, was passieren würde (holt Changelog, ändert nichts)
   --no-commit         Änderungen nicht committen
-  --port <n>          Nur für serve (Standard: 4317)
+  --port <n>          Nur für serve (Standard: 4317 oder RELVO_PORT)
+  --host <adresse>    Nur für serve: 0.0.0.0 für Server/Docker (braucht RELVO_PASSWORD)
   -h, --help          Diese Hilfe
 `;
 
@@ -44,7 +45,8 @@ async function main() {
       worktree: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       "no-commit": { type: "boolean", default: false },
-      port: { type: "string", default: "4317" },
+      port: { type: "string", default: process.env.RELVO_PORT ?? "4317" },
+      host: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -54,7 +56,7 @@ async function main() {
 
   if (pkg === "serve") {
     const { startServer } = await import("./server/index.js");
-    return startServer({ port: Number(values.port) });
+    return startServer({ port: Number(values.port), host: values.host });
   }
 
   const budget = Number(values.budget);
