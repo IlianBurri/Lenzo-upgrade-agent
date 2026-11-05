@@ -193,6 +193,7 @@ export class Runner {
         budgetUsd: agent.budgetUsd,
         maxTurns: agent.maxTurns,
         model: agent.model || undefined,
+        provider: agent.provider ?? "claude",
         allowedTools: agent.allowedTools,
         instructions: agent.instructions,
         worktreeDir: path.join(WORKTREES_DIR, run.id),

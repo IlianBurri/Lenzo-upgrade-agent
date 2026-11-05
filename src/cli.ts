@@ -23,7 +23,8 @@ Optionen:
   --repo <pfad>       Projektordner (Standard: aktueller Ordner)
   --check <befehl>    Eigener Check, mehrfach möglich (Standard: typecheck/lint/test/build aus package.json)
   --rounds <n>        Wie oft der Agent maximal nachbessern darf (Standard: 3)
-  --model <name>      Claude-Modell (Standard: Voreinstellung des SDK)
+  --model <name>      Modell (Standard: Voreinstellung des Anbieters)
+  --provider <name>   claude (Standard) oder codex
   --budget <usd>      Maximale Kosten für den ganzen Lauf in Dollar (Standard: 2)
   --worktree          In eigenem Git-Worktree arbeiten (dein Checkout bleibt unberührt)
   --dry-run           Nur anzeigen, was passieren würde (holt Changelog, ändert nichts)
@@ -41,6 +42,7 @@ async function main() {
       check: { type: "string", multiple: true },
       rounds: { type: "string", default: "3" },
       model: { type: "string" },
+      provider: { type: "string", default: "claude" },
       budget: { type: "string", default: "2" },
       worktree: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
@@ -73,6 +75,7 @@ async function main() {
     rounds: Number(values.rounds),
     budgetUsd: budget,
     model: values.model,
+    provider: values.provider === "codex" ? "codex" : "claude",
     dryRun: values["dry-run"],
     commit: !values["no-commit"],
     worktreeDir: values.worktree ? path.join(mkdtempSync(path.join(os.tmpdir(), "relvo-")), "wt") : undefined,

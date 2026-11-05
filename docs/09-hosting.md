@@ -115,6 +115,38 @@ lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
   Relvo öffnet sich dann ohne Browserleiste wie eine App.
 - Repos fügst du dort mit «Von GitHub klonen» hinzu, Ordner auf dem Server gibt es ja keine.
 
+## GitHub-Anmeldung im Dashboard
+
+Damit du dich unter **Einstellungen → GitHub** per Knopfdruck anmelden und Repos aus einer Liste
+wählen kannst, braucht Relvo einmalig eine OAuth-App:
+
+1. github.com → Settings → Developer settings → **OAuth Apps → New OAuth App**
+2. Name `Relvo`, Homepage URL und Authorization callback URL: die Adresse deines Dashboards
+   (z. B. `https://revel.tail342b4e.ts.net`)
+3. Nach dem Anlegen **Enable Device Flow** anhaken und speichern
+4. Die **Client ID** (kein Secret nötig) in `.env` als `RELVO_GITHUB_CLIENT_ID=` eintragen,
+   dann `docker compose up -d --force-recreate`
+
+Die Anmeldung fragt nach dem Bereich `repo`. Das erlaubt Lesen und Schreiben in deinen Repos,
+GitHub bietet für OAuth-Apps keinen reinen Lesezugriff auf private Repos. Das Token liegt nur auf
+dem Server (`/data/github.json`, Rechte 600), der Agent sieht es nie. Widerrufen kannst du es
+jederzeit unter github.com → Settings → Applications.
+
+## Codex als zweiter Anbieter
+
+Agents können statt Claude auch OpenAI Codex nutzen (Agents → Anbieter «Codex»). Anmeldung, eines von beiden:
+
+- **API-Key:** `OPENAI_API_KEY=` in `.env`, dann `docker compose up -d --force-recreate`.
+- **ChatGPT-Abo:** Codex meldet sich interaktiv mit Browser an. Auf einem Server ohne Browser
+  kannst du dich auf deinem Laptop anmelden (`codex`, «Sign in with ChatGPT») und die Datei
+  `~/.codex/auth.json` in den Container kopieren. Das ist nicht offiziell dokumentiert, ungetestet:
+  ```bash
+  docker compose cp ~/.codex/auth.json relvo:/home/node/.codex/auth.json
+  ```
+  Behandle die Datei wie ein Passwort.
+
+Codex meldet keine Kosten in Dollar; das Budget eines Agents greift bei Codex nicht.
+
 ## Projekte mit Browser-Tests
 
 Braucht ein Check einen Browser (wie der Smoke-Test von EMBERFALL), in `.env` `WITH_BROWSER=true`

@@ -7,7 +7,7 @@ import {
   detectPackageManager, findDependency, bumpDependency, installCommand, detectChecks, type PackageManager,
 } from "./project.js";
 import { run, runChecks, git, type CheckResult } from "./shell.js";
-import { runAgent, addUsage, emptyUsage, type TokenUsage, type ClaudeLimits } from "./agent.js";
+import { runAgent, addUsage, emptyUsage, type TokenUsage, type ClaudeLimits, type Provider } from "./agent.js";
 import { consoleLogger, type Logger } from "./log.js";
 
 export interface UpgradeOptions {
@@ -22,6 +22,7 @@ export interface UpgradeOptions {
   budgetUsd?: number;
   maxTurns?: number;
   model?: string;
+  provider?: Provider;
   allowedTools?: string[];
   /** Zusätzliche Anweisungen an den Agent (aus dem Agent-Profil) */
   instructions?: string;
@@ -161,7 +162,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       });
       const outcome = await runAgent({
         cwd: root, pkg: o.pkg, from, to, changelog, checks, failures, round,
-        maxTurns: o.maxTurns ?? 60, maxBudgetUsd: remaining, model: o.model,
+        maxTurns: o.maxTurns ?? 60, maxBudgetUsd: remaining, model: o.model, provider: o.provider,
         allowedTools: o.allowedTools, instructions: o.instructions, log, signal: o.signal, onRateLimit: o.onRateLimit,
       });
       rounds = round;

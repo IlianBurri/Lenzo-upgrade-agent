@@ -3,9 +3,45 @@ import { useEffect, useState } from "react";
 import { api, useData, type Outdated, type RepoInfo } from "../api";
 import { Dialog, Empty, Field, Icon, Segmented, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
+import { useGithubStatus } from "../GitHubConnect";
+
+interface GithubRepo { fullName: string; name: string; private: boolean; description: string | null; cloneUrl: string; pushedAt: string }
+
+/** Repos des GitHub-Kontos als durchsuchbare Liste */
+function GithubRepoPicker({ value, onPick, taken }: { value: string; onPick: (url: string, name: string) => void; taken: Set<string> }) {
+  const [repos, setRepos] = useState<GithubRepo[] | null>(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => { api.get<GithubRepo[]>("/api/github/repos").then(setRepos, (e) => setError(e.message)); }, []);
+  if (error) return <div className="error-box">{error}</div>;
+  if (!repos) return <div className="row muted small"><span className="spinner" /> {t("Lade deine Repos von GitHub …")}</div>;
+  const q = query.trim().toLowerCase();
+  const shown = repos.filter((r) => !q || r.fullName.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q));
+  return (
+    <div className="field">
+      <span className="label">{t("Repo von GitHub")}</span>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …")} aria-label={t("Repos durchsuchen")} />
+      <select size={Math.min(8, Math.max(3, shown.length))} value={value} onChange={(e) => {
+        const r = repos.find((x) => x.cloneUrl === e.target.value);
+        if (r) onPick(r.cloneUrl, r.name);
+      }} aria-label={t("Repo von GitHub")} className="repo-list">
+        {shown.map((r) => (
+          <option key={r.fullName} value={r.cloneUrl} disabled={taken.has(r.cloneUrl.replace(/\.git$/, ""))}>
+            {r.fullName}{r.private ? ` (${t("privat")})` : ""}{taken.has(r.cloneUrl.replace(/\.git$/, "")) ? ` · ${t("schon eingetragen")}` : ""}
+          </option>
+        ))}
+      </select>
+      <span className="hint">{t("{n} Repos, zuletzt geänderte zuerst", { n: repos.length })}</span>
+    </div>
+  );
+}
 
 function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void }) {
-  const { reload } = useData();
+  const { reload, repos } = useData();
+  const [gh] = useGithubStatus();
+  const ghReady = !!gh && (gh.connected || gh.envToken);
+  const [manualUrl, setManualUrl] = useState(false);
+  const taken = new Set(repos.map((r) => (r.url ?? "").replace(/\.git$/, "")).filter(Boolean));
   const [path, setPath] = useState(repo?.path ?? "");
   const [source, setSource] = useState<"folder" | "url">("folder");
   const [url, setUrl] = useState("");
@@ -33,7 +69,16 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
             <Segmented value={source} onChange={setSource} options={[["folder", t("Ordner auf diesem Rechner")], ["url", t("Von GitHub klonen")]]} />
           </div>
         )}
-        {!repo && source === "url" && (
+        {!repo && source === "url" && ghReady && !manualUrl && (
+          <>
+            <GithubRepoPicker value={url} taken={taken} onPick={(u, n) => { setUrl(u); if (!name) setName(n); }} />
+            <button type="button" className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setManualUrl(true)}>{t("Andere Adresse eingeben")}</button>
+          </>
+        )}
+        {!repo && source === "url" && !ghReady && gh && (
+          <div className="note-box">{t("Tipp: Unter Einstellungen → GitHub anmelden, dann erscheinen hier deine Repos zur Auswahl.")}</div>
+        )}
+        {!repo && source === "url" && (!ghReady || manualUrl) && (
           <Field label={t("Adresse")} hint={t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Relvo holt vor jedem Lauf den neuesten Stand.")}>
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/name/repo" autoFocus className="mono" inputMode="url" />
           </Field>

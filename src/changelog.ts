@@ -6,6 +6,10 @@ import semver from "semver";
 
 const MAX_CHARS = 40_000;
 
+/** Woher das GitHub-Token kommt; der Server setzt hier die GitHub-Anmeldung ein */
+let githubToken: () => string | undefined = () => process.env.GITHUB_TOKEN;
+export const setGithubTokenProvider = (fn: () => string | undefined) => { githubToken = fn; };
+
 export interface RegistryInfo {
   latest: string;
   versions: string[];
@@ -77,7 +81,8 @@ export async function fetchChangelog(
   const until = Date.parse(info.time[to] ?? new Date().toISOString()) + DAY;
 
   const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const token = githubToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const notes: string[] = [];
   for (let page = 1; page <= 5; page++) {
@@ -87,7 +92,7 @@ export async function fetchChangelog(
     );
     if (!res.ok) {
       // Z. B. 403 = Rate-Limit ohne GITHUB_TOKEN. Nicht als «keine Releases» verschweigen.
-      notes.push(`(GitHub-API antwortete mit ${res.status} – Release Notes sind evtl. unvollständig. Tipp: GITHUB_TOKEN setzen.)`);
+      notes.push(`(GitHub-API antwortete mit ${res.status} – Release Notes sind evtl. unvollständig. Tipp: mit GitHub anmelden oder GITHUB_TOKEN setzen.)`);
       break;
     }
     const releases: any[] = await res.json();

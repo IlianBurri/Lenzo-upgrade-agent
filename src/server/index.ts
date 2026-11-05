@@ -13,6 +13,7 @@ import { detectChecks, detectPackageManager, findPackageJsons } from "../project
 import { outdatedPackages, type OutdatedPackage } from "../outdated.js";
 import { git, childEnv } from "../shell.js";
 import { claudeCodeUsage, codexUsage } from "../usage.js";
+import { availableModels } from "../models.js";
 import { parseRateLimit } from "../agent.js";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { HOME, Store, newId, now } from "./store.js";
@@ -20,7 +21,9 @@ import { Runner, type ServerEvent } from "./runner.js";
 import { describeSchedule, nextRun, validSchedule } from "./schedule.js";
 import type { AgentProfile, Job, Repo, Settings } from "./types.js";
 import { Auth } from "./auth.js";
-import { cloneRepo, repoNameFromUrl, updateRepo, validRepoUrl } from "./remote.js";
+import { cloneRepo, repoNameFromUrl, setCloneTokenProvider, updateRepo, validRepoUrl } from "./remote.js";
+import { GitHub } from "./github.js";
+import { setGithubTokenProvider } from "../changelog.js";
 import { mkdirSync } from "node:fs";
 
 const WEB_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
@@ -55,6 +58,9 @@ export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1"
   const allowedHosts = new Set((process.env.RELVO_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
   const store = new Store();
   const auth = new Auth(HOME, password, process.env.RELVO_TRUST_PROXY === "1");
+  const github = new GitHub(HOME);
+  setCloneTokenProvider(() => github.token());
+  setGithubTokenProvider(() => github.token());
   const clients = new Set<http.ServerResponse>();
   const emit = (e: ServerEvent) => {
     const data = `data: ${JSON.stringify(e)}\n\n`;
@@ -119,6 +125,7 @@ export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1"
   const agentFromBody = (b: any): Omit<AgentProfile, "id" | "createdAt"> => ({
     name: str(b.name, "Name", { max: 80 }),
     description: str(b.description, "Beschreibung", { required: false, max: 500 }),
+    provider: b.provider === "codex" ? "codex" : "claude",
     model: str(b.model, "Modell", { required: false, max: 100 }),
     budgetUsd: num(b.budgetUsd, "Budget", 0.05, 50),
     rounds: num(b.rounds, "Runden", 1, 10),
@@ -153,10 +160,17 @@ export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1"
       home: HOME, version: "0.2.0", node: process.version,
       // Nur ob etwas gesetzt ist, nie den Wert selbst
       auth: process.env.ANTHROPIC_API_KEY ? "api-key" : "claude-login",
-      githubToken: !!process.env.GITHUB_TOKEN,
+      githubToken: !!github.token(),
       authRequired: auth.enabled,
     })],
 
+    ["GET", "/api/models", () => availableModels()],
+
+    ["GET", "/api/github", () => github.status()],
+    ["POST", "/api/github/device", () => github.startDeviceFlow().catch((err) => { throw new HttpError(400, (err as Error).message); })],
+    ["POST", "/api/github/device/:id", (_r, p) => github.pollDeviceFlow(p.id).catch((err) => { throw new HttpError(400, (err as Error).message); })],
+    ["DELETE", "/api/github", () => { github.logout(); return github.status(); }],
+    ["GET", "/api/github/repos", () => github.repos().catch((err) => { throw new HttpError(400, (err as Error).message); })],
     ["GET", "/api/settings", () => store.settings],
     ["PUT", "/api/settings", (_r, _p, b) => {
       const patch: Partial<Settings> = {};
