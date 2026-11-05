@@ -1,3 +1,4 @@
+import { ModelPicker, providerName } from "../ModelPicker";
 import { t } from "../i18n";
 import { useState } from "react";
 import { api, money, useData, type AgentProfile } from "../api";
@@ -8,7 +9,6 @@ const TOOLS = (): [string, string][] => [
   ["Edit", t("Dateien ändern")], ["Write", t("Dateien schreiben")], ["Bash", t("Befehle ausführen")],
   ["WebFetch", t("Webseiten lesen")], ["WebSearch", t("Im Web suchen")],
 ];
-const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 
 type Draft = Omit<AgentProfile, "id" | "createdAt">;
 const BLANK: Draft = {
@@ -37,14 +37,12 @@ function AgentDialog({ agent, onClose }: { agent?: AgentProfile; onClose: () => 
       <div className="form">
         <div className="form-row">
           <Field label={t("Name")}><input value={d.name} onChange={(e) => set("name", e.target.value)} placeholder={t("z. B. Vorsichtig")} autoFocus /></Field>
-          <Field label={t("Modell")} hint={t("Leer = Standard des SDK")}>
-            <input list="models" value={d.model} onChange={(e) => set("model", e.target.value)} placeholder={t("Standard")} className="mono" />
-            <datalist id="models">{MODELS.map((m) => <option key={m} value={m} />)}</datalist>
-          </Field>
         </div>
+        <ModelPicker provider={d.provider ?? "claude"} model={d.model}
+          onChange={(provider, model) => setD((x) => ({ ...x, provider, model }))} />
         <Field label={t("Beschreibung")}><input value={d.description} onChange={(e) => set("description", e.target.value)} placeholder={t("Wofür dieser Agent gedacht ist")} /></Field>
         <div className="form-row">
-          <Field label={t("Budget pro Lauf ($)")} hint={t("Danach bricht der Agent ab")}>
+          <Field label={t("Budget pro Lauf ($)")} hint={d.provider === "codex" ? t("Codex meldet keine Kosten, das Budget greift dort nicht") : t("Danach bricht der Agent ab")}>
             <input type="number" min={0.05} max={50} step={0.25} value={d.budgetUsd} onChange={(e) => set("budgetUsd", Number(e.target.value))} />
           </Field>
           <Field label={t("Runden")} hint={t("Wie oft er nachbessern darf")}>
@@ -113,7 +111,7 @@ export function Agents() {
               <div className="card-body stack" style={{ gap: 10 }}>
                 {a.description && <div className="muted">{a.description}</div>}
                 <dl className="meta" style={{ margin: 0, gridTemplateColumns: "repeat(3, 1fr)" }}>
-                  <div><dt>{t("Modell")}</dt><dd className="mono small">{a.model || "Standard"}</dd></div>
+                  <div><dt>{t("Modell")}</dt><dd className="small"><span className="badge">{providerName(a.provider)}</span> <span className="mono">{a.model || t("Standard")}</span></dd></div>
                   <div><dt>{t("Budget")}</dt><dd>{money(a.budgetUsd)}</dd></div>
                   <div><dt>{t("Runden")}</dt><dd>{a.rounds} × {a.maxTurns}</dd></div>
                 </dl>

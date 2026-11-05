@@ -19,6 +19,8 @@ services:
       RELVO_TRUST_PROXY: ${RELVO_TRUST_PROXY:-0}
     volumes:
       - relvo-data:/data
+      # Codex-Anmeldung (ChatGPT-Login) bleibt beim Neubauen erhalten
+      - relvo-codex:/home/node/.codex
     ports:
       - "127.0.0.1:4317:4317"
 
@@ -39,4 +41,5 @@ services:
 
 volumes:
   relvo-data:
+  relvo-codex:
   caddy-data:

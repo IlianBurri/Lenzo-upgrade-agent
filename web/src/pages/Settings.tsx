@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, useData, type Settings } from "../api";
 import { Segmented, Switch, useToast } from "../ui";
 import { LANGUAGES, t } from "../i18n";
+import { GitHubConnect } from "../GitHubConnect";
 
 interface Status {
   home: string;
@@ -89,6 +90,11 @@ export function SettingsPage() {
             <Switch checked={settings.schedulerPaused} label={t("Zeitplan pausieren")}
               onChange={(v) => save({ schedulerPaused: v }, v ? t("Zeitplan pausiert") : t("Zeitplan läuft wieder"))} />
           </Row>
+        </section>
+
+        <section className="card" aria-labelledby="s-github">
+          <div className="card-head"><h2 id="s-github">GitHub</h2></div>
+          <GitHubConnect />
         </section>
 
         <section className="card" aria-labelledby="s-env">

@@ -22,6 +22,8 @@ ENV NODE_ENV=production \
     RELVO_HOST=0.0.0.0 \
     RELVO_PORT=4317 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    # Codex: der Container ist die Sandbox (Landlock steht in Docker/LXC oft nicht zur Verfügung)
+    RELVO_CODEX_SANDBOX=danger-full-access \
     GIT_AUTHOR_NAME=Relvo GIT_AUTHOR_EMAIL=relvo@localhost \
     GIT_COMMITTER_NAME=Relvo GIT_COMMITTER_EMAIL=relvo@localhost
 
@@ -38,7 +40,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/web/dist ./web/dist
 
-RUN mkdir -p /data && chown node:node /data
+RUN mkdir -p /data /home/node/.codex && chown node:node /data /home/node/.codex
 USER node
 VOLUME /data
 EXPOSE 4317

@@ -15,8 +15,12 @@ export function repoNameFromUrl(url: string) {
   return path.basename(url.replace(/\/$/, "")).replace(/\.git$/, "");
 }
 
+/** Woher das Token kommt; der Server setzt hier die GitHub-Anmeldung ein */
+let tokenProvider: () => string | undefined = () => process.env.GITHUB_TOKEN;
+export const setCloneTokenProvider = (fn: () => string | undefined) => { tokenProvider = fn; };
+
 function gitAuthArgs(url: string): string[] {
-  const token = process.env.GITHUB_TOKEN;
+  const token = tokenProvider();
   if (!token || !url.startsWith("https://github.com/")) return [];
   const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
   return ["-c", `http.https://github.com/.extraHeader=Authorization: Basic ${basic}`];

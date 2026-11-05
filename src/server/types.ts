@@ -17,7 +17,9 @@ export interface AgentProfile {
   id: string;
   name: string;
   description: string;
-  /** leer = Voreinstellung des SDK */
+  /** Agent-Backend; fehlt bei älteren Profilen = claude */
+  provider?: "claude" | "codex";
+  /** leer = Voreinstellung des Anbieters */
   model: string;
   budgetUsd: number;
   rounds: number;
