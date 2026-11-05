@@ -58,6 +58,29 @@ Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
    ```
 4. `tailscale serve status` zeigt die Adresse, z. B. `https://mein-pc.tail1234.ts.net`.
    Die öffnest du auf dem Handy. Sie ist nur in deinem Tailscale-Netz erreichbar.
+   Falls `tailscale serve` HTTPS ablehnt: in der Tailscale-Verwaltung unter DNS «MagicDNS» und
+   «HTTPS Certificates» einschalten.
+5. In `.env` zusätzlich `RELVO_TRUST_PROXY=1` (Tailscale leitet weiter) und
+   `RELVO_ALLOWED_HOSTS=mein-pc.tail1234.ts.net` (deine Adresse aus Schritt 4) setzen,
+   dann `docker compose up -d`.
+
+### Gerät wach halten
+
+Ein PC oder Laptop geht sonst irgendwann schlafen, und dann laufen keine Jobs:
+
+```bash
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+```
+
+Bei einem Laptop zusätzlich in `/etc/systemd/logind.conf` diese Zeilen setzen, damit Zuklappen
+ihn nicht schlafen legt, danach `sudo systemctl restart systemd-logind`:
+
+```
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+```
+
+Docker und Tailscale starten nach einem Neustart von selbst, Relvo wegen `restart: unless-stopped` auch.
 
 ## Auf dem Handy
 
