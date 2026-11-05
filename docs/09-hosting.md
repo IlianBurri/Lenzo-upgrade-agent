@@ -33,7 +33,7 @@ Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
 3. Auf dem Server:
    ```bash
    curl -fsSL https://get.docker.com | sh
-   git clone https://github.com/IlianBurri/upgrade-agent relvo && cd relvo
+   git clone https://github.com/IlianBurri/RELVO-upgrade-agent.git relvo && cd relvo
    cp .env.example .env && nano .env
    ```
    In `.env`: `RELVO_PASSWORD`, `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `RELVO_DOMAIN=relvo.deinedomain.ch`,
@@ -51,7 +51,7 @@ Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
 2. Tailscale auch auf dem Handy installieren und mit demselben Konto anmelden.
 3. Auf dem Gerät:
    ```bash
-   git clone https://github.com/IlianBurri/upgrade-agent relvo && cd relvo
+   git clone https://github.com/IlianBurri/RELVO-upgrade-agent.git relvo && cd relvo
    cp .env.example .env && nano .env          # RELVO_PASSWORD, CLAUDE_CODE_OAUTH_TOKEN, GITHUB_TOKEN
    docker compose up -d --build
    tailscale serve --bg 4317
