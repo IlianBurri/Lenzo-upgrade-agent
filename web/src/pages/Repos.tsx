@@ -1,29 +1,44 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, useData, type Outdated, type RepoInfo } from "../api";
-import { Dialog, Empty, Field, Icon, useAction } from "../ui";
+import { Dialog, Empty, Field, Icon, Segmented, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
 
 function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void }) {
   const { reload } = useData();
   const [path, setPath] = useState(repo?.path ?? "");
+  const [source, setSource] = useState<"folder" | "url">("folder");
+  const [url, setUrl] = useState("");
   const [name, setName] = useState(repo?.name ?? "");
   const [checks, setChecks] = useState((repo?.checks ?? []).join("\n"));
   const { busy, run } = useAction();
 
   const save = async () => {
-    const body = { path, name, checks: checks.split("\n").map((c) => c.trim()).filter(Boolean) };
-    const ok = await run(() => (repo ? api.put(`/api/repos/${repo.id}`, body) : api.post("/api/repos", body)), "Gespeichert");
+    const body = { ...(source === "url" ? { url: url.trim() } : { path }), name, checks: checks.split("\n").map((c) => c.trim()).filter(Boolean) };
+    const ok = await run(() => (repo ? api.put(`/api/repos/${repo.id}`, body) : api.post("/api/repos", body)), t("Gespeichert"));
     if (ok) { await reload(); onClose(); }
   };
 
   return (
     <Dialog title={repo ? t("{name} bearbeiten", { name: repo.name }) : t("Repo hinzufügen")} onClose={onClose} footer={<>
       <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
-      <button className="btn primary" disabled={busy || (!repo && !path.trim())} onClick={save}>{repo ? "Speichern" : "Hinzufügen"}</button>
+      <button className="btn primary" disabled={busy || (!repo && !(source === "url" ? url.trim() : path.trim()))} onClick={save}>
+        {busy && source === "url" && !repo ? <><span className="spinner" /> {t("Klone …")}</> : repo ? t("Speichern") : t("Hinzufügen")}
+      </button>
     </>}>
       <div className="form">
         {!repo && (
+          <div className="field">
+            <span className="label">{t("Quelle")}</span>
+            <Segmented value={source} onChange={setSource} options={[["folder", t("Ordner auf diesem Rechner")], ["url", t("Von GitHub klonen")]]} />
+          </div>
+        )}
+        {!repo && source === "url" && (
+          <Field label={t("Adresse")} hint={t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Relvo holt vor jedem Lauf den neuesten Stand.")}>
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/name/repo" autoFocus className="mono" inputMode="url" />
+          </Field>
+        )}
+        {!repo && source === "folder" && (
           <Field label={t("Ordner")} hint={t("Absoluter Pfad zu einem Git-Repo mit package.json, z. B. ~/Dokumente/upgrade-lab/emberfall")}>
             <input value={path} onChange={(e) => setPath(e.target.value)} placeholder={t("/home/…/projekt")} autoFocus className="mono" />
           </Field>
@@ -98,7 +113,7 @@ export function Repos() {
 
   const remove = async (r: RepoInfo) => {
     if (!confirm(t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
-    if (await run(() => api.del(`/api/repos/${r.id}`), "Entfernt")) await reload();
+    if (await run(() => api.del(`/api/repos/${r.id}`), t("Entfernt"))) await reload();
   };
 
   return (

@@ -13,6 +13,8 @@ import { SettingsPage } from "./pages/Settings";
 import { NewRunDialog } from "./pages/NewRun";
 import { Usage } from "./pages/Usage";
 import { setLang, t } from "./i18n";
+import { Login } from "./pages/Login";
+import { api } from "./api";
 import type { Settings } from "./api";
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
@@ -104,6 +106,22 @@ function App() {
   );
 }
 
+/** Prüft zuerst, ob der Server eine Anmeldung verlangt (nur im Fernbetrieb) */
+function Root() {
+  const [state, setState] = useState<"checking" | "login" | "app">("checking");
+  const check = () => api.get<{ authRequired: boolean; authenticated: boolean }>("/api/session")
+    .then((s) => setState(s.authenticated ? "app" : "login"), () => setState("login"));
+  useEffect(() => {
+    void check();
+    const onLogout = () => setState("login");
+    window.addEventListener("relvo:logout", onLogout);
+    return () => window.removeEventListener("relvo:logout", onLogout);
+  }, []);
+  if (state === "checking") return null;
+  if (state === "login") return <Login onDone={() => setState("app")} />;
+  return <App />;
+}
+
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><ToastProvider><App /></ToastProvider></StrictMode>,
+  <StrictMode><ToastProvider><Root /></ToastProvider></StrictMode>,
 );

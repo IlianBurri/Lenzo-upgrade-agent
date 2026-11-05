@@ -1,0 +1,89 @@
+# 9. Relvo dauerhaft laufen lassen (Laptop zu, Steuerung vom Handy)
+
+Lokal läuft Relvo nur, solange dein Laptop an ist. Damit Läufe und Zeitpläne weiterlaufen
+und du sie vom Handy aus steuern kannst, kommt Relvo auf einen Rechner, der immer an ist.
+Zwei Wege, beide mit Docker:
+
+| | Weg A: eigener Server | Weg B: Gerät zu Hause + Tailscale |
+|---|---|---|
+| Wo | Gemieteter Server (VPS), z. B. Hetzner oder Infomaniak | Alter PC, Mini-PC oder Raspberry Pi 5 |
+| Kosten | ca. 5 bis 10 CHF pro Monat | Strom, Tailscale ist für Private gratis |
+| Erreichbar | Über deine Domain mit HTTPS, von überall | Nur von deinen eigenen Geräten im Tailscale-Netz |
+| Sicherheit | Öffentlich im Internet, geschützt durch Passwort und HTTPS | Nicht öffentlich, am sichersten |
+
+Der Agent führt Befehle nur **im Container** aus, nie direkt auf dem Server.
+Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
+
+## Was du vorbereitest (beide Wege)
+
+1. **Claude-Token** auf deinem Laptop erzeugen (dort, wo `claude` angemeldet ist):
+   ```bash
+   claude setup-token
+   ```
+   Das Token gilt für dein Abo und ist nur für dich gedacht. Sobald andere Relvo nutzen,
+   brauchst du stattdessen einen API-Key von console.anthropic.com.
+2. **GitHub-Token** (für private Repos): github.com → Settings → Developer settings →
+   Fine-grained tokens → nur die gewünschten Repos, Berechtigung «Contents: Read-only».
+3. **Passwort** für das Dashboard, mindestens 12 Zeichen, am besten aus dem Passwort-Manager.
+
+## Weg A: eigener Server mit HTTPS
+
+1. Server mieten (Ubuntu 24.04, 2 GB RAM reichen, mit Browser-Tests 4 GB).
+2. Bei deinem Domain-Anbieter einen A-Eintrag setzen, z. B. `relvo.deinedomain.ch` → IP des Servers.
+3. Auf dem Server:
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   git clone https://github.com/IlianBurri/upgrade-agent relvo && cd relvo
+   cp .env.example .env && nano .env
+   ```
+   In `.env`: `RELVO_PASSWORD`, `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `RELVO_DOMAIN=relvo.deinedomain.ch`,
+   `RELVO_TRUST_PROXY=1` und `RELVO_ALLOWED_HOSTS=relvo.deinedomain.ch`.
+4. Starten:
+   ```bash
+   docker compose --profile https up -d --build
+   ```
+   Caddy holt das HTTPS-Zertifikat automatisch. Danach `https://relvo.deinedomain.ch` öffnen.
+5. Firewall: nur die Ports 22, 80 und 443 offen lassen (`ufw allow 22,80,443/tcp && ufw enable`).
+
+## Weg B: Gerät zu Hause mit Tailscale
+
+1. Docker und [Tailscale](https://tailscale.com/download) auf dem Gerät installieren, mit `tailscale up` anmelden.
+2. Tailscale auch auf dem Handy installieren und mit demselben Konto anmelden.
+3. Auf dem Gerät:
+   ```bash
+   git clone https://github.com/IlianBurri/upgrade-agent relvo && cd relvo
+   cp .env.example .env && nano .env          # RELVO_PASSWORD, CLAUDE_CODE_OAUTH_TOKEN, GITHUB_TOKEN
+   docker compose up -d --build
+   tailscale serve --bg 4317
+   ```
+4. `tailscale serve status` zeigt die Adresse, z. B. `https://mein-pc.tail1234.ts.net`.
+   Die öffnest du auf dem Handy. Sie ist nur in deinem Tailscale-Netz erreichbar.
+
+## Auf dem Handy
+
+- Adresse öffnen und mit dem Passwort anmelden. Die Sitzung hält 30 Tage.
+- **iPhone:** Teilen → «Zum Home-Bildschirm». **Android:** Menü → «App installieren».
+  Relvo öffnet sich dann ohne Browserleiste wie eine App.
+- Repos fügst du dort mit «Von GitHub klonen» hinzu, Ordner auf dem Server gibt es ja keine.
+
+## Projekte mit Browser-Tests
+
+Braucht ein Check einen Browser (wie der Smoke-Test von EMBERFALL), in `.env` `WITH_BROWSER=true`
+setzen und neu bauen: `docker compose up -d --build`. Das Image wird dadurch rund 500 MB grösser.
+
+## Wartung
+
+```bash
+docker compose logs -f relvo       # Live-Log des Servers
+git pull && docker compose up -d --build   # Relvo aktualisieren
+docker compose down                # stoppen (Daten bleiben im Volume relvo-data)
+```
+
+Die Daten (Repos, Agents, Jobs, Läufe) liegen im Docker-Volume `relvo-data`.
+Sichern: `docker run --rm -v relvo_relvo-data:/data -v "$PWD":/backup alpine tar czf /backup/relvo-backup.tgz -C /data .`
+
+## Was bewusst (noch) nicht geht
+
+- Branches werden im Container erstellt, aber **nicht gepusht**. Ergebnisse siehst du im Dashboard
+  (Report und Diff). Push und Pull Requests kommen mit der GitHub-Anmeldung (Etappe B).
+- Ein Benutzerkonto, ein Passwort. Für mehrere Personen braucht es später echte Benutzer.

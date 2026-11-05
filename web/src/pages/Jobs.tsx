@@ -1,10 +1,11 @@
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import { useState } from "react";
 import { api, go, when, useData, type JobInfo, type Run, type Schedule } from "../api";
 import { scheduleText } from "../api";
 import { Dialog, Empty, Field, Icon, Segmented, Switch, useAction } from "../ui";
 
-const DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+// Wochentage in der eingestellten Sprache (2023-01-01 war ein Sonntag)
+const days = () => Array.from({ length: 7 }, (_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(locale(), { weekday: "long" }));
 
 interface Draft {
   name: string; repoId: string; agentId: string; packages: string[]; step: "next" | "latest";
@@ -26,7 +27,7 @@ function ScheduleEditor({ value, onChange }: { value: Schedule; onChange: (s: Sc
       {value.kind === "weekly" && (
         <div className="row"><span className="muted">{t("jeden")}</span>
           <select value={value.day} onChange={(e) => onChange({ ...value, day: Number(e.target.value) })} style={{ width: 150 }}>
-            {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+            {days().map((d, i) => <option key={i} value={i}>{d}</option>)}
           </select>
           <span className="muted">{t("um")}</span>
           <input type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} style={{ width: 120 }} /></div>
@@ -113,7 +114,7 @@ export function Jobs() {
   };
   const remove = async (j: JobInfo) => {
     if (!confirm(t("Job «{name}» löschen? Bisherige Läufe bleiben erhalten.", { name: j.name }))) return;
-    if (await run(() => api.del(`/api/jobs/${j.id}`), "Gelöscht")) await reload();
+    if (await run(() => api.del(`/api/jobs/${j.id}`), t("Gelöscht"))) await reload();
   };
 
   const canCreate = repos.length > 0;

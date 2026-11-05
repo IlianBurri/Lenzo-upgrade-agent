@@ -7,6 +7,7 @@ import { git } from "../shell.js";
 import type { LogEvent } from "../log.js";
 import { Store, WORKTREES_DIR, newId, now } from "./store.js";
 import { nextRun } from "./schedule.js";
+import { updateRepo } from "./remote.js";
 import type { Job, LogLine, Run, Settings } from "./types.js";
 
 export type ServerEvent =
@@ -170,6 +171,12 @@ export class Runner {
     const repo = this.store.repos.get(run.repoId);
     const agent = this.store.agents.get(run.agentId);
     if (!repo || !agent) return this.finish(run, { status: "error", error: "Repo oder Agent gibt es nicht mehr." });
+
+    // Selbst geklonte Repos zuerst auf den neuesten Stand bringen
+    if (repo.url) {
+      try { await updateRepo(repo.url, repo.path); }
+      catch (err) { return this.finish(run, { status: "error", error: `Repo konnte nicht aktualisiert werden: ${(err as Error).message}` }); }
+    }
 
     Object.assign(run, { status: "running", startedAt: now(), model: agent.model || undefined });
     this.store.saveRun(run);

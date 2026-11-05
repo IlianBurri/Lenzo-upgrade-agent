@@ -6,6 +6,8 @@ export interface Repo {
   name: string;
   /** absoluter Pfad zum Git-Repo */
   path: string;
+  /** Nur bei Repos, die Relvo selbst geklont hat: woher (wird vor jedem Lauf aktualisiert) */
+  url?: string;
   /** Eigene Checks. Leer = automatisch (typecheck/lint/test/build aus package.json) */
   checks: string[];
   createdAt: string;

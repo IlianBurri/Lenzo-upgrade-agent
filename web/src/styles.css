@@ -197,6 +197,9 @@ h3 { font-size: 13px; }
 .meter div { height: 100%; border-radius: 4px; }
 .limit-head { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
 .limit-head b { margin-left: auto; font-size: 18px; font-variant-numeric: tabular-nums; }
+.login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login-card { width: 100%; max-width: 380px; padding: 28px; }
+.login .brand span:last-child { display: inline; }
 .chart-empty { padding: 48px 16px; text-align: center; color: var(--text-muted); }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head .sub { color: var(--text-muted); font-size: 13px; }
@@ -415,6 +418,9 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
     padding: 8px 16px; border-right: none; border-bottom: 1px solid var(--border); gap: 4px;
   }
   .brand { height: auto; margin: 0; padding: 4px 8px 4px 0; }
+  /* Als App auf dem Startbildschirm: Platz für Statusleiste und Home-Balken */
+  .sidebar { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .main { padding-bottom: max(40px, env(safe-area-inset-bottom)); }
   .nav-group { display: none; }
   .sidebar > [role="group"] { display: contents; }
   .nav-item.active::before { display: none; }
