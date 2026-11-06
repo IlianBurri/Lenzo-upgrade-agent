@@ -5,13 +5,11 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { DEFAULT_TOOLS, type ClaudeLimits } from "../agent.js";
+import type { ClaudeLimits } from "../agent.js";
+import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "./types.js";
 
-export const DEFAULT_SETTINGS: Settings = {
-  theme: "system", density: "comfortable", defaultAgentId: "", defaultVersion: "next", schedulerPaused: false,
-  maxParallel: 1, language: "de",
-};
+export { DEFAULT_SETTINGS };
 
 /**
  * Datenordner: $RELVO_HOME, sonst ~/.relvo. Wer schon Daten im alten Ordner

@@ -1,7 +1,7 @@
-import { StrictMode, useEffect, useState } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-import { DataContext, isActive, useAppData, useRoute } from "./api";
+import { CLOUD, DataContext, isActive, useAppData, useRoute } from "./api";
 import { Icon, ToastProvider } from "./ui";
 import { Overview } from "./pages/Overview";
 import { Runs } from "./pages/Runs";
@@ -81,6 +81,7 @@ function App() {
           ))}
           <div className="sidebar-foot">
             {data.settings.schedulerPaused && <a href="#/settings" className="paused-note">{t("Zeitplan pausiert")}</a>}
+            {CLOUD && <Suspense fallback={null}><CloudUser /></Suspense>}
             <span className="faint">{t("Version 0.2.0")}</span>
           </div>
         </nav>
@@ -106,6 +107,9 @@ function App() {
   );
 }
 
+const CloudRoot = lazy(() => import("./cloud").then((m) => ({ default: m.CloudRoot })));
+const CloudUser = lazy(() => import("./cloud").then((m) => ({ default: m.UserButton })));
+
 /** Prüft zuerst, ob der Server eine Anmeldung verlangt (nur im Fernbetrieb) */
 function Root() {
   const [state, setState] = useState<"checking" | "login" | "app">("checking");
@@ -123,5 +127,5 @@ function Root() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><ToastProvider><Root /></ToastProvider></StrictMode>,
+  <StrictMode><ToastProvider>{CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></StrictMode>,
 );

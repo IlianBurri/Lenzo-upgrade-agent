@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
-import { api, useData, type Outdated, type RepoInfo } from "../api";
+import { api, CLOUD, useData, type Outdated, type RepoInfo } from "../api";
 import { Dialog, Empty, Field, Icon, Segmented, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
 import { useGithubStatus } from "../GitHubConnect";
@@ -43,7 +43,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
   const [manualUrl, setManualUrl] = useState(false);
   const taken = new Set(repos.map((r) => (r.url ?? "").replace(/\.git$/, "")).filter(Boolean));
   const [path, setPath] = useState(repo?.path ?? "");
-  const [source, setSource] = useState<"folder" | "url">("folder");
+  const [source, setSource] = useState<"folder" | "url">(CLOUD ? "url" : "folder");
   const [url, setUrl] = useState("");
   const [name, setName] = useState(repo?.name ?? "");
   const [checks, setChecks] = useState((repo?.checks ?? []).join("\n"));
@@ -63,7 +63,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
       </button>
     </>}>
       <div className="form">
-        {!repo && (
+        {!repo && !CLOUD && (
           <div className="field">
             <span className="label">{t("Quelle")}</span>
             <Segmented value={source} onChange={setSource} options={[["folder", t("Ordner auf diesem Rechner")], ["url", t("Von GitHub klonen")]]} />

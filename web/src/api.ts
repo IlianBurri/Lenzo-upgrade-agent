@@ -23,10 +23,16 @@ export interface JobInfo extends Job { scheduleText: string }
 export interface Outdated { name: string; current: string; next: string; latest: string; diff: string | null }
 export interface RunFull extends RunDetail { run: Run; log: LogLine[] }
 
+/** Läuft die Oberfläche auf Vercel? Dann kommt die Anmeldung von Clerk (siehe cloud.tsx). */
+export const CLOUD = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+let authToken: (() => Promise<string | null>) | null = null;
+export const setAuthToken = (fn: () => Promise<string | null>) => { authToken = fn; };
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const token = await authToken?.();
   const res = await fetch(url, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -89,6 +95,23 @@ export function useAppData(): AppData {
 
   useEffect(() => {
     void reload();
+    // Auf Vercel gibt es keine dauerhafte Verbindung, dort fragt die Oberfläche regelmässig nach
+    if (CLOUD) {
+      let alive = true;
+      let timer = 0;
+      const poll = async () => {
+        try {
+          const [ru, j] = await Promise.all([api.get<Run[]>("/api/runs"), api.get<JobInfo[]>("/api/jobs")]);
+          if (!alive) return;
+          setRuns(ru); setJobs(j); setConnected(true);
+          timer = window.setTimeout(poll, ru.some(isActive) ? 3000 : 20000);
+        } catch {
+          if (alive) { setConnected(false); timer = window.setTimeout(poll, 10000); }
+        }
+      };
+      void poll();
+      return () => { alive = false; clearTimeout(timer); };
+    }
     const es = new EventSource("/api/events");
     es.onopen = () => { setConnected(true); void reload(); };
     es.onerror = () => setConnected(false);

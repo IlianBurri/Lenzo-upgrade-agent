@@ -1,6 +1,6 @@
 // Anmeldung bei GitHub per Gerätecode, für die Einstellungsseite.
 import { useEffect, useRef, useState } from "react";
-import { api } from "./api";
+import { api, CLOUD } from "./api";
 import { t } from "./i18n";
 import { useToast } from "./ui";
 
@@ -61,7 +61,7 @@ export function GitHubConnect() {
         <div className="row">
           <span className="badge green">{t("Verbunden")}</span>
           <span>{t("als {l}", { l: status.login ?? "?" })}</span>
-          <button className="btn sm right" onClick={disconnect}>{t("Trennen")}</button>
+          {!CLOUD && <button className="btn sm right" onClick={disconnect}>{t("Trennen")}</button>}
         </div>
       ) : !status.configured ? (
         <>
