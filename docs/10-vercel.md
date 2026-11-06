@@ -46,7 +46,8 @@ Der Scope `repo` gilt für alle deine Repos. Deshalb bekommt der Agent dieses To
 ### 2. Postgres
 
 Projekt bei Supabase oder Neon anlegen und die **Pooler-Adresse** als `DATABASE_URL` kopieren.
-Die Tabellen legt Relvo beim ersten Aufruf selbst an.
+Die Tabellen legt Relvo beim ersten Aufruf selbst an, mit aktivierter Row Level Security und ohne
+Regeln: Über die öffentliche API des Anbieters ist nichts lesbar, nur Relvo selbst kommt an die Daten.
 
 ### 3. Vercel
 
