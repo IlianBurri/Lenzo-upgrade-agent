@@ -5,3 +5,6 @@ web/dist/
 .claude/
 dist-worker/
 .vercel/
+.env.local
+.env*.local
+.clerk/
