@@ -1,0 +1,494 @@
+// Die API für den Betrieb auf Vercel. Gleiche Routen wie src/server/index.ts, damit
+// die Weboberfläche dieselbe bleibt. Unterschiede: alles liegt in Postgres, Repos sind
+// GitHub-Adressen statt Ordner, und Läufe gehören nicht dem Server, sondern einer
+// Sandbox. Nichts hier darf länger laufen als eine Function, darum die Rückmeldungen.
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
+import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
+import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
+import type { Db } from "./db.js";
+import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
+import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
+import type { Identity } from "./auth.js";
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export interface ApiRequest { method: string; path: string; query: URLSearchParams; authorization?: string; body: any }
+export interface ApiResponse { status: number; body: unknown }
+
+export interface Deps {
+  db: Db;
+  github: GithubApi;
+  sandbox: SandboxApi;
+  verify(authorization: string | undefined): Promise<Identity | null>;
+  githubToken(userId: string): Promise<string>;
+  /** Öffentliche Adresse dieser Installation, dorthin melden sich die Sandboxes */
+  publicUrl: string;
+  cronSecret?: string;
+  env: { apiKey: boolean; oauthToken: boolean; openaiKey: boolean };
+}
+
+interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
+type Handler = (c: Ctx) => unknown | Promise<unknown>;
+
+const newId = () => randomUUID().slice(0, 8);
+const now = () => new Date().toISOString();
+const sha256 = (s: string) => createHash("sha256").update(s).digest();
+const OWNER = "owner";
+const SETTINGS = "ui";
+const RESULT_STATUS = ["green", "red", "noop"];
+const FACTS_TTL_MS = 60_000;
+
+// Modelle stehen fest: eine Abfrage beim Anbieter bräuchte das Agent-SDK in der Function
+const CLAUDE_MODELS = [
+  { value: "claude-opus-5-5", label: "Opus 5.5" },
+  { value: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  { value: "claude-haiku-5-5", label: "Haiku 5.5" },
+];
+
+const str = (v: unknown, field: string, { required = true, max = 200 } = {}) => {
+  if (v === undefined || v === null || v === "") {
+    if (required) throw new HttpError(400, `«${field}» fehlt.`);
+    return "";
+  }
+  if (typeof v !== "string" || v.length > max) throw new HttpError(400, `«${field}» ist ungültig.`);
+  return v.trim();
+};
+const num = (v: unknown, field: string, min: number, max: number) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < min || n > max) throw new HttpError(400, `«${field}» muss zwischen ${min} und ${max} liegen.`);
+  return n;
+};
+const strList = (v: unknown, field: string) => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 500)) throw new HttpError(400, `«${field}» ist ungültig.`);
+  return (v as string[]).map((x) => x.trim()).filter(Boolean);
+};
+const need = <T>(value: T | undefined | null, what: string): T => {
+  if (value === undefined || value === null) throw new HttpError(404, `${what} nicht gefunden.`);
+  return value;
+};
+const splitPackage = (spec: string): [string, string | undefined] => {
+  const at = spec.lastIndexOf("@");
+  return at > 0 ? [spec.slice(0, at), spec.slice(at + 1)] : [spec, undefined];
+};
+const isActive = (r: Run) => r.status === "queued" || r.status === "running";
+const newestFirst = (a: Run, b: Run) => b.createdAt.localeCompare(a.createdAt);
+
+export function createApp(deps: Deps) {
+  const { db, github, sandbox } = deps;
+  const factsCache = new Map<string, { at: number; facts: RepoFacts }>();
+
+  const settings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS, ...await db.get<Partial<Settings>>("settings", SETTINGS) });
+  const fullName = (repo: Repo) => need(fullNameFromUrl(repo.url ?? ""), "GitHub-Adresse");
+
+  /** Für Abläufe ohne Anfrage (Cron, Rückmeldung einer Sandbox): das Konto der letzten Anmeldung */
+  const ownerToken = async () => {
+    const owner = await db.get<{ userId: string }>("settings", OWNER);
+    if (!owner) throw new Error("Bitte einmal im Dashboard anmelden, damit Relvo dein GitHub-Konto kennt.");
+    return deps.githubToken(owner.userId);
+  };
+
+  const repoInfo = async (repo: Repo, token: string) => {
+    const name = fullName(repo);
+    const cached = factsCache.get(name);
+    let facts = cached && Date.now() - cached.at < FACTS_TTL_MS ? cached.facts : undefined;
+    if (!facts) {
+      try {
+        facts = await github.facts(token, name);
+        factsCache.set(name, { at: Date.now(), facts });
+      } catch {
+        return { ...repo, exists: false, dirty: false, packageManager: "npm", branch: "", detectedChecks: [], packageJsonCount: 0, upgradeBranches: [] };
+      }
+    }
+    return { ...repo, exists: true, dirty: false, ...facts };
+  };
+
+  const agents = async () => {
+    const list = await db.all<AgentProfile>("agent");
+    if (list.length) return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const standard: AgentProfile = {
+      id: newId(), name: "Standard", description: "Voreinstellungen wie in der CLI",
+      model: "", budgetUsd: 2, rounds: 3, maxTurns: 60, allowedTools: DEFAULT_TOOLS, instructions: "", createdAt: now(),
+    };
+    await db.put("agent", standard.id, standard);
+    return [standard];
+  };
+
+  const agentFromBody = (b: any): Omit<AgentProfile, "id" | "createdAt"> => ({
+    name: str(b.name, "Name", { max: 80 }),
+    description: str(b.description, "Beschreibung", { required: false, max: 500 }),
+    provider: b.provider === "codex" ? "codex" : "claude",
+    model: str(b.model, "Modell", { required: false, max: 100 }),
+    budgetUsd: num(b.budgetUsd, "Budget", 0.05, 50),
+    rounds: num(b.rounds, "Runden", 1, 10),
+    maxTurns: num(b.maxTurns, "Max. Schritte", 5, 300),
+    allowedTools: b.allowedTools === undefined ? DEFAULT_TOOLS : strList(b.allowedTools, "Tools"),
+    instructions: str(b.instructions, "Anweisungen", { required: false, max: 10_000 }),
+  });
+
+  const jobFromBody = async (b: any): Promise<Omit<Job, "id" | "createdAt">> => {
+    const repoId = str(b.repoId, "Repo");
+    const agentId = str(b.agentId, "Agent");
+    need(await db.get("repo", repoId), "Repo");
+    need(await db.get("agent", agentId), "Agent");
+    if (!validSchedule(b.schedule)) throw new HttpError(400, "Zeitplan ist ungültig.");
+    if (b.step !== "next" && b.step !== "latest") throw new HttpError(400, "«Schritt» muss next oder latest sein.");
+    const packages = strList(b.packages, "Pakete");
+    if (packages.some((p) => !/^(@[\w.-]+\/)?[\w.-]+(@[\w.-]+)?$/.test(p))) throw new HttpError(400, "Ungültiger Paketname.");
+    const enabled = b.enabled !== false;
+    return {
+      name: str(b.name, "Name", { max: 80 }), repoId, agentId, packages, step: b.step,
+      maxPackages: num(b.maxPackages ?? 3, "Max. Pakete", 1, 50),
+      schedule: b.schedule, enabled,
+      nextRunAt: enabled ? nextRun(b.schedule)?.toISOString() : undefined,
+    };
+  };
+
+  const withScheduleText = (job: Job) => ({ ...job, scheduleText: describeSchedule(job.schedule) });
+
+  // ------------------------------------------------------------ Läufe
+
+  const saveRun = (run: Run) => db.put("run", run.id, run);
+
+  const finishRun = async (run: Run, patch: Partial<Run>) => {
+    const finishedAt = now();
+    Object.assign(run, patch, {
+      finishedAt, durationMs: run.startedAt ? Date.parse(finishedAt) - Date.parse(run.startedAt) : 0,
+    });
+    await saveRun(run);
+    await db.del("runtoken", run.id);
+    await dispatch();
+  };
+
+  /** Eine Sandbox, die sich nie gemeldet hat, ist nach ihrem Zeitlimit tot */
+  const sweep = async (runs: Run[]) => {
+    for (const run of runs) {
+      if (run.status === "running" && run.startedAt && Date.now() - Date.parse(run.startedAt) > RUN_LIMIT_MS + 5 * 60_000) {
+        await finishRun(run, { status: "error", error: "Die Sandbox hat sich nicht mehr gemeldet (Zeitlimit)." });
+      }
+    }
+  };
+
+  const startRun = async (run: Run) => {
+    const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
+    const agent = need(await db.get<AgentProfile>("agent", run.agentId), "Agent");
+    const runToken = randomBytes(32).toString("hex");
+    await db.put("runtoken", run.id, { hash: sha256(runToken).toString("hex") });
+    // Name schon vorher speichern: der Lauf kann sich melden, bevor start() zurückkehrt
+    Object.assign(run, { status: "running", startedAt: now(), model: agent.model || undefined, sandbox: sandboxName(run.id) });
+    await saveRun(run);
+    const config: WorkerConfig = {
+      runId: run.id, pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
+      budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
+      provider: agent.provider ?? "claude", allowedTools: agent.allowedTools, instructions: agent.instructions,
+    };
+    try {
+      await sandbox.start({
+        cloneUrl: need(repo.url, "GitHub-Adresse"), githubToken: await ownerToken(), config,
+        callbackUrl: deps.publicUrl, runToken,
+      });
+    } catch (err) {
+      await finishRun(run, { status: "error", error: (err as Error).message });
+    }
+  };
+
+  /** Startet wartende Läufe, höchstens maxParallel und nur einen pro Repo */
+  async function dispatch() {
+    const runs = await db.all<Run>("run");
+    const { maxParallel } = await settings();
+    const busyRepos = new Set(runs.filter((r) => r.status === "running").map((r) => r.repoId));
+    const waiting = runs.filter((r) => r.status === "queued").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    for (const run of waiting) {
+      if (busyRepos.size >= Math.max(1, maxParallel)) break;
+      if (busyRepos.has(run.repoId)) continue;
+      busyRepos.add(run.repoId);
+      await startRun(run);
+    }
+  }
+
+  const enqueue = async (o: Pick<Run, "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId">) => {
+    const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
+    await saveRun(run);
+    return run;
+  };
+
+  const triggerJob = async (job: Job, trigger: Run["trigger"], token: string) => {
+    const repo = need(await db.get<Repo>("repo", job.repoId), "Repo dieses Jobs");
+    const specs = job.packages.length ? job.packages
+      : (await github.outdated(token, fullName(repo))).map((p) => p.name).slice(0, job.maxPackages);
+    const busy = new Set((await db.all<Run>("run")).filter((r) => r.repoId === repo.id && isActive(r)).map((r) => r.pkg));
+    const runs: Run[] = [];
+    for (const [name, version] of specs.map(splitPackage)) {
+      if (busy.has(name)) continue;
+      runs.push(await enqueue({ repoId: repo.id, agentId: job.agentId, jobId: job.id, trigger, pkg: name, version: version ?? job.step }));
+    }
+    await db.put("job", job.id, {
+      ...job, lastRunAt: now(),
+      lastNote: runs.length ? `${runs.length} Lauf/Läufe gestartet` : specs.length ? "Läuft schon" : "Alles aktuell",
+    });
+    await dispatch();
+    return runs;
+  };
+
+  // ------------------------------------------------------------ Rückmeldungen der Sandbox
+
+  const runnerAllowed = async (id: string, authorization: string | undefined) => {
+    const saved = await db.get<{ hash: string }>("runtoken", id);
+    const token = authorization?.match(/^Bearer (.+)$/)?.[1];
+    if (!saved || !token) return false;
+    return timingSafeEqual(sha256(token), Buffer.from(saved.hash, "hex"));
+  };
+
+  const internalLog = async (id: string, body: any) => {
+    const lines: LogLine[] = (Array.isArray(body?.lines) ? body.lines : []).filter((l: any) => typeof l?.text === "string").slice(0, 500);
+    await db.appendLog(id, lines);
+    return { ok: true };
+  };
+
+  /** Die Angaben kommen aus der Sandbox, in der ein Agent lief: nichts davon ungeprüft in Befehle */
+  const internalFinish = async (id: string, body: any) => {
+    const run = need(await db.get<Run>("run", id), "Lauf");
+    if (run.status !== "running") return { ok: true };
+    if (!body?.result) {
+      await stopSandbox(run);
+      await finishRun(run, { status: "error", error: String(body?.error ?? "Unbekannter Fehler").slice(0, 2000) });
+      return { ok: true };
+    }
+    const r = body.result;
+    const status = RESULT_STATUS.includes(r.status) ? r.status : "error";
+    const branch = typeof r.branch === "string" && /^upgrade\/[\w.@-]+$/.test(r.branch) ? r.branch : undefined;
+    const report = typeof r.report === "string" ? r.report : undefined;
+    const detail: RunDetail = { report, diff: r.diff, changelog: r.changelog };
+    await db.put("detail", id, detail);
+    const patch: Partial<Run> = {
+      status, from: r.from, to: r.to, packageManager: r.packageManager, branch, commit: r.commit,
+      checks: r.checks ?? [], checkResults: r.checkResults ?? [], rounds: Number(r.rounds) || 0,
+      costUsd: Number(r.costUsd) || 0, tokens: r.tokens, diffStat: r.diffStat,
+    };
+    if (branch && r.commit) {
+      try {
+        const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
+        const name = fullName(repo);
+        const token = await ownerToken();
+        await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
+        patch.prUrl = await github.pullRequest(token, {
+          fullName: name, head: branch, draft: status !== "green",
+          title: `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`,
+          body: (report ?? "").slice(0, 60_000),
+        });
+      } catch (err) {
+        patch.status = "error";
+        patch.error = `Ergebnis konnte nicht zu GitHub: ${(err as Error).message}`;
+      }
+    }
+    await stopSandbox(run);
+    await finishRun(run, patch);
+    return { ok: true };
+  };
+
+  const stopSandbox = (run: Run) => run.sandbox ? sandbox.stop(run.sandbox).catch(() => undefined) : Promise.resolve();
+
+  // ------------------------------------------------------------ Routen
+
+  const routes: [string, string, Handler][] = [
+    ["GET", "/api/status", () => ({
+      home: "Vercel + Postgres", version: "0.2.0", node: process.version, authRequired: false, githubToken: true,
+      auth: deps.env.apiKey ? "api-key" : "claude-login",
+    })],
+    ["GET", "/api/models", () => ({
+      claude: { available: deps.env.apiKey || deps.env.oauthToken, auth: deps.env.apiKey ? "api-key" : "oauth-token", models: CLAUDE_MODELS },
+      codex: { available: deps.env.openaiKey, auth: deps.env.openaiKey ? "api-key" : "none", models: [] },
+    })],
+
+    ["GET", "/api/github", (c) => ({ configured: true, connected: true, login: c.identity.login, scopes: null, envToken: false })],
+    ["GET", "/api/github/repos", async (c) => github.repos(await deps.githubToken(c.identity.userId))],
+
+    ["GET", "/api/settings", () => settings()],
+    ["PUT", "/api/settings", async ({ body: b }) => {
+      const patch: Partial<Settings> = {};
+      if (["system", "light", "dark"].includes(b.theme)) patch.theme = b.theme;
+      if (["comfortable", "compact"].includes(b.density)) patch.density = b.density;
+      if (typeof b.defaultAgentId === "string") patch.defaultAgentId = b.defaultAgentId;
+      if (["next", "latest"].includes(b.defaultVersion)) patch.defaultVersion = b.defaultVersion;
+      if (typeof b.schedulerPaused === "boolean") patch.schedulerPaused = b.schedulerPaused;
+      if (b.maxParallel !== undefined) patch.maxParallel = num(b.maxParallel, "Gleichzeitige Läufe", 1, 10);
+      if (["de", "en", "fr", "it"].includes(b.language)) patch.language = b.language;
+      const next = { ...await settings(), ...patch };
+      await db.put("settings", SETTINGS, next);
+      if (patch.maxParallel) await dispatch();
+      return next;
+    }],
+
+    ["GET", "/api/usage", async () => {
+      const runs = await db.all<Run>("run");
+      const days: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {};
+      for (const r of runs) {
+        if (!r.tokens) continue;
+        const t = (days[r.createdAt.slice(0, 10)] ??= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+        t.input += r.tokens.input; t.output += r.tokens.output; t.cacheRead += r.tokens.cacheRead; t.cacheWrite += r.tokens.cacheWrite;
+      }
+      const none = { available: false, days: {}, models: {}, total: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, sessions: 0 };
+      return {
+        claudeLimits: null, auth: deps.env.apiKey ? "api-key" : "claude-login",
+        own: { days, costUsd: runs.reduce((s, r) => s + r.costUsd, 0), runs: runs.filter((r) => r.tokens).length },
+        claudeCode: none, codex: none,
+      };
+    }],
+    ["POST", "/api/usage/claude/check", () => { throw new HttpError(409, "In der Cloud gibt es keine Abo-Limits zu prüfen."); }],
+
+    ["GET", "/api/repos", async (c) => {
+      const token = await deps.githubToken(c.identity.userId);
+      return Promise.all((await db.all<Repo>("repo")).map((r) => repoInfo(r, token)));
+    }],
+    ["POST", "/api/repos", async ({ body: b, identity }) => {
+      const url = str(b.url, "URL", { max: 300 }).replace(/\/$/, "");
+      const name = fullNameFromUrl(url);
+      if (!name) throw new HttpError(400, "Bitte eine HTTPS-Adresse wie https://github.com/name/repo angeben.");
+      const repos = await db.all<Repo>("repo");
+      if (repos.some((r) => r.url && fullNameFromUrl(r.url) === name)) throw new HttpError(409, "Dieses Repo ist schon eingetragen.");
+      const repo: Repo = {
+        id: newId(), name: str(b.name, "Name", { required: false, max: 80 }) || name.split("/")[1],
+        path: name, url: `https://github.com/${name}.git`, checks: strList(b.checks, "Checks"), createdAt: now(),
+      };
+      await db.put("repo", repo.id, repo);
+      return repoInfo(repo, await deps.githubToken(identity.userId));
+    }],
+    ["PUT", "/api/repos/:id", async ({ params, body: b, identity }) => {
+      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const next = { ...repo, name: str(b.name, "Name", { max: 80 }), checks: strList(b.checks, "Checks") };
+      await db.put("repo", repo.id, next);
+      return repoInfo(next, await deps.githubToken(identity.userId));
+    }],
+    ["DELETE", "/api/repos/:id", async ({ params }) => {
+      if ((await db.all<Job>("job")).some((j) => j.repoId === params.id)) throw new HttpError(409, "Es gibt noch Jobs für dieses Repo.");
+      return { ok: need((await db.del("repo", params.id)) || undefined, "Repo") };
+    }],
+    ["GET", "/api/repos/:id/outdated", async ({ params, identity }) => {
+      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      return github.outdated(await deps.githubToken(identity.userId), fullName(repo));
+    }],
+
+    ["GET", "/api/agents", () => agents()],
+    ["POST", "/api/agents", async ({ body }) => {
+      const agent: AgentProfile = { id: newId(), createdAt: now(), ...agentFromBody(body) };
+      await db.put("agent", agent.id, agent);
+      return agent;
+    }],
+    ["PUT", "/api/agents/:id", async ({ params, body }) => {
+      const agent = { ...need(await db.get<AgentProfile>("agent", params.id), "Agent"), ...agentFromBody(body) };
+      await db.put("agent", agent.id, agent);
+      return agent;
+    }],
+    ["DELETE", "/api/agents/:id", async ({ params }) => {
+      if ((await db.all<Job>("job")).some((j) => j.agentId === params.id)) throw new HttpError(409, "Dieser Agent wird noch in einem Job benutzt.");
+      if ((await agents()).length <= 1) throw new HttpError(409, "Mindestens ein Agent muss bleiben.");
+      return { ok: need((await db.del("agent", params.id)) || undefined, "Agent") };
+    }],
+
+    ["GET", "/api/jobs", async () => (await db.all<Job>("job")).map(withScheduleText)],
+    ["POST", "/api/jobs", async ({ body }) => {
+      const job: Job = { id: newId(), createdAt: now(), ...await jobFromBody(body) };
+      await db.put("job", job.id, job);
+      return withScheduleText(job);
+    }],
+    ["PUT", "/api/jobs/:id", async ({ params, body }) => {
+      const job = { ...need(await db.get<Job>("job", params.id), "Job"), ...await jobFromBody(body) };
+      await db.put("job", job.id, job);
+      return withScheduleText(job);
+    }],
+    ["DELETE", "/api/jobs/:id", async ({ params }) => ({ ok: need((await db.del("job", params.id)) || undefined, "Job") })],
+    ["POST", "/api/jobs/:id/run", async ({ params, identity }) => {
+      const job = need(await db.get<Job>("job", params.id), "Job");
+      return triggerJob(job, "manual", await deps.githubToken(identity.userId));
+    }],
+
+    ["GET", "/api/runs", async () => {
+      const runs = await db.all<Run>("run");
+      await sweep(runs);
+      return runs.sort(newestFirst);
+    }],
+    ["POST", "/api/runs", async ({ body: b }) => {
+      const repo = need(await db.get<Repo>("repo", str(b.repoId, "Repo")), "Repo");
+      const agent = need(await db.get<AgentProfile>("agent", str(b.agentId, "Agent")), "Agent");
+      const pkg = str(b.pkg, "Paket", { max: 214 });
+      if (!/^(@[\w.-]+\/)?[\w.-]+$/.test(pkg)) throw new HttpError(400, "Ungültiger Paketname.");
+      const version = str(b.version, "Version", { required: false, max: 50 }) || "next";
+      if (!/^(next|latest|\d+\.\d+\.\d+[\w.+-]*)$/.test(version)) throw new HttpError(400, "Version: next, latest oder z. B. 1.2.3");
+      const run = await enqueue({ repoId: repo.id, agentId: agent.id, trigger: "manual", pkg, version });
+      await dispatch();
+      return need(await db.get<Run>("run", run.id), "Lauf");
+    }],
+    ["GET", "/api/runs/:id", async ({ params }) => ({
+      run: need(await db.get<Run>("run", params.id), "Lauf"),
+      ...await db.get<RunDetail>("detail", params.id),
+      log: await db.readLog(params.id),
+    })],
+    ["POST", "/api/runs/:id/cancel", async ({ params }) => {
+      const run = need(await db.get<Run>("run", params.id), "Lauf");
+      if (!isActive(run)) return { ok: false };
+      await stopSandbox(run);
+      await finishRun(run, { status: "cancelled" });
+      return { ok: true };
+    }],
+  ];
+
+  const match = (method: string, url: string) => {
+    for (const [m, pattern, handler] of routes) {
+      if (m !== method) continue;
+      const a = pattern.split("/"), b = url.split("/");
+      if (a.length !== b.length) continue;
+      const params: Record<string, string> = {};
+      if (a.every((part, i) => part.startsWith(":") ? (params[part.slice(1)] = decodeURIComponent(b[i])) !== "" : part === b[i])) {
+        return { handler, params };
+      }
+    }
+    return undefined;
+  };
+
+  /** Täglich von Vercel Cron: fällige Jobs auslösen, hängende Läufe aufräumen */
+  const cron = async (authorization: string | undefined) => {
+    if (!deps.cronSecret || authorization !== `Bearer ${deps.cronSecret}`) throw new HttpError(401, "Nicht erlaubt.");
+    await sweep(await db.all<Run>("run"));
+    const paused = (await settings()).schedulerPaused;
+    const due = paused ? [] : (await db.all<Job>("job")).filter((j) => j.enabled && j.nextRunAt && new Date(j.nextRunAt) <= new Date());
+    const token = due.length ? await ownerToken() : "";
+    for (const job of due) {
+      const next = { ...job, nextRunAt: nextRun(job.schedule)?.toISOString() };
+      await db.put("job", job.id, next);
+      await triggerJob(next, "schedule", token).catch((err) =>
+        db.put("job", job.id, { ...next, lastNote: `Fehler: ${(err as Error).message}` }));
+    }
+    await dispatch();
+    return { due: due.length };
+  };
+
+  return async function handle(req: ApiRequest): Promise<ApiResponse> {
+    try {
+      if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
+
+      // Die Sandbox hat kein Clerk-Konto, sondern ein Token, das nur für ihren Lauf gilt
+      const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish)$/);
+      if (internal && req.method === "POST") {
+        const [, id, action] = internal;
+        if (!await runnerAllowed(id, req.authorization)) throw new HttpError(401, "Nicht erlaubt.");
+        return { status: 200, body: await (action === "log" ? internalLog(id, req.body) : internalFinish(id, req.body)) };
+      }
+
+      const identity = await deps.verify(req.authorization);
+      if (!identity) throw new HttpError(401, "Bitte anmelden.");
+      const owner = await db.get<{ userId: string }>("settings", OWNER);
+      if (owner?.userId !== identity.userId) await db.put("settings", OWNER, { userId: identity.userId });
+
+      const found = match(req.method, req.path);
+      if (!found) throw new HttpError(404, "Nicht gefunden.");
+      return { status: 200, body: await found.handler({ params: found.params, body: req.body ?? {}, query: req.query, identity }) ?? {} };
+    } catch (err) {
+      const status = err instanceof HttpError ? err.status : 500;
+      if (status === 500) console.error(err);
+      return { status, body: { error: (err as Error).message } };
+    }
+  };
+}

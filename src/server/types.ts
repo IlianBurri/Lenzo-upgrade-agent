@@ -86,6 +86,10 @@ export interface Run {
   durationMs?: number;
   error?: string;
   diffStat?: string;
+  /** Nur in der Cloud: Name der Vercel Sandbox dieses Laufs */
+  sandbox?: string;
+  /** Nur in der Cloud: Pull Request mit dem Ergebnis */
+  prUrl?: string;
 }
 
 /** Was nur in der Detailansicht gebraucht wird (gross, wird separat geladen) */

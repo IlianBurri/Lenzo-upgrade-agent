@@ -1,10 +1,11 @@
 // Der eigentliche KI-Teil: Claude bekommt Changelog + Fehler und repariert den Code.
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { DEFAULT_TOOLS } from "./defaults.js";
 import { childEnv, type CheckResult } from "./shell.js";
 import type { Logger } from "./log.js";
 
 /** Standard-Tools, wenn ein Agent-Profil nichts anderes sagt. */
-export const DEFAULT_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash", "WebFetch"];
+export { DEFAULT_TOOLS };
 
 export type Provider = "claude" | "codex";
 

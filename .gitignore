@@ -3,3 +3,5 @@ dist/
 .env
 web/dist/
 .claude/
+dist-worker/
+.vercel/

@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
-import { api, duration, isActive, money, tokens, totalTokens, when, useData, type LogLine, type RunFull } from "../api";
+import { api, duration, isActive, money, tokens, totalTokens, when, useData, type LogLine, type RunFull, CLOUD } from "../api";
 import { DiffView, Empty, Icon, LogView, Markdown, StatusBadge, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
 
@@ -35,6 +35,15 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
     }, () => alive && setNotFound(true));
     return () => { alive = false; off(); };
   }, [id, onLog, wanted]);
+
+  // Auf Vercel gibt es keinen Live-Strom: das Log wird nachgeladen, solange der Lauf aktiv ist
+  useEffect(() => {
+    if (!CLOUD || !active) return;
+    const timer = setInterval(() => {
+      api.get<RunFull>(`/api/runs/${id}`).then((f) => setLog(f.log), () => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [active, id]);
 
   // Wenn der Lauf fertig wird: Report und Diff nachladen
   useEffect(() => {
@@ -92,7 +101,8 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
               ))}
             </div>
           )}
-          {run.branch && repo && (
+          {run.prUrl && <div className="row small"><a className="btn sm" href={run.prUrl} target="_blank" rel="noreferrer">{t("Pull Request öffnen")}</a></div>}
+          {run.branch && repo && !CLOUD && (
             <div className="muted small" style={{ marginTop: 14 }}>
               {t("Ansehen:")}{" "}<code>git -C {repo.path} diff {run.branch}~1 {run.branch}</code> ·
               Verwerfen: <code>git -C {repo.path} branch -D {run.branch}</code>

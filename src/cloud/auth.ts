@@ -1,0 +1,37 @@
+// Anmeldung über Clerk. Clerk prüft nur, wer jemand ist. Wer Relvo benutzen darf,
+// entscheidet RELVO_OWNER_GITHUB: ohne diese Grenze könnte jeder, der sich
+// registriert, Agents auf deine Kosten starten. Fehlt der Wert, kommt niemand rein.
+import { createClerkClient, verifyToken } from "@clerk/backend";
+
+export interface Identity { userId: string; login: string }
+
+const clerk = () => createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+
+/** GitHub-Benutzername eines Clerk-Kontos. Stammt aus der OAuth-Verknüpfung, ist also bestätigt. */
+async function githubLogin(userId: string): Promise<string | undefined> {
+  const user = await clerk().users.getUser(userId);
+  const account = user.externalAccounts.find((a) => a.provider === "oauth_github" || a.provider === "github");
+  return account?.username ?? undefined;
+}
+
+export async function verifyOwner(authorization: string | undefined): Promise<Identity | null> {
+  const owner = process.env.RELVO_OWNER_GITHUB?.trim().toLowerCase();
+  const token = authorization?.match(/^Bearer (.+)$/)?.[1];
+  if (!owner || !token) return null;
+  let userId: string;
+  try {
+    userId = (await verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY })).sub;
+  } catch {
+    return null;
+  }
+  const login = await githubLogin(userId);
+  return login?.toLowerCase() === owner ? { userId, login } : null;
+}
+
+/** GitHub-Token des Kontos, von Clerk verwaltet. Der Agent in der Sandbox bekommt es nie. */
+export async function githubToken(userId: string): Promise<string> {
+  const { data } = await clerk().users.getUserOauthAccessToken(userId, "github");
+  const token = data[0]?.token;
+  if (!token) throw new Error("Clerk hat kein GitHub-Token. Bitte einmal ab- und wieder anmelden.");
+  return token;
+}
