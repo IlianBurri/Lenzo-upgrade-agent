@@ -9,6 +9,8 @@ import { fullNameFromUrl } from "../src/cloud/github.js";
 import { taskSlug, taskTitle } from "../src/task.js";
 import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.js";
 import type { PullRequestInput } from "../src/cloud/github.js";
+import { memoryCreditStore } from "../src/ai/credits.js";
+import { aiService } from "../src/ai/service.js";
 
 const OWNER = "Bearer owner";
 let db: Db;
@@ -68,6 +70,7 @@ beforeEach(() => {
     },
     verify: async (authorization) => authorization === OWNER ? { userId: "user_1", login: "me" } : null,
     githubToken: async () => "gh-token",
+    ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
     env: { apiKey: true, oauthToken: false, openaiKey: false },
@@ -405,4 +408,20 @@ test("ein fremdes Konto kommt samt Auftrag auf die Warteliste, nur der Besitzer 
   assert.equal(list.length, 1);
   assert.equal(list[0].email, "anna@example.com");
   assert.equal(list[0].task, "Fix den Login");
+});
+
+test("KI: nur angemeldet, Credits abrufen, Auftrag verbessern, 402 ohne Credits", async () => {
+  assert.equal((await call("GET", "/api/ai/credits", undefined, "")).status, 401);
+  assert.equal((await call("POST", "/api/ai/improve", { task: "x" }, "Bearer fremd")).status, 401);
+  const before = await ok("GET", "/api/ai/credits");
+  assert.equal(before.plan, "free");
+  const improved = await ok("POST", "/api/ai/improve", { task: "login kaputt" });
+  assert.equal(improved.task, "Klarer Auftrag");
+  assert.equal(improved.credits.creditsLeft, before.creditsLeft - 1);
+  assert.equal((await call("POST", "/api/ai/improve", { task: "" })).status, 400);
+  // Rest aufbrauchen; das Rate Limit greift nach 5 pro Minute, deshalb hier höchstens 4 weitere
+  for (let i = 1; i < before.creditsLeft; i++) await ok("POST", "/api/ai/improve", { task: "x" });
+  const empty = await call("POST", "/api/ai/improve", { task: "x" });
+  assert.ok([402, 429].includes(empty.status), JSON.stringify(empty.body));
+  assert.equal((await ok("GET", "/api/ai/credits")).creditsLeft, 0);
 });
