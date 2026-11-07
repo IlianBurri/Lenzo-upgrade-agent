@@ -29,7 +29,7 @@ export function childEnv(extra: Record<string, string> = {}): Record<string, str
 
 const IS_WINDOWS = process.platform === "win32";
 
-export function run(command: string, cwd: string, signal?: AbortSignal): Promise<CheckResult> {
+export function run(command: string, cwd: string, signal?: AbortSignal, env: Record<string, string> = {}): Promise<CheckResult> {
   return new Promise((resolve) => {
     // Eigene Prozessgruppe (nicht unter Windows), damit ein Abbruch auch
     // Kindprozesse wie den Testserver beendet.
@@ -37,7 +37,7 @@ export function run(command: string, cwd: string, signal?: AbortSignal): Promise
       cwd,
       shell: true,
       detached: !IS_WINDOWS,
-      env: childEnv({ CI: "1", FORCE_COLOR: "0" }),
+      env: childEnv({ CI: "1", FORCE_COLOR: "0", ...env }),
     });
     let output = "";
     const append = (d: Buffer) => {
