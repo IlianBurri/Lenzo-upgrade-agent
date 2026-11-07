@@ -169,7 +169,6 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
       <div className="lp-aurora" aria-hidden="true" />
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
-          <span className="lp-eyebrow"><i />Gratis · ohne Installation</span>
           <h1 id="lp-title">Sag Relvo, was dein Repo braucht.</h1>
           <p className="lp-hero__sub">Relvo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.</p>
           <form className="lp-prompt" onSubmit={submit}>
@@ -453,7 +452,7 @@ const FAQ = [
   ["Ändert Relvo meinen main-Branch?", "Nein. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],
   ["Was passiert, wenn mein Repo keine Checks hat?", "Dann kann Relvo nicht prüfen, ob alles noch funktioniert. Der Pull Request kommt als Entwurf und ist als «ungeprüft» markiert."],
   ["Wo läuft der Agent?", "In den GitHub Actions deines Repos. Relvo richtet dafür einen kleinen Workflow per Pull Request ein, den du selbst mergst."],
-  ["Was sieht Relvo von meinem Code?", "Nur die Repos, die du hinzufügst. Schlüssel und Tokens werden nie in der Oberfläche eingegeben, sie liegen als Secrets bei GitHub."],
+  ["Was sieht Relvo von meinem Code?", "Nur die Repos, die du hinzufügst. Deinen Schlüssel für den Agent gibst du einmal bei der Einrichtung ein. Relvo verschlüsselt ihn direkt für GitHub, legt ihn als Secret in deinem Repo ab und speichert ihn selbst nicht."],
 ];
 
 function Faq() {
