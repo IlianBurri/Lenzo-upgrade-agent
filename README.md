@@ -151,6 +151,41 @@ mit Passwort, Docker und HTTPS): siehe [docs/09-hosting.md](docs/09-hosting.md).
 Entwicklung an der Oberfläche: `npm run serve` und daneben `npm run dev:web` (Vite mit Hot Reload auf
 Port 5173, leitet `/api` an den Server weiter).
 
+## KI & Credits
+
+Im Dashboard auf Vercel gibt es «Auftrag verbessern»: Eine KI formuliert einen vagen Auftrag klar und prüfbar, bevor der Lauf startet. Jede Anfrage kostet 1 Credit. Die Agent-Läufe selbst (Claude, Codex) kosten keine Credits.
+
+**Ablauf:** Browser → `POST /api/ai/improve` → Anmeldung prüfen → Rate Limit → Credit atomar abziehen → KI-Anbieter → Antwort. Fallen alle Anbieter aus, wird der Credit zurückgebucht und es kommt «KI gerade ausgelastet». `GET /api/ai/credits` liefert Plan und Restguthaben. Die Schlüssel liegen nur auf dem Server.
+
+### Einrichten
+
+In Vercel unter *Settings → Environment Variables* (oder lokal in `.env`, Vorlage in `.env.example`):
+
+| Variable | Wofür | Wo holen |
+|---|---|---|
+| `GEMINI_API_KEY` | Standard-Anbieter, Gratis-Tier | [Google AI Studio](https://aistudio.google.com/apikey) |
+| `GROQ_API_KEY` | 1. Ersatz | [Groq Console](https://console.groq.com/keys) |
+| `MISTRAL_API_KEY` | 2. Ersatz (Plan «Experiment») | [Mistral Console](https://console.mistral.ai/api-keys) |
+| `AI_PROVIDERS` | Reihenfolge, Standard `gemini,groq,mistral` | |
+| `GEMINI_MODEL`, `GROQ_MODEL`, `MISTRAL_MODEL` | Modell überschreiben | Doku des Anbieters |
+
+Standardmodelle (geprüft am 7.11.2026): `gemini-3.6-flash`, `llama-3.3-70b-versatile`, `mistral-small-latest`. Ein Anbieter ohne Schlüssel wird übersprungen. Bei 429, 5xx, 401/403, Zeitüberschreitung oder leerer Antwort kommt der nächste dran. Ohne jeden Schlüssel ist die Funktion im Dashboard ausgeblendet.
+
+Die Tabellen `ai_accounts` und `ai_usage_log` legt Relvo beim ersten Aufruf selbst an (mit Row Level Security).
+
+**Datenschutz:** Im Gratis-Tier dürfen Google und Mistral Anfragen zum Training nutzen. Im Dialog steht ein Hinweis dazu.
+
+### Pläne und Limits ändern
+
+Alles in [`src/ai/plans.ts`](src/ai/plans.ts):
+
+- `PLANS`: Credits pro Monat (free 5, pro 40, max 150). Neue Credits gibt es am Monatsersten (UTC).
+- `AI_LIMITS`: Eingabelänge (2000 Zeichen), Anfragen pro Minute (5), Antwortlänge, Zeitlimit pro Anbieter.
+
+Plan eines Kontos wechseln: `setUserPlan(store, userId, plan)` in [`src/ai/credits.ts`](src/ai/credits.ts). Dort schliesst später der Stripe-Webhook an (TODO-Notiz in der Datei). Für bezahlte Abos braucht es vorher Vercel Pro, Hobby ist nur für nicht-kommerzielle Nutzung.
+
+**Kosten pro Credit berechnen:** `ai_usage_log` enthält pro Anfrage Anbieter, Modell, Tokens und Status, aber keine Inhalte.
+
 ## Rückgängig machen
 
 ```bash
