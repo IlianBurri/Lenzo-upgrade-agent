@@ -14,8 +14,14 @@ Browser (Dashboard)  ──Clerk-Token──▶  Vercel Function (api/main.ts)  
                                        Vercel Sandbox: Repo + Worker + Agent
 ```
 
-- **Clerk** prüft, wer du bist. **`RELVO_OWNER_GITHUB`** entscheidet, wer rein darf: nur dieses
-  GitHub-Konto. Ohne den Wert kommt niemand rein.
+- **Clerk** prüft, wer du bist. **`RELVO_OWNER_GITHUB`** ist der Admin: dieses GitHub-Konto kommt
+  immer rein. Alle anderen landen auf der Warteliste, bis der Admin sie unter *Einstellungen → Warteliste*
+  freischaltet. Ohne den Wert kommt niemand rein.
+- **Getrennte Daten:** Jedes Konto sieht nur seine eigenen Repos, Agents, Jobs, Läufe und Einstellungen.
+  Freigeschaltete Konten laufen in ihren eigenen GitHub Actions mit ihrem eigenen Schlüssel, die Sandbox
+  mit dem Agent-Zugang des Servers bleibt dem Admin vorbehalten.
+- **Anmeldung mit Google:** In Clerk unter *Configure → SSO connections* Google einschalten. Wer sich so
+  anmeldet, verbindet GitHub danach im Dashboard über «GitHub verbinden».
 - Eine **Function** läuft nur Minuten, ein Lauf länger. Darum startet sie eine **Sandbox**, eine
   eigene VM für genau diesen Lauf. Die meldet sich mit einem Token zurück, das nur für diesen Lauf gilt.
 - **Ergebnis:** Grüne Läufe werden ein Pull Request, rote ein Entwurf. Gemergt wird nur von dir.
