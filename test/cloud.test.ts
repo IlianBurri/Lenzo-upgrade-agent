@@ -16,6 +16,10 @@ let pushes: PushInput[];
 let stopped: string[];
 let prs: PullRequestInput[];
 let failPush: boolean;
+let hasWorkflow: boolean;
+let dispatches: { fullName: string; inputs: Record<string, string> }[];
+let cancelled: string[];
+let proposed: { fullName: string; content: string }[];
 let app: ReturnType<typeof createApp>;
 
 const call = (method: string, path: string, body?: unknown, authorization: string | undefined = OWNER) =>
@@ -44,13 +48,17 @@ const startRun = async (repoId: string, agentId: string, pkg = "three") =>
 beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
+  hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
   app = createApp({
     db,
     github: {
       repos: async () => [],
-      facts: async () => ({ packageManager: "npm", branch: "main", detectedChecks: ["npm run test"], packageJsonCount: 1, upgradeBranches: [] }),
+      facts: async () => ({ packageManager: "npm", branch: "main", detectedChecks: ["npm run test"], packageJsonCount: 1, upgradeBranches: [], workflow: hasWorkflow }),
       outdated: async () => [{ name: "zod", current: "3.0.0", next: "3.1.0", latest: "4.0.0", diff: "major" }],
       pullRequest: async (_t, pr) => { prs.push(pr); return "https://github.com/me/game/pull/1"; },
+      dispatch: async (_t, fullName, inputs) => { dispatches.push({ fullName, inputs }); },
+      cancelWorkflowRun: async (_t, _f, id) => { cancelled.push(id); },
+      proposeWorkflow: async (_t, fullName, content) => { proposed.push({ fullName, content }); return "https://github.com/me/game/pull/9"; },
     },
     sandbox: {
       start: async (input) => { starts.push(input); },
@@ -63,6 +71,8 @@ beforeEach(() => {
     cronSecret: "cron-secret",
     env: { apiKey: true, oauthToken: false, openaiKey: false },
     changelog: async (pkg, from, to, token) => `Notes ${pkg} ${from}..${to} mit ${token}`,
+    // Ersatz für die Signaturprüfung von GitHub: ein Nachweis pro Repo
+    verifyActions: async (t) => t === "oidc-game" ? { repository: "Me/Game", runId: "777" } : t === "oidc-other" ? { repository: "me/other", runId: "1" } : null,
   });
 });
 
@@ -249,4 +259,83 @@ test("ohne CRON_SECRET läuft der Cron gar nicht", async () => {
     publicUrl: "https://x", env: { apiKey: false, oauthToken: false, openaiKey: false },
   });
   assert.equal((await open({ method: "GET", path: "/api/cron", query: new URLSearchParams(), authorization: "Bearer undefined", body: {} })).status, 401);
+});
+
+// ------------------------------------------------------------ GitHub Actions
+
+const claimAs = (oidc: string, runId: string) => call("POST", "/api/actions/claim", { runId }, `Bearer ${oidc}`);
+
+test("mit Workflow startet Relvo GitHub Actions statt einer Sandbox", async () => {
+  hasWorkflow = true;
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  assert.equal(run.status, "running");
+  assert.equal(run.runner, "actions");
+  assert.equal(run.sandbox, undefined);
+  assert.equal(starts.length, 0);
+  assert.deepEqual(dispatches, [{ fullName: "me/game", inputs: { run_id: run.id } }]);
+});
+
+test("der Workflow bekommt den Lauf nur mit gültigem Nachweis aus seinem Repo, und nur einmal", async () => {
+  hasWorkflow = true;
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  assert.equal((await claimAs("gefaelscht", run.id)).status, 401);
+  assert.equal((await claimAs("oidc-other", run.id)).status, 403);
+  const ok1 = await claimAs("oidc-game", run.id);
+  assert.equal(ok1.status, 200);
+  const { runToken, config } = ok1.body as { runToken: string; config: { pkg: string; runId: string } };
+  assert.equal(config.pkg, "three");
+  assert.equal(config.runId, run.id);
+  assert.equal((await claimAs("oidc-game", run.id)).status, 409, "ein zweiter Claim darf kein neues Token bekommen");
+  assert.equal((await ok("GET", `/api/runs/${run.id}`)).run.workflowRunId, "777");
+
+  // Der Workflow hat selbst gepusht: Relvo öffnet nur den PR, ohne Sandbox
+  await fromSandbox(run.id, "finish", { result: greenResult }, runToken);
+  const { run: done } = await ok("GET", `/api/runs/${run.id}`);
+  assert.equal(done.status, "green");
+  assert.equal(done.prUrl, "https://github.com/me/game/pull/1");
+  assert.equal(pushes.length, 0);
+  assert.deepEqual(stopped, []);
+});
+
+test("ein Sandbox-Lauf lässt sich nicht per Workflow übernehmen", async () => {
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  assert.equal(run.runner, "sandbox");
+  assert.equal((await claimAs("oidc-game", run.id)).status, 409);
+});
+
+test("meldet sich der Workflow nicht, endet der Lauf mit Hinweis auf das Secret", async () => {
+  hasWorkflow = true;
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  await db.put("run", run.id, { ...run, startedAt: new Date(Date.now() - 16 * 60_000).toISOString() });
+  await ok("GET", "/api/runs");
+  const { run: done } = await ok("GET", `/api/runs/${run.id}`);
+  assert.equal(done.status, "error");
+  assert.match(done.error, /Secret/);
+});
+
+test("Abbrechen bricht auch den Workflow-Lauf auf GitHub ab", async () => {
+  hasWorkflow = true;
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  await claimAs("oidc-game", run.id);
+  await ok("POST", `/api/runs/${run.id}/cancel`);
+  assert.deepEqual(cancelled, ["777"]);
+  assert.equal((await ok("GET", `/api/runs/${run.id}`)).run.status, "cancelled");
+});
+
+test("Einrichten schlägt die Workflow-Datei per PR vor", async () => {
+  const { repo } = await setup();
+  assert.deepEqual(await ok("POST", `/api/repos/${repo.id}/setup`), { prUrl: "https://github.com/me/game/pull/9" });
+  assert.equal(proposed[0].fullName, "me/game");
+  const yaml = proposed[0].content;
+  assert.ok(yaml.includes("uses: IlianBurri/relvo-action@v1"));
+  assert.ok(yaml.includes("relvo-url: https://relvo.example"));
+  assert.ok(yaml.includes("id-token: write"));
+  assert.ok(yaml.includes("persist-credentials: false"));
+  // Eingaben nie direkt in ein Shell-Skript (Script-Injection)
+  assert.ok(!yaml.split("\n").some((l) => l.trim().startsWith("run:") && l.includes("${{")));
 });

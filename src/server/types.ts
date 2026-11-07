@@ -88,6 +88,10 @@ export interface Run {
   diffStat?: string;
   /** Grün, aber ohne Checks: nichts wurde wirklich geprüft */
   unchecked?: boolean;
+  /** Nur in der Cloud: wo der Lauf läuft */
+  runner?: "sandbox" | "actions";
+  /** Nur bei GitHub Actions: Nummer des Workflow-Laufs, gesetzt sobald er sich gemeldet hat */
+  workflowRunId?: string;
   /** Nur in der Cloud: Name der Vercel Sandbox dieses Laufs */
   sandbox?: string;
   /** Nur in der Cloud: Pull Request mit dem Ergebnis */

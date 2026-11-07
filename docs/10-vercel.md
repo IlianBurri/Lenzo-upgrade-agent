@@ -73,6 +73,27 @@ ausschliesslich du Relvo benutzt.
 Prüfe, dass die Produktionsadresse **nicht** hinter Vercel Authentication liegt. Sonst erreichen die
 Rückmeldungen der Sandbox den Server nicht, und Läufe enden mit einem Zeitlimit.
 
+## Läufe in GitHub Actions statt in der Sandbox
+
+Ein Repo mit der Datei `.github/workflows/relvo.yml` läuft in seinen eigenen GitHub Actions:
+mit den Actions-Minuten und dem KI-Schlüssel des Repos. Dich kostet das nichts, und die Sandbox-Stunden
+bleiben frei. Repos ohne die Datei laufen weiter in der Vercel Sandbox.
+
+1. In Clerk bei der GitHub-Verbindung zu `repo` den Scope **`workflow`** ergänzen, dann einmal ab- und
+   wieder anmelden. Ohne ihn darf Relvo keine Workflow-Dateien vorschlagen.
+2. Im Dashboard unter **Repos** auf **In GitHub Actions einrichten** klicken. Relvo öffnet einen PR mit der Datei.
+3. Den PR mergen und im Repo unter Settings → Secrets and variables → Actions einen Schlüssel hinterlegen:
+   `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`.
+
+Der Workflow benutzt die öffentliche Action [`IlianBurri/relvo-action@v1`](https://github.com/IlianBurri/relvo-action).
+Sie wird mit `node scripts/build-action.mjs` aus diesem Repo gebaut (Ausgabe in `dist-action/`).
+
+So weist sich ein Lauf aus: Relvo startet den Workflow nur mit der Lauf-Nummer. Der Workflow holt sich bei
+GitHub ein signiertes OIDC-Token für die Relvo-Adresse und tauscht es gegen Auftrag und Lauf-Token. Relvo
+prüft Signatur, Repo und Workflow-Datei und gibt jeden Lauf nur einmal frei. Gepusht wird in einem eigenen
+Schritt nach dem Agent, mit dem kurzlebigen `GITHUB_TOKEN` des Workflows. Den PR öffnet Relvo mit deinem
+Zugang, damit die CI des Repos darauf läuft.
+
 ## Sicherheit
 
 Der Agent führt Befehle aus und liest fremde Texte wie Release Notes. Darum ist er eingegrenzt:

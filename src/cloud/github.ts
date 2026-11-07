@@ -3,6 +3,7 @@
 import semver from "semver";
 import { currentVersion, pickVersion, registryInfo } from "../changelog.js";
 import type { OutdatedPackage } from "../outdated.js";
+import { WORKFLOW_PATH } from "./actions.js";
 
 export interface GithubRepo {
   fullName: string; name: string; private: boolean; description: string | null;
@@ -10,6 +11,8 @@ export interface GithubRepo {
 }
 export interface RepoFacts {
   packageManager: string; branch: string; detectedChecks: string[]; packageJsonCount: number; upgradeBranches: string[];
+  /** Liegt der Relvo-Workflow im Standard-Branch? Dann laufen Läufe in den Actions des Repos. */
+  workflow: boolean;
 }
 export interface PullRequestInput { fullName: string; head: string; title: string; body: string; draft: boolean }
 
@@ -18,6 +21,11 @@ export interface GithubApi {
   facts(token: string, fullName: string): Promise<RepoFacts>;
   outdated(token: string, fullName: string): Promise<OutdatedPackage[]>;
   pullRequest(token: string, pr: PullRequestInput): Promise<string>;
+  /** Startet den Relvo-Workflow im Standard-Branch */
+  dispatch(token: string, fullName: string, inputs: Record<string, string>): Promise<void>;
+  cancelWorkflowRun(token: string, fullName: string, workflowRunId: string): Promise<void>;
+  /** Schlägt die Workflow-Datei per Pull Request vor, gibt dessen Adresse zurück */
+  proposeWorkflow(token: string, fullName: string, content: string): Promise<string>;
 }
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
@@ -29,7 +37,18 @@ async function gh<T>(token: string, url: string, init?: RequestInit): Promise<T>
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "Relvo", ...init?.headers },
   });
   if (!res.ok) throw new Error(`GitHub antwortet ${res.status} auf ${url}: ${(await res.text()).slice(0, 200)}`);
-  return (await res.json()) as T;
+  // 202/204 ohne Inhalt, z. B. beim Starten oder Abbrechen eines Workflows
+  return (res.status === 202 || res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Wie gh(), aber «gibt es nicht» (404) ist kein Fehler */
+async function ghOptional<T>(token: string, url: string): Promise<T | null> {
+  try {
+    return await gh<T>(token, url);
+  } catch (err) {
+    if (/antwortet 404/.test((err as Error).message)) return null;
+    throw err;
+  }
 }
 
 async function packageJson(token: string, fullName: string): Promise<any> {
@@ -59,7 +78,9 @@ export const github: GithubApi = {
     const pkg = names.has("package.json") ? await packageJson(token, fullName) : {};
     const run = packageManager === "npm" ? "npm run" : packageManager;
     const branches = await gh<{ ref: string }[]>(token, `/repos/${fullName}/git/matching-refs/heads/upgrade/`);
+    const workflow = await ghOptional(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}`);
     return {
+      workflow: workflow !== null,
       packageManager, branch: repo.default_branch, packageJsonCount: names.has("package.json") ? 1 : 0,
       detectedChecks: CHECK_SCRIPTS.filter((s) => pkg.scripts?.[s]).map((s) => `${run} ${s}`),
       upgradeBranches: branches.map((b) => b.ref.replace("refs/heads/", "")),
@@ -99,6 +120,49 @@ export const github: GithubApi = {
       body: JSON.stringify({ title: pr.title, head: pr.head, base: repo.default_branch, body: pr.body, draft: pr.draft }),
     });
     return created.html_url;
+  },
+
+  async dispatch(token, fullName, inputs) {
+    const repo = await gh<{ default_branch: string }>(token, `/repos/${fullName}`);
+    await gh(token, `/repos/${fullName}/actions/workflows/relvo.yml/dispatches`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: repo.default_branch, inputs }),
+    });
+  },
+
+  async cancelWorkflowRun(token, fullName, workflowRunId) {
+    await gh(token, `/repos/${fullName}/actions/runs/${encodeURIComponent(workflowRunId)}/cancel`, { method: "POST" });
+  },
+
+  // Eigener Branch vom Standard-Branch, Datei darauf, dann der PR. Gemergt wird vom Nutzer.
+  async proposeWorkflow(token, fullName, content) {
+    const repo = await gh<{ default_branch: string }>(token, `/repos/${fullName}`);
+    const head = await gh<{ object: { sha: string } }>(token, `/repos/${fullName}/git/ref/heads/${encodeURIComponent(repo.default_branch)}`);
+    const branch = `relvo/einrichten-${Date.now().toString(36)}`;
+    const json = { "Content-Type": "application/json" };
+    await gh(token, `/repos/${fullName}/git/refs`, {
+      method: "POST", headers: json, body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object.sha }),
+    });
+    const existing = await ghOptional<{ sha: string }>(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}?ref=${encodeURIComponent(branch)}`);
+    await gh(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}`, {
+      method: "PUT", headers: json,
+      body: JSON.stringify({
+        message: "ci: Relvo-Workflow einrichten", branch,
+        content: Buffer.from(content, "utf8").toString("base64"), ...(existing ? { sha: existing.sha } : {}),
+      }),
+    });
+    return this.pullRequest(token, {
+      fullName, head: branch, draft: false, title: "Relvo einrichten",
+      body: [
+        "Mit diesem Workflow laufen Relvo-Upgrades in den GitHub Actions dieses Repos.",
+        "",
+        "**Vor dem ersten Lauf:** Hinterlege unter Settings → Secrets and variables → Actions einen dieser Schlüssel:",
+        "`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`.",
+        "",
+        "Der Workflow startet nur, wenn Relvo ihn auslöst. Er darf Branches pushen, aber nicht mergen.",
+      ].join("\n"),
+    });
   },
 };
 

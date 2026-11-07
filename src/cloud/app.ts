@@ -12,6 +12,7 @@ import type { Db } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
 import type { Identity } from "./auth.js";
+import { verifyActionsToken, workflowYaml, type ActionsClaims } from "./actions.js";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -32,6 +33,8 @@ export interface Deps {
   env: { apiKey: boolean; oauthToken: boolean; openaiKey: boolean };
   /** Release Notes holen; Standard: npm-Registry und GitHub-Releases mit dem Token des Kontos */
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
+  /** OIDC-Token eines Workflows prüfen; Standard: Signatur von GitHub, Zielgruppe publicUrl */
+  verifyActions?: (token: string) => Promise<ActionsClaims | null>;
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
@@ -44,6 +47,8 @@ const OWNER = "owner";
 const SETTINGS = "ui";
 const RESULT_STATUS = ["green", "red", "noop"];
 const FACTS_TTL_MS = 60_000;
+/** So lange darf ein gestarteter Workflow brauchen, bis er sich meldet (Warteschlange bei GitHub) */
+const CLAIM_LIMIT_MS = 15 * 60_000;
 
 // Modelle stehen fest: eine Abfrage beim Anbieter bräuchte das Agent-SDK in der Function
 const CLAUDE_MODELS = [
@@ -95,19 +100,24 @@ export function createApp(deps: Deps) {
     return deps.githubToken(owner.userId);
   };
 
-  const repoInfo = async (repo: Repo, token: string) => {
+  const repoFacts = async (repo: Repo, token: string) => {
     const name = fullName(repo);
     const cached = factsCache.get(name);
-    let facts = cached && Date.now() - cached.at < FACTS_TTL_MS ? cached.facts : undefined;
-    if (!facts) {
-      try {
-        facts = await github.facts(token, name);
-        factsCache.set(name, { at: Date.now(), facts });
-      } catch {
-        return { ...repo, exists: false, dirty: false, packageManager: "npm", branch: "", detectedChecks: [], packageJsonCount: 0, upgradeBranches: [] };
-      }
+    if (cached && Date.now() - cached.at < FACTS_TTL_MS) return cached.facts;
+    const facts = await github.facts(token, name);
+    factsCache.set(name, { at: Date.now(), facts });
+    return facts;
+  };
+
+  const repoInfo = async (repo: Repo, token: string) => {
+    try {
+      return { ...repo, exists: true, dirty: false, ...await repoFacts(repo, token) };
+    } catch {
+      return {
+        ...repo, exists: false, dirty: false, packageManager: "npm", branch: "", detectedChecks: [],
+        packageJsonCount: 0, upgradeBranches: [], workflow: false,
+      };
     }
-    return { ...repo, exists: true, dirty: false, ...facts };
   };
 
   const agents = async () => {
@@ -167,36 +177,78 @@ export function createApp(deps: Deps) {
     await dispatch();
   };
 
-  /** Eine Sandbox, die sich nie gemeldet hat, ist nach ihrem Zeitlimit tot */
+  /** Ein Lauf, der sich nie gemeldet hat, ist nach seinem Zeitlimit tot */
   const sweep = async (runs: Run[]) => {
     for (const run of runs) {
-      if (run.status === "running" && run.startedAt && Date.now() - Date.parse(run.startedAt) > RUN_LIMIT_MS + 5 * 60_000) {
-        await finishRun(run, { status: "error", error: "Die Sandbox hat sich nicht mehr gemeldet (Zeitlimit)." });
+      if (run.status !== "running" || !run.startedAt) continue;
+      const age = Date.now() - Date.parse(run.startedAt);
+      if (run.runner === "actions" && !run.workflowRunId && age > CLAIM_LIMIT_MS) {
+        await finishRun(run, {
+          status: "error",
+          error: "Der Workflow hat sich nicht gemeldet. Prüfe den Lauf unter «Actions» im Repo, oft fehlt der KI-Schlüssel als Secret.",
+        });
+      } else if (age > RUN_LIMIT_MS + 5 * 60_000) {
+        await finishRun(run, { status: "error", error: "Der Lauf hat sich nicht mehr gemeldet (Zeitlimit)." });
       }
     }
   };
 
-  const startRun = async (run: Run) => {
-    const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
-    const agent = need(await db.get<AgentProfile>("agent", run.agentId), "Agent");
+  const workerConfig = (run: Run, repo: Repo, agent: AgentProfile): WorkerConfig => ({
+    runId: run.id, pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
+    budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
+    provider: agent.provider ?? "claude", allowedTools: agent.allowedTools, instructions: agent.instructions,
+  });
+
+  const newRunToken = async (runId: string) => {
     const runToken = randomBytes(32).toString("hex");
-    await db.put("runtoken", run.id, { hash: sha256(runToken).toString("hex") });
-    // Name schon vorher speichern: der Lauf kann sich melden, bevor start() zurückkehrt
-    Object.assign(run, { status: "running", startedAt: now(), model: agent.model || undefined, sandbox: sandboxName(run.id) });
-    await saveRun(run);
-    const config: WorkerConfig = {
-      runId: run.id, pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
-      budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
-      provider: agent.provider ?? "claude", allowedTools: agent.allowedTools, instructions: agent.instructions,
-    };
+    await db.put("runtoken", runId, { hash: sha256(runToken).toString("hex") });
+    return runToken;
+  };
+
+  // Mit Workflow im Repo laufen Läufe in dessen GitHub Actions, sonst in der Vercel Sandbox
+  const startRun = async (run: Run) => {
     try {
+      const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
+      const agent = need(await db.get<AgentProfile>("agent", run.agentId), "Agent");
+      const token = await ownerToken();
+      const { workflow } = await repoFacts(repo, token);
+      if (workflow) {
+        // Das Lauf-Token holt sich der Workflow selbst, mit seinem OIDC-Nachweis (siehe claim)
+        Object.assign(run, { status: "running", startedAt: now(), model: agent.model || undefined, runner: "actions" });
+        await saveRun(run);
+        await github.dispatch(token, fullName(repo), { run_id: run.id });
+        return;
+      }
+      const runToken = await newRunToken(run.id);
+      // Name schon vorher speichern: der Lauf kann sich melden, bevor start() zurückkehrt
+      Object.assign(run, { status: "running", startedAt: now(), model: agent.model || undefined, sandbox: sandboxName(run.id), runner: "sandbox" });
+      await saveRun(run);
       await sandbox.start({
-        cloneUrl: need(repo.url, "GitHub-Adresse"), githubToken: await ownerToken(), config,
+        cloneUrl: need(repo.url, "GitHub-Adresse"), githubToken: token, config: workerConfig(run, repo, agent),
         callbackUrl: deps.publicUrl, runToken,
       });
     } catch (err) {
       await finishRun(run, { status: "error", error: (err as Error).message });
     }
+  };
+
+  /**
+   * Ein Workflow meldet sich mit seinem OIDC-Token und bekommt Lauf-Token und Auftrag.
+   * Nur einmal pro Lauf, und nur aus dem Repo, zu dem der Lauf gehört.
+   */
+  const claim = async (authorization: string | undefined, body: any) => {
+    const oidc = authorization?.match(/^Bearer (.+)$/)?.[1];
+    const claims = oidc ? await (deps.verifyActions ?? ((t) => verifyActionsToken(t, deps.publicUrl)))(oidc) : null;
+    if (!claims) throw new HttpError(401, "Kein gültiger Nachweis von GitHub Actions.");
+    const run = await db.get<Run>("run", String(body?.runId ?? ""));
+    if (!run || run.runner !== "actions" || run.status !== "running" || run.workflowRunId) {
+      throw new HttpError(409, "Dieser Lauf wartet nicht auf einen Workflow.");
+    }
+    const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
+    if (fullName(repo).toLowerCase() !== claims.repository.toLowerCase()) throw new HttpError(403, "Der Lauf gehört zu einem anderen Repo.");
+    const agent = need(await db.get<AgentProfile>("agent", run.agentId), "Agent");
+    await saveRun({ ...run, workflowRunId: claims.runId });
+    return { runToken: await newRunToken(run.id), config: workerConfig(run, repo, agent) };
   };
 
   /** Startet wartende Läufe, höchstens maxParallel und nur einen pro Repo */
@@ -289,7 +341,8 @@ export function createApp(deps: Deps) {
         const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
         const name = fullName(repo);
         const token = await ownerToken();
-        await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
+        // Den Branch pusht bei Actions der Workflow selbst, mit seinem eigenen GITHUB_TOKEN
+        if (run.runner !== "actions") await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
         patch.prUrl = await github.pullRequest(token, {
           fullName: name, head: branch, draft: status !== "green" || unchecked,
           title: `${unchecked ? "[ungeprüft] " : ""}chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`,
@@ -446,8 +499,29 @@ export function createApp(deps: Deps) {
       const run = need(await db.get<Run>("run", params.id), "Lauf");
       if (!isActive(run)) return { ok: false };
       await stopSandbox(run);
+      if (run.workflowRunId) {
+        const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
+        await github.cancelWorkflowRun(await ownerToken(), fullName(repo), run.workflowRunId).catch(() => undefined);
+      }
       await finishRun(run, { status: "cancelled" });
       return { ok: true };
+    }],
+
+    // Schlägt die Workflow-Datei per PR vor. Braucht beim GitHub-Login den Scope «workflow».
+    ["POST", "/api/repos/:id/setup", async ({ params, identity }) => {
+      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const name = fullName(repo);
+      try {
+        const prUrl = await github.proposeWorkflow(await deps.githubToken(identity.userId), name, workflowYaml(deps.publicUrl));
+        factsCache.delete(name);
+        return { prUrl };
+      } catch (err) {
+        const message = (err as Error).message;
+        if (/workflow/i.test(message) && /scope|permission|refusing/i.test(message)) {
+          throw new HttpError(403, "GitHub erlaubt Relvo noch keine Workflow-Dateien. Bitte einmal ab- und wieder anmelden, damit der Zugriff «workflow» erteilt wird.");
+        }
+        throw err;
+      }
     }],
   ];
 
@@ -484,6 +558,8 @@ export function createApp(deps: Deps) {
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
+      // Ein Workflow hat kein Clerk-Konto, sondern den OIDC-Nachweis von GitHub
+      if (req.path === "/api/actions/claim" && req.method === "POST") return { status: 200, body: await claim(req.authorization, req.body) };
 
       // Die Sandbox hat kein Clerk-Konto, sondern ein Token, das nur für ihren Lauf gilt
       const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish|changelog)$/);

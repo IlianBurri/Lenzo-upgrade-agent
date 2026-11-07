@@ -24,6 +24,7 @@
     "@clerk/backend": "^3.27.0",
     "@openai/codex-sdk": "^0.166.0",
     "@vercel/sandbox": "^3.9.1",
+    "jose": "^6.2.15",
     "postgres": "^4.1.0",
     "semver": "^7.6.3"
   },
