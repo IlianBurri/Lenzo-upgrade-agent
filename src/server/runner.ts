@@ -207,7 +207,7 @@ export class Runner {
         from: result.from, to: result.to, packageManager: result.packageManager,
         branch: result.branch, commit: result.commit, checks: result.checks,
         checkResults: result.checkResults, rounds: result.rounds, costUsd: result.costUsd, tokens: result.tokens,
-        diffStat: result.diffStat,
+        diffStat: result.diffStat, unchecked: result.unchecked,
       });
     } catch (err) {
       const cancelled = err instanceof CancelledError || signal.aborted;

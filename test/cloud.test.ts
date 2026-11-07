@@ -62,6 +62,7 @@ beforeEach(() => {
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
     env: { apiKey: true, oauthToken: false, openaiKey: false },
+    changelog: async (pkg, from, to, token) => `Notes ${pkg} ${from}..${to} mit ${token}`,
   });
 });
 
@@ -136,6 +137,38 @@ test("rote Läufe werden Entwurf, unsaubere Branch-Namen nie gepusht", async () 
   await fromSandbox(evil.id, "finish", { result: { ...greenResult, branch: "main --force" } }, starts[1].runToken);
   await fromSandbox(evil.id, "finish", { result: { ...greenResult, branch: "main" } }, starts[1].runToken);
   assert.equal(pushes.length, 1, "nur der rote Lauf mit gültigem Branch");
+});
+
+test("grün ohne Checks wird ungeprüft und als Entwurf geöffnet", async () => {
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, checks: [], checkResults: [] } }, starts[0].runToken);
+  const { run: done } = await ok("GET", `/api/runs/${run.id}`);
+  assert.equal(done.status, "green");
+  assert.equal(done.unchecked, true);
+  assert.equal(prs[0].draft, true);
+  assert.match(prs[0].title, /^\[ungeprüft\] /);
+});
+
+test("mit Checks bleibt grün geprüft und der PR kein Entwurf", async () => {
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  // Die Sandbox behauptet «geprüft», der Server entscheidet trotzdem selbst anhand der Checks
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, unchecked: true } }, starts[0].runToken);
+  const { run: done } = await ok("GET", `/api/runs/${run.id}`);
+  assert.equal(done.unchecked, false);
+  assert.equal(prs[0].draft, false);
+  assert.doesNotMatch(prs[0].title, /ungeprüft/);
+});
+
+test("Release Notes holt der Server mit dem Token des Kontos, nur fürs Paket des Laufs", async () => {
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id, "three");
+  const res = await fromSandbox(run.id, "changelog", { from: "0.170.0", to: "0.171.0" }, starts[0].runToken);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { changelog: "Notes three 0.170.0..0.171.0 mit gh-token" });
+  assert.equal((await fromSandbox(run.id, "changelog", { from: "0.170.0", to: "0.171.0" }, "falsch")).status, 401);
+  assert.equal((await fromSandbox(run.id, "changelog", { from: "../../x", to: "1.0.0" }, starts[0].runToken)).status, 400);
 });
 
 test("ein unbekannter Status aus der Sandbox wird nicht übernommen", async () => {

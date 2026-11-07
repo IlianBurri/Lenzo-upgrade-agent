@@ -65,7 +65,7 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
       <div className="page-head">
         <h1 className="mono" style={{ fontSize: 20 }}>{run.pkg}</h1>
         <span className="ver" style={{ fontSize: 14 }}>{run.from ? `${run.from} → ${run.to}` : run.version}</span>
-        <StatusBadge status={run.status} />
+        <StatusBadge status={run.status} unchecked={run.unchecked} />
         <div className="actions">
           {active && (
             <button className="btn danger" disabled={busy} onClick={() => act(() => api.post(`/api/runs/${id}/cancel`), "Abbruch angefordert")}>
