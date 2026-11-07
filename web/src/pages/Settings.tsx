@@ -3,6 +3,7 @@ import { api, CLOUD, useData, type Settings } from "../api";
 import { Segmented, Switch, useToast } from "../ui";
 import { LANGUAGES, t } from "../i18n";
 import { GitHubConnect } from "../GitHubConnect";
+import { useMe } from "../me";
 
 interface Status {
   home: string;
@@ -13,27 +14,65 @@ interface Status {
   authRequired?: boolean;
 }
 
-/** Eine Zeile: links Beschriftung und Erklärung, rechts das Bedienelement */
 interface WaitlistEntry { userId: string; email: string; at: string; task: string }
+interface Member { userId: string; email: string; addedAt: string }
 
-/** Wer sich angemeldet hat, aber noch nicht zugelassen ist (nur in der Cloud) */
-function Waitlist() {
+/** Nur für den Admin: Warteliste freischalten und freigeschaltete Konten verwalten (nur in der Cloud) */
+function Access() {
   const [list, setList] = useState<WaitlistEntry[] | null>(null);
-  useEffect(() => { api.get<WaitlistEntry[]>("/api/waitlist").then(setList, () => setList([])); }, []);
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const toast = useToast();
+  const load = () => {
+    api.get<WaitlistEntry[]>("/api/waitlist").then(setList, () => setList([]));
+    api.get<Member[]>("/api/admin/members").then(setMembers, () => setMembers([]));
+  };
+  useEffect(load, []);
+  const approve = async (w: WaitlistEntry) => {
+    try { await api.post("/api/admin/members", { userId: w.userId }); toast(t("{e} ist freigeschaltet", { e: w.email || w.userId })); load(); }
+    catch (err) { toast((err as Error).message, true); }
+  };
+  const revoke = async (m: Member) => {
+    if (!confirm(t("Zugang für {e} entziehen? Repos und Läufe bleiben gespeichert.", { e: m.email || m.userId }))) return;
+    try { await api.del(`/api/admin/members/${m.userId}`); toast(t("Zugang entzogen")); load(); }
+    catch (err) { toast((err as Error).message, true); }
+  };
   return (
-    <section className="card" aria-labelledby="s-waitlist">
-      <div className="card-head"><h2 id="s-waitlist">{t("Warteliste")}</h2>{list && <span className="badge">{list.length}</span>}</div>
-      {!list ? <div className="card-body muted">{t("Lade …")}</div>
-        : list.length === 0 ? <div className="card-body muted">{t("Noch niemand auf der Warteliste.")}</div>
-          : list.map((w) => (
-            <div className="list-item" key={w.userId} style={{ display: "block" }}>
-              <div className="row"><strong>{w.email || w.userId}</strong><span className="faint small right">{new Date(w.at).toLocaleString()}</span></div>
-              {w.task && <div className="muted small" style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{w.task}</div>}
-            </div>
-          ))}
-    </section>
+    <>
+      <section className="card" aria-labelledby="s-waitlist">
+        <div className="card-head"><h2 id="s-waitlist">{t("Warteliste")}</h2>{list && <span className="badge">{list.length}</span>}</div>
+        {!list ? <div className="card-body muted">{t("Lade …")}</div>
+          : list.length === 0 ? <div className="card-body muted">{t("Noch niemand auf der Warteliste.")}</div>
+            : list.map((w) => (
+              <div className="list-item" key={w.userId} style={{ display: "block" }}>
+                <div className="row">
+                  <strong>{w.email || w.userId}</strong>
+                  <span className="faint small">{new Date(w.at).toLocaleString()}</span>
+                  <button className="btn sm primary right" onClick={() => approve(w)}>{t("Freischalten")}</button>
+                </div>
+                {w.task && <div className="muted small" style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{w.task}</div>}
+              </div>
+            ))}
+      </section>
+      <section className="card" aria-labelledby="s-members">
+        <div className="card-head"><h2 id="s-members">{t("Freigeschaltete Konten")}</h2>{members && <span className="badge">{members.length}</span>}</div>
+        {!members ? <div className="card-body muted">{t("Lade …")}</div>
+          : members.length === 0 ? <div className="card-body muted">{t("Ausser dir hat noch niemand Zugang.")}</div>
+            : members.map((m) => (
+              <div className="list-item" key={m.userId}>
+                <strong>{m.email || m.userId}</strong>
+                <span className="faint small">{t("seit {d}", { d: new Date(m.addedAt).toLocaleDateString() })}</span>
+                <button className="btn sm ghost danger right" onClick={() => revoke(m)}>{t("Zugang entziehen")}</button>
+              </div>
+            ))}
+        <div className="card-body faint small" style={{ borderTop: "1px solid var(--border)" }}>
+          {t("Freigeschaltete Konten sehen nur ihre eigenen Repos und Läufe. Ihre Läufe laufen in ihren eigenen GitHub Actions mit ihrem eigenen Schlüssel.")}
+        </div>
+      </section>
+    </>
   );
 }
+
+/** Eine Zeile: links Beschriftung und Erklärung, rechts das Bedienelement */
 
 function Row({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -51,6 +90,7 @@ export function SettingsPage() {
   const { settings, saveSettings, agents, jobs } = useData();
   const [status, setStatus] = useState<Status | null>(null);
   const toast = useToast();
+  const me = useMe();
 
   useEffect(() => { api.get<Status>("/api/status").then(setStatus, () => setStatus(null)); }, []);
 
@@ -113,7 +153,7 @@ export function SettingsPage() {
           </Row>
         </section>
 
-        {CLOUD && <Waitlist />}
+        {me?.admin && <Access />}
 
         <section className="card" aria-labelledby="s-github">
           <div className="card-head"><h2 id="s-github">GitHub</h2></div>

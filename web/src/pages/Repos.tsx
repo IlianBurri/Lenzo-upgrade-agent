@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { api, CLOUD, useData, type Outdated, type RepoInfo } from "../api";
 import { Dialog, Empty, Field, Icon, Segmented, useAction } from "../ui";
 import { SetupDialog } from "./Setup";
-import { NewRunDialog } from "./NewRun";
+import { connectGithub, useMe } from "../me";
 import { useGithubStatus } from "../GitHubConnect";
+import { NewRunDialog } from "./NewRun";
 
 interface GithubRepo { fullName: string; name: string; private: boolean; description: string | null; cloneUrl: string; pushedAt: string }
 
@@ -157,6 +158,8 @@ export function Repos() {
   const [upgrade, setUpgrade] = useState<{ repoId: string; pkg: string } | null>(null);
   const [settingUp, setSettingUp] = useState<RepoInfo | null>(null);
   const { run } = useAction();
+  const me = useMe();
+  const [github] = useGithubStatus();
 
   const remove = async (r: RepoInfo) => {
     if (!confirm(CLOUD ? t("«{name}» aus der Liste entfernen? Das Repo auf GitHub und seine Branches bleiben erhalten.", { name: r.name }) : t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
@@ -177,6 +180,14 @@ export function Repos() {
         }>{CLOUD ? t("Wähle ein GitHub-Repo mit package.json aus.") : t("Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.")}</Empty></div>
       )}
 
+      {CLOUD && github && !github.connected && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card-body row">
+            <span>{t("Verbinde zuerst GitHub, damit Relvo deine Repos sieht und Pull Requests öffnen kann.")}</span>
+            <button className="btn primary right" onClick={() => void connectGithub()}>{t("GitHub verbinden")}</button>
+          </div>
+        </div>
+      )}
       {settingUp && <SetupDialog repo={settingUp} onClose={() => { setSettingUp(null); void reload(); }} />}
 
       <div className="stack">
@@ -220,7 +231,7 @@ export function Repos() {
                         </>
                       ) : (
                         <>
-                          <span className="badge">Vercel Sandbox</span>
+                          {me?.admin ? <span className="badge">Vercel Sandbox</span> : <span className="badge amber">{t("Noch nicht eingerichtet")}</span>}
                           <div className="row" style={{ marginTop: 6 }}>
                             <button className="btn sm primary" onClick={() => setSettingUp(r)}>{t("In GitHub Actions einrichten")}</button>
                           </div>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, CLOUD } from "./api";
 import { t } from "./i18n";
 import { useToast } from "./ui";
+import { connectGithub } from "./me";
 
 export interface GithubStatus { configured: boolean; connected: boolean; login: string | null; scopes: string | null; envToken: boolean }
 interface DeviceStart { id: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
@@ -62,6 +63,11 @@ export function GitHubConnect() {
           <span className="badge green">{t("Verbunden")}</span>
           <span>{t("als {l}", { l: status.login ?? "?" })}</span>
           {!CLOUD && <button className="btn sm right" onClick={disconnect}>{t("Trennen")}</button>}
+        </div>
+      ) : CLOUD ? (
+        <div className="row">
+          <span className="muted">{t("Dein Konto ist noch nicht mit GitHub verbunden. Relvo braucht den Zugang, um Repos zu lesen und Pull Requests zu öffnen.")}</span>
+          <button className="btn primary right" onClick={() => void connectGithub()}>{t("GitHub verbinden")}</button>
         </div>
       ) : !status.configured ? (
         <>
