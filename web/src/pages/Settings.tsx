@@ -144,7 +144,8 @@ export function SettingsPage() {
           <div className="card-head"><h2 id="s-schedule">{t("Läufe und Zeitplan")}</h2></div>
           <Row title={t("Gleichzeitige Läufe")} hint={t("So viele Upgrades laufen parallel, immer höchstens eines pro Repo. Mehr Läufe verbrauchen das Limit schneller.")}>
             <Segmented value={String(settings.maxParallel) as "1" | "2" | "3" | "4"} onChange={(v) => save({ maxParallel: Number(v) })}
-              options={[["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]]} />
+              options={([["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]] as ["1" | "2" | "3" | "4", string][])
+                .filter(([v]) => !me?.limits || Number(v) <= me.limits.maxParallel)} />
           </Row>
           <Row title={t("Alle geplanten Jobs pausieren")}
             hint={t("Hält alle geplanten Jobs an ({n} aktiv), ohne sie einzeln auszuschalten. Beim Fortsetzen wird ein verpasster Termin einmal nachgeholt. «Jetzt starten» geht weiterhin.", { n: scheduled })}>

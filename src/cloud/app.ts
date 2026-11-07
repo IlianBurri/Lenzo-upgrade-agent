@@ -16,6 +16,7 @@ import type { Identity } from "./auth.js";
 import { verifyActionsToken, workflowYaml, type ActionsClaims } from "./actions.js";
 import { AiError, type AiService } from "../ai/service.js";
 import { AGENT_SECRETS, checkSecretValue, isAgentSecret, sealSecret } from "./secrets.js";
+import { MEMBER_LIMITS } from "./limits.js";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -131,6 +132,24 @@ export function createApp(deps: Deps) {
   };
   const mine = async <T extends { owner?: string }>(kind: Kind, identity: Identity) =>
     (await db.all<T>(kind)).filter((d) => d.owner === identity.userId);
+
+  const isAdmin = async (userId: string) => userId === await adminId();
+
+  /** Läufe, die dieses Konto heute (UTC) angelegt hat */
+  const runsToday = async (owner: string) => {
+    const day = now().slice(0, 10);
+    let n = 0;
+    for (const r of await db.all<Run>("run")) if (r.createdAt.slice(0, 10) === day && await ownerOf(r) === owner) n++;
+    return n;
+  };
+  /** Wie viele Läufe darf dieses Konto heute noch anlegen? Der Admin unbegrenzt. */
+  const runsLeftToday = async (owner: string) =>
+    await isAdmin(owner) ? Infinity : Math.max(0, MEMBER_LIMITS.runsPerDay - await runsToday(owner));
+  const needRunQuota = async (owner: string) => {
+    if (await runsLeftToday(owner) < 1) {
+      throw new HttpError(429, `Tageslimit erreicht: höchstens ${MEMBER_LIMITS.runsPerDay} Läufe pro Tag. Morgen geht es weiter.`);
+    }
+  };
 
   /** Einmalig: alte Einträge ohne Besitzer dem Admin zuordnen, seine Einstellungen übernehmen */
   const migrateOwners = async (admin: string) => {
@@ -312,7 +331,10 @@ export function createApp(deps: Deps) {
     const waiting = runs.filter((r) => r.status === "queued").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     for (const run of waiting) {
       const owner = await ownerOf(run);
-      if (!limits.has(owner)) limits.set(owner, Math.max(1, (await settings(owner)).maxParallel));
+      if (!limits.has(owner)) {
+        const wanted = (await settings(owner)).maxParallel;
+        limits.set(owner, Math.max(1, await isAdmin(owner) ? wanted : Math.min(wanted, MEMBER_LIMITS.maxParallel)));
+      }
       if ((perOwner.get(owner) ?? 0) >= limits.get(owner)!) continue;
       if (busyRepos.has(run.repoId)) continue;
       busyRepos.add(run.repoId);
@@ -333,13 +355,18 @@ export function createApp(deps: Deps) {
       : (await github.outdated(token, fullName(repo))).map((p) => p.name).slice(0, job.maxPackages);
     const busy = new Set((await db.all<Run>("run")).filter((r) => r.repoId === repo.id && isActive(r)).map((r) => r.pkg));
     const runs: Run[] = [];
+    let room = await runsLeftToday(await ownerOf(job));
+    let limited = false;
     for (const [name, version] of specs.map(splitPackage)) {
       if (busy.has(name)) continue;
+      if (room < 1) { limited = true; break; }
+      room--;
       runs.push(await enqueue({ owner: job.owner, repoId: repo.id, agentId: job.agentId, jobId: job.id, trigger, pkg: name, version: version ?? job.step }));
     }
     await db.put("job", job.id, {
       ...job, lastRunAt: now(),
-      lastNote: runs.length ? `${runs.length} Lauf/Läufe gestartet` : specs.length ? "Läuft schon" : "Alles aktuell",
+      lastNote: limited ? `Tageslimit erreicht (${runs.length} gestartet)`
+        : runs.length ? `${runs.length} Lauf/Läufe gestartet` : specs.length ? "Läuft schon" : "Alles aktuell",
     });
     await dispatch();
     return runs;
@@ -434,7 +461,10 @@ export function createApp(deps: Deps) {
       configured: true, connected: await deps.githubToken(c.identity.userId).then(() => true, () => false),
       login: c.identity.login, scopes: null, envToken: false,
     })],
-    ["GET", "/api/me", (c) => ({ userId: c.identity.userId, login: c.identity.login, admin: !!c.identity.admin })],
+    ["GET", "/api/me", (c) => ({
+      userId: c.identity.userId, login: c.identity.login, admin: !!c.identity.admin,
+      limits: c.identity.admin ? null : MEMBER_LIMITS,
+    })],
     ["GET", "/api/github/repos", async (c) => github.repos(await deps.githubToken(c.identity.userId))],
 
     ["GET", "/api/settings", ({ identity }) => settings(identity.userId)],
@@ -445,7 +475,7 @@ export function createApp(deps: Deps) {
       if (typeof b.defaultAgentId === "string") patch.defaultAgentId = b.defaultAgentId;
       if (["next", "latest"].includes(b.defaultVersion)) patch.defaultVersion = b.defaultVersion;
       if (typeof b.schedulerPaused === "boolean") patch.schedulerPaused = b.schedulerPaused;
-      if (b.maxParallel !== undefined) patch.maxParallel = num(b.maxParallel, "Gleichzeitige Läufe", 1, 10);
+      if (b.maxParallel !== undefined) patch.maxParallel = num(b.maxParallel, "Gleichzeitige Läufe", 1, identity.admin ? 10 : MEMBER_LIMITS.maxParallel);
       if (["de", "en", "fr", "it"].includes(b.language)) patch.language = b.language;
       const next = { ...await settings(identity.userId), ...patch };
       await db.put("settings", `${SETTINGS}:${identity.userId}`, next);
@@ -479,6 +509,7 @@ export function createApp(deps: Deps) {
       const name = fullNameFromUrl(url);
       if (!name) throw new HttpError(400, "Bitte eine HTTPS-Adresse wie https://github.com/name/repo angeben.");
       const repos = await mine<Repo>("repo", identity);
+      if (!identity.admin && repos.length >= MEMBER_LIMITS.repos) throw new HttpError(409, `Höchstens ${MEMBER_LIMITS.repos} Repos pro Konto.`);
       if (repos.some((r) => r.url && fullNameFromUrl(r.url) === name)) throw new HttpError(409, "Dieses Repo ist schon eingetragen.");
       const repo: Repo = {
         id: newId(), owner: identity.userId, name: str(b.name, "Name", { required: false, max: 80 }) || name.split("/")[1],
@@ -523,6 +554,9 @@ export function createApp(deps: Deps) {
 
     ["GET", "/api/jobs", async ({ identity }) => (await mine<Job>("job", identity)).map(withScheduleText)],
     ["POST", "/api/jobs", async ({ body, identity }) => {
+      if (!identity.admin && (await mine<Job>("job", identity)).length >= MEMBER_LIMITS.jobs) {
+        throw new HttpError(409, `Höchstens ${MEMBER_LIMITS.jobs} Jobs pro Konto.`);
+      }
       const job: Job = { id: newId(), owner: identity.userId, createdAt: now(), ...await jobFromBody(body, identity) };
       await db.put("job", job.id, job);
       return withScheduleText(job);
@@ -575,6 +609,7 @@ export function createApp(deps: Deps) {
       const repo = await own<Repo>("repo", str(b.repoId, "Repo"), identity, "Repo");
       const agent = await own<AgentProfile>("agent", str(b.agentId, "Agent"), identity, "Agent");
       const task = str(b.task, "Auftrag", { max: MAX_TASK_CHARS });
+      await needRunQuota(identity.userId);
       const run = await enqueue({
         owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task), version: "auftrag",
       });
@@ -588,6 +623,7 @@ export function createApp(deps: Deps) {
       if (!/^(@[\w.-]+\/)?[\w.-]+$/.test(pkg)) throw new HttpError(400, "Ungültiger Paketname.");
       const version = str(b.version, "Version", { required: false, max: 50 }) || "next";
       if (!/^(next|latest|\d+\.\d+\.\d+[\w.+-]*)$/.test(version)) throw new HttpError(400, "Version: next, latest oder z. B. 1.2.3");
+      await needRunQuota(identity.userId);
       const run = await enqueue({ owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", pkg, version });
       await dispatch();
       return need(await db.get<Run>("run", run.id), "Lauf");

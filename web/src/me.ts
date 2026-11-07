@@ -2,7 +2,11 @@
 import { useEffect, useState } from "react";
 import { api, CLOUD } from "./api";
 
-export interface Me { userId: string; login: string; admin: boolean }
+export interface Me {
+  userId: string; login: string; admin: boolean;
+  /** Grenzen für eingeladene Konten, beim Admin null (siehe src/cloud/limits.ts) */
+  limits: { repos: number; jobs: number; runsPerDay: number; maxParallel: number } | null;
+}
 
 let cached: Promise<Me | null> | null = null;
 const load = () => (cached ??= CLOUD ? api.get<Me>("/api/me").catch(() => null) : Promise.resolve(null));
