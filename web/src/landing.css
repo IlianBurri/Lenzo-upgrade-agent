@@ -29,9 +29,9 @@
   --cta-bg: #0b1220;
   --cta-ink: #ffffff;
   --mesh-1: rgba(110, 160, 255, .55);
-  --mesh-2: rgba(167, 139, 255, .45);
+  --mesh-2: rgba(120, 200, 255, .45);
   --mesh-3: rgba(120, 220, 210, .35);
-  --mesh-4: rgba(255, 182, 210, .35);
+  --mesh-4: rgba(170, 215, 255, .4);
   --mesh-opacity: .9;
   --hero-ink: #0b1220;
   --hero-sub: #2c3443;
@@ -80,9 +80,9 @@
     --sky-2: #1a2d52;
     --sky-3: #161618;
     --mesh-1: rgba(60, 116, 218, .5);
-    --mesh-2: rgba(123, 92, 245, .42);
+    --mesh-2: rgba(40, 140, 220, .4);
     --mesh-3: rgba(40, 160, 160, .25);
-    --mesh-4: rgba(200, 90, 160, .18);
+    --mesh-4: rgba(30, 90, 170, .25);
     --mesh-opacity: .75;
     --hero-ink: #ffffff;
     --hero-sub: #c9ced8;
@@ -193,8 +193,7 @@
 }
 
 /* ---------------------------------------------------------------- Hero */
-/* Zweispaltig: links Text und Eingabe, rechts der laufende Lauf. Statt Himmel ein feines
-   Raster mit einem blau-violetten Schimmer (Aurora) oben rechts. */
+/* Zweispaltig: links Text und Eingabe, rechts der laufende Lauf. Dahinter fliessende Blautöne (.lp-mesh). */
 .lp-hero { position: relative; overflow: hidden; margin-top: -64px; padding: 136px 0 72px; }
 /* Fliessender Hintergrund: vier weiche Farbflächen, jede mit eigener langsamer Bahn */
 .lp-mesh { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
@@ -315,15 +314,15 @@
 .lp-sec { padding-top: 96px; }
 .lp-sec > h2 { text-align: left; }
 .lp-sec__head { display: grid; gap: 8px; }
-.lp-kicker { font-size: 13px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; background: linear-gradient(90deg, #3c74da, #7b5cf5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lp-kicker { font-size: 13px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; background: linear-gradient(90deg, #3c74da, #1fa9d1); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Pipeline: vier Stationen mit Nummer auf einer gemeinsamen Linie */
 .lp-pipe { position: relative; margin-top: 40px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-.lp-pipe::before { content: ""; position: absolute; left: 18px; right: 18px; top: 17px; height: 2px; background: linear-gradient(90deg, #3c74da, #7b5cf5); opacity: .35; }
+.lp-pipe::before { content: ""; position: absolute; left: 18px; right: 18px; top: 17px; height: 2px; background: linear-gradient(90deg, #3c74da, #1fa9d1); opacity: .35; }
 .lp-pipe li { position: relative; display: flex; flex-direction: column; gap: 8px; }
 .lp-pipe__n {
   width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 8px;
-  font-weight: 600; font-size: 15px; color: #fff; background: linear-gradient(135deg, #3c74da, #7b5cf5); box-shadow: 0 0 0 6px var(--page);
+  font-weight: 600; font-size: 15px; color: #fff; background: linear-gradient(135deg, #3c74da, #1fa9d1); box-shadow: 0 0 0 6px var(--page);
 }
 .lp-pipe h3 { font-size: 19px; letter-spacing: -.35px; }
 .lp-pipe p { color: var(--ink-secondary); font-size: 15px; }
@@ -331,7 +330,7 @@
 .lp-pipe__art .lp-mini--pr { min-width: 0; width: 100%; }
 @media (max-width: 960px) {
   .lp-pipe { grid-template-columns: 1fr; gap: 28px; padding-left: 52px; }
-  .lp-pipe::before { left: 17px; right: auto; top: 18px; bottom: 18px; width: 2px; height: auto; background: linear-gradient(180deg, #3c74da, #7b5cf5); }
+  .lp-pipe::before { left: 17px; right: auto; top: 18px; bottom: 18px; width: 2px; height: auto; background: linear-gradient(180deg, #3c74da, #1fa9d1); }
   .lp-pipe__n { position: absolute; left: -52px; top: -6px; margin: 0; }
 }
 
@@ -411,11 +410,11 @@
 .lp-tab:hover { color: var(--dark-ink) !important; transform: translateY(-1px); }
 .lp-tab.is-active {
   color: #fff !important;
-  background: linear-gradient(160deg, rgba(120, 165, 240, .32), rgba(123, 92, 245, .16)), var(--dark-2);
+  background: linear-gradient(160deg, rgba(120, 165, 240, .32), rgba(40, 160, 220, .14)), var(--dark-2);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 0 0 1px rgba(140, 180, 245, .4), 0 10px 24px -12px rgba(60, 116, 218, .7);
 }
 .lp-tab:focus-visible { outline: 2px solid #8fb3f5; outline-offset: 2px; }
-.lp-tab__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, #6ea0ff, #a78bff); transform-origin: left; animation: lp-progress linear forwards; }
+.lp-tab__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, #6ea0ff, #5cc8e6); transform-origin: left; animation: lp-progress linear forwards; }
 
 .lp-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; margin-top: 28px; min-height: 230px; animation: lp-line .35s var(--ease); }
 .lp-panel h3 { color: var(--dark-ink); font-size: 24px; letter-spacing: -.5px; }
