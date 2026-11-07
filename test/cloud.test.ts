@@ -16,6 +16,7 @@ import { createRequire } from "node:module";
 const sodium = createRequire(import.meta.url)("libsodium-wrappers") as typeof import("libsodium-wrappers");
 
 const OWNER = "Bearer owner";
+const MEMBER = "Bearer anna";
 let db: Db;
 let starts: StartInput[];
 let pushes: PushInput[];
@@ -24,6 +25,7 @@ let prs: PullRequestInput[];
 let failPush: boolean;
 let hasWorkflow: boolean;
 let dispatches: { fullName: string; inputs: Record<string, string> }[];
+let dispatchTokens: string[] = [];
 let cancelled: string[];
 let proposed: { fullName: string; content: string }[];
 let secrets: Map<string, string>;
@@ -67,7 +69,7 @@ beforeEach(() => {
       facts: async () => ({ packageManager: "npm", branch: "main", detectedChecks: ["npm run test"], packageJsonCount: 1, upgradeBranches: [], workflow: hasWorkflow }),
       outdated: async () => [{ name: "zod", current: "3.0.0", next: "3.1.0", latest: "4.0.0", diff: "major" }],
       pullRequest: async (_t, pr) => { prs.push(pr); return "https://github.com/me/game/pull/1"; },
-      dispatch: async (_t, fullName, inputs) => { dispatches.push({ fullName, inputs }); },
+      dispatch: async (token, fullName, inputs) => { dispatches.push({ fullName, inputs }); dispatchTokens.push(token); },
       cancelWorkflowRun: async (_t, _f, id) => { cancelled.push(id); },
       proposeWorkflow: async (_t, fullName, content) => { proposed.push({ fullName, content }); return "https://github.com/me/game/pull/9"; },
       setupPullRequest: async () => setupPr,
@@ -88,7 +90,8 @@ beforeEach(() => {
       stop: async (name) => { stopped.push(name); },
     },
     verify: async (authorization) => authorization === OWNER ? { userId: "user_1", login: "me" } : null,
-    githubToken: async () => "gh-token",
+    githubToken: async (userId) => userId === "user_1" ? "gh-token" : `gh-${userId}`,
+    identify: async (a) => a === MEMBER ? { userId: "user_2", email: "anna@example.com" } : null,
     ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
@@ -421,8 +424,9 @@ test("ein fremdes Konto kommt samt Auftrag auf die Warteliste, nur der Besitzer 
   // Ein zweites Mal ohne Auftrag behält den ersten
   await req("POST", "/api/waitlist", "Bearer fremd", { task: "" });
 
-  assert.equal((await req("GET", "/api/waitlist", "Bearer fremd")).status, 401, "Wartende sehen die Liste nicht");
-  assert.equal((await req("GET", "/api/repos", "Bearer fremd")).status, 401, "und auch sonst nichts");
+  // 403 statt 401: angemeldet, aber noch nicht freigeschaltet (401 würde die Oberfläche abmelden)
+  assert.equal((await req("GET", "/api/waitlist", "Bearer fremd")).status, 403, "Wartende sehen die Liste nicht");
+  assert.equal((await req("GET", "/api/repos", "Bearer fremd")).status, 403, "und auch sonst nichts");
   const list = (await req("GET", "/api/waitlist", OWNER)).body as any[];
   assert.equal(list.length, 1);
   assert.equal(list[0].email, "anna@example.com");
@@ -480,4 +484,63 @@ test("Einrichtung: ohne Admin-Rechte verständliche Meldung statt Fehler", async
   const res = await call("PUT", `/api/repos/${repo.id}/secret`, { name: "OPENAI_API_KEY", value: "sk-proj-" + "x".repeat(40) });
   assert.equal(res.status, 403);
   assert.match((res.body as { error: string }).error, /Admin-Rechte/);
+});
+
+test("Mehrere Konten: Admin schaltet frei, jedes Konto sieht nur seine Daten", async () => {
+  const as = (who: string) => (method: string, path: string, body?: unknown) => call(method, path, body, who);
+  const anna = as(MEMBER);
+  const { repo } = await setup();
+
+  // Vor der Freischaltung: Warteliste statt Zugriff
+  assert.equal((await anna("GET", "/api/repos")).status, 403);
+  assert.deepEqual((await anna("POST", "/api/waitlist", { task: "x" })).body, { waitlist: true });
+  assert.equal((await anna("GET", "/api/admin/members")).status, 403);
+  await ok("POST", "/api/admin/members", { userId: "user_2" });
+  assert.deepEqual((await ok("GET", "/api/waitlist")), [], "aus der Warteliste entfernt");
+  assert.deepEqual((await anna("POST", "/api/waitlist", {})).body, { member: true });
+
+  // Anna sieht nichts vom Admin, auch nicht über fremde IDs
+  assert.deepEqual((await anna("GET", "/api/repos")).body, []);
+  assert.equal((await anna("GET", `/api/repos/${repo.id}/outdated`)).status, 404);
+  assert.equal((await anna("PUT", `/api/repos/${repo.id}`, { name: "x", checks: [] })).status, 404);
+  assert.equal((await anna("GET", "/api/me")).body && ((await anna("GET", "/api/me")).body as any).admin, false);
+  assert.equal(((await ok("GET", "/api/me")) as any).admin, true);
+
+  // Anna legt ein eigenes Repo und einen eigenen Standard-Agent an
+  const annaRepo = (await anna("POST", "/api/repos", { url: "https://github.com/anna/shop" })).body as any;
+  const [annaAgent] = (await anna("GET", "/api/agents")).body as any[];
+  assert.ok(annaAgent.id);
+  assert.ok(!(await ok("GET", "/api/repos")).some((r: any) => r.id === annaRepo.id), "der Admin sieht Annas Repo nicht in seiner Liste");
+  assert.equal((await anna("POST", "/api/runs", { repoId: repo.id, agentId: annaAgent.id, pkg: "zod" })).status, 404, "fremdes Repo");
+
+  // Ohne Workflow: Anna darf nicht in die Sandbox mit dem Agent-Zugang des Servers
+  const noSandbox = (await anna("POST", "/api/runs", { repoId: annaRepo.id, agentId: annaAgent.id, pkg: "zod" })).body as any;
+  assert.equal(noSandbox.status, "error");
+  assert.match(noSandbox.error, /GitHub Actions/);
+  assert.equal(starts.length, 0);
+
+  // Mit Workflow (neues Repo, damit kein zwischengespeicherter Stand greift): Annas Actions, Annas Token
+  hasWorkflow = true;
+  const annaRepo2 = (await anna("POST", "/api/repos", { url: "https://github.com/anna/blog" })).body as any;
+  const run = (await anna("POST", "/api/runs", { repoId: annaRepo2.id, agentId: annaAgent.id, pkg: "zod" })).body as any;
+  assert.equal(run.runner, "actions", JSON.stringify(run));
+  assert.equal(dispatchTokens.at(-1), "gh-user_2");
+  assert.equal((await call("GET", `/api/runs/${run.id}`)).status, 404, "auch der Admin sieht fremde Läufe nicht direkt");
+  assert.ok(((await anna("GET", "/api/runs")).body as any[]).every((r) => r.owner === "user_2"));
+
+  // Einstellungen pro Konto
+  await anna("PUT", "/api/settings", { theme: "dark" });
+  assert.notEqual((await ok("GET", "/api/settings")).theme, "dark");
+
+  // Zugang entziehen: Daten bleiben, Zugriff nicht
+  await ok("DELETE", "/api/admin/members/user_2");
+  assert.equal((await anna("GET", "/api/repos")).status, 403);
+});
+
+test("Alte Einträge ohne Besitzer gehören nach der ersten Admin-Anmeldung dem Admin", async () => {
+  await db.put("repo", "alt1", { id: "alt1", name: "alt", path: "me/alt", url: "https://github.com/me/alt.git", checks: [], createdAt: "2026-01-01" });
+  await db.put("settings", "ui", { theme: "light", maxParallel: 2 });
+  const repos = await ok("GET", "/api/repos");
+  assert.ok(repos.some((r: any) => r.id === "alt1" && r.owner === "user_1"));
+  assert.equal((await ok("GET", "/api/settings")).maxParallel, 2, "alte Einstellungen übernommen");
 });

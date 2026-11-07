@@ -3,6 +3,8 @@
 
 export interface Repo {
   id: string;
+  /** Nur in der Cloud: Clerk-Konto, dem der Eintrag gehört. Fehlt bei alten Einträgen (gehören dem Admin). */
+  owner?: string;
   name: string;
   /** absoluter Pfad zum Git-Repo */
   path: string;
@@ -15,6 +17,8 @@ export interface Repo {
 
 export interface AgentProfile {
   id: string;
+  /** Nur in der Cloud: Clerk-Konto, dem der Eintrag gehört. Fehlt bei alten Einträgen (gehören dem Admin). */
+  owner?: string;
   name: string;
   description: string;
   /** Agent-Backend; fehlt bei älteren Profilen = claude */
@@ -38,6 +42,8 @@ export type Schedule =
 
 export interface Job {
   id: string;
+  /** Nur in der Cloud: Clerk-Konto, dem der Eintrag gehört. Fehlt bei alten Einträgen (gehören dem Admin). */
+  owner?: string;
   name: string;
   repoId: string;
   agentId: string;
@@ -60,6 +66,8 @@ export type RunStatus = "queued" | "running" | "green" | "red" | "noop" | "error
 
 export interface Run {
   id: string;
+  /** Nur in der Cloud: Clerk-Konto, dem der Eintrag gehört. Fehlt bei alten Einträgen (gehören dem Admin). */
+  owner?: string;
   jobId?: string;
   repoId: string;
   agentId: string;
