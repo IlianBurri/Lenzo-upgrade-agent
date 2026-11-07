@@ -17,47 +17,54 @@ export interface Db {
 
 export function postgresDb(url: string): Db {
   // prepare: false, weil Pooler wie der von Supabase oder Neon keine Prepared Statements halten
-  const sql = postgres(url, { max: 1, prepare: false, idle_timeout: 20 });
+  const sql = postgres(url, { max: 1, prepare: false, idle_timeout: 20, connect_timeout: 10 });
+
+  // postgres.js schickt gleichzeitige Abfragen gebündelt über die Verbindung (Pipelining).
+  // Der Transaction-Pooler von Supabase verliert dabei Abfragen, die Function hängt dann
+  // bis zum Timeout. Darum läuft pro Instanz immer nur eine Abfrage.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(fn: () => Promise<T>): Promise<T> => {
+    const next = queue.then(fn, fn);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+
+  // Tabellen nur anlegen, wenn sie fehlen: ALTER TABLE sperrt die Tabelle für alle anderen
   let ready: Promise<unknown> | undefined;
-  const init = () => ready ??= sql`
-    create table if not exists relvo_docs (kind text not null, id text not null, data jsonb not null, primary key (kind, id));
-    create table if not exists relvo_log (seq bigserial primary key, run_id text not null, line jsonb not null);
-    create index if not exists relvo_log_run on relvo_log (run_id, seq);
-    -- Supabase und Neon stellen public über eine öffentliche API bereit. Ohne Regeln kommt
-    -- dort niemand an die Daten, Relvo selbst verbindet sich als Besitzer der Tabellen.
-    alter table relvo_docs enable row level security;
-    alter table relvo_log enable row level security;
-  `.simple().catch((err) => { ready = undefined; throw err; });
+  const init = () => ready ??= serial(async () => {
+    const [{ exists }] = await sql`select to_regclass('public.relvo_log') is not null as exists`;
+    if (exists) return;
+    await sql`
+      create table if not exists relvo_docs (kind text not null, id text not null, data jsonb not null, primary key (kind, id));
+      create table if not exists relvo_log (seq bigserial primary key, run_id text not null, line jsonb not null);
+      create index if not exists relvo_log_run on relvo_log (run_id, seq);
+      -- Supabase und Neon stellen public über eine öffentliche API bereit. Ohne Regeln kommt
+      -- dort niemand an die Daten, Relvo selbst verbindet sich als Besitzer der Tabellen.
+      alter table relvo_docs enable row level security;
+      alter table relvo_log enable row level security;
+    `.simple();
+  }).catch((err) => { ready = undefined; throw err; });
+
+  const query = async <T>(fn: () => Promise<T>) => { await init(); return serial(fn); };
 
   return {
-    async get(kind, id) {
-      await init();
+    get: (kind, id) => query(async () => {
       const [row] = await sql`select data from relvo_docs where kind = ${kind} and id = ${id}`;
       return row?.data;
-    },
-    async all(kind) {
-      await init();
-      return (await sql`select data from relvo_docs where kind = ${kind}`).map((r) => r.data);
-    },
-    async put(kind, id, data) {
-      await init();
+    }),
+    all: (kind) => query(async () => (await sql`select data from relvo_docs where kind = ${kind}`).map((r) => r.data)),
+    put: (kind, id, data) => query(async () => {
       const json = sql.json(data as never);
       await sql`insert into relvo_docs (kind, id, data) values (${kind}, ${id}, ${json})
                 on conflict (kind, id) do update set data = excluded.data`;
-    },
-    async del(kind, id) {
-      await init();
-      return (await sql`delete from relvo_docs where kind = ${kind} and id = ${id}`).count > 0;
-    },
-    async appendLog(runId, lines) {
+    }),
+    del: (kind, id) => query(async () => (await sql`delete from relvo_docs where kind = ${kind} and id = ${id}`).count > 0),
+    appendLog: async (runId, lines) => {
       if (!lines.length) return;
-      await init();
-      await sql`insert into relvo_log ${sql(lines.map((line) => ({ run_id: runId, line: sql.json(line as never) })))}`;
+      await query(() => sql`insert into relvo_log ${sql(lines.map((line) => ({ run_id: runId, line: sql.json(line as never) })))}`);
     },
-    async readLog(runId) {
-      await init();
-      return (await sql`select line from relvo_log where run_id = ${runId} order by seq`).map((r) => r.line);
-    },
+    readLog: (runId) => query(async () =>
+      (await sql`select line from relvo_log where run_id = ${runId} order by seq`).map((r) => r.line)),
   };
 }
 

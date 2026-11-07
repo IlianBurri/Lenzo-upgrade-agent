@@ -62,6 +62,8 @@ export interface AppData {
   /** Ändert Einstellungen sofort (optimistisch) und speichert sie auf dem Server */
   saveSettings: (patch: Partial<Settings>) => Promise<void>;
   loaded: boolean;
+  /** Fehler beim ersten Laden, sonst leer */
+  loadError: string;
   connected: boolean;
   reload: () => Promise<void>;
   /** Live-Logzeilen eines Laufs abonnieren */
@@ -81,16 +83,22 @@ export function useAppData(): AppData {
     try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") }; } catch { return DEFAULT_SETTINGS; }
   });
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [usageTick, setUsageTick] = useState(0);
   const [connected, setConnected] = useState(false);
   const logListeners = useRef(new Map<string, Set<(l: LogLine) => void>>());
 
   const reload = useCallback(async () => {
-    const [r, a, j, ru, s] = await Promise.all([
-      api.get<RepoInfo[]>("/api/repos"), api.get<AgentProfile[]>("/api/agents"),
-      api.get<JobInfo[]>("/api/jobs"), api.get<Run[]>("/api/runs"), api.get<Settings>("/api/settings"),
-    ]);
-    setRepos(r); setAgents(a); setJobs(j); setRuns(ru); setSettings(s); setLoaded(true);
+    try {
+      const [r, a, j, ru, s] = await Promise.all([
+        api.get<RepoInfo[]>("/api/repos"), api.get<AgentProfile[]>("/api/agents"),
+        api.get<JobInfo[]>("/api/jobs"), api.get<Run[]>("/api/runs"), api.get<Settings>("/api/settings"),
+      ]);
+      setRepos(r); setAgents(a); setJobs(j); setRuns(ru); setSettings(s); setLoaded(true); setLoadError("");
+    } catch (err) {
+      // Sonst bleibt die Oberfläche ohne Hinweis bei «Lade …» stehen
+      setLoadError((err as Error).message);
+    }
   }, []);
 
   useEffect(() => {
@@ -158,7 +166,7 @@ export function useAppData(): AppData {
     }
   }, []);
 
-  return { repos, agents, jobs, runs, settings, usageTick, saveSettings, loaded, connected, reload, onLog };
+  return { repos, agents, jobs, runs, settings, usageTick, saveSettings, loaded, loadError, connected, reload, onLog };
 }
 
 // ------------------------------------------------------------------ Router (Hash)
