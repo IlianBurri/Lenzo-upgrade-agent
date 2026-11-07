@@ -26,6 +26,13 @@ export interface GithubApi {
   cancelWorkflowRun(token: string, fullName: string, workflowRunId: string): Promise<void>;
   /** Schlägt die Workflow-Datei per Pull Request vor, gibt dessen Adresse zurück */
   proposeWorkflow(token: string, fullName: string, content: string): Promise<string>;
+  /** Offener Einrichtungs-PR von Relvo (Branch relvo/einrichten-…), falls es einen gibt */
+  setupPullRequest(token: string, fullName: string): Promise<{ number: number; url: string } | null>;
+  mergePullRequest(token: string, fullName: string, number: number): Promise<void>;
+  /** Nur die Namen der Actions-Secrets, Werte gibt GitHub nie heraus */
+  secretNames(token: string, fullName: string): Promise<string[]>;
+  /** Legt ein Actions-Secret an oder ersetzt es. encrypt bekommt den öffentlichen Schlüssel des Repos. */
+  putSecret(token: string, fullName: string, name: string, encrypt: (publicKey: string) => Promise<string>): Promise<void>;
 }
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
@@ -157,11 +164,38 @@ export const github: GithubApi = {
       body: [
         "Mit diesem Workflow laufen Relvo-Upgrades in den GitHub Actions dieses Repos.",
         "",
-        "**Vor dem ersten Lauf:** Hinterlege unter Settings → Secrets and variables → Actions einen dieser Schlüssel:",
-        "`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`.",
+        "**Vor dem ersten Lauf:** Hinterlege im Relvo-Dashboard unter «Repos → Einrichten» deinen Schlüssel.",
+        "Relvo legt ihn verschlüsselt als Secret an (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`)",
+        "und speichert ihn selbst nicht. Du kannst ihn auch selbst unter Settings → Secrets and variables → Actions eintragen.",
         "",
         "Der Workflow startet nur, wenn Relvo ihn auslöst. Er darf Branches pushen, aber nicht mergen.",
       ].join("\n"),
+    });
+  },
+
+  async setupPullRequest(token, fullName) {
+    const open = await gh<{ number: number; html_url: string; head: { ref: string } }[]>(token, `/repos/${fullName}/pulls?state=open&per_page=50`);
+    const pr = open.find((p) => p.head.ref.startsWith("relvo/einrichten-"));
+    return pr ? { number: pr.number, url: pr.html_url } : null;
+  },
+
+  async mergePullRequest(token, fullName, number) {
+    await gh(token, `/repos/${fullName}/pulls/${number}/merge`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ merge_method: "squash", commit_title: "ci: Relvo-Workflow einrichten" }),
+    });
+  },
+
+  async secretNames(token, fullName) {
+    const res = await gh<{ secrets: { name: string }[] }>(token, `/repos/${fullName}/actions/secrets?per_page=100`);
+    return res.secrets.map((x) => x.name);
+  },
+
+  async putSecret(token, fullName, name, encrypt) {
+    const { key_id, key } = await gh<{ key_id: string; key: string }>(token, `/repos/${fullName}/actions/secrets/public-key`);
+    await gh(token, `/repos/${fullName}/actions/secrets/${encodeURIComponent(name)}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ encrypted_value: await encrypt(key), key_id }),
     });
   },
 };
