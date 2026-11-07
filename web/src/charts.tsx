@@ -56,8 +56,8 @@ export function Sparkline({ values, width = 96, height = 40, label }: { values: 
   const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-      <path d={`${line} L${width},${height} L0,${height} Z`} fill="rgba(255,255,255,0.16)" />
-      <path d={line} fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={`${line} L${width},${height} L0,${height} Z`} fill="currentColor" fillOpacity="0.12" />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
