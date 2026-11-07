@@ -18,6 +18,8 @@ export interface RepoInfo extends Repo {
   detectedChecks: string[];
   packageJsonCount: number;
   upgradeBranches: string[];
+  /** Nur in der Cloud: Relvo-Workflow im Repo, Läufe gehen dann in dessen GitHub Actions */
+  workflow?: boolean;
 }
 export interface JobInfo extends Job { scheduleText: string }
 export interface Outdated { name: string; current: string; next: string; latest: string; diff: string | null }

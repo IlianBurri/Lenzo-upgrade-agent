@@ -156,6 +156,11 @@ export function Repos() {
   const [upgrade, setUpgrade] = useState<{ repoId: string; pkg: string } | null>(null);
   const { run } = useAction();
 
+  const setup = async (r: RepoInfo) => {
+    const res = await run(() => api.post<{ prUrl: string }>(`/api/repos/${r.id}/setup`), t("Pull Request mit dem Workflow geöffnet"));
+    if (res) window.open(res.prUrl, "_blank", "noopener");
+  };
+
   const remove = async (r: RepoInfo) => {
     if (!confirm(CLOUD ? t("«{name}» aus der Liste entfernen? Das Repo auf GitHub und seine Branches bleiben erhalten.", { name: r.name }) : t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
     if (await run(() => api.del(`/api/repos/${r.id}`), t("Entfernt"))) await reload();
@@ -204,6 +209,27 @@ export function Repos() {
                 <div><dt>{t("Upgrade-Branches")}</dt><dd>{r.upgradeBranches.length
                   ? r.upgradeBranches.map((b) => <div key={b} className="mono small">{b}</div>)
                   : <span className="muted">{t("keine")}</span>}</dd></div>
+                {CLOUD && r.exists && (
+                  <div>
+                    <dt>{t("Läufe in")}</dt>
+                    <dd>
+                      {r.workflow ? (
+                        <>
+                          <span className="badge green">GitHub Actions</span>
+                          <div className="faint small">{t("Mit deinen Actions-Minuten und dem KI-Schlüssel aus den Secrets des Repos")}</div>
+                        </>
+                      ) : (
+                        <>
+                          <span className="badge">Vercel Sandbox</span>
+                          <div className="row" style={{ marginTop: 6 }}>
+                            <button className="btn sm" onClick={() => setup(r)}>{t("In GitHub Actions einrichten")}</button>
+                          </div>
+                          <div className="faint small">{t("Relvo schlägt die Workflow-Datei per Pull Request vor. Nach dem Mergen einen KI-Schlüssel als Secret hinterlegen.")}</div>
+                        </>
+                      )}
+                    </dd>
+                  </div>
+                )}
               </dl>
             </div>
             <div style={{ borderTop: "1px solid var(--border)" }}>

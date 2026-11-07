@@ -8,3 +8,4 @@ dist-worker/
 .env.local
 .env*.local
 .clerk/
+dist-action/
