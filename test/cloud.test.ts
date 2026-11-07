@@ -11,6 +11,9 @@ import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.j
 import type { PullRequestInput } from "../src/cloud/github.js";
 import { memoryCreditStore } from "../src/ai/credits.js";
 import { aiService } from "../src/ai/service.js";
+import { createRequire } from "node:module";
+// Das ESM-Paket von libsodium-wrappers 0.7.16 verweist auf eine fehlende Datei, die CommonJS-Fassung geht
+const sodium = createRequire(import.meta.url)("libsodium-wrappers") as typeof import("libsodium-wrappers");
 
 const OWNER = "Bearer owner";
 let db: Db;
@@ -23,6 +26,10 @@ let hasWorkflow: boolean;
 let dispatches: { fullName: string; inputs: Record<string, string> }[];
 let cancelled: string[];
 let proposed: { fullName: string; content: string }[];
+let secrets: Map<string, string>;
+let setupPr: { number: number; url: string } | null;
+let merged: number[];
+let secretsForbidden: boolean;
 let app: ReturnType<typeof createApp>;
 
 const call = (method: string, path: string, body?: unknown, authorization: string | undefined = OWNER) =>
@@ -52,6 +59,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false;
   app = createApp({
     db,
     github: {
@@ -62,6 +70,17 @@ beforeEach(() => {
       dispatch: async (_t, fullName, inputs) => { dispatches.push({ fullName, inputs }); },
       cancelWorkflowRun: async (_t, _f, id) => { cancelled.push(id); },
       proposeWorkflow: async (_t, fullName, content) => { proposed.push({ fullName, content }); return "https://github.com/me/game/pull/9"; },
+      setupPullRequest: async () => setupPr,
+      mergePullRequest: async (_t, _f, n) => { merged.push(n); hasWorkflow = true; setupPr = null; },
+      secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
+      // Ersatz für GitHub: Schlüsselpaar erzeugen, verschlüsseln lassen, gleich wieder entschlüsseln
+      putSecret: async (_t, _f, name, encrypt) => {
+        if (secretsForbidden) throw new Error("GitHub antwortet 403 auf /repos/me/game/actions/secrets");
+        await sodium.ready;
+        const kp = sodium.crypto_box_keypair();
+        const sealed = await encrypt(sodium.to_base64(kp.publicKey, sodium.base64_variants.ORIGINAL));
+        secrets.set(name, sodium.to_string(sodium.crypto_box_seal_open(sodium.from_base64(sealed, sodium.base64_variants.ORIGINAL), kp.publicKey, kp.privateKey)));
+      },
     },
     sandbox: {
       start: async (input) => { starts.push(input); },
@@ -424,4 +443,41 @@ test("KI: nur angemeldet, Credits abrufen, Auftrag verbessern, 402 ohne Credits"
   const empty = await call("POST", "/api/ai/improve", { task: "x" });
   assert.ok([402, 429].includes(empty.status), JSON.stringify(empty.body));
   assert.equal((await ok("GET", "/api/ai/credits")).creditsLeft, 0);
+});
+
+test("Einrichtung: Stand, Workflow-PR mergen, Schlüssel verschlüsselt als Secret, Relvo behält ihn nicht", async () => {
+  const { repo } = await setup();
+  let state = await ok("GET", `/api/repos/${repo.id}/setup`);
+  assert.deepEqual([state.workflow, state.setupPr, state.secrets, state.ready, state.canManageSecrets], [false, null, [], false, true]);
+  assert.ok(state.options.some((o: { value: string }) => o.value === "ANTHROPIC_API_KEY"));
+
+  // Ohne offenen Einrichtungs-PR gibt es nichts zu mergen
+  assert.equal((await call("POST", `/api/repos/${repo.id}/setup/merge`)).status, 404);
+  setupPr = { number: 9, url: "https://github.com/me/game/pull/9" };
+  await ok("POST", `/api/repos/${repo.id}/setup/merge`, { number: 1234 });
+  assert.deepEqual(merged, [9], "nur der eigene PR, nie eine Nummer vom Browser");
+
+  const key = "sk-ant-api03-" + "x".repeat(40);
+  assert.equal((await call("PUT", `/api/repos/${repo.id}/secret`, { name: "ANTHROPIC_API_KEY", value: "falsch" })).status, 400);
+  assert.equal((await call("PUT", `/api/repos/${repo.id}/secret`, { name: "ANTHROPIC_API_KEY", value: "sk-proj-" + "x".repeat(40) })).status, 400);
+  assert.equal((await call("PUT", `/api/repos/${repo.id}/secret`, { name: "GITHUB_TOKEN", value: key })).status, 400);
+  await ok("PUT", `/api/repos/${repo.id}/secret`, { name: "ANTHROPIC_API_KEY", value: ` ${key} ` });
+  assert.equal(secrets.get("ANTHROPIC_API_KEY"), key, "GitHub kann den Wert entschlüsseln");
+
+  state = await ok("GET", `/api/repos/${repo.id}/setup`);
+  assert.deepEqual([state.workflow, state.secrets, state.ready], [true, ["ANTHROPIC_API_KEY"], true]);
+  // Der Schlüssel steht nirgends in Relvos Speicher
+  for (const kind of ["repo", "agent", "job", "run", "detail", "settings", "runtoken", "waitlist"] as const) {
+    assert.ok(!JSON.stringify(await db.all(kind)).includes(key), kind);
+  }
+});
+
+test("Einrichtung: ohne Admin-Rechte verständliche Meldung statt Fehler", async () => {
+  const { repo } = await setup();
+  secretsForbidden = true;
+  const state = await ok("GET", `/api/repos/${repo.id}/setup`);
+  assert.equal(state.canManageSecrets, false);
+  const res = await call("PUT", `/api/repos/${repo.id}/secret`, { name: "OPENAI_API_KEY", value: "sk-proj-" + "x".repeat(40) });
+  assert.equal(res.status, 403);
+  assert.match((res.body as { error: string }).error, /Admin-Rechte/);
 });

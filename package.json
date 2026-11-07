@@ -25,11 +25,13 @@
     "@openai/codex-sdk": "^0.166.0",
     "@vercel/sandbox": "^3.9.1",
     "jose": "^6.2.15",
+    "libsodium-wrappers": "^0.7.16",
     "postgres": "^4.1.0",
     "semver": "^7.6.3"
   },
   "devDependencies": {
     "@clerk/react": "^6.18.6",
+    "@types/libsodium-wrappers": "^0.7.14",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

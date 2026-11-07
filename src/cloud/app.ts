@@ -15,6 +15,7 @@ import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from ".
 import type { Identity } from "./auth.js";
 import { verifyActionsToken, workflowYaml, type ActionsClaims } from "./actions.js";
 import { AiError, type AiService } from "../ai/service.js";
+import { AGENT_SECRETS, checkSecretValue, isAgentSecret, sealSecret } from "./secrets.js";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -541,6 +542,59 @@ export function createApp(deps: Deps) {
     // KI mit Credits. Der Server legt die Anweisung fest, das Frontend schickt nur den Auftrag.
     ["GET", "/api/ai/credits", ({ identity }) => withAi((ai) => ai.credits(identity.userId))],
     ["POST", "/api/ai/improve", ({ identity, body }) => withAi((ai) => ai.improveTask(identity.userId, body.task))],
+
+    // Einrichtung ohne Terminal: Stand abfragen, Workflow-PR mergen, Schlüssel als Secret anlegen
+    ["GET", "/api/repos/:id/setup", async ({ params, identity }) => {
+      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const name = fullName(repo);
+      const token = await deps.githubToken(identity.userId);
+      const [facts, pr, names] = await Promise.all([
+        github.facts(token, name),
+        github.setupPullRequest(token, name),
+        // Ohne Admin-Rechte am Repo darf man Secrets nicht einmal auflisten
+        github.secretNames(token, name).then((n) => n, () => null),
+      ]);
+      const secrets = names?.filter(isAgentSecret) ?? [];
+      return {
+        workflow: facts.workflow, setupPr: pr, secrets, canManageSecrets: names !== null,
+        options: Object.entries(AGENT_SECRETS).map(([value, s]) => ({ value, label: s.label })),
+        ready: facts.workflow && secrets.length > 0,
+      };
+    }],
+    ["POST", "/api/repos/:id/setup/merge", async ({ params, identity }) => {
+      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const name = fullName(repo);
+      const token = await deps.githubToken(identity.userId);
+      // Nur den eigenen Einrichtungs-PR, nie eine Nummer vom Browser
+      const pr = need(await github.setupPullRequest(token, name), "Einrichtungs-PR");
+      try {
+        await github.mergePullRequest(token, name, pr.number);
+      } catch (err) {
+        if (/\b(403|405|409)\b/.test((err as Error).message)) {
+          throw new HttpError(409, `GitHub lässt den Merge nicht zu (z. B. Branch-Schutz oder fehlender Zugriff «workflow»). Merge ihn direkt auf GitHub: ${pr.url}`);
+        }
+        throw err;
+      }
+      factsCache.delete(name);
+      return { ok: true };
+    }],
+    ["PUT", "/api/repos/:id/secret", async ({ params, identity, body }) => {
+      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      if (!isAgentSecret(body.name)) throw new HttpError(400, "Unbekannter Schlüssel.");
+      const problem = checkSecretValue(body.name, body.value);
+      if (problem) throw new HttpError(400, problem);
+      const value = String(body.value).trim();
+      // Der Wert lebt nur in dieser Anfrage: verschlüsseln, an GitHub schicken, vergessen
+      try {
+        await github.putSecret(await deps.githubToken(identity.userId), fullName(repo), body.name, (key) => sealSecret(value, key));
+      } catch (err) {
+        if (/\b(403|404)\b/.test((err as Error).message)) {
+          throw new HttpError(403, "GitHub erlaubt Relvo nicht, Secrets in diesem Repo anzulegen. Dafür brauchst du Admin-Rechte am Repo.");
+        }
+        throw new Error("Der Schlüssel konnte nicht bei GitHub gespeichert werden.");
+      }
+      return { ok: true };
+    }],
 
     // Schlägt die Workflow-Datei per PR vor. Braucht beim GitHub-Login den Scope «workflow».
     ["POST", "/api/repos/:id/setup", async ({ params, identity }) => {
