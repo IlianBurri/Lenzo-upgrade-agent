@@ -165,7 +165,7 @@ In Vercel unter *Settings → Environment Variables* (oder lokal in `.env`, Vorl
 |---|---|---|
 | `GEMINI_API_KEY` | Standard-Anbieter, Gratis-Tier | [Google AI Studio](https://aistudio.google.com/apikey) |
 | `GROQ_API_KEY` | 1. Ersatz | [Groq Console](https://console.groq.com/keys) |
-| `MISTRAL_API_KEY` | 2. Ersatz (Plan «Experiment») | [Mistral Console](https://console.mistral.ai/api-keys) |
+| `MISTRAL_API_KEY` | 2. Ersatz, optional (laut Stand 11/2026 kein Gratis-Plan mehr) | [Mistral Console](https://console.mistral.ai/api-keys) |
 | `AI_PROVIDERS` | Reihenfolge, Standard `gemini,groq,mistral` | |
 | `GEMINI_MODEL`, `GROQ_MODEL`, `MISTRAL_MODEL` | Modell überschreiben | Doku des Anbieters |
 
@@ -173,7 +173,7 @@ Standardmodelle (geprüft am 7.11.2026): `gemini-3.6-flash`, `llama-3.3-70b-vers
 
 Die Tabellen `ai_accounts` und `ai_usage_log` legt Relvo beim ersten Aufruf selbst an (mit Row Level Security).
 
-**Datenschutz:** Im Gratis-Tier dürfen Google und Mistral Anfragen zum Training nutzen. Im Dialog steht ein Hinweis dazu.
+**Datenschutz:** Im Gratis-Tier darf Google Anfragen zum Training nutzen. Im Dialog steht ein Hinweis dazu.
 
 ### Pläne und Limits ändern
 
