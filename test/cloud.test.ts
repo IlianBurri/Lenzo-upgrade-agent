@@ -6,7 +6,7 @@ import { createApp, type ApiRequest } from "../src/cloud/app.js";
 import { verifyOwner } from "../src/cloud/auth.js";
 import { memoryDb, type Db } from "../src/cloud/db.js";
 import { fullNameFromUrl } from "../src/cloud/github.js";
-import type { PushInput, StartInput } from "../src/cloud/sandbox.js";
+import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.js";
 import type { PullRequestInput } from "../src/cloud/github.js";
 
 const OWNER = "Bearer owner";
@@ -81,6 +81,13 @@ test("Repos nur als GitHub-Adresse, nicht doppelt", async () => {
   assert.equal((await call("POST", "/api/repos", { url: "https://evil.example/me/game" })).status, 400);
   await setup();
   assert.equal((await call("POST", "/api/repos", { url: "https://github.com/me/game.git" })).status, 409);
+});
+
+test("der Klon liegt im Arbeitsordner unter dem Namen des Repos", () => {
+  // So legt die Vercel Sandbox ihn an, nachgeprüft mit einer echten Sandbox (/vercel/is)
+  assert.equal(repoDir("/vercel", "https://github.com/me/game.git"), "/vercel/game");
+  assert.equal(repoDir("/vercel", "me/game"), "/vercel/game");
+  assert.equal(repoDir("/vercel/", "https://github.com/me/my.app"), "/vercel/my.app");
 });
 
 test("ein Lauf startet eine Sandbox und endet mit Pull Request", async () => {
