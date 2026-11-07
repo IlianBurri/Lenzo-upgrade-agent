@@ -2,7 +2,7 @@
 // Alle Farben und Masse stehen als Variablen oben in landing.css.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
-import { Clouds, Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
+import { Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
 import { useLocalTheme } from "./theme";
 import { TOOL_LOGOS } from "./landing/tools";
 import "./landing.css";
@@ -166,25 +166,32 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
 
   return (
     <section className="lp-hero" aria-labelledby="lp-title">
-      <Clouds />
+      <div className="lp-aurora" aria-hidden="true" />
       <div className="lp-wrap lp-hero__inner">
-        <Mascot />
-        <h1 id="lp-title">Sag Relvo, was dein Repo braucht.</h1>
-        <p className="lp-hero__sub">Relvo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.</p>
-        <form className="lp-prompt" onSubmit={submit}>
-          <label htmlFor="auftrag" className="visually-hidden">Auftrag an Relvo</label>
-          <textarea
-            id="auftrag" ref={field} value={text} rows={3} maxLength={MAX_TASK_CHARS}
-            placeholder={placeholder}
-            onChange={(e) => setText(e.target.value)}
-            // Enter sendet ab, Umschalt+Enter macht eine neue Zeile
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
-          />
-          <button type="submit" className="lp-prompt__send" aria-label="Auftrag absenden" disabled={!text.trim()}>
-            <Icons.arrowUp width={20} height={20} strokeWidth={2.2} />
-          </button>
-        </form>
-        <p className="lp-hero__hint">Nach dem Absenden meldest du dich mit GitHub an und wählst das Repo.</p>
+        <div className="lp-hero__copy">
+          <span className="lp-eyebrow"><i />Gratis · ohne Installation</span>
+          <h1 id="lp-title">Sag Relvo, was dein Repo braucht.</h1>
+          <p className="lp-hero__sub">Relvo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.</p>
+          <form className="lp-prompt" onSubmit={submit}>
+            <Mascot />
+            <label htmlFor="auftrag" className="visually-hidden">Auftrag an Relvo</label>
+            <textarea
+              id="auftrag" ref={field} value={text} rows={3} maxLength={MAX_TASK_CHARS}
+              placeholder={placeholder}
+              onChange={(e) => setText(e.target.value)}
+              // Enter sendet ab, Umschalt+Enter macht eine neue Zeile
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
+            />
+            <div className="lp-prompt__foot">
+              <span>Enter zum Senden</span>
+              <button type="submit" className="lp-prompt__send" aria-label="Auftrag absenden" disabled={!text.trim()}>
+                <Icons.arrowUp width={20} height={20} strokeWidth={2.2} />
+              </button>
+            </div>
+          </form>
+          <p className="lp-hero__hint">Nach dem Absenden meldest du dich mit GitHub an und wählst das Repo.</p>
+        </div>
+        <ProductShot />
       </div>
     </section>
   );
@@ -217,30 +224,23 @@ function ProductShot() {
   const done = visible === DEMO_LOG.length;
 
   return (
-    <section className="lp-wrap lp-shot" aria-label="Vorschau der Relvo-Oberfläche" data-reveal>
+    <div className="lp-shot" aria-label="Vorschau der Relvo-Oberfläche" role="group">
       <div className="lp-window">
         <div className="lp-window__bar" aria-hidden="true">
           <i style={{ background: "#ff5f57" }} /><i style={{ background: "#febc2e" }} /><i style={{ background: "#28c840" }} />
-          <span>relvo-upgrade-agent.vercel.app</span>
+          <span>Lauf #3 · emberfall</span>
         </div>
-        <div className="lp-window__sky" role="img" aria-label="Beispiel: Relvo aktualisiert three im Repo emberfall, die Checks werden grün und ein Pull Request entsteht.">
-          <div className="lp-glass lp-shot__side" aria-hidden="true">
-            <b>Läufe</b>
-            {[["emberfall", "three", done ? "green" : "run"], ["shop-api", "Auftrag", "unchecked"], ["docs", "vite", "green"]].map(([repo, what, s]) => (
-              <div key={repo} className="lp-shot__run">
-                <span className={`lp-dot lp-dot--${s}`} />
-                <span><strong>{repo}</strong><em>{what}</em></span>
-              </div>
-            ))}
+        <div className="lp-window__body" role="img" aria-label="Beispiel: Relvo aktualisiert three im Repo emberfall, die Checks werden grün und ein Pull Request entsteht.">
+          <div className="lp-shot__head" aria-hidden="true">
+            <div><b>three 0.170.0 → 0.171.0</b><span>emberfall · Claude</span></div>
+            <span className={`lp-badge ${done ? "lp-badge--green" : ""}`}>{done ? "Grün" : "Läuft"}</span>
           </div>
-          <div className="lp-glass lp-shot__main" aria-hidden="true">
-            <div className="lp-shot__head">
-              <div><b>three 0.170.0 → 0.171.0</b><span>emberfall · Claude</span></div>
-              <span className={`lp-badge ${done ? "lp-badge--green" : ""}`}>{done ? "Grün" : "Läuft"}</span>
-            </div>
-            <ol className="lp-shot__log">
-              {DEMO_LOG.slice(0, visible).map(([tone, line]) => <li key={line} className={tone}>{line}</li>)}
-            </ol>
+          <ol className="lp-shot__log" aria-hidden="true">
+            {DEMO_LOG.slice(0, visible).map(([tone, line]) => <li key={line} className={tone}>{line}</li>)}
+          </ol>
+          <div className={`lp-shot__pr ${done ? "is-done" : ""}`} aria-hidden="true">
+            <Icons.check width={16} height={16} strokeWidth={2.6} />
+            <span><b>Pull Request bereit</b><em>+42 −17 · 6 Dateien</em></span>
           </div>
           {!reduced && (
             <button className="lp-glassbtn" onClick={() => setPaused(!paused)} aria-label={paused ? "Animation abspielen" : "Animation anhalten"}>
@@ -249,7 +249,7 @@ function ProductShot() {
           )}
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -279,7 +279,7 @@ function Proof() {
 // ------------------------------------------------------------------ Ablauf
 
 function Story() {
-  const rows: { title: string; text: string; art: ReactNode }[] = [
+  const steps: { title: string; text: string; art: ReactNode }[] = [
     { title: "Auftrag schreiben", text: "Ein Satz reicht. Oder Relvo sucht selbst nach veralteten Paketen.",
       art: <div className="lp-mini lp-mini--prompt"><span>Ersetze moment.js durch date-fns</span><i><Icons.arrowUp width={14} height={14} strokeWidth={2.4} /></i></div> },
     { title: "Eigener Branch", text: "Relvo arbeitet auf relvo/… oder upgrade/…, dein main bleibt unberührt.",
@@ -291,12 +291,18 @@ function Story() {
   ];
   return (
     <section className="lp-wrap lp-sec" id="ablauf" aria-labelledby="lp-story">
-      <h2 id="lp-story" data-reveal>Vom Auftrag zum Pull Request.</h2>
-      <ol className="lp-story">
-        {rows.map((r, i) => (
-          <li key={r.title} data-reveal style={{ transitionDelay: `${i * 60}ms` }}>
-            <div><h3>{r.title}</h3><p>{r.text}</p></div>
-            <div className="lp-story__art" aria-hidden="true">{r.art}</div>
+      <div className="lp-sec__head" data-reveal>
+        <span className="lp-kicker">So läuft es</span>
+        <h2 id="lp-story">Vom Auftrag zum Pull Request.</h2>
+      </div>
+      {/* Pipeline: vier Stationen auf einer Linie, auf dem Handy untereinander */}
+      <ol className="lp-pipe">
+        {steps.map((s, i) => (
+          <li key={s.title} data-reveal style={{ transitionDelay: `${i * 80}ms` }}>
+            <span className="lp-pipe__n" aria-hidden="true">{i + 1}</span>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+            <div className="lp-pipe__art" aria-hidden="true">{s.art}</div>
           </li>
         ))}
       </ol>
@@ -360,14 +366,24 @@ function Bento() {
 
 // ------------------------------------------------------------------ Dunkle Sektion
 
-const TOUR = [
-  { icon: Icons.agent, title: "Bring your own agent", text: "Claude Code, Codex oder ein anderer Coding-Agent, mit deinem eigenen Schlüssel. Du wählst ihn pro Lauf, er bekommt deinen Auftrag, die Fehler der Checks und die Release Notes." },
-  { icon: Icons.actions, title: "Läuft in deinen GitHub Actions", text: "Ein kleiner Workflow im Repo führt den Lauf aus. Kein eigener Server, keine Kosten für den Betrieb." },
-  { icon: Icons.key, title: "Dein eigener Schlüssel", text: "Der Zugang zum Agent liegt als Secret in deinem Repo. Relvo sieht und speichert ihn nicht." },
-  { icon: Icons.clock, title: "Zeitpläne", text: "Relvo prüft Pakete regelmässig und öffnet Pull Requests, wenn es etwas zu tun gibt." },
-  { icon: Icons.shield, title: "Nie direkt auf main", text: "Jeder Lauf hat seinen eigenen Branch. Gemergt wird nur, was du selbst freigibst." },
+const TOUR: { icon: (p: React.SVGProps<SVGSVGElement>) => JSX.Element; tab: string; title: string; text: string; art: ReactNode }[] = [
+  { icon: Icons.agent, tab: "Dein Agent", title: "Bring your own agent",
+    text: "Claude Code, Codex oder ein anderer Coding-Agent, mit deinem eigenen Schlüssel. Du wählst ihn pro Lauf, er bekommt deinen Auftrag, die Fehler der Checks und die Release Notes.",
+    art: <ul className="lp-tv lp-tv--agents">{[["Claude Code", true], ["Codex", false], ["Eigener Agent", false]].map(([n, on]) => <li key={String(n)} className={on ? "on" : ""}><i />{n}</li>)}</ul> },
+  { icon: Icons.actions, tab: "GitHub Actions", title: "Läuft in deinen GitHub Actions",
+    text: "Ein kleiner Workflow im Repo führt den Lauf aus. Relvo schlägt ihn per Pull Request vor, du mergst ihn mit einem Klick. Kein eigener Server.",
+    art: <pre className="lp-tv lp-tv--code"><b>.github/workflows/relvo.yml</b>{"\non: workflow_dispatch\njobs:\n  relvo:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: IlianBurri/relvo-action@v1"}</pre> },
+  { icon: Icons.key, tab: "Schlüssel", title: "Dein Schlüssel bleibt bei dir",
+    text: "Der Zugang zum Agent liegt als Secret in deinem Repo auf GitHub. Relvo sieht und speichert ihn nicht.",
+    art: <div className="lp-tv lp-tv--secret"><span>Repository secret</span><b>ANTHROPIC_API_KEY</b><code>••••••••••••••••</code><em>Nur GitHub kennt den Wert</em></div> },
+  { icon: Icons.clock, tab: "Zeitpläne", title: "Upgrades nach Zeitplan",
+    text: "Relvo prüft Pakete regelmässig und öffnet Pull Requests, wenn es etwas zu tun gibt.",
+    art: <ul className="lp-tv lp-tv--cal">{[["Mo", "06:00", "three, vite"], ["Mo", "06:00", "zod"], ["Mo", "06:00", "keine Updates"]].map(([d, t, w], i) => <li key={i}><b>{d}</b><span>{t}</span><em>{w}</em></li>)}</ul> },
+  { icon: Icons.shield, tab: "Sicherheit", title: "Nie direkt auf main",
+    text: "Jeder Lauf hat seinen eigenen Branch. Gemergt wird nur, was du selbst freigibst.",
+    art: <div className="lp-tv lp-tv--branch"><span className="m">main</span><span className="b">relvo/date-fns</span><em>PR #12 · wartet auf dein Review</em></div> },
 ];
-const TOUR_MS = 5200;
+const TOUR_MS = 6000;
 
 function Tour() {
   const reduced = useReducedMotion();
@@ -380,33 +396,27 @@ function Tour() {
     return () => clearTimeout(t);
   }, [active, reduced, hold]);
 
+  const item = TOUR[active];
   return (
     <section className="lp-wrap lp-sec" id="werkzeuge" aria-labelledby="lp-tour">
       <div className="lp-dark" data-reveal onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
         <h2 id="lp-tour">Dein Repo, dein Agent, deine Regeln.</h2>
         <p className="lp-dark__sub">Relvo verbindet die Teile, die du schon hast, und bleibt dabei gratis.</p>
-        <div className="lp-dark__grid">
-          <ul className="lp-acc">
-            {TOUR.map((t, i) => (
-              <li key={t.title} className={i === active ? "is-active" : ""}>
-                <button aria-expanded={i === active} onClick={() => setActive(i)}>{t.title}</button>
-                {i === active && (
-                  <div className="lp-acc__body">
-                    <p>{t.text}</p>
-                    {!reduced && !hold && <span className="lp-acc__bar" style={{ animationDuration: `${TOUR_MS}ms` }} />}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-          <div className="lp-tiles" role="group" aria-label="Themen">
-            {TOUR.map((t, i) => (
-              <button key={t.title} type="button" className={`lp-tile ${i === active ? "is-active" : ""}`}
-                onClick={() => setActive(i)} aria-pressed={i === active} aria-label={t.title} title={t.title}>
-                <t.icon width={28} height={28} />
-              </button>
-            ))}
+        <div className="lp-tabs" role="tablist" aria-label="Themen">
+          {TOUR.map((t, i) => (
+            <button key={t.tab} type="button" role="tab" id={`lp-tab-${i}`} aria-selected={i === active} aria-controls="lp-tabpanel"
+              className={`lp-tab ${i === active ? "is-active" : ""}`} onClick={() => setActive(i)}>
+              <t.icon width={18} height={18} /><span>{t.tab}</span>
+              {i === active && !reduced && !hold && <i className="lp-tab__bar" style={{ animationDuration: `${TOUR_MS}ms` }} />}
+            </button>
+          ))}
+        </div>
+        <div className="lp-panel" role="tabpanel" id="lp-tabpanel" aria-labelledby={`lp-tab-${active}`} key={active}>
+          <div className="lp-panel__text">
+            <h3>{item.title}</h3>
+            <p>{item.text}</p>
           </div>
+          <div className="lp-panel__art" aria-hidden="true">{item.art}</div>
         </div>
       </div>
     </section>
@@ -450,7 +460,11 @@ function Faq() {
   const [open, setOpen] = useState<number | null>(0);
   return (
     <section className="lp-wrap lp-sec lp-faq" id="fragen" aria-labelledby="lp-faq">
-      <h2 id="lp-faq" data-reveal>Fragen, beantwortet.</h2>
+      <div className="lp-faq__head" data-reveal>
+        <span className="lp-kicker">FAQ</span>
+        <h2 id="lp-faq">Fragen, beantwortet.</h2>
+        <p>Was du vor dem ersten Lauf wissen willst.</p>
+      </div>
       <ul data-reveal>
         {FAQ.map(([q, a], i) => (
           <li key={q}>
@@ -520,7 +534,6 @@ export function Landing() {
       <TopBar onStart={start} theme={theme} />
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
-        <ProductShot />
         <Proof />
         <Story />
         <Bento />

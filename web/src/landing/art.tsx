@@ -1,19 +1,19 @@
-// Eigene Grafiken der Startseite: Wortmarke, Maskottchen, Wolken und kleine Symbole.
+// Eigene Grafiken der Startseite: Wortmarke, Maskottchen und kleine Symbole.
 import type { ReactNode, SVGProps } from "react";
 
-/** Bildmarke: ein Kreislauf (Runde für Runde nachbessern), der als Pfeil nach oben endet, innen der KI-Funke */
+/** Bildmarke ohne Hintergrund: ein Kreislauf (Runde für Runde nachbessern), der als Pfeil nach oben
+ *  endet, innen der KI-Funke. Die Linie nimmt die Textfarbe an, nur der Funke trägt die Markenfarbe. */
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+    <svg className="logo-mark" width={size} height={size} viewBox="12 11 40 40" aria-hidden="true">
       <defs>
         <linearGradient id="lp-mark" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#3c74da" />
           <stop offset="1" stopColor="#7b5cf5" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="17" fill="url(#lp-mark)" />
-      <path d="M40.4 42A12 12 0 1 1 40.4 30V14M34.4 20l6-6 6 6" fill="none" stroke="#fff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M30 30.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z" fill="#fff" />
+      <path d="M40.4 42A12 12 0 1 1 40.4 30V14M34.4 20l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M30 30.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z" fill="url(#lp-mark)" />
     </svg>
   );
 }
@@ -68,30 +68,6 @@ export function Mascot() {
         <path d="M43 67q5 5 10 0" fill="none" stroke="#1c1f26" strokeWidth="2.6" strokeLinecap="round" />
       </g>
     </svg>
-  );
-}
-
-/** Weiche, leicht körnige Wolken für den Himmel im Hero */
-export function Clouds() {
-  return (
-    <div className="lp-clouds" aria-hidden="true">
-      <svg width="0" height="0" style={{ position: "absolute" }}>
-        <filter id="lp-grain">
-          <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch" />
-          <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0" />
-          <feComposite in2="SourceGraphic" operator="in" />
-        </filter>
-      </svg>
-      {[1, 2, 3, 4].map((n) => (
-        <svg key={n} className={`lp-cloud lp-cloud--${n}`} viewBox="0 0 400 160">
-          <g filter="url(#lp-grain)">
-            <ellipse cx="120" cy="100" rx="110" ry="46" fill="#fff" />
-            <ellipse cx="210" cy="78" rx="96" ry="62" fill="#fff" />
-            <ellipse cx="300" cy="104" rx="90" ry="40" fill="#fff" />
-          </g>
-        </svg>
-      ))}
-    </div>
   );
 }
 
