@@ -2,7 +2,7 @@
 // Alle Farben und Masse stehen als Variablen oben in landing.css.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
-import { Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
+import { Icons, Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { useLocalTheme } from "./theme";
 import { TOOL_LOGOS } from "./landing/tools";
 import "./landing.css";
@@ -166,7 +166,7 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
 
   return (
     <section className="lp-hero" aria-labelledby="lp-title">
-      <div className="lp-aurora" aria-hidden="true" />
+      <Mesh />
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
           <h1 id="lp-title">Sag Relvo, was dein Repo braucht.</h1>

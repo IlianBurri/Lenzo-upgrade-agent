@@ -5,7 +5,7 @@ import { ClerkProvider, SignIn, UserButton, useAuth, useClerk } from "@clerk/rea
 import { api, setAuthToken } from "./api";
 import { clearDraft, readDraft } from "./draft";
 import { t } from "./i18n";
-import { Mascot, ThemeButton, Wordmark } from "./landing/art";
+import { Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { useLocalTheme } from "./theme";
 import "./landing.css";
 
@@ -33,12 +33,12 @@ const appearance = (dark: boolean) => ({
   },
 });
 
-/** Raster, Schimmer und Maskottchen wie im Hero der Startseite, darin die Anmeldung */
+/** Fliessender Hintergrund und Maskottchen wie im Hero der Startseite, darin die Anmeldung */
 function AuthScene({ children }: { children: (dark: boolean) => ReactNode }) {
   const theme = useLocalTheme();
   return (
     <div className="lp lp-auth">
-      <div className="lp-aurora" aria-hidden="true" />
+      <Mesh />
       <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-auth__theme" />
       <main className="lp-auth__inner">
         <a href="/" className="lp-auth__brand" aria-label="Relvo, Startseite"><Wordmark /></a>
