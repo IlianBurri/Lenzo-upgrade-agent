@@ -9,7 +9,7 @@ export function LogoMark({ size = 28 }: { size?: number }) {
       <defs>
         <linearGradient id="lp-mark" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#3c74da" />
-          <stop offset="1" stopColor="#7b5cf5" />
+          <stop offset="1" stopColor="#1fa9d1" />
         </linearGradient>
       </defs>
       <path d="M40.4 42A12 12 0 1 1 40.4 30V14M34.4 20l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
