@@ -461,7 +461,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
 }
-.topbar-logo { display: none; }
+.topbar-logo, .topbar-user { display: none; }
 
 /* Handy: oben die Kopfzeile, darunter die Navigation als wischbare Zeile, dann der Inhalt */
 @media (max-width: 720px) {
@@ -479,6 +479,9 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
   .topbar .btn-label { display: none; }
   .topbar .actions { gap: 6px; }
   .topbar .actions .btn { width: 36px; padding: 0; justify-content: center; }
+  .topbar-user { display: grid; place-items: center; }
+  /* Einstellungen sind auf dem Handy in der Navigation, das Symbol oben wäre doppelt */
+  .topbar .actions a.icon-btn[href="#/settings"] { display: none; }
 
   .sidebar {
     order: 2; position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 30; height: auto;

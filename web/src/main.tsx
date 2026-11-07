@@ -130,6 +130,8 @@ function App() {
               <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>
               <button className="icon-btn" onClick={() => data.saveSettings({ theme: document.documentElement.dataset.theme === "dark" ? "light" : "dark" })}
                 aria-label={t("Hell oder dunkel")} title={t("Hell oder dunkel")}><Icon name={document.documentElement.dataset.theme === "dark" ? "sun" : "moon"} /></button>
+              {/* Auf dem Handy ist die Seitenleiste samt Konto-Knopf weg, darum hier */}
+              {CLOUD && <span className="topbar-user"><Suspense fallback={null}><CloudUser /></Suspense></span>}
               <a className="icon-btn" href="#/settings" aria-label={t("Einstellungen")} title={t("Einstellungen")}><Icon name="settings" /></a>
             </div>
           </header>
