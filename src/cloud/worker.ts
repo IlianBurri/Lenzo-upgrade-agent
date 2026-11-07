@@ -9,7 +9,7 @@ const callback = process.env.RELVO_CALLBACK_URL!;
 const repo = process.env.RELVO_REPO_DIR!;
 const config = JSON.parse(process.env.RELVO_RUN_CONFIG!) as WorkerConfig;
 
-const post = async (action: string, body: unknown) => {
+const post = async (action: string, body: unknown): Promise<Response> => {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(`${callback}/api/internal/runs/${config.runId}/${action}`, {
@@ -17,7 +17,7 @@ const post = async (action: string, body: unknown) => {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(body),
       });
-      if (res.ok) return;
+      if (res.ok) return res;
       throw new Error(`Antwort ${res.status}`);
     } catch (err) {
       if (attempt >= 5) throw err;
@@ -42,6 +42,8 @@ try {
     budgetUsd: config.budgetUsd, maxTurns: config.maxTurns, model: config.model, provider: config.provider,
     allowedTools: config.allowedTools, instructions: config.instructions,
     log: (e) => { pending.push({ t: new Date().toISOString(), ...e }); },
+    // Der Server hat ein GitHub-Token und damit kein Rate-Limit, die Sandbox bekommt keins
+    changelog: async (_pkg, from, to) => (await (await post("changelog", { from, to })).json()).changelog,
   });
   clearInterval(timer);
   await flush();

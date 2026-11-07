@@ -36,6 +36,8 @@ export interface UpgradeOptions {
   log?: Logger;
   signal?: AbortSignal;
   onRateLimit?: (limits: ClaudeLimits) => void;
+  /** Eigener Abruf der Release Notes. Die Cloud holt sie über den Server, weil nur der ein GitHub-Token hat. */
+  changelog?: (pkg: string, from: string, to: string) => Promise<string>;
 }
 
 export type UpgradeStatus = "green" | "red" | "noop" | "dry-run";
@@ -53,6 +55,8 @@ export interface UpgradeResult {
   tokens: TokenUsage;
   changelogChars: number;
   changelog?: string;
+  /** Grün, aber ohne einen einzigen Check: nichts wurde wirklich geprüft */
+  unchecked?: boolean;
   branch?: string;
   commit?: string;
   report?: string;
@@ -112,7 +116,12 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
 
     // 2) Changelog holen
     log({ kind: "step", text: "Release Notes werden geholt …" });
-    const changelog = await fetchChangelog(o.pkg, from, to, info);
+    const changelog = o.changelog
+      ? await o.changelog(o.pkg, from, to).catch((err) => {
+        log({ kind: "warn", text: `Release Notes über den Server fehlgeschlagen (${(err as Error).message}), hole sie direkt.` });
+        return fetchChangelog(o.pkg, from, to, info);
+      })
+      : await fetchChangelog(o.pkg, from, to, info);
     log({ kind: "info", text: `${changelog.length} Zeichen Release Notes gefunden.` });
     base.changelogChars = changelog.length;
     base.changelog = changelog;
@@ -184,9 +193,11 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
     writeFileSync(path.join(reportDir, `${branch.replace(/\//g, "_")}.md`), report);
 
     const ok = failures.length === 0;
+    const unchecked = ok && checks.length === 0;
     const result: UpgradeResult = {
       ...base,
       status: ok ? "green" : "red",
+      unchecked,
       checkResults: results.map((r) => ({ command: r.command, ok: r.ok })),
       rounds, costUsd: totalCost, tokens, branch, report,
     };
@@ -200,7 +211,11 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
       result.diff = diff.length > MAX_DIFF ? diff.slice(0, MAX_DIFF) + "\n…(gekürzt)" : diff;
     }
 
-    log({ kind: "step", text: ok ? "Fertig – alle Checks bestanden." : "Nicht alle Checks bestanden – bitte Report ansehen." });
+    log({
+      kind: unchecked ? "warn" : "step",
+      text: unchecked ? "Fertig, aber ungeprüft: Es gab keine Checks. Bitte selbst testen."
+        : ok ? "Fertig – alle Checks bestanden." : "Nicht alle Checks bestanden – bitte Report ansehen.",
+    });
     log({ kind: "info", text: `Kosten: ca. $${totalCost.toFixed(2)}, Tokens: ${(tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite).toLocaleString("de-CH")}` });
     return result;
   } finally {
@@ -225,7 +240,7 @@ function buildReport(pkg: string, from: string, to: string, results: CheckResult
   return `# Upgrade ${pkg}: ${from} → ${to}
 
 ## Checks
-${results.map((r) => `- ${r.ok ? "bestanden" : "fehlgeschlagen"}: \`${r.command}\``).join("\n") || "- (keine)"}
+${results.map((r) => `- ${r.ok ? "bestanden" : "fehlgeschlagen"}: \`${r.command}\``).join("\n") || "- (keine) – **ungeprüft**: nichts wurde automatisch getestet, bitte selbst prüfen"}
 
 ## Was der Agent gemacht hat
 ${summaries.map((s, i) => `### Runde ${i + 1}\n${s}`).join("\n\n")}

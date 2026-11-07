@@ -19,7 +19,7 @@ export function RunTable({ runs }: { runs: Run[] }) {
         <tbody>
           {runs.map((r) => (
             <tr key={r.id} className="clickable" onClick={() => go(`/runs/${r.id}`)}>
-              <td><StatusBadge status={r.status} /></td>
+              <td><StatusBadge status={r.status} unchecked={r.unchecked} /></td>
               <td><a href={`#/runs/${r.id}`} className="pkg" onClick={(e) => e.stopPropagation()}>{r.pkg}</a> <Versions run={r} /></td>
               <td>{repoName(r.repoId)}</td>
               <td className="hide-sm muted">{agentName(r.agentId)}</td>

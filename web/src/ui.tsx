@@ -50,7 +50,11 @@ const STATUS_CLASS: Record<Run["status"], string> = {
   queued: "", running: "blue", green: "green", red: "red", noop: "violet", error: "red", cancelled: "amber",
 };
 
-export function StatusBadge({ status }: { status: Run["status"] }) {
+export function StatusBadge({ status, unchecked }: { status: Run["status"]; unchecked?: boolean }) {
+  // Grün ohne einen einzigen Check soll nicht wie ein bestandener Test aussehen
+  if (status === "green" && unchecked) {
+    return <span className="badge amber" title={t("Es gab keine Checks, nichts wurde automatisch geprüft.")}>{t("Ungeprüft")}</span>;
+  }
   return <span className={`badge ${STATUS_CLASS[status]}`}>{t(STATUS_TEXT[status])}</span>;
 }
 

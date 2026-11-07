@@ -3,6 +3,8 @@
 // GitHub-Adressen statt Ordner, und Läufe gehören nicht dem Server, sondern einer
 // Sandbox. Nichts hier darf länger laufen als eine Function, darum die Rückmeldungen.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import semver from "semver";
+import { fetchChangelog, registryInfo } from "../changelog.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
@@ -28,6 +30,8 @@ export interface Deps {
   publicUrl: string;
   cronSecret?: string;
   env: { apiKey: boolean; oauthToken: boolean; openaiKey: boolean };
+  /** Release Notes holen; Standard: npm-Registry und GitHub-Releases mit dem Token des Kontos */
+  changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
@@ -242,6 +246,15 @@ export function createApp(deps: Deps) {
     return timingSafeEqual(sha256(token), Buffer.from(saved.hash, "hex"));
   };
 
+  /** Release Notes für den Lauf, mit dem GitHub-Token des Kontos geholt. Nur für das Paket dieses Laufs. */
+  const internalChangelog = async (id: string, body: any) => {
+    const run = need(await db.get<Run>("run", id), "Lauf");
+    const from = str(body?.from, "from", { max: 50 }), to = str(body?.to, "to", { max: 50 });
+    if (!semver.valid(from) || !semver.valid(to)) throw new HttpError(400, "Ungültige Version.");
+    const load = deps.changelog ?? (async (pkg, f, t, token) => fetchChangelog(pkg, f, t, await registryInfo(pkg), token));
+    return { changelog: await load(run.pkg, from, to, await ownerToken()) };
+  };
+
   const internalLog = async (id: string, body: any) => {
     const lines: LogLine[] = (Array.isArray(body?.lines) ? body.lines : []).filter((l: any) => typeof l?.text === "string").slice(0, 500);
     await db.appendLog(id, lines);
@@ -263,9 +276,12 @@ export function createApp(deps: Deps) {
     const report = typeof r.report === "string" ? r.report : undefined;
     const detail: RunDetail = { report, diff: r.diff, changelog: r.changelog };
     await db.put("detail", id, detail);
+    const checks: string[] = Array.isArray(r.checks) ? r.checks : [];
+    // Selbst bestimmt statt aus der Sandbox übernommen: grün ohne einen Check ist nicht geprüft
+    const unchecked = status === "green" && checks.length === 0;
     const patch: Partial<Run> = {
-      status, from: r.from, to: r.to, packageManager: r.packageManager, branch, commit: r.commit,
-      checks: r.checks ?? [], checkResults: r.checkResults ?? [], rounds: Number(r.rounds) || 0,
+      status, unchecked, from: r.from, to: r.to, packageManager: r.packageManager, branch, commit: r.commit,
+      checks, checkResults: r.checkResults ?? [], rounds: Number(r.rounds) || 0,
       costUsd: Number(r.costUsd) || 0, tokens: r.tokens, diffStat: r.diffStat,
     };
     if (branch && r.commit) {
@@ -275,8 +291,8 @@ export function createApp(deps: Deps) {
         const token = await ownerToken();
         await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
         patch.prUrl = await github.pullRequest(token, {
-          fullName: name, head: branch, draft: status !== "green",
-          title: `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`,
+          fullName: name, head: branch, draft: status !== "green" || unchecked,
+          title: `${unchecked ? "[ungeprüft] " : ""}chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`,
           body: (report ?? "").slice(0, 60_000),
         });
       } catch (err) {
@@ -470,11 +486,12 @@ export function createApp(deps: Deps) {
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
 
       // Die Sandbox hat kein Clerk-Konto, sondern ein Token, das nur für ihren Lauf gilt
-      const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish)$/);
+      const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish|changelog)$/);
       if (internal && req.method === "POST") {
         const [, id, action] = internal;
         if (!await runnerAllowed(id, req.authorization)) throw new HttpError(401, "Nicht erlaubt.");
-        return { status: 200, body: await (action === "log" ? internalLog(id, req.body) : internalFinish(id, req.body)) };
+        const handler = action === "log" ? internalLog : action === "changelog" ? internalChangelog : internalFinish;
+        return { status: 200, body: await handler(id, req.body) };
       }
 
       const identity = await deps.verify(req.authorization);

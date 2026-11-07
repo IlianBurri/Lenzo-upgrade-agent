@@ -72,6 +72,8 @@ export async function fetchChangelog(
   from: string,
   to: string,
   info: RegistryInfo,
+  /** Sonst das Token aus setGithubTokenProvider bzw. GITHUB_TOKEN */
+  token = githubToken(),
 ): Promise<string> {
   if (!info.repo) return `(Kein GitHub-Repo für ${pkg} gefunden – der Agent soll selbst nach einem Changelog suchen.)`;
   // +1 Tag an beiden Enden, weil das GitHub-Release oft kurz nach npm kommt:
@@ -81,7 +83,6 @@ export async function fetchChangelog(
   const until = Date.parse(info.time[to] ?? new Date().toISOString()) + DAY;
 
   const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
-  const token = githubToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const notes: string[] = [];

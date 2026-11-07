@@ -86,6 +86,8 @@ export interface Run {
   durationMs?: number;
   error?: string;
   diffStat?: string;
+  /** Grün, aber ohne Checks: nichts wurde wirklich geprüft */
+  unchecked?: boolean;
   /** Nur in der Cloud: Name der Vercel Sandbox dieses Laufs */
   sandbox?: string;
   /** Nur in der Cloud: Pull Request mit dem Ergebnis */
