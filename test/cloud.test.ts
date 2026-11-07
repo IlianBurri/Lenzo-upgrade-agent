@@ -7,6 +7,7 @@ import { verifyOwner } from "../src/cloud/auth.js";
 import { memoryDb, type Db } from "../src/cloud/db.js";
 import { fullNameFromUrl } from "../src/cloud/github.js";
 import { taskSlug, taskTitle } from "../src/task.js";
+import { MEMBER_LIMITS } from "../src/cloud/limits.js";
 import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.js";
 import type { PullRequestInput } from "../src/cloud/github.js";
 import { memoryCreditStore } from "../src/ai/credits.js";
@@ -543,4 +544,42 @@ test("Alte Einträge ohne Besitzer gehören nach der ersten Admin-Anmeldung dem 
   const repos = await ok("GET", "/api/repos");
   assert.ok(repos.some((r: any) => r.id === "alt1" && r.owner === "user_1"));
   assert.equal((await ok("GET", "/api/settings")).maxParallel, 2, "alte Einstellungen übernommen");
+});
+
+test("Limits für eingeladene Konten: Repos, Läufe pro Tag, gleichzeitige Läufe; der Admin hat keine", async () => {
+  const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
+  await anna("POST", "/api/waitlist", { task: "" });
+  await ok("POST", "/api/admin/members", { userId: "user_2" });
+  hasWorkflow = true;
+
+  const me = (await anna("GET", "/api/me")).body as any;
+  assert.deepEqual(me.limits, MEMBER_LIMITS);
+  assert.equal((await ok("GET", "/api/me")).limits, null);
+
+  // Repos
+  const repos: any[] = [];
+  for (let i = 0; i < MEMBER_LIMITS.repos; i++) repos.push((await anna("POST", "/api/repos", { url: `https://github.com/anna/r${i}` })).body);
+  const tooMany = await anna("POST", "/api/repos", { url: "https://github.com/anna/zuviel" });
+  assert.equal(tooMany.status, 409);
+  assert.match((tooMany.body as any).error, /Höchstens/);
+
+  // Gleichzeitig: Einstellung über dem Limit wird abgelehnt
+  assert.equal((await anna("PUT", "/api/settings", { maxParallel: MEMBER_LIMITS.maxParallel + 1 })).status, 400);
+  assert.equal((await ok("PUT", "/api/settings", { maxParallel: 6 })).maxParallel, 6, "der Admin darf mehr");
+
+  // Läufe pro Tag
+  const [agent] = (await anna("GET", "/api/agents")).body as any[];
+  for (let i = 0; i < MEMBER_LIMITS.runsPerDay; i++) {
+    const res = await anna("POST", "/api/runs", { repoId: repos[i % repos.length].id, agentId: agent.id, pkg: `p${i}` });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+  }
+  const over = await anna("POST", "/api/tasks", { repoId: repos[0].id, agentId: agent.id, task: "Noch einer" });
+  assert.equal(over.status, 429);
+  assert.match((over.body as any).error, /Tageslimit/);
+  const running = ((await anna("GET", "/api/runs")).body as any[]).filter((r) => r.status === "running");
+  assert.ok(running.length <= MEMBER_LIMITS.maxParallel, `${running.length} laufen gleichzeitig`);
+
+  // Der Admin ist davon nicht betroffen
+  const { repo, agent: adminAgent } = await setup();
+  assert.equal((await call("POST", "/api/runs", { repoId: repo.id, agentId: adminAgent.id, pkg: "zod" })).status, 200);
 });
