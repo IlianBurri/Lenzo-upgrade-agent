@@ -527,3 +527,6 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .setup-step__body { display: grid; gap: 8px; padding-top: 5px; min-width: 0; }
 .setup-step__body h3 { font-size: 15px; letter-spacing: -0.2px; }
 .setup-step__body p { margin: 0; }
+.brand--link:hover { text-decoration: none; opacity: .85; }
+.sidebar-foot .home-link { padding-left: 0; padding-right: 0; font-size: 13px; }
+.sidebar-foot .home-link:hover { background: none; }
