@@ -459,33 +459,69 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 }
 @media (max-width: 900px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid-2 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
 }
+.topbar-logo { display: none; }
+
+/* Handy: oben die Kopfzeile, darunter die Navigation als wischbare Zeile, dann der Inhalt */
 @media (max-width: 720px) {
-  .app { grid-template-columns: 1fr; }
-  .sidebar {
-    position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; overflow-x: auto;
-    padding: 8px 16px; border-right: none; border-bottom: 1px solid var(--border); gap: 4px;
+  .app { display: flex; flex-direction: column; }
+  .content { display: contents; }
+  .topbar {
+    order: 1; position: sticky; top: 0; z-index: 31; gap: 8px;
+    height: auto; min-height: 56px; padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    border-bottom: 0;
   }
-  .brand { height: auto; margin: 0; padding: 4px 8px 4px 0; }
-  /* Als App auf dem Startbildschirm: Platz für Statusleiste und Home-Balken */
-  .sidebar { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
-  .main { padding-bottom: max(40px, env(safe-area-inset-bottom)); }
-  .nav-group { display: none; }
-  .sidebar > [role="group"] { display: contents; }
-  .nav-item.active::before { display: none; }
-  .topbar { position: static; height: 52px; padding: 0 16px; }
+  .topbar-logo { display: inline-flex; align-items: center; gap: 8px; color: var(--text-strong); flex: none; font-weight: 650; font-size: 18px; letter-spacing: -.4px; }
+  .topbar-logo:hover { text-decoration: none; }
+  /* Der Seitentitel steht direkt darunter, der Pfad wäre doppelt */
+  .crumbs { display: none; }
   .topbar .btn-label { display: none; }
-  .brand span:last-child, .sidebar-foot, .nav-item .count { display: none; }
-  .nav-item { white-space: nowrap; }
-  .main { padding: 16px 16px 40px; }
-  .setting { grid-template-columns: minmax(0, 1fr); }
+  .topbar .actions { gap: 6px; }
+  .topbar .actions .btn { width: 36px; padding: 0; justify-content: center; }
+
+  .sidebar {
+    order: 2; position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 30; height: auto;
+    flex-direction: row; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none;
+    padding: 6px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+    border-right: none; border-bottom: 1px solid var(--border);
+    /* Rechts ausblenden: zeigt, dass man wischen kann */
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .brand, .sidebar-foot, .nav-group { display: none; }
+  .sidebar > [role="group"] { display: contents; }
+  .nav-item { flex: none; white-space: nowrap; padding: 7px 12px; border-radius: 999px; font-size: 14px; gap: 7px; }
+  .nav-item.active { box-shadow: var(--shadow-secondary); }
+  .nav-item .count { margin-left: 2px; }
+  .main { order: 3; padding: 20px max(16px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+
+  .page-head { margin-bottom: 16px; }
+  .page-head h1 { font-size: 28px; }
+  .page-head .actions { margin-left: 0; width: 100%; }
+  /* Kennzahlen zu zweit nebeneinander, ohne Kurve */
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile { min-height: 0; padding: 14px; border-radius: 16px; }
+  .tile-value { font-size: 24px; letter-spacing: -.6px; }
+  .tile svg { display: none; }
+  .tile-note { font-size: 11px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card { border-radius: 16px; }
+  .card-head { padding: 12px 16px; }
+  .card-body { padding: 14px 16px; }
+  .list-item { padding: 12px 16px; }
+  .setting { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
   .setting__control { justify-content: flex-start; }
   .setting__control select { width: 100%; min-width: 0; }
   .log { height: 60vh; }
-  .page-head .actions { margin-left: 0; width: 100%; }
   .hide-sm { display: none; }
   td, th { padding: 8px 10px; }
+  /* Dialoge als Blatt von unten */
+  .overlay { align-items: flex-end; padding: 0; }
+  .dialog { max-width: none; border-radius: 24px 24px 0 0; max-height: 92vh; display: flex; flex-direction: column; }
+  .dialog .card-body { max-height: none; flex: 1; }
+  .dialog-foot { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .toast { left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: none; }
 }
 
 /* ------------------------------------------------------------ Hilfsklassen */
