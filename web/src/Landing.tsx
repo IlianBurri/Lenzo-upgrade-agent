@@ -16,6 +16,9 @@ const EXAMPLES = [
 
 const SIGN_IN = "/app";
 
+/** Clerk setzt __client_uat auf dieser Domain: 0 = abgemeldet, sonst Zeitpunkt der Anmeldung */
+const signedIn = () => { try { return /(?:^|;s*)__client_uat(?:_[w-]+)?=[1-9]d*/.test(document.cookie); } catch { return false; } };
+
 function useReducedMotion() {
   const query = "(prefers-reduced-motion: reduce)";
   const [reduced, setReduced] = useState(() => window.matchMedia(query).matches);
@@ -86,6 +89,7 @@ const NAV: { label: string; href?: string; items?: { label: string; hint: string
 ];
 
 function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typeof useLocalTheme> }) {
+  const account = signedIn() ? "Zum Dashboard" : "Anmelden";
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
@@ -131,13 +135,13 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
             ))}
           </ul>
           <div className="lp-nav__mobile-cta">
-            <a className="lp-btn lp-btn--secondary" href={SIGN_IN}>Anmelden</a>
+            <a className="lp-btn lp-btn--secondary" href={SIGN_IN}>{account}</a>
             <button className="lp-btn lp-btn--dark" onClick={() => { go(); onStart(); }}>Kostenlos starten</button>
           </div>
         </nav>
         <div className="lp-bar__actions">
           <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} />
-          <a className="lp-bar__signin" href={SIGN_IN}>Anmelden</a>
+          <a className="lp-bar__signin" href={SIGN_IN}>{account}</a>
           <button className="lp-btn lp-btn--dark" onClick={onStart}>Kostenlos starten</button>
         </div>
         <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-theme--mobile" />

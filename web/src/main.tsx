@@ -90,7 +90,10 @@ function App() {
     <DataContext.Provider value={data}>
       <div className="app">
         <nav className="sidebar" aria-label={t("Hauptnavigation")}>
-          <div className="brand"><LogoMark size={28} /><span>Relvo</span></div>
+          {/* In der Cloud führt das Logo zurück zur Startseite, lokal gibt es keine */}
+          {CLOUD
+            ? <a className="brand brand--link" href="/" title={t("Zur Startseite")}><LogoMark size={28} /><span>Relvo</span></a>
+            : <div className="brand"><LogoMark size={28} /><span>Relvo</span></div>}
           {NAV.map(({ group, items }) => (
             <div key={group} role="group" aria-label={t(group)}>
               <div className="nav-group">{t(group)}</div>
@@ -105,6 +108,7 @@ function App() {
           ))}
           <div className="sidebar-foot">
             {data.settings.schedulerPaused && <a href="#/settings" className="paused-note">{t("Zeitplan pausiert")}</a>}
+            {CLOUD && <a href="/" className="nav-item home-link"><Icon name="left" /> {t("Zur Startseite")}</a>}
             {CLOUD && <Suspense fallback={null}><CloudUser /></Suspense>}
             <span className="faint">{t("Version 0.2.0")}</span>
           </div>
