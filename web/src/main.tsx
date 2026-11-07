@@ -99,7 +99,12 @@ function App() {
               <a className="icon-btn" href="#/settings" aria-label={t("Einstellungen")} title={t("Einstellungen")}><Icon name="settings" /></a>
             </div>
           </header>
-          <main className="main">{data.loaded ? page : <div className="row muted"><span className="spinner" />{" "}{t("Lade …")}</div>}</main>
+          <main className="main">{data.loaded ? page : data.loadError ? (
+            <div className="error-box stack" role="alert" style={{ gap: 8 }}>
+              <span>{t("Laden fehlgeschlagen: {e}", { e: data.loadError })}</span>
+              <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => void data.reload()}>{t("Erneut versuchen")}</button>
+            </div>
+          ) : <div className="row muted"><span className="spinner" />{" "}{t("Lade …")}</div>}</main>
         </div>
       </div>
       {newRun && <NewRunDialog onClose={() => setNewRun(false)} />}
