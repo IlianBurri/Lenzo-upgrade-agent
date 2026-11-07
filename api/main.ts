@@ -5,6 +5,9 @@ import { githubToken, identifyUser, verifyOwner } from "../src/cloud/auth.js";
 import { postgresDb } from "../src/cloud/db.js";
 import { github } from "../src/cloud/github.js";
 import { vercelSandbox } from "../src/cloud/sandbox.js";
+import { postgresCreditStore } from "../src/ai/credits.js";
+import { providersFromEnv } from "../src/ai/providers.js";
+import { aiService } from "../src/ai/service.js";
 
 let app: ReturnType<typeof createApp> | undefined;
 
@@ -14,8 +17,10 @@ function getApp() {
   if (!DATABASE_URL) throw new Error("DATABASE_URL fehlt.");
   const publicUrl = RELVO_PUBLIC_URL ?? (VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : "");
   if (!publicUrl) throw new Error("RELVO_PUBLIC_URL fehlt.");
+  const db = postgresDb(DATABASE_URL);
   app = createApp({
-    db: postgresDb(DATABASE_URL), github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
+    db, github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
+    ai: aiService({ store: postgresCreditStore(db.run), providers: providersFromEnv(process.env) }),
     publicUrl, cronSecret: CRON_SECRET,
     env: {
       apiKey: !!process.env.ANTHROPIC_API_KEY, oauthToken: !!process.env.CLAUDE_CODE_OAUTH_TOKEN,

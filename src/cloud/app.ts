@@ -14,6 +14,7 @@ import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
 import type { Identity } from "./auth.js";
 import { verifyActionsToken, workflowYaml, type ActionsClaims } from "./actions.js";
+import { AiError, type AiService } from "../ai/service.js";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -38,6 +39,8 @@ export interface Deps {
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
   /** OIDC-Token eines Workflows prüfen; Standard: Signatur von GitHub, Zielgruppe publicUrl */
   verifyActions?: (token: string) => Promise<ActionsClaims | null>;
+  /** KI mit Credits (Gratis-Anbieter); ohne sie antworten die /api/ai-Routen mit 503 */
+  ai?: AiService;
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
@@ -92,6 +95,15 @@ const newestFirst = (a: Run, b: Run) => b.createdAt.localeCompare(a.createdAt);
 export function createApp(deps: Deps) {
   const { db, github, sandbox } = deps;
   const factsCache = new Map<string, { at: number; facts: RepoFacts }>();
+
+  const withAi = async <T>(fn: (ai: AiService) => Promise<T>) => {
+    if (!deps.ai) throw new HttpError(503, "Die KI ist auf diesem Server nicht eingerichtet.");
+    try {
+      return await fn(deps.ai);
+    } catch (err) {
+      throw err instanceof AiError ? new HttpError(err.status, err.message) : err;
+    }
+  };
 
   const settings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS, ...await db.get<Partial<Settings>>("settings", SETTINGS) });
   const fullName = (repo: Repo) => need(fullNameFromUrl(repo.url ?? ""), "GitHub-Adresse");
@@ -525,6 +537,10 @@ export function createApp(deps: Deps) {
       await finishRun(run, { status: "cancelled" });
       return { ok: true };
     }],
+
+    // KI mit Credits. Der Server legt die Anweisung fest, das Frontend schickt nur den Auftrag.
+    ["GET", "/api/ai/credits", ({ identity }) => withAi((ai) => ai.credits(identity.userId))],
+    ["POST", "/api/ai/improve", ({ identity, body }) => withAi((ai) => ai.improveTask(identity.userId, body.task))],
 
     // Schlägt die Workflow-Datei per PR vor. Braucht beim GitHub-Login den Scope «workflow».
     ["POST", "/api/repos/:id/setup", async ({ params, identity }) => {
