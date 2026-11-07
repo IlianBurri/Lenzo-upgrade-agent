@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
 import { Icon } from "../ui";
+import { LogoMark } from "../landing/art";
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -26,7 +27,7 @@ export function Login({ onDone }: { onDone: () => void }) {
     <div className="login">
       <form className="card login-card" onSubmit={submit}>
         <div className="brand" style={{ height: "auto", padding: 0, marginBottom: 20 }}>
-          <span className="brand-mark"><Icon name="up" size={16} /></span><span>Relvo</span>
+          <LogoMark size={28} /><span>Relvo</span>
         </div>
         <h1 style={{ marginBottom: 6 }}>{t("Anmelden")}</h1>
         <p className="muted small" style={{ margin: "0 0 18px" }}>{t("Dieses Dashboard ist mit einem Passwort geschützt.")}</p>

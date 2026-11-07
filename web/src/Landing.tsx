@@ -2,7 +2,9 @@
 // Alle Farben und Masse stehen als Variablen oben in landing.css.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
-import { Clouds, Icons, Mascot, Wordmark } from "./landing/art";
+import { Clouds, Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
+import { useLocalTheme } from "./theme";
+import { TOOL_LOGOS } from "./landing/tools";
 import "./landing.css";
 
 const EXAMPLES = [
@@ -83,7 +85,7 @@ const NAV: { label: string; href?: string; items?: { label: string; hint: string
   { label: "Sicherheit", href: "#fragen" },
 ];
 
-function TopBar({ onStart }: { onStart: () => void }) {
+function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typeof useLocalTheme> }) {
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
@@ -134,9 +136,11 @@ function TopBar({ onStart }: { onStart: () => void }) {
           </div>
         </nav>
         <div className="lp-bar__actions">
+          <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} />
           <a className="lp-bar__signin" href={SIGN_IN}>Anmelden</a>
           <button className="lp-btn lp-btn--dark" onClick={onStart}>Kostenlos starten</button>
         </div>
+        <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-theme--mobile" />
         <button className="lp-burger" aria-label={menu ? "Menü schliessen" : "Menü öffnen"} aria-expanded={menu} onClick={() => setMenu(!menu)}>
           {menu ? <Icons.close /> : <Icons.menu />}
         </button>
@@ -255,9 +259,19 @@ function Proof() {
   return (
     <section className="lp-wrap lp-proof" aria-labelledby="lp-proof" data-reveal>
       <h2 id="lp-proof">Arbeitet mit den Werkzeugen, die du schon hast.</h2>
-      <ul className="lp-proof__row">
-        {["GitHub", "GitHub Actions", "npm", "pnpm", "Yarn", "Claude", "Codex"].map((n) => <li key={n}>{n}</li>)}
-      </ul>
+      {/* Endlos-Band: die Liste steht zweimal hintereinander und wandert um eine Länge nach links */}
+      <div className="lp-marquee">
+        <ul className="lp-marquee__track">
+          {[...TOOL_LOGOS, ...TOOL_LOGOS].map((tool, i) => (
+            <li key={i} aria-hidden={i >= TOOL_LOGOS.length || undefined}>
+              {tool.path
+                ? <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={tool.path} /></svg>
+                : <Icons.agent width={26} height={26} />}
+              <span>{tool.name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -347,7 +361,7 @@ function Bento() {
 // ------------------------------------------------------------------ Dunkle Sektion
 
 const TOUR = [
-  { icon: Icons.agent, title: "Claude oder Codex", text: "Du wählst den Agent pro Lauf. Er bekommt deinen Auftrag, die Fehler der Checks und die Release Notes." },
+  { icon: Icons.agent, title: "Bring your own agent", text: "Claude Code, Codex oder ein anderer Coding-Agent, mit deinem eigenen Schlüssel. Du wählst ihn pro Lauf, er bekommt deinen Auftrag, die Fehler der Checks und die Release Notes." },
   { icon: Icons.actions, title: "Läuft in deinen GitHub Actions", text: "Ein kleiner Workflow im Repo führt den Lauf aus. Kein eigener Server, keine Kosten für den Betrieb." },
   { icon: Icons.key, title: "Dein eigener Schlüssel", text: "Der Zugang zum Agent liegt als Secret in deinem Repo. Relvo sieht und speichert ihn nicht." },
   { icon: Icons.clock, title: "Zeitpläne", text: "Relvo prüft Pakete regelmässig und öffnet Pull Requests, wenn es etwas zu tun gibt." },
@@ -385,8 +399,13 @@ function Tour() {
               </li>
             ))}
           </ul>
-          <div className="lp-tiles" aria-hidden="true">
-            {TOUR.map((t, i) => <span key={t.title} className={`lp-tile ${i === active ? "is-active" : ""}`}><t.icon width={28} height={28} /></span>)}
+          <div className="lp-tiles" role="group" aria-label="Themen">
+            {TOUR.map((t, i) => (
+              <button key={t.title} type="button" className={`lp-tile ${i === active ? "is-active" : ""}`}
+                onClick={() => setActive(i)} aria-pressed={i === active} aria-label={t.title} title={t.title}>
+                <t.icon width={28} height={28} />
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -418,7 +437,8 @@ function Stats() {
 // ------------------------------------------------------------------ Fragen
 
 const FAQ = [
-  ["Was kostet Relvo?", "Relvo selbst ist gratis. Die Läufe brauchen deinen eigenen Zugang zu Claude oder Codex, zum Beispiel ein Claude-Abo oder einen API-Key. Das Budget pro Lauf stellst du selbst ein."],
+  ["Muss ich etwas installieren?", "Nein. Alles läuft im Browser: mit GitHub anmelden, Repo auswählen, Auftrag schreiben. Den kleinen Workflow für dein Repo schlägt Relvo per Pull Request vor, du mergst ihn mit einem Klick. Ein Terminal brauchst du nicht."],
+  ["Was kostet Relvo?", "Relvo selbst ist gratis. Die Läufe brauchen deinen eigenen Zugang zu Claude oder Codex, zum Beispiel einen API-Key von Anthropic oder OpenAI. Das Budget pro Lauf stellst du selbst ein."],
   ["Wer kann Relvo gerade nutzen?", "Relvo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du samt deinem Auftrag auf die Warteliste."],
   ["Ändert Relvo meinen main-Branch?", "Nein. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],
   ["Was passiert, wenn mein Repo keine Checks hat?", "Dann kann Relvo nicht prüfen, ob alles noch funktioniert. Der Pull Request kommt als Entwurf und ist als «ungeprüft» markiert."],
@@ -486,6 +506,7 @@ function Footer() {
 
 export function Landing() {
   const field = useRef<HTMLTextAreaElement>(null);
+  const theme = useLocalTheme();
   useReveal();
 
   const start = () => {
@@ -496,7 +517,7 @@ export function Landing() {
   return (
     <div className="lp" id="lp-top">
       <a className="lp-skip" href="#lp-main">Zum Inhalt springen</a>
-      <TopBar onStart={start} />
+      <TopBar onStart={start} theme={theme} />
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
         <ProductShot />

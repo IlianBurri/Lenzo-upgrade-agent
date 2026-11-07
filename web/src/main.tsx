@@ -14,6 +14,8 @@ import { NewRunDialog } from "./pages/NewRun";
 import { NewTaskDialog } from "./pages/NewTask";
 import { Landing } from "./Landing";
 import { CreditsBadge } from "./ai";
+import { rememberTheme } from "./theme";
+import { LogoMark } from "./landing/art";
 import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
 import { setLang, t } from "./i18n";
@@ -40,6 +42,8 @@ function useAppearance({ theme, density }: Settings) {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
+    // Startseite und Anmeldung übernehmen dieselbe Wahl
+    rememberTheme(theme);
     root.dataset.density = density;
   }, [theme, density, systemDark]);
 }
@@ -86,7 +90,7 @@ function App() {
     <DataContext.Provider value={data}>
       <div className="app">
         <nav className="sidebar" aria-label={t("Hauptnavigation")}>
-          <div className="brand"><span className="brand-mark"><Icon name="up" size={16} /></span><span>Relvo</span></div>
+          <div className="brand"><LogoMark size={28} /><span>Relvo</span></div>
           {NAV.map(({ group, items }) => (
             <div key={group} role="group" aria-label={t(group)}>
               <div className="nav-group">{t(group)}</div>
@@ -118,6 +122,8 @@ function App() {
               {CLOUD && <CreditsBadge />}
               {CLOUD && <button className="btn" onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
               <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>
+              <button className="icon-btn" onClick={() => data.saveSettings({ theme: document.documentElement.dataset.theme === "dark" ? "light" : "dark" })}
+                aria-label={t("Hell oder dunkel")} title={t("Hell oder dunkel")}><Icon name={document.documentElement.dataset.theme === "dark" ? "sun" : "moon"} /></button>
               <a className="icon-btn" href="#/settings" aria-label={t("Einstellungen")} title={t("Einstellungen")}><Icon name="settings" /></a>
             </div>
           </header>

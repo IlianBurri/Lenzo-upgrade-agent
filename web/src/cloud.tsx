@@ -5,37 +5,45 @@ import { ClerkProvider, SignIn, UserButton, useAuth, useClerk } from "@clerk/rea
 import { api, setAuthToken } from "./api";
 import { clearDraft, readDraft } from "./draft";
 import { t } from "./i18n";
-import { Clouds, Mascot, Wordmark } from "./landing/art";
+import { Clouds, Mascot, ThemeButton, Wordmark } from "./landing/art";
+import { useLocalTheme } from "./theme";
 import "./landing.css";
 
-/** Clerk-Box in den Farben der Startseite */
-const APPEARANCE = {
+/** Clerk-Box in den Farben der Startseite, hell oder dunkel */
+const appearance = (dark: boolean) => ({
   variables: {
-    colorPrimary: "#2b63ca",
-    colorText: "#1c1f26",
-    colorTextSecondary: "#595b67",
-    colorBackground: "#ffffff",
-    colorInputBackground: "#ffffff",
+    colorPrimary: dark ? "#5b8ff0" : "#2b63ca",
+    colorText: dark ? "#f5f5f7" : "#1c1f26",
+    colorTextSecondary: dark ? "#a1a1aa" : "#595b67",
+    colorBackground: dark ? "#2c2c2e" : "#ffffff",
+    colorInputBackground: dark ? "#1c1c1e" : "#ffffff",
+    colorInputText: dark ? "#f5f5f7" : "#1c1f26",
+    colorNeutral: dark ? "#ffffff" : "#000000",
     borderRadius: "12px",
     fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif',
   },
   elements: {
     cardBox: { borderRadius: "24px", boxShadow: "0 14px 38px rgba(37, 60, 89, 0.16), 0 0 0 1px rgba(11, 18, 32, 0.06)" },
     headerTitle: { fontWeight: 600, letterSpacing: "-0.42px", fontSize: "21px" },
-    formButtonPrimary: { background: "#0b1220", borderRadius: "999px", boxShadow: "none", textTransform: "none", fontWeight: 600 },
+    formButtonPrimary: {
+      background: dark ? "#f5f5f7" : "#0b1220", color: dark ? "#0b1220" : "#ffffff",
+      borderRadius: "999px", boxShadow: "none", textTransform: "none", fontWeight: 600,
+    },
     socialButtonsBlockButton: { borderRadius: "999px" },
   },
-};
+});
 
 /** Himmel, Wolken und Maskottchen wie im Hero der Startseite, darin die Anmeldung */
-function AuthScene({ children }: { children: ReactNode }) {
+function AuthScene({ children }: { children: (dark: boolean) => ReactNode }) {
+  const theme = useLocalTheme();
   return (
     <div className="lp lp-auth">
       <Clouds />
+      <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-auth__theme" />
       <main className="lp-auth__inner">
         <a href="/" className="lp-auth__brand" aria-label="Relvo, Startseite"><Wordmark /></a>
         <Mascot />
-        {children}
+        {children(theme.resolved === "dark")}
       </main>
     </div>
   );
@@ -59,12 +67,12 @@ function Gate({ children }: { children: ReactNode }) {
   }, [isSignedIn, getToken]);
 
   if (!isLoaded) return null;
-  if (!isSignedIn) return <AuthScene><SignIn routing="hash" appearance={APPEARANCE} /></AuthScene>;
+  if (!isSignedIn) return <AuthScene>{(dark) => <SignIn routing="hash" appearance={appearance(dark)} />}</AuthScene>;
   if (state === "checking") return null;
   if (state === "waitlist" || state === "denied") {
     const waitlist = state === "waitlist";
     return (
-      <AuthScene>
+      <AuthScene>{() => (
         <div className="lp-auth__card">
           <h1>{waitlist ? t("Du stehst auf der Warteliste") : t("Kein Zugriff")}</h1>
           <p>{waitlist
@@ -72,7 +80,7 @@ function Gate({ children }: { children: ReactNode }) {
             : t("Dieses Konto darf Relvo nicht benutzen. Melde dich mit dem GitHub-Konto an, das als Besitzer eingetragen ist.")}</p>
           <button className="lp-btn lp-btn--secondary" onClick={() => signOut()}>{t("Abmelden")}</button>
         </div>
-      </AuthScene>
+      )}</AuthScene>
     );
   }
   return <>{children}</>;
