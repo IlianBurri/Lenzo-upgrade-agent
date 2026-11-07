@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { registryInfo, currentVersion, fetchChangelog, pickVersion } from "./changelog.js";
 import {
-  detectPackageManager, findDependency, bumpDependency, installCommand, detectChecks, type PackageManager,
+  detectPackageManager, findDependency, bumpDependency, installCommand, installEnv, detectChecks, type PackageManager,
 } from "./project.js";
 import { run, runChecks, git, type CheckResult } from "./shell.js";
 import { runAgent, addUsage, emptyUsage, type TokenUsage, type ClaudeLimits, type Provider } from "./agent.js";
@@ -131,7 +131,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
     // 4) Version anheben + installieren
     locations.forEach((l) => bumpDependency(l, o.pkg, to));
     log({ kind: "step", text: `Installation: ${installCommand(pm)} …` });
-    const install = await run(installCommand(pm), root, o.signal);
+    const install = await run(installCommand(pm), root, o.signal, installEnv(pm));
     stopIfCancelled();
     if (!install.ok) throw new Error("Installation fehlgeschlagen:\n" + install.output);
 

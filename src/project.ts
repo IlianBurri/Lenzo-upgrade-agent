@@ -63,8 +63,17 @@ export function bumpDependency(loc: DependencyLocation, pkg: string, version: st
   writeFileSync(loc.file, JSON.stringify(json, null, indent) + "\n");
 }
 
+// Relvo setzt für Befehle CI=1. Dann verweigern pnpm und Yarn (ab 2) jede Änderung am
+// Lockfile, nach dem Anheben einer Version muss es sich aber ändern dürfen.
 export function installCommand(pm: PackageManager): string {
-  return pm === "npm" ? "npm install --no-audit --no-fund" : `${pm} install`;
+  if (pm === "npm") return "npm install --no-audit --no-fund";
+  if (pm === "pnpm") return "pnpm install --no-frozen-lockfile";
+  return "yarn install";
+}
+
+/** Yarn ab Version 2 liest das aus der Umgebung, Yarn 1 ignoriert es (ein Flag würde es abbrechen lassen) */
+export function installEnv(pm: PackageManager): Record<string, string> {
+  return pm === "yarn" ? { YARN_ENABLE_IMMUTABLE_INSTALLS: "false" } : {};
 }
 
 /** Nimmt die üblichen Scripts aus der Root-package.json als Checks. */
