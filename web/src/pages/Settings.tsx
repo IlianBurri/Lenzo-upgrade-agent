@@ -14,6 +14,27 @@ interface Status {
 }
 
 /** Eine Zeile: links Beschriftung und Erklärung, rechts das Bedienelement */
+interface WaitlistEntry { userId: string; email: string; at: string; task: string }
+
+/** Wer sich angemeldet hat, aber noch nicht zugelassen ist (nur in der Cloud) */
+function Waitlist() {
+  const [list, setList] = useState<WaitlistEntry[] | null>(null);
+  useEffect(() => { api.get<WaitlistEntry[]>("/api/waitlist").then(setList, () => setList([])); }, []);
+  return (
+    <section className="card" aria-labelledby="s-waitlist">
+      <div className="card-head"><h2 id="s-waitlist">{t("Warteliste")}</h2>{list && <span className="badge">{list.length}</span>}</div>
+      {!list ? <div className="card-body muted">{t("Lade …")}</div>
+        : list.length === 0 ? <div className="card-body muted">{t("Noch niemand auf der Warteliste.")}</div>
+          : list.map((w) => (
+            <div className="list-item" key={w.userId} style={{ display: "block" }}>
+              <div className="row"><strong>{w.email || w.userId}</strong><span className="faint small right">{new Date(w.at).toLocaleString()}</span></div>
+              {w.task && <div className="muted small" style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{w.task}</div>}
+            </div>
+          ))}
+    </section>
+  );
+}
+
 function Row({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="setting">
@@ -91,6 +112,8 @@ export function SettingsPage() {
               onChange={(v) => save({ schedulerPaused: v }, v ? t("Zeitplan pausiert") : t("Zeitplan läuft wieder"))} />
           </Row>
         </section>
+
+        {CLOUD && <Waitlist />}
 
         <section className="card" aria-labelledby="s-github">
           <div className="card-head"><h2 id="s-github">GitHub</h2></div>

@@ -6,6 +6,7 @@ import { createApp, type ApiRequest } from "../src/cloud/app.js";
 import { verifyOwner } from "../src/cloud/auth.js";
 import { memoryDb, type Db } from "../src/cloud/db.js";
 import { fullNameFromUrl } from "../src/cloud/github.js";
+import { taskSlug, taskTitle } from "../src/task.js";
 import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.js";
 import type { PullRequestInput } from "../src/cloud/github.js";
 
@@ -338,4 +339,70 @@ test("Einrichten schlägt die Workflow-Datei per PR vor", async () => {
   assert.ok(yaml.includes("persist-credentials: false"));
   // Eingaben nie direkt in ein Shell-Skript (Script-Injection)
   assert.ok(!yaml.split("\n").some((l) => l.trim().startsWith("run:") && l.includes("${{")));
+});
+
+// ------------------------------------------------------------ Freie Aufträge
+
+test("ein freier Auftrag läuft wie ein Upgrade und endet als PR mit eigenem Titel", async () => {
+  const { repo, agent } = await setup();
+  const res = await call("POST", "/api/tasks", { repoId: repo.id, agentId: agent.id, task: "Fix den Login-Bug\nDetails: Passwort-Reset" });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const run = res.body as any;
+  assert.equal(run.kind, "task");
+  assert.equal(run.pkg, "Fix den Login-Bug");
+  assert.equal(starts[0].config.kind, "task");
+  assert.equal(starts[0].config.task, "Fix den Login-Bug\nDetails: Passwort-Reset");
+
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/fix-den-login-bug", from: "", to: "" } }, starts[0].runToken);
+  const { run: done } = await ok("GET", `/api/runs/${run.id}`);
+  assert.equal(done.status, "green");
+  assert.equal(pushes[0].branch, "relvo/fix-den-login-bug");
+  assert.equal(prs[0].title, "Relvo: Fix den Login-Bug");
+});
+
+test("leere und zu lange Aufträge werden abgelehnt", async () => {
+  const { repo, agent } = await setup();
+  assert.equal((await call("POST", "/api/tasks", { repoId: repo.id, agentId: agent.id, task: "" })).status, 400);
+  assert.equal((await call("POST", "/api/tasks", { repoId: repo.id, agentId: agent.id, task: "x".repeat(4001) })).status, 400);
+  assert.equal(starts.length, 0);
+});
+
+test("Branches ausserhalb von upgrade/ und relvo/ werden nie gepusht", async () => {
+  const { repo, agent } = await setup();
+  const run = await startRun(repo.id, agent.id);
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "main" } }, starts[0].runToken);
+  assert.equal(pushes.length, 0);
+});
+
+test("Titel und Branch-Name kommen aus der ersten Zeile des Auftrags", () => {
+  assert.equal(taskTitle("  Fix den Login-Bug!\nmehr Text"), "Fix den Login-Bug!");
+  assert.equal(taskSlug("Füge Tests für die Größenberechnung hinzu"), "fuege-tests-fuer-die-groessenberechnung");
+  assert.equal(taskSlug("!!!"), "auftrag");
+  assert.equal(taskTitle("a".repeat(80)).length, 58);
+});
+
+// ------------------------------------------------------------ Warteliste
+
+test("ein fremdes Konto kommt samt Auftrag auf die Warteliste, nur der Besitzer sieht sie", async () => {
+  const waitApp = createApp({
+    db, github: {} as never, sandbox: {} as never, githubToken: async () => "", publicUrl: "https://x",
+    env: { apiKey: false, oauthToken: false, openaiKey: false },
+    verify: async (a) => a === OWNER ? { userId: "user_1", login: "me" } : null,
+    identify: async (a) => a === "Bearer fremd" ? { userId: "user_2", email: "anna@example.com" } : null,
+  });
+  const req = (method: string, path: string, authorization?: string, body?: unknown) =>
+    waitApp({ method, path, query: new URLSearchParams(), authorization, body });
+
+  assert.equal((await req("POST", "/api/waitlist", undefined, { task: "x" })).status, 401);
+  assert.deepEqual((await req("POST", "/api/waitlist", OWNER, { task: "x" })).body, { owner: true });
+  assert.deepEqual((await req("POST", "/api/waitlist", "Bearer fremd", { task: "Fix den Login" })).body, { waitlist: true });
+  // Ein zweites Mal ohne Auftrag behält den ersten
+  await req("POST", "/api/waitlist", "Bearer fremd", { task: "" });
+
+  assert.equal((await req("GET", "/api/waitlist", "Bearer fremd")).status, 401, "Wartende sehen die Liste nicht");
+  assert.equal((await req("GET", "/api/repos", "Bearer fremd")).status, 401, "und auch sonst nichts");
+  const list = (await req("GET", "/api/waitlist", OWNER)).body as any[];
+  assert.equal(list.length, 1);
+  assert.equal(list[0].email, "anna@example.com");
+  assert.equal(list[0].task, "Fix den Login");
 });

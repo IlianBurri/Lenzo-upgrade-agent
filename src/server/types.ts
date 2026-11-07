@@ -88,6 +88,9 @@ export interface Run {
   diffStat?: string;
   /** Grün, aber ohne Checks: nichts wurde wirklich geprüft */
   unchecked?: boolean;
+  /** Freier Auftrag statt Upgrade; dann steht in pkg der Titel und in task der ganze Text */
+  kind?: "upgrade" | "task";
+  task?: string;
   /** Nur in der Cloud: wo der Lauf läuft */
   runner?: "sandbox" | "actions";
   /** Nur bei GitHub Actions: Nummer des Workflow-Laufs, gesetzt sobald er sich gemeldet hat */

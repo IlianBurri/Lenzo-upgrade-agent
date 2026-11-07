@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { CLOUD, DataContext, isActive, useAppData, useRoute } from "./api";
@@ -11,6 +11,9 @@ import { Repos } from "./pages/Repos";
 import { Agents } from "./pages/Agents";
 import { SettingsPage } from "./pages/Settings";
 import { NewRunDialog } from "./pages/NewRun";
+import { NewTaskDialog } from "./pages/NewTask";
+import { Landing } from "./Landing";
+import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
 import { setLang, t } from "./i18n";
 import { Login } from "./pages/Login";
@@ -49,6 +52,22 @@ function App() {
   const [section, id, sub] = route;
   const active = data.runs.filter(isActive).length;
   const [newRun, setNewRun] = useState(false);
+  // Auftrag von der Startseite: nach der Anmeldung sofort im Dialog
+  const [newTask, setNewTask] = useState<string | null>(null);
+  // Einmal nach dem Laden, und noch einmal, sobald das erste Repo da ist. Nicht bei jedem
+  // Seitenwechsel, sonst ginge der Dialog auf der Repos-Seite immer wieder auf.
+  const draftShownAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (!CLOUD || !data.loaded) return;
+    const draft = readDraft();
+    const repos = data.repos.length;
+    const first = draftShownAt.current === null;
+    const firstRepo = draftShownAt.current === 0 && repos > 0;
+    if ((draft || (first && section === "auftrag")) && (first || firstRepo)) {
+      draftShownAt.current = repos;
+      setNewTask(draft ?? "");
+    }
+  }, [data.loaded, data.repos.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = section ?? "";
   const runPkg = section === "runs" && id ? data.runs.find((r) => r.id === id)?.pkg ?? id : null;
 
@@ -95,6 +114,7 @@ function App() {
             </nav>
             <div className="actions">
               {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
+              {CLOUD && <button className="btn" onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
               <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>
               <a className="icon-btn" href="#/settings" aria-label={t("Einstellungen")} title={t("Einstellungen")}><Icon name="settings" /></a>
             </div>
@@ -108,6 +128,7 @@ function App() {
         </div>
       </div>
       {newRun && <NewRunDialog onClose={() => setNewRun(false)} />}
+      {newTask !== null && <NewTaskDialog initialTask={newTask} onClose={() => { setNewTask(null); if (section === "auftrag") window.location.hash = "/"; }} />}
     </DataContext.Provider>
   );
 }
@@ -132,5 +153,6 @@ function Root() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><ToastProvider>{CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></StrictMode>,
+  <StrictMode><ToastProvider>{CLOUD && window.location.pathname === "/" ? <Landing />
+    : CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></StrictMode>,
 );

@@ -7,6 +7,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { runUpgrade, type UpgradeResult } from "../upgrade.js";
+import { runTask } from "../task.js";
 import type { LogLine } from "../server/types.js";
 import type { WorkerConfig } from "./sandbox.js";
 
@@ -65,12 +66,16 @@ async function upgrade(config: WorkerConfig, repo: string): Promise<UpgradeResul
     await post("log", { lines }).catch((err) => console.error(`Log nicht gesendet: ${err.message}`));
   };
   const timer = setInterval(() => void flush(), 2000);
+  const common = {
+    repo, checks: config.checks, rounds: config.rounds,
+    budgetUsd: config.budgetUsd, maxTurns: config.maxTurns, model: config.model, provider: config.provider,
+    allowedTools: config.allowedTools, instructions: config.instructions,
+    log: (e: Omit<LogLine, "t">) => { pending.push({ t: new Date().toISOString(), ...e }); console.log(`[${e.kind}] ${e.text}`); },
+  };
   try {
+    if (config.kind === "task") return await runTask({ ...common, task: config.task ?? "" });
     return await runUpgrade({
-      repo, pkg: config.pkg, version: config.version, checks: config.checks, rounds: config.rounds,
-      budgetUsd: config.budgetUsd, maxTurns: config.maxTurns, model: config.model, provider: config.provider,
-      allowedTools: config.allowedTools, instructions: config.instructions,
-      log: (e) => { pending.push({ t: new Date().toISOString(), ...e }); console.log(`[${e.kind}] ${e.text}`); },
+      ...common, pkg: config.pkg, version: config.version,
       // Der Server hat ein GitHub-Token und damit kein Rate-Limit, der Lauf bekommt keins
       changelog: async (_pkg, from, to) => (await (await post("changelog", { from, to })).json()).changelog,
     });
@@ -101,7 +106,7 @@ async function main() {
       const result = await upgrade(config, process.env.GITHUB_WORKSPACE ?? process.cwd());
       writeFileSync(state("result.json"), JSON.stringify(result));
       // Nur ein sauberer Branch-Name geht an den Push-Schritt, sonst wird nichts gepusht
-      if (result.commit && result.branch && /^upgrade\/[\w.@-]+$/.test(result.branch) && process.env.GITHUB_OUTPUT) {
+      if (result.commit && result.branch && /^(upgrade|relvo)\/[\w.@-]+$/.test(result.branch) && process.env.GITHUB_OUTPUT) {
         appendFileSync(process.env.GITHUB_OUTPUT, `branch=${result.branch}\n`);
       }
     } catch (err) {
