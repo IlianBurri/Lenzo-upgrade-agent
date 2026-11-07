@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, CLOUD, useData, type Outdated, type RepoInfo } from "../api";
 import { Dialog, Empty, Field, Icon, Segmented, useAction } from "../ui";
+import { SetupDialog } from "./Setup";
 import { NewRunDialog } from "./NewRun";
 import { useGithubStatus } from "../GitHubConnect";
 
@@ -154,12 +155,8 @@ export function Repos() {
   const { repos, reload } = useData();
   const [editing, setEditing] = useState<RepoInfo | "new" | null>(null);
   const [upgrade, setUpgrade] = useState<{ repoId: string; pkg: string } | null>(null);
+  const [settingUp, setSettingUp] = useState<RepoInfo | null>(null);
   const { run } = useAction();
-
-  const setup = async (r: RepoInfo) => {
-    const res = await run(() => api.post<{ prUrl: string }>(`/api/repos/${r.id}/setup`), t("Pull Request mit dem Workflow geöffnet"));
-    if (res) window.open(res.prUrl, "_blank", "noopener");
-  };
 
   const remove = async (r: RepoInfo) => {
     if (!confirm(CLOUD ? t("«{name}» aus der Liste entfernen? Das Repo auf GitHub und seine Branches bleiben erhalten.", { name: r.name }) : t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
@@ -179,6 +176,8 @@ export function Repos() {
           <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button>
         }>{CLOUD ? t("Wähle ein GitHub-Repo mit package.json aus.") : t("Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.")}</Empty></div>
       )}
+
+      {settingUp && <SetupDialog repo={settingUp} onClose={() => { setSettingUp(null); void reload(); }} />}
 
       <div className="stack">
         {repos.map((r) => (
@@ -217,14 +216,15 @@ export function Repos() {
                         <>
                           <span className="badge green">GitHub Actions</span>
                           <div className="faint small">{t("Mit deinen Actions-Minuten und dem KI-Schlüssel aus den Secrets des Repos")}</div>
+                          <button className="btn ghost sm" style={{ marginTop: 4 }} onClick={() => setSettingUp(r)}>{t("Einrichtung prüfen")}</button>
                         </>
                       ) : (
                         <>
                           <span className="badge">Vercel Sandbox</span>
                           <div className="row" style={{ marginTop: 6 }}>
-                            <button className="btn sm" onClick={() => setup(r)}>{t("In GitHub Actions einrichten")}</button>
+                            <button className="btn sm primary" onClick={() => setSettingUp(r)}>{t("In GitHub Actions einrichten")}</button>
                           </div>
-                          <div className="faint small">{t("Relvo schlägt die Workflow-Datei per Pull Request vor. Nach dem Mergen einen KI-Schlüssel als Secret hinterlegen.")}</div>
+                          <div className="faint small">{t("Drei Schritte im Browser: Workflow vorschlagen, mergen, Schlüssel hinterlegen.")}</div>
                         </>
                       )}
                     </dd>
