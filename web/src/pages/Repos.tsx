@@ -79,7 +79,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
           <div className="note-box">{t("Tipp: Unter Einstellungen → GitHub anmelden, dann erscheinen hier deine Repos zur Auswahl.")}</div>
         )}
         {!repo && source === "url" && (!ghReady || manualUrl) && (
-          <Field label={t("Adresse")} hint={t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Relvo holt vor jedem Lauf den neuesten Stand.")}>
+          <Field label={t("Adresse")} hint={CLOUD ? t("HTTPS-Adresse eines GitHub-Repos, auf das dein Konto Zugriff hat.") : t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Relvo holt vor jedem Lauf den neuesten Stand.")}>
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/name/repo" autoFocus className="mono" inputMode="url" />
           </Field>
         )}
@@ -88,7 +88,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
             <input value={path} onChange={(e) => setPath(e.target.value)} placeholder={t("/home/…/projekt")} autoFocus className="mono" />
           </Field>
         )}
-        <Field label={t("Name")} hint={repo ? undefined : t("Leer lassen = Ordnername")}>
+        <Field label={t("Name")} hint={repo ? undefined : CLOUD ? t("Leer lassen = Name des Repos") : t("Leer lassen = Ordnername")}>
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={t("Checks")} hint={t("Ein Befehl pro Zeile, z. B. node scripts/smoke.mjs. Leer = automatisch ({checks}).", {
@@ -157,7 +157,7 @@ export function Repos() {
   const { run } = useAction();
 
   const remove = async (r: RepoInfo) => {
-    if (!confirm(t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
+    if (!confirm(CLOUD ? t("«{name}» aus der Liste entfernen? Das Repo auf GitHub und seine Branches bleiben erhalten.", { name: r.name }) : t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
     if (await run(() => api.del(`/api/repos/${r.id}`), t("Entfernt"))) await reload();
   };
 
@@ -172,7 +172,7 @@ export function Repos() {
       {repos.length === 0 && (
         <div className="card"><Empty title={t("Noch kein Repo")} action={
           <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button>
-        }>Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.</Empty></div>
+        }>{CLOUD ? t("Wähle ein GitHub-Repo mit package.json aus.") : t("Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.")}</Empty></div>
       )}
 
       <div className="stack">
@@ -182,7 +182,7 @@ export function Repos() {
               <Icon name="repos" />
               <h2>{r.name}</h2>
               <span className="badge">{r.packageManager}</span>
-              {!r.exists && <span className="badge red">{t("Ordner fehlt")}</span>}
+              {!r.exists && <span className="badge red">{CLOUD ? t("Kein Zugriff") : t("Ordner fehlt")}</span>}
               {r.dirty && <span className="badge amber" title={t("Läufe arbeiten in eigenem Worktree, das stört nicht")}>{t("ungespeicherte Änderungen")}</span>}
               <div className="actions">
                 <button className="btn ghost sm" onClick={() => setEditing(r)} aria-label={t("Bearbeiten")}><Icon name="edit" size={14} /></button>
@@ -191,7 +191,7 @@ export function Repos() {
             </div>
             <div className="card-body">
               <dl className="meta" style={{ margin: 0 }}>
-                <div><dt>{t("Ordner")}</dt><dd className="mono small">{r.path}</dd></div>
+                <div><dt>{CLOUD ? "GitHub" : t("Ordner")}</dt><dd className="mono small">{r.path}</dd></div>
                 <div><dt>{t("Ausgecheckt")}</dt><dd><Icon name="branch" size={13} /> <span className="mono small">{r.branch || "–"}</span><div className="faint small">{t("Upgrades zweigen hiervon ab")}</div></dd></div>
                 <div>
                   <dt>{t("Checks")}</dt>

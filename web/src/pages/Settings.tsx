@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, useData, type Settings } from "../api";
+import { api, CLOUD, useData, type Settings } from "../api";
 import { Segmented, Switch, useToast } from "../ui";
 import { LANGUAGES, t } from "../i18n";
 import { GitHubConnect } from "../GitHubConnect";
@@ -106,12 +106,15 @@ export function SettingsPage() {
                 : t("Kein ANTHROPIC_API_KEY gesetzt. Das SDK nutzt deinen Claude-Code-Login, Kosten sind dann nur geschätzt.")}>
                 <span className="badge">{status.auth === "api-key" ? t("API-Key") : t("Claude-Code-Login")}</span>
               </Row>
+              {/* Beides gibt es nur im lokalen Betrieb */}
+              {!CLOUD && <>
               <Row title={t("GitHub-Token")} hint={t("Ohne Token erlaubt GitHub 60 Anfragen pro Stunde für Release Notes. Setzen über die Umgebungsvariable GITHUB_TOKEN vor dem Start.")}>
                 <span className={`badge ${status.githubToken ? "green" : ""}`}>{status.githubToken ? t("Gesetzt") : t("Nicht gesetzt")}</span>
               </Row>
               <Row title={t("Datenordner")} hint={t("Repos, Agents, Jobs, Läufe und Logs. Ändern mit RELVO_HOME vor dem Start.")}>
                 <code className="setting__value">{status.home}</code>
               </Row>
+              </>}
               <Row title={t("Version")}>
                 <span className="setting__value">{status.version}, Node {status.node}</span>
               </Row>
