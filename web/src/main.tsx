@@ -13,6 +13,7 @@ import { SettingsPage } from "./pages/Settings";
 import { NewRunDialog } from "./pages/NewRun";
 import { NewTaskDialog } from "./pages/NewTask";
 import { Landing } from "./Landing";
+import { CreditsBadge } from "./ai";
 import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
 import { setLang, t } from "./i18n";
@@ -114,6 +115,7 @@ function App() {
             </nav>
             <div className="actions">
               {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
+              {CLOUD && <CreditsBadge />}
               {CLOUD && <button className="btn" onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
               <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>
               <a className="icon-btn" href="#/settings" aria-label={t("Einstellungen")} title={t("Einstellungen")}><Icon name="settings" /></a>

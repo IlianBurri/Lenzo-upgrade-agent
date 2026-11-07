@@ -34,6 +34,7 @@ const PATHS: Record<string, string> = {
   x: "M6 6l12 12M18 6 6 18",
   usage: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   settings: "M4 6h9M17 6h3M14 4v4M4 12h3M11 12h9M8 10v4M4 18h11M19 18h1M16 16v4",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z",
 };
 
 export function Icon({ name, size = 16 }: { name: keyof typeof PATHS | string; size?: number }) {
