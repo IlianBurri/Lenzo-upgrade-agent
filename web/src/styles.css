@@ -135,10 +135,6 @@ h3 { font-size: 13px; }
   overflow-y: auto;
 }
 .brand { display: flex; align-items: center; gap: 9px; height: 64px; padding: 0 8px; margin-bottom: 8px; font-weight: 650; font-size: 18px; letter-spacing: -0.4px; color: var(--text-strong); }
-.brand-mark {
-  width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
-  background: var(--accent-grad); color: #fff; box-shadow: 0 4px 10px -4px rgba(43, 99, 202, 0.6);
-}
 .nav-group { font-size: 12px; font-weight: 500; color: var(--text-faint); padding: 16px 12px 6px; }
 .nav-item {
   position: relative; display: flex; align-items: center; gap: 12px;
