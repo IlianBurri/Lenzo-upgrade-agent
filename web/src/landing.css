@@ -28,9 +28,11 @@
   --dark-line: rgba(255, 255, 255, .1);
   --cta-bg: #0b1220;
   --cta-ink: #ffffff;
-  --grid-line: rgba(32, 36, 42, .06);
-  --aurora-1: rgba(60, 116, 218, .35);
-  --aurora-2: rgba(123, 92, 245, .28);
+  --mesh-1: rgba(110, 160, 255, .55);
+  --mesh-2: rgba(167, 139, 255, .45);
+  --mesh-3: rgba(120, 220, 210, .35);
+  --mesh-4: rgba(255, 182, 210, .35);
+  --mesh-opacity: .9;
   --hero-ink: #0b1220;
   --hero-sub: #2c3443;
   --hero-hint: #3d4757;
@@ -55,8 +57,6 @@
   color-scheme: light;
   min-height: 100%;
   background-color: var(--page);
-  background-image: radial-gradient(var(--dots) 1px, transparent 1.2px);
-  background-size: 32px 32px;
   color: var(--ink);
   font: 16px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -79,9 +79,11 @@
     --sky-1: #0c1630;
     --sky-2: #1a2d52;
     --sky-3: #161618;
-    --grid-line: rgba(255, 255, 255, .05);
-    --aurora-1: rgba(60, 116, 218, .4);
-    --aurora-2: rgba(123, 92, 245, .32);
+    --mesh-1: rgba(60, 116, 218, .5);
+    --mesh-2: rgba(123, 92, 245, .42);
+    --mesh-3: rgba(40, 160, 160, .25);
+    --mesh-4: rgba(200, 90, 160, .18);
+    --mesh-opacity: .75;
     --hero-ink: #ffffff;
     --hero-sub: #c9ced8;
     --hero-hint: #a1a7b3;
@@ -194,20 +196,18 @@
 /* Zweispaltig: links Text und Eingabe, rechts der laufende Lauf. Statt Himmel ein feines
    Raster mit einem blau-violetten Schimmer (Aurora) oben rechts. */
 .lp-hero { position: relative; overflow: hidden; margin-top: -64px; padding: 136px 0 72px; }
-:is(.lp-hero, .lp-auth)::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(90% 80% at 60% 20%, #000 40%, transparent 85%);
-  mask-image: radial-gradient(90% 80% at 60% 20%, #000 40%, transparent 85%);
-}
-.lp-aurora {
-  position: absolute; inset: -20% -10% auto auto; width: 70%; height: 90%; pointer-events: none;
-  background:
-    radial-gradient(40% 50% at 70% 35%, var(--aurora-1), transparent 70%),
-    radial-gradient(35% 45% at 40% 55%, var(--aurora-2), transparent 70%);
-  filter: blur(40px); animation: lp-aurora 16s ease-in-out infinite alternate;
-}
+/* Fliessender Hintergrund: vier weiche Farbflächen, jede mit eigener langsamer Bahn */
+.lp-mesh { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+.lp-mesh i { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; opacity: var(--mesh-opacity); will-change: transform; }
+.lp-mesh i:nth-child(1) { left: -12%; top: -38%; background: radial-gradient(circle, var(--mesh-1) 0%, transparent 62%); animation: lp-flow-a 26s ease-in-out infinite alternate; }
+.lp-mesh i:nth-child(2) { right: -18%; top: -30%; background: radial-gradient(circle, var(--mesh-2) 0%, transparent 62%); animation: lp-flow-b 32s ease-in-out infinite alternate; }
+.lp-mesh i:nth-child(3) { left: 22%; top: 8%; background: radial-gradient(circle, var(--mesh-3) 0%, transparent 60%); animation: lp-flow-c 38s ease-in-out infinite alternate; }
+.lp-mesh i:nth-child(4) { right: 8%; top: 20%; width: 40vmax; height: 40vmax; background: radial-gradient(circle, var(--mesh-4) 0%, transparent 62%); animation: lp-flow-d 29s ease-in-out infinite alternate; }
+@keyframes lp-flow-a { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(14vw, 8vh) scale(1.15); } 100% { transform: translate(4vw, 16vh) scale(.95); } }
+@keyframes lp-flow-b { 0% { transform: translate(0, 0) scale(1.05); } 50% { transform: translate(-12vw, 12vh) scale(.9); } 100% { transform: translate(-4vw, 4vh) scale(1.12); } }
+@keyframes lp-flow-c { 0% { transform: translate(0, 0) scale(.9); } 50% { transform: translate(-10vw, -6vh) scale(1.1); } 100% { transform: translate(8vw, 6vh) scale(1); } }
+@keyframes lp-flow-d { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-8vw, -10vh) scale(1.2); } 100% { transform: translate(6vw, 4vh) scale(.9); } }
 .lp-hero__inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: center; }
 .lp-hero__copy { display: flex; flex-direction: column; align-items: flex-start; }
 .lp-hero h1 { color: var(--hero-ink); max-width: 13ch; }
@@ -498,7 +498,6 @@
 @keyframes lp-shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.86); opacity: .7; } }
 @keyframes lp-sprout { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes lp-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
-@keyframes lp-aurora { from { transform: translate(0, 0) scale(1); } to { transform: translate(-6%, 4%) scale(1.08); } }
 @keyframes lp-pulse { 50% { opacity: .35; } }
 @keyframes lp-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
@@ -516,7 +515,7 @@ body:has(.lp) { background: #f5f5f7; }
   position: relative; overflow: hidden; min-height: 100vh; display: grid; place-items: center; padding: 32px 20px 48px;
   background: var(--page);
 }
-.lp-auth .lp-aurora { inset: -10% -10% auto auto; width: 90%; height: 80%; }
+.lp-auth .lp-mesh { -webkit-mask-image: none; mask-image: none; }
 .lp-auth__inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
 .lp-auth__brand { margin-bottom: 8px; }
 .lp-auth .lp-mascot { width: 72px; height: 72px; }

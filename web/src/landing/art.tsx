@@ -71,6 +71,11 @@ export function Mascot() {
   );
 }
 
+/** Weiche, langsam fliessende Farbflächen als Hintergrund (nur transform, kein Filter: bleibt flüssig) */
+export function Mesh() {
+  return <div className="lp-mesh" aria-hidden="true"><i /><i /><i /><i /></div>;
+}
+
 type IconProps = SVGProps<SVGSVGElement>;
 const icon = (children: ReactNode) => (p: IconProps) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
