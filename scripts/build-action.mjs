@@ -55,7 +55,7 @@ runs:
       if: steps.run.outputs.branch != ''
       shell: bash
       run: |
-        case "$BRANCH" in upgrade/*) ;; *) echo "Unerwarteter Branch: $BRANCH"; exit 1;; esac
+        case "$BRANCH" in upgrade/*|relvo/*) ;; *) echo "Unerwarteter Branch: $BRANCH"; exit 1;; esac
         auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
         GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \\
           GIT_CONFIG_VALUE_0="Authorization: Basic $auth" \\

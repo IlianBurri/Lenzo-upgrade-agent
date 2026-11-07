@@ -28,6 +28,21 @@ export async function verifyOwner(authorization: string | undefined): Promise<Id
   return login?.toLowerCase() === owner ? { userId, login } : null;
 }
 
+export interface SignedIn { userId: string; email: string }
+
+/** Irgendein angemeldetes Konto, ohne Besitzer-Prüfung. Nur für die Warteliste. */
+export async function identifyUser(authorization: string | undefined): Promise<SignedIn | null> {
+  const token = authorization?.match(/^Bearer (.+)$/)?.[1];
+  if (!token) return null;
+  try {
+    const userId = (await verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY })).sub;
+    const user = await clerk().users.getUser(userId);
+    return { userId, email: user.primaryEmailAddress?.emailAddress ?? "" };
+  } catch {
+    return null;
+  }
+}
+
 /** GitHub-Token des Kontos, von Clerk verwaltet. Der Agent in der Sandbox bekommt es nie. */
 export async function githubToken(userId: string): Promise<string> {
   const { data } = await clerk().users.getUserOauthAccessToken(userId, "github");

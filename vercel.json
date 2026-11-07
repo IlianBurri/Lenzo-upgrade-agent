@@ -8,7 +8,9 @@
     "api/main.ts": { "maxDuration": 120, "includeFiles": "dist-worker/**" }
   },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/main?p=:path*" }
+    { "source": "/api/:path*", "destination": "/api/main?p=:path*" },
+    { "source": "/app", "destination": "/index.html" },
+    { "source": "/app/:path*", "destination": "/index.html" }
   ],
   "crons": [
     { "path": "/api/cron", "schedule": "0 5 * * *" }

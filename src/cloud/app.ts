@@ -5,6 +5,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import semver from "semver";
 import { fetchChangelog, registryInfo } from "../changelog.js";
+import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
@@ -26,6 +27,8 @@ export interface Deps {
   github: GithubApi;
   sandbox: SandboxApi;
   verify(authorization: string | undefined): Promise<Identity | null>;
+  /** Irgendein angemeldetes Konto (für die Warteliste), ohne Besitzer-Prüfung */
+  identify?(authorization: string | undefined): Promise<{ userId: string; email: string } | null>;
   githubToken(userId: string): Promise<string>;
   /** Öffentliche Adresse dieser Installation, dorthin melden sich die Sandboxes */
   publicUrl: string;
@@ -194,7 +197,8 @@ export function createApp(deps: Deps) {
   };
 
   const workerConfig = (run: Run, repo: Repo, agent: AgentProfile): WorkerConfig => ({
-    runId: run.id, pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
+    runId: run.id, kind: run.kind ?? "upgrade", task: run.task,
+    pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
     provider: agent.provider ?? "claude", allowedTools: agent.allowedTools, instructions: agent.instructions,
   });
@@ -265,7 +269,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  const enqueue = async (o: Pick<Run, "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId">) => {
+  const enqueue = async (o: Pick<Run, "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task">) => {
     const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
     await saveRun(run);
     return run;
@@ -324,7 +328,8 @@ export function createApp(deps: Deps) {
     }
     const r = body.result;
     const status = RESULT_STATUS.includes(r.status) ? r.status : "error";
-    const branch = typeof r.branch === "string" && /^upgrade\/[\w.@-]+$/.test(r.branch) ? r.branch : undefined;
+    // Upgrades auf upgrade/…, Aufträge auf relvo/…, sonst wird nichts gepusht
+    const branch = typeof r.branch === "string" && /^(upgrade|relvo)\/[\w.@-]+$/.test(r.branch) ? r.branch : undefined;
     const report = typeof r.report === "string" ? r.report : undefined;
     const detail: RunDetail = { report, diff: r.diff, changelog: r.changelog };
     await db.put("detail", id, detail);
@@ -345,7 +350,7 @@ export function createApp(deps: Deps) {
         if (run.runner !== "actions") await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
         patch.prUrl = await github.pullRequest(token, {
           fullName: name, head: branch, draft: status !== "green" || unchecked,
-          title: `${unchecked ? "[ungeprüft] " : ""}chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`,
+          title: `${unchecked ? "[ungeprüft] " : ""}${run.kind === "task" ? `Relvo: ${run.pkg}` : `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`}`,
           body: (report ?? "").slice(0, 60_000),
         });
       } catch (err) {
@@ -479,6 +484,20 @@ export function createApp(deps: Deps) {
       await sweep(runs);
       return runs.sort(newestFirst);
     }],
+    ["GET", "/api/waitlist", async () =>
+      (await db.all<{ at: string }>("waitlist")).sort((a, b) => b.at.localeCompare(a.at))],
+
+    // Freier Auftrag in eigenen Worten, z. B. von der Startseite
+    ["POST", "/api/tasks", async ({ body: b }) => {
+      const repo = need(await db.get<Repo>("repo", str(b.repoId, "Repo")), "Repo");
+      const agent = need(await db.get<AgentProfile>("agent", str(b.agentId, "Agent")), "Agent");
+      const task = str(b.task, "Auftrag", { max: MAX_TASK_CHARS });
+      const run = await enqueue({
+        repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task), version: "auftrag",
+      });
+      await dispatch();
+      return need(await db.get<Run>("run", run.id), "Lauf");
+    }],
     ["POST", "/api/runs", async ({ body: b }) => {
       const repo = need(await db.get<Repo>("repo", str(b.repoId, "Repo")), "Repo");
       const agent = need(await db.get<AgentProfile>("agent", str(b.agentId, "Agent")), "Agent");
@@ -558,6 +577,18 @@ export function createApp(deps: Deps) {
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
+      // Angemeldet, aber (noch) nicht zugelassen: Eintrag auf der Warteliste, samt Auftrag
+      if (req.path === "/api/waitlist" && req.method === "POST") {
+        if (await deps.verify(req.authorization)) return { status: 200, body: { owner: true } };
+        const user = await deps.identify?.(req.authorization);
+        if (!user) throw new HttpError(401, "Bitte anmelden.");
+        const task = typeof req.body?.task === "string" ? req.body.task.slice(0, MAX_TASK_CHARS) : "";
+        const existing = await db.get<{ at: string; task: string }>("waitlist", user.userId);
+        await db.put("waitlist", user.userId, {
+          userId: user.userId, email: user.email, at: existing?.at ?? now(), task: task || existing?.task || "",
+        });
+        return { status: 200, body: { waitlist: true } };
+      }
       // Ein Workflow hat kein Clerk-Konto, sondern den OIDC-Nachweis von GitHub
       if (req.path === "/api/actions/claim" && req.method === "POST") return { status: 200, body: await claim(req.authorization, req.body) };
 

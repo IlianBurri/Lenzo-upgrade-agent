@@ -64,8 +64,8 @@ export interface UpgradeResult {
   diff?: string;
 }
 
-const MAX_DIFF = 200_000;
-const LOCKFILES = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
+export const MAX_DIFF = 200_000;
+export const LOCKFILES = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
 
 export class CancelledError extends Error {
   constructor() { super("Lauf abgebrochen."); }
@@ -228,7 +228,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
 }
 
 /** upgrade/three-0.171.0, upgrade/three-0.171.0-2, … */
-function uniqueBranch(name: string, cwd: string): string {
+export function uniqueBranch(name: string, cwd: string): string {
   const exists = (b: string) => {
     try { git(["rev-parse", "--verify", "--quiet", `refs/heads/${b}`], cwd); return true; } catch { return false; }
   };

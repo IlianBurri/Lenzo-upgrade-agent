@@ -31,6 +31,9 @@ export const sandboxName = (runId: string) => `relvo-${runId}`;
 
 export interface WorkerConfig {
   runId: string;
+  /** Fehlt bei älteren Läufen = upgrade */
+  kind?: "upgrade" | "task";
+  task?: string;
   pkg: string;
   version: string;
   checks: string[];

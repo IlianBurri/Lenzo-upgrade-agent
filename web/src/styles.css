@@ -441,3 +441,17 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
   .hide-sm { display: none; }
   td, th { padding: 8px 10px; }
 }
+
+/* ------------------------------------------------------------ Startseite mit Eingabefeld (vorläufig, W2 bringt Teds Gestaltung) */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.landing { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--text); }
+.landing__inner { width: 100%; max-width: 720px; text-align: center; }
+.landing__brand { display: inline-block; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; margin-bottom: 32px; }
+.landing h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 0 0 12px; }
+.landing__lead { color: var(--text-muted, #9aa0a8); font-size: 17px; margin: 0 auto 28px; max-width: 560px; }
+.landing__prompt { position: relative; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 16px; padding: 16px 56px 16px 16px; text-align: left; }
+.landing__prompt:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.landing__prompt textarea { width: 100%; resize: none; border: 0; background: transparent; color: inherit; font: inherit; font-size: 17px; line-height: 1.5; outline: none; }
+.landing__prompt button { position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; }
+.landing__prompt button:disabled { opacity: 0.4; cursor: default; }
+.landing__hint { color: var(--text-muted, #9aa0a8); font-size: 13px; margin-top: 12px; }
