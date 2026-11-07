@@ -115,6 +115,8 @@ function App() {
         </nav>
         <div className="content">
           <header className="topbar">
+            {/* Nur auf dem Handy: dort sitzt das Logo in der Kopfzeile statt in der Seitenleiste */}
+            <a className="topbar-logo" href={CLOUD ? "/" : "#/"} aria-label={CLOUD ? t("Zur Startseite") : t("Übersicht")}><LogoMark size={26} /><span>Relvo</span></a>
             <nav className="crumbs" aria-label={t("Pfad")}>
               <a href="#/">Relvo</a>
               <span className="sep">/</span>
