@@ -10,7 +10,9 @@
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/main?p=:path*" },
     { "source": "/app", "destination": "/index.html" },
-    { "source": "/app/:path*", "destination": "/index.html" }
+    { "source": "/app/:path*", "destination": "/index.html" },
+    { "source": "/impressum", "destination": "/index.html" },
+    { "source": "/datenschutz", "destination": "/index.html" }
   ],
   "crons": [
     { "path": "/api/cron", "schedule": "0 5 * * *" }

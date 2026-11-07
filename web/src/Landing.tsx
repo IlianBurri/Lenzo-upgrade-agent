@@ -491,7 +491,7 @@ function Footer() {
     ["Produkt", [["Library-Upgrades", "#ablauf"], ["Freie Aufträge", "#funktionen"], ["Zeitpläne", "#werkzeuge"], ["Dashboard", SIGN_IN]]],
     ["Lösungen", [["Für Einzelentwickler", "#fragen"], ["Für kleine Teams", "#werkzeuge"], ["Mit GitHub Actions", "https://github.com/IlianBurri/relvo-action"]]],
     ["Unternehmen", [["Quellcode", "https://github.com/IlianBurri/RELVO-upgrade-agent"], ["Fragen", "#fragen"]]],
-    ["Rechtliches", [["Datenschutz (folgt)"], ["Impressum (folgt)"]]],
+    ["Rechtliches", [["Datenschutz", "/datenschutz"], ["Impressum", "/impressum"]]],
   ];
   return (
     <footer className="lp-foot">

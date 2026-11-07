@@ -13,6 +13,7 @@ import { SettingsPage } from "./pages/Settings";
 import { NewRunDialog } from "./pages/NewRun";
 import { NewTaskDialog } from "./pages/NewTask";
 import { Landing } from "./Landing";
+import { Legal, type LegalPage } from "./legal/Legal";
 import { CreditsBadge } from "./ai";
 import { rememberTheme } from "./theme";
 import { LogoMark } from "./landing/art";
@@ -22,6 +23,9 @@ import { setLang, t } from "./i18n";
 import { Login } from "./pages/Login";
 import { api } from "./api";
 import type { Settings } from "./api";
+
+/** Impressum und Datenschutz sind eigene Seiten neben Startseite und Dashboard */
+const LEGAL_PAGE = ({ "/impressum": "impressum", "/datenschutz": "datenschutz" } as Record<string, LegalPage>)[window.location.pathname.replace(/\/$/, "")];
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
   { group: "Navigation", items: [["", "Übersicht", "home"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
@@ -169,6 +173,7 @@ function Root() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><ToastProvider>{CLOUD && window.location.pathname === "/" ? <Landing />
+  <StrictMode><ToastProvider>{CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
+    : CLOUD && window.location.pathname === "/" ? <Landing />
     : CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></StrictMode>,
 );

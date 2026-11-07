@@ -541,3 +541,26 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 .lp-auth__theme { position: fixed; top: 16px; right: 16px; z-index: 5; background: var(--glass); border: 1px solid var(--glass-border); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 /* Im dunklen Design hebt sich die Sektion etwas von der Seite ab */
 :root[data-theme="dark"] .lp-dark { background: radial-gradient(120% 80% at 100% 0%, #1f2a40 0%, transparent 60%), #1c1c1f; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08); }
+
+/* ---------------------------------------------------------------- Impressum, Datenschutz */
+.lp-legal { min-height: 100vh; }
+.lp-legal .lp-bar__inner { justify-content: space-between; }
+.lp-legal__nav { display: flex; align-items: center; gap: 18px; font-size: 14px; font-weight: 500; }
+.lp-legal__nav a[aria-current="page"] { color: var(--accent-ink); }
+.lp-legal__body { padding-top: 48px; padding-bottom: 96px; }
+.lp-legal article { max-width: 760px; }
+.lp-legal h1 { font-size: 40px; letter-spacing: -1.2px; margin-bottom: 16px; }
+.lp-legal h2 { font-size: 21px; letter-spacing: -.42px; margin: 36px 0 10px; }
+.lp-legal p { color: var(--ink-secondary); margin: 0 0 12px; }
+.lp-legal a { color: var(--accent-ink); }
+.lp-legal__address { font-style: normal; line-height: 1.7; }
+.lp-legal__pending { font-style: normal; color: var(--amber); background: var(--amber-bg); padding: 1px 8px; border-radius: 999px; font-size: 14px; }
+.lp-legal__table { overflow-x: auto; margin-top: 8px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.lp-legal table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+.lp-legal th, .lp-legal td { text-align: left; vertical-align: top; padding: 12px 16px; border-bottom: 1px solid var(--hairline); white-space: normal; }
+.lp-legal thead th { font-size: 12px; font-weight: 600; color: var(--ink-secondary); }
+.lp-legal tbody th { font-weight: 600; color: var(--ink-strong); width: 22%; }
+.lp-legal tbody td { color: var(--ink-secondary); }
+.lp-legal tbody tr:last-child > * { border-bottom: 0; }
+.lp-legal__date { margin-top: 40px !important; font-size: 13px; }
+@media (max-width: 640px) { .lp-legal h1 { font-size: 32px; } .lp-legal__nav { gap: 12px; } }
