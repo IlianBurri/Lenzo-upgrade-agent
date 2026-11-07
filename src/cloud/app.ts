@@ -9,7 +9,7 @@ import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
-import type { Db } from "./db.js";
+import type { Db, Kind } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
 import type { Identity } from "./auth.js";
@@ -45,6 +45,7 @@ export interface Deps {
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
+interface Member { userId: string; email: string; addedAt: string }
 type Handler = (c: Ctx) => unknown | Promise<unknown>;
 
 const newId = () => randomUUID().slice(0, 8);
@@ -106,14 +107,42 @@ export function createApp(deps: Deps) {
     }
   };
 
-  const settings = async (): Promise<Settings> => ({ ...DEFAULT_SETTINGS, ...await db.get<Partial<Settings>>("settings", SETTINGS) });
+  /** Einstellungen gehören jedem Konto selbst */
+  const settings = async (userId: string): Promise<Settings> =>
+    ({ ...DEFAULT_SETTINGS, ...await db.get<Partial<Settings>>("settings", `${SETTINGS}:${userId}`) });
   const fullName = (repo: Repo) => need(fullNameFromUrl(repo.url ?? ""), "GitHub-Adresse");
 
-  /** Für Abläufe ohne Anfrage (Cron, Rückmeldung einer Sandbox): das Konto der letzten Anmeldung */
-  const ownerToken = async () => {
-    const owner = await db.get<{ userId: string }>("settings", OWNER);
-    if (!owner) throw new Error("Bitte einmal im Dashboard anmelden, damit Relvo dein GitHub-Konto kennt.");
-    return deps.githubToken(owner.userId);
+  /** Der Admin (RELVO_OWNER_GITHUB) bei seiner letzten Anmeldung. Einträge ohne owner gehören ihm. */
+  const adminId = async () => (await db.get<{ userId: string }>("settings", OWNER))?.userId ?? "";
+  const ownerOf = async (doc: { owner?: string }) => doc.owner ?? await adminId();
+
+  /** Für Abläufe ohne Anfrage (Cron, Rückmeldung eines Laufs): das GitHub-Token dessen, dem der Eintrag gehört */
+  const tokenFor = async (doc: { owner?: string }) => {
+    const userId = await ownerOf(doc);
+    if (!userId) throw new Error("Bitte einmal im Dashboard anmelden, damit Relvo dein GitHub-Konto kennt.");
+    return deps.githubToken(userId);
+  };
+
+  /** Ein Eintrag dieses Kontos. Fremde gelten als nicht vorhanden, damit niemand fremde IDs ausprobieren kann. */
+  const own = async <T extends { owner?: string }>(kind: Kind, id: string, identity: Identity, what: string): Promise<T> => {
+    const doc = await db.get<T>(kind, id);
+    if (!doc || doc.owner !== identity.userId) throw new HttpError(404, `${what} nicht gefunden.`);
+    return doc;
+  };
+  const mine = async <T extends { owner?: string }>(kind: Kind, identity: Identity) =>
+    (await db.all<T>(kind)).filter((d) => d.owner === identity.userId);
+
+  /** Einmalig: alte Einträge ohne Besitzer dem Admin zuordnen, seine Einstellungen übernehmen */
+  const migrateOwners = async (admin: string) => {
+    if (await db.get("settings", "owners-v1")) return;
+    for (const kind of ["repo", "agent", "job", "run"] as const) {
+      for (const doc of await db.all<{ id: string; owner?: string }>(kind)) {
+        if (!doc.owner) await db.put(kind, doc.id, { ...doc, owner: admin });
+      }
+    }
+    const old = await db.get<Settings>("settings", SETTINGS);
+    if (old && !await db.get("settings", `${SETTINGS}:${admin}`)) await db.put("settings", `${SETTINGS}:${admin}`, old);
+    await db.put("settings", "owners-v1", { at: now() });
   };
 
   const repoFacts = async (repo: Repo, token: string) => {
@@ -136,11 +165,11 @@ export function createApp(deps: Deps) {
     }
   };
 
-  const agents = async () => {
-    const list = await db.all<AgentProfile>("agent");
+  const agents = async (identity: Identity) => {
+    const list = await mine<AgentProfile>("agent", identity);
     if (list.length) return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const standard: AgentProfile = {
-      id: newId(), name: "Standard", description: "Voreinstellungen wie in der CLI",
+      id: newId(), owner: identity.userId, name: "Standard", description: "Voreinstellungen wie in der CLI",
       model: "", budgetUsd: 2, rounds: 3, maxTurns: 60, allowedTools: DEFAULT_TOOLS, instructions: "", createdAt: now(),
     };
     await db.put("agent", standard.id, standard);
@@ -159,11 +188,11 @@ export function createApp(deps: Deps) {
     instructions: str(b.instructions, "Anweisungen", { required: false, max: 10_000 }),
   });
 
-  const jobFromBody = async (b: any): Promise<Omit<Job, "id" | "createdAt">> => {
+  const jobFromBody = async (b: any, identity: Identity): Promise<Omit<Job, "id" | "createdAt">> => {
     const repoId = str(b.repoId, "Repo");
     const agentId = str(b.agentId, "Agent");
-    need(await db.get("repo", repoId), "Repo");
-    need(await db.get("agent", agentId), "Agent");
+    await own("repo", repoId, identity, "Repo");
+    await own("agent", agentId, identity, "Agent");
     if (!validSchedule(b.schedule)) throw new HttpError(400, "Zeitplan ist ungültig.");
     if (b.step !== "next" && b.step !== "latest") throw new HttpError(400, "«Schritt» muss next oder latest sein.");
     const packages = strList(b.packages, "Pakete");
@@ -227,8 +256,12 @@ export function createApp(deps: Deps) {
     try {
       const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
       const agent = need(await db.get<AgentProfile>("agent", run.agentId), "Agent");
-      const token = await ownerToken();
+      const token = await tokenFor(run);
       const { workflow } = await repoFacts(repo, token);
+      // Die Sandbox läuft mit dem Agent-Zugang des Servers, den darf nur der Admin nutzen
+      if (!workflow && await ownerOf(run) !== await adminId()) {
+        throw new Error("Läufe für dieses Repo brauchen GitHub Actions. Richte sie unter «Repos → Einrichten» ein.");
+      }
       if (workflow) {
         // Das Lauf-Token holt sich der Workflow selbst, mit seinem OIDC-Nachweis (siehe claim)
         Object.assign(run, { status: "running", startedAt: now(), model: agent.model || undefined, runner: "actions" });
@@ -268,21 +301,27 @@ export function createApp(deps: Deps) {
     return { runToken: await newRunToken(run.id), config: workerConfig(run, repo, agent) };
   };
 
-  /** Startet wartende Läufe, höchstens maxParallel und nur einen pro Repo */
+  /** Startet wartende Läufe: pro Konto höchstens dessen maxParallel, pro Repo immer nur einen */
   async function dispatch() {
     const runs = await db.all<Run>("run");
-    const { maxParallel } = await settings();
-    const busyRepos = new Set(runs.filter((r) => r.status === "running").map((r) => r.repoId));
+    const running = runs.filter((r) => r.status === "running");
+    const busyRepos = new Set(running.map((r) => r.repoId));
+    const perOwner = new Map<string, number>();
+    for (const r of running) { const o = await ownerOf(r); perOwner.set(o, (perOwner.get(o) ?? 0) + 1); }
+    const limits = new Map<string, number>();
     const waiting = runs.filter((r) => r.status === "queued").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     for (const run of waiting) {
-      if (busyRepos.size >= Math.max(1, maxParallel)) break;
+      const owner = await ownerOf(run);
+      if (!limits.has(owner)) limits.set(owner, Math.max(1, (await settings(owner)).maxParallel));
+      if ((perOwner.get(owner) ?? 0) >= limits.get(owner)!) continue;
       if (busyRepos.has(run.repoId)) continue;
       busyRepos.add(run.repoId);
+      perOwner.set(owner, (perOwner.get(owner) ?? 0) + 1);
       await startRun(run);
     }
   }
 
-  const enqueue = async (o: Pick<Run, "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task">) => {
+  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task">) => {
     const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
     await saveRun(run);
     return run;
@@ -296,7 +335,7 @@ export function createApp(deps: Deps) {
     const runs: Run[] = [];
     for (const [name, version] of specs.map(splitPackage)) {
       if (busy.has(name)) continue;
-      runs.push(await enqueue({ repoId: repo.id, agentId: job.agentId, jobId: job.id, trigger, pkg: name, version: version ?? job.step }));
+      runs.push(await enqueue({ owner: job.owner, repoId: repo.id, agentId: job.agentId, jobId: job.id, trigger, pkg: name, version: version ?? job.step }));
     }
     await db.put("job", job.id, {
       ...job, lastRunAt: now(),
@@ -321,7 +360,7 @@ export function createApp(deps: Deps) {
     const from = str(body?.from, "from", { max: 50 }), to = str(body?.to, "to", { max: 50 });
     if (!semver.valid(from) || !semver.valid(to)) throw new HttpError(400, "Ungültige Version.");
     const load = deps.changelog ?? (async (pkg, f, t, token) => fetchChangelog(pkg, f, t, await registryInfo(pkg), token));
-    return { changelog: await load(run.pkg, from, to, await ownerToken()) };
+    return { changelog: await load(run.pkg, from, to, await tokenFor(run)) };
   };
 
   const internalLog = async (id: string, body: any) => {
@@ -358,7 +397,7 @@ export function createApp(deps: Deps) {
       try {
         const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
         const name = fullName(repo);
-        const token = await ownerToken();
+        const token = await tokenFor(run);
         // Den Branch pusht bei Actions der Workflow selbst, mit seinem eigenen GITHUB_TOKEN
         if (run.runner !== "actions") await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
         patch.prUrl = await github.pullRequest(token, {
@@ -390,11 +429,16 @@ export function createApp(deps: Deps) {
       codex: { available: deps.env.openaiKey, auth: deps.env.openaiKey ? "api-key" : "none", models: [] },
     })],
 
-    ["GET", "/api/github", (c) => ({ configured: true, connected: true, login: c.identity.login, scopes: null, envToken: false })],
+    // Wer sich z. B. mit Google angemeldet hat, muss GitHub erst verbinden
+    ["GET", "/api/github", async (c) => ({
+      configured: true, connected: await deps.githubToken(c.identity.userId).then(() => true, () => false),
+      login: c.identity.login, scopes: null, envToken: false,
+    })],
+    ["GET", "/api/me", (c) => ({ userId: c.identity.userId, login: c.identity.login, admin: !!c.identity.admin })],
     ["GET", "/api/github/repos", async (c) => github.repos(await deps.githubToken(c.identity.userId))],
 
-    ["GET", "/api/settings", () => settings()],
-    ["PUT", "/api/settings", async ({ body: b }) => {
+    ["GET", "/api/settings", ({ identity }) => settings(identity.userId)],
+    ["PUT", "/api/settings", async ({ body: b, identity }) => {
       const patch: Partial<Settings> = {};
       if (["system", "light", "dark"].includes(b.theme)) patch.theme = b.theme;
       if (["comfortable", "compact"].includes(b.density)) patch.density = b.density;
@@ -403,14 +447,14 @@ export function createApp(deps: Deps) {
       if (typeof b.schedulerPaused === "boolean") patch.schedulerPaused = b.schedulerPaused;
       if (b.maxParallel !== undefined) patch.maxParallel = num(b.maxParallel, "Gleichzeitige Läufe", 1, 10);
       if (["de", "en", "fr", "it"].includes(b.language)) patch.language = b.language;
-      const next = { ...await settings(), ...patch };
-      await db.put("settings", SETTINGS, next);
+      const next = { ...await settings(identity.userId), ...patch };
+      await db.put("settings", `${SETTINGS}:${identity.userId}`, next);
       if (patch.maxParallel) await dispatch();
       return next;
     }],
 
-    ["GET", "/api/usage", async () => {
-      const runs = await db.all<Run>("run");
+    ["GET", "/api/usage", async ({ identity }) => {
+      const runs = await mine<Run>("run", identity);
       const days: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {};
       for (const r of runs) {
         if (!r.tokens) continue;
@@ -428,112 +472,138 @@ export function createApp(deps: Deps) {
 
     ["GET", "/api/repos", async (c) => {
       const token = await deps.githubToken(c.identity.userId);
-      return Promise.all((await db.all<Repo>("repo")).map((r) => repoInfo(r, token)));
+      return Promise.all((await mine<Repo>("repo", c.identity)).map((r) => repoInfo(r, token)));
     }],
     ["POST", "/api/repos", async ({ body: b, identity }) => {
       const url = str(b.url, "URL", { max: 300 }).replace(/\/$/, "");
       const name = fullNameFromUrl(url);
       if (!name) throw new HttpError(400, "Bitte eine HTTPS-Adresse wie https://github.com/name/repo angeben.");
-      const repos = await db.all<Repo>("repo");
+      const repos = await mine<Repo>("repo", identity);
       if (repos.some((r) => r.url && fullNameFromUrl(r.url) === name)) throw new HttpError(409, "Dieses Repo ist schon eingetragen.");
       const repo: Repo = {
-        id: newId(), name: str(b.name, "Name", { required: false, max: 80 }) || name.split("/")[1],
+        id: newId(), owner: identity.userId, name: str(b.name, "Name", { required: false, max: 80 }) || name.split("/")[1],
         path: name, url: `https://github.com/${name}.git`, checks: strList(b.checks, "Checks"), createdAt: now(),
       };
       await db.put("repo", repo.id, repo);
       return repoInfo(repo, await deps.githubToken(identity.userId));
     }],
     ["PUT", "/api/repos/:id", async ({ params, body: b, identity }) => {
-      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const repo = await own<Repo>("repo", params.id, identity, "Repo");
       const next = { ...repo, name: str(b.name, "Name", { max: 80 }), checks: strList(b.checks, "Checks") };
       await db.put("repo", repo.id, next);
       return repoInfo(next, await deps.githubToken(identity.userId));
     }],
-    ["DELETE", "/api/repos/:id", async ({ params }) => {
-      if ((await db.all<Job>("job")).some((j) => j.repoId === params.id)) throw new HttpError(409, "Es gibt noch Jobs für dieses Repo.");
-      return { ok: need((await db.del("repo", params.id)) || undefined, "Repo") };
+    ["DELETE", "/api/repos/:id", async ({ params, identity }) => {
+      await own("repo", params.id, identity, "Repo");
+      if ((await mine<Job>("job", identity)).some((j) => j.repoId === params.id)) throw new HttpError(409, "Es gibt noch Jobs für dieses Repo.");
+      return { ok: await db.del("repo", params.id) };
     }],
     ["GET", "/api/repos/:id/outdated", async ({ params, identity }) => {
-      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const repo = await own<Repo>("repo", params.id, identity, "Repo");
       return github.outdated(await deps.githubToken(identity.userId), fullName(repo));
     }],
 
-    ["GET", "/api/agents", () => agents()],
-    ["POST", "/api/agents", async ({ body }) => {
-      const agent: AgentProfile = { id: newId(), createdAt: now(), ...agentFromBody(body) };
+    ["GET", "/api/agents", ({ identity }) => agents(identity)],
+    ["POST", "/api/agents", async ({ body, identity }) => {
+      const agent: AgentProfile = { id: newId(), owner: identity.userId, createdAt: now(), ...agentFromBody(body) };
       await db.put("agent", agent.id, agent);
       return agent;
     }],
-    ["PUT", "/api/agents/:id", async ({ params, body }) => {
-      const agent = { ...need(await db.get<AgentProfile>("agent", params.id), "Agent"), ...agentFromBody(body) };
+    ["PUT", "/api/agents/:id", async ({ params, body, identity }) => {
+      const agent = { ...await own<AgentProfile>("agent", params.id, identity, "Agent"), ...agentFromBody(body) };
       await db.put("agent", agent.id, agent);
       return agent;
     }],
-    ["DELETE", "/api/agents/:id", async ({ params }) => {
-      if ((await db.all<Job>("job")).some((j) => j.agentId === params.id)) throw new HttpError(409, "Dieser Agent wird noch in einem Job benutzt.");
-      if ((await agents()).length <= 1) throw new HttpError(409, "Mindestens ein Agent muss bleiben.");
-      return { ok: need((await db.del("agent", params.id)) || undefined, "Agent") };
+    ["DELETE", "/api/agents/:id", async ({ params, identity }) => {
+      await own("agent", params.id, identity, "Agent");
+      if ((await mine<Job>("job", identity)).some((j) => j.agentId === params.id)) throw new HttpError(409, "Dieser Agent wird noch in einem Job benutzt.");
+      if ((await agents(identity)).length <= 1) throw new HttpError(409, "Mindestens ein Agent muss bleiben.");
+      return { ok: await db.del("agent", params.id) };
     }],
 
-    ["GET", "/api/jobs", async () => (await db.all<Job>("job")).map(withScheduleText)],
-    ["POST", "/api/jobs", async ({ body }) => {
-      const job: Job = { id: newId(), createdAt: now(), ...await jobFromBody(body) };
+    ["GET", "/api/jobs", async ({ identity }) => (await mine<Job>("job", identity)).map(withScheduleText)],
+    ["POST", "/api/jobs", async ({ body, identity }) => {
+      const job: Job = { id: newId(), owner: identity.userId, createdAt: now(), ...await jobFromBody(body, identity) };
       await db.put("job", job.id, job);
       return withScheduleText(job);
     }],
-    ["PUT", "/api/jobs/:id", async ({ params, body }) => {
-      const job = { ...need(await db.get<Job>("job", params.id), "Job"), ...await jobFromBody(body) };
+    ["PUT", "/api/jobs/:id", async ({ params, body, identity }) => {
+      const job = { ...await own<Job>("job", params.id, identity, "Job"), ...await jobFromBody(body, identity) };
       await db.put("job", job.id, job);
       return withScheduleText(job);
     }],
-    ["DELETE", "/api/jobs/:id", async ({ params }) => ({ ok: need((await db.del("job", params.id)) || undefined, "Job") })],
+    ["DELETE", "/api/jobs/:id", async ({ params, identity }) => {
+      await own("job", params.id, identity, "Job");
+      return { ok: await db.del("job", params.id) };
+    }],
     ["POST", "/api/jobs/:id/run", async ({ params, identity }) => {
-      const job = need(await db.get<Job>("job", params.id), "Job");
+      const job = await own<Job>("job", params.id, identity, "Job");
       return triggerJob(job, "manual", await deps.githubToken(identity.userId));
     }],
 
-    ["GET", "/api/runs", async () => {
-      const runs = await db.all<Run>("run");
+    ["GET", "/api/runs", async ({ identity }) => {
+      const runs = await mine<Run>("run", identity);
       await sweep(runs);
       return runs.sort(newestFirst);
     }],
-    ["GET", "/api/waitlist", async () =>
-      (await db.all<{ at: string }>("waitlist")).sort((a, b) => b.at.localeCompare(a.at))],
+
+    // Nur der Admin: Warteliste ansehen und Konten freischalten
+    ["GET", "/api/waitlist", async ({ identity }) => {
+      adminOnly(identity);
+      return (await db.all<{ at: string }>("waitlist")).sort((a, b) => b.at.localeCompare(a.at));
+    }],
+    ["GET", "/api/admin/members", async ({ identity }) => {
+      adminOnly(identity);
+      return (await db.all<Member>("member")).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    }],
+    ["POST", "/api/admin/members", async ({ identity, body }) => {
+      adminOnly(identity);
+      const entry = need(await db.get<{ userId: string; email: string }>("waitlist", str(body.userId, "Konto")), "Eintrag auf der Warteliste");
+      const member: Member = { userId: entry.userId, email: entry.email, addedAt: now() };
+      await db.put("member", member.userId, member);
+      await db.del("waitlist", member.userId);
+      return member;
+    }],
+    ["DELETE", "/api/admin/members/:id", async ({ identity, params }) => {
+      adminOnly(identity);
+      // Repos, Läufe und Jobs des Kontos bleiben gespeichert, es kommt nur nicht mehr rein
+      return { ok: await db.del("member", params.id) };
+    }],
 
     // Freier Auftrag in eigenen Worten, z. B. von der Startseite
-    ["POST", "/api/tasks", async ({ body: b }) => {
-      const repo = need(await db.get<Repo>("repo", str(b.repoId, "Repo")), "Repo");
-      const agent = need(await db.get<AgentProfile>("agent", str(b.agentId, "Agent")), "Agent");
+    ["POST", "/api/tasks", async ({ body: b, identity }) => {
+      const repo = await own<Repo>("repo", str(b.repoId, "Repo"), identity, "Repo");
+      const agent = await own<AgentProfile>("agent", str(b.agentId, "Agent"), identity, "Agent");
       const task = str(b.task, "Auftrag", { max: MAX_TASK_CHARS });
       const run = await enqueue({
-        repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task), version: "auftrag",
+        owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task), version: "auftrag",
       });
       await dispatch();
       return need(await db.get<Run>("run", run.id), "Lauf");
     }],
-    ["POST", "/api/runs", async ({ body: b }) => {
-      const repo = need(await db.get<Repo>("repo", str(b.repoId, "Repo")), "Repo");
-      const agent = need(await db.get<AgentProfile>("agent", str(b.agentId, "Agent")), "Agent");
+    ["POST", "/api/runs", async ({ body: b, identity }) => {
+      const repo = await own<Repo>("repo", str(b.repoId, "Repo"), identity, "Repo");
+      const agent = await own<AgentProfile>("agent", str(b.agentId, "Agent"), identity, "Agent");
       const pkg = str(b.pkg, "Paket", { max: 214 });
       if (!/^(@[\w.-]+\/)?[\w.-]+$/.test(pkg)) throw new HttpError(400, "Ungültiger Paketname.");
       const version = str(b.version, "Version", { required: false, max: 50 }) || "next";
       if (!/^(next|latest|\d+\.\d+\.\d+[\w.+-]*)$/.test(version)) throw new HttpError(400, "Version: next, latest oder z. B. 1.2.3");
-      const run = await enqueue({ repoId: repo.id, agentId: agent.id, trigger: "manual", pkg, version });
+      const run = await enqueue({ owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", pkg, version });
       await dispatch();
       return need(await db.get<Run>("run", run.id), "Lauf");
     }],
-    ["GET", "/api/runs/:id", async ({ params }) => ({
-      run: need(await db.get<Run>("run", params.id), "Lauf"),
+    ["GET", "/api/runs/:id", async ({ params, identity }) => ({
+      run: await own<Run>("run", params.id, identity, "Lauf"),
       ...await db.get<RunDetail>("detail", params.id),
       log: await db.readLog(params.id),
     })],
-    ["POST", "/api/runs/:id/cancel", async ({ params }) => {
-      const run = need(await db.get<Run>("run", params.id), "Lauf");
+    ["POST", "/api/runs/:id/cancel", async ({ params, identity }) => {
+      const run = await own<Run>("run", params.id, identity, "Lauf");
       if (!isActive(run)) return { ok: false };
       await stopSandbox(run);
       if (run.workflowRunId) {
         const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
-        await github.cancelWorkflowRun(await ownerToken(), fullName(repo), run.workflowRunId).catch(() => undefined);
+        await github.cancelWorkflowRun(await tokenFor(run), fullName(repo), run.workflowRunId).catch(() => undefined);
       }
       await finishRun(run, { status: "cancelled" });
       return { ok: true };
@@ -545,7 +615,7 @@ export function createApp(deps: Deps) {
 
     // Einrichtung ohne Terminal: Stand abfragen, Workflow-PR mergen, Schlüssel als Secret anlegen
     ["GET", "/api/repos/:id/setup", async ({ params, identity }) => {
-      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const repo = await own<Repo>("repo", params.id, identity, "Repo");
       const name = fullName(repo);
       const token = await deps.githubToken(identity.userId);
       const [facts, pr, names] = await Promise.all([
@@ -562,7 +632,7 @@ export function createApp(deps: Deps) {
       };
     }],
     ["POST", "/api/repos/:id/setup/merge", async ({ params, identity }) => {
-      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const repo = await own<Repo>("repo", params.id, identity, "Repo");
       const name = fullName(repo);
       const token = await deps.githubToken(identity.userId);
       // Nur den eigenen Einrichtungs-PR, nie eine Nummer vom Browser
@@ -579,7 +649,7 @@ export function createApp(deps: Deps) {
       return { ok: true };
     }],
     ["PUT", "/api/repos/:id/secret", async ({ params, identity, body }) => {
-      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const repo = await own<Repo>("repo", params.id, identity, "Repo");
       if (!isAgentSecret(body.name)) throw new HttpError(400, "Unbekannter Schlüssel.");
       const problem = checkSecretValue(body.name, body.value);
       if (problem) throw new HttpError(400, problem);
@@ -598,7 +668,7 @@ export function createApp(deps: Deps) {
 
     // Schlägt die Workflow-Datei per PR vor. Braucht beim GitHub-Login den Scope «workflow».
     ["POST", "/api/repos/:id/setup", async ({ params, identity }) => {
-      const repo = need(await db.get<Repo>("repo", params.id), "Repo");
+      const repo = await own<Repo>("repo", params.id, identity, "Repo");
       const name = fullName(repo);
       try {
         const prUrl = await github.proposeWorkflow(await deps.githubToken(identity.userId), name, workflowYaml(deps.publicUrl));
@@ -631,18 +701,36 @@ export function createApp(deps: Deps) {
   const cron = async (authorization: string | undefined) => {
     if (!deps.cronSecret || authorization !== `Bearer ${deps.cronSecret}`) throw new HttpError(401, "Nicht erlaubt.");
     await sweep(await db.all<Run>("run"));
-    const paused = (await settings()).schedulerPaused;
-    const due = paused ? [] : (await db.all<Job>("job")).filter((j) => j.enabled && j.nextRunAt && new Date(j.nextRunAt) <= new Date());
-    const token = due.length ? await ownerToken() : "";
+    const due: Job[] = [];
+    for (const j of await db.all<Job>("job")) {
+      if (!j.enabled || !j.nextRunAt || new Date(j.nextRunAt) > new Date()) continue;
+      if ((await settings(await ownerOf(j))).schedulerPaused) continue;
+      due.push(j);
+    }
     for (const job of due) {
       const next = { ...job, nextRunAt: nextRun(job.schedule)?.toISOString() };
       await db.put("job", job.id, next);
-      await triggerJob(next, "schedule", token).catch((err) =>
+      await tokenFor(job).then((token) => triggerJob(next, "schedule", token)).catch((err) =>
         db.put("job", job.id, { ...next, lastNote: `Fehler: ${(err as Error).message}` }));
     }
     await dispatch();
     return { due: due.length };
   };
+
+  /** Admin (RELVO_OWNER_GITHUB) oder ein vom Admin freigeschaltetes Konto. Alle anderen: 401 oder 403. */
+  const authenticate = async (authorization: string | undefined): Promise<Identity> => {
+    const admin = await deps.verify(authorization);
+    if (admin) {
+      if (await adminId() !== admin.userId) await db.put("settings", OWNER, { userId: admin.userId });
+      await migrateOwners(admin.userId);
+      return { ...admin, admin: true };
+    }
+    const user = await deps.identify?.(authorization);
+    if (!user) throw new HttpError(401, "Bitte anmelden.");
+    if (!await db.get("member", user.userId)) throw new HttpError(403, "Dein Konto ist noch nicht freigeschaltet.");
+    return { userId: user.userId, login: user.email, admin: false };
+  };
+  const adminOnly = (identity: Identity) => { if (!identity.admin) throw new HttpError(403, "Nur für den Admin."); };
 
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {
@@ -652,6 +740,7 @@ export function createApp(deps: Deps) {
         if (await deps.verify(req.authorization)) return { status: 200, body: { owner: true } };
         const user = await deps.identify?.(req.authorization);
         if (!user) throw new HttpError(401, "Bitte anmelden.");
+        if (await db.get("member", user.userId)) return { status: 200, body: { member: true } };
         const task = typeof req.body?.task === "string" ? req.body.task.slice(0, MAX_TASK_CHARS) : "";
         const existing = await db.get<{ at: string; task: string }>("waitlist", user.userId);
         await db.put("waitlist", user.userId, {
@@ -671,10 +760,7 @@ export function createApp(deps: Deps) {
         return { status: 200, body: await handler(id, req.body) };
       }
 
-      const identity = await deps.verify(req.authorization);
-      if (!identity) throw new HttpError(401, "Bitte anmelden.");
-      const owner = await db.get<{ userId: string }>("settings", OWNER);
-      if (owner?.userId !== identity.userId) await db.put("settings", OWNER, { userId: identity.userId });
+      const identity = await authenticate(req.authorization);
 
       const found = match(req.method, req.path);
       if (!found) throw new HttpError(404, "Nicht gefunden.");

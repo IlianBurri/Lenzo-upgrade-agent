@@ -3,7 +3,7 @@
 // registriert, Agents auf deine Kosten starten. Fehlt der Wert, kommt niemand rein.
 import { createClerkClient, verifyToken } from "@clerk/backend";
 
-export interface Identity { userId: string; login: string }
+export interface Identity { userId: string; login: string; admin?: boolean }
 
 const clerk = () => createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
 
