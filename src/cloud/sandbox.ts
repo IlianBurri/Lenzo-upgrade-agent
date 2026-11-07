@@ -8,8 +8,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Sandbox } from "@vercel/sandbox";
 
-const REPO_DIR = "/vercel/sandbox";
 const WORKER_DIR = "/tmp/relvo";
+
+/**
+ * Die Sandbox klont in einen Unterordner mit dem Namen des Repos, im Standard-Image
+ * also /vercel/<repo>. Den Arbeitsordner liefert die Sitzung selbst.
+ */
+export const repoDir = (cwd: string, fullNameOrUrl: string) =>
+  path.posix.join(cwd, fullNameOrUrl.replace(/\.git$/, "").replace(/\/$/, "").split("/").pop()!);
 /** Knapp unter dem Hobby-Limit von 45 Minuten pro Sitzung */
 export const RUN_LIMIT_MS = 40 * 60_000;
 
@@ -70,8 +76,8 @@ function agentEnv(): Record<string, string> {
   return env;
 }
 
-async function must(sandbox: Sandbox, what: string, cmd: string, args: string[], env?: Record<string, string>) {
-  const result = await sandbox.runCommand({ cmd, args, cwd: REPO_DIR, env });
+async function must(sandbox: Sandbox, what: string, cwd: string, cmd: string, args: string[], env?: Record<string, string>) {
+  const result = await sandbox.runCommand({ cmd, args, cwd, env });
   if (result.exitCode !== 0) throw new Error(`${what} fehlgeschlagen: ${(await result.stderr()).slice(-500)}`);
 }
 
@@ -92,8 +98,9 @@ export const vercelSandbox: SandboxApi = {
       tags: { app: "relvo", run: config.runId },
     });
     try {
+      const repo = repoDir(sandbox.cwd, cloneUrl);
       // Der Klon soll keine Zugangsdaten behalten, bevor der Agent startet
-      await must(sandbox, "Token entfernen", "git", ["remote", "set-url", "origin", cloneUrl]);
+      await must(sandbox, "Token entfernen", repo, "git", ["remote", "set-url", "origin", cloneUrl]);
       const worker = path.join(process.cwd(), "dist-worker");
       await sandbox.writeFiles([
         { path: `${WORKER_DIR}/worker.mjs`, content: readFileSync(path.join(worker, "worker.mjs")) },
@@ -104,7 +111,7 @@ export const vercelSandbox: SandboxApi = {
         args: ["-c", `cd ${WORKER_DIR} && npm install --omit=dev --no-audit --no-fund && node worker.mjs`],
         env: {
           RELVO_RUN_TOKEN: runToken, RELVO_CALLBACK_URL: callbackUrl,
-          RELVO_RUN_CONFIG: JSON.stringify(config), RELVO_REPO_DIR: REPO_DIR,
+          RELVO_RUN_CONFIG: JSON.stringify(config), RELVO_REPO_DIR: repo,
         },
         detached: true,
       });
@@ -118,7 +125,7 @@ export const vercelSandbox: SandboxApi = {
   // Befehl ist der einzige, der das Token sieht.
   async push({ sandbox, fullName, branch, githubToken }) {
     const box = await Sandbox.get({ name: sandbox });
-    await must(box, "Push", "git", [
+    await must(box, "Push", repoDir(box.cwd, fullName), "git", [
       "-c", "core.hooksPath=/dev/null", "push", `https://github.com/${fullName}.git`, `HEAD:refs/heads/${branch}`,
     ], gitAuthEnv(githubToken));
   },
