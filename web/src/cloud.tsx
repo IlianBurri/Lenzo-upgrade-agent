@@ -5,6 +5,41 @@ import { ClerkProvider, SignIn, UserButton, useAuth, useClerk } from "@clerk/rea
 import { api, setAuthToken } from "./api";
 import { clearDraft, readDraft } from "./draft";
 import { t } from "./i18n";
+import { Clouds, Mascot, Wordmark } from "./landing/art";
+import "./landing.css";
+
+/** Clerk-Box in den Farben der Startseite */
+const APPEARANCE = {
+  variables: {
+    colorPrimary: "#2b63ca",
+    colorText: "#1c1f26",
+    colorTextSecondary: "#595b67",
+    colorBackground: "#ffffff",
+    colorInputBackground: "#ffffff",
+    borderRadius: "12px",
+    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif',
+  },
+  elements: {
+    cardBox: { borderRadius: "24px", boxShadow: "0 14px 38px rgba(37, 60, 89, 0.16), 0 0 0 1px rgba(11, 18, 32, 0.06)" },
+    headerTitle: { fontWeight: 600, letterSpacing: "-0.42px", fontSize: "21px" },
+    formButtonPrimary: { background: "#0b1220", borderRadius: "999px", boxShadow: "none", textTransform: "none", fontWeight: 600 },
+    socialButtonsBlockButton: { borderRadius: "999px" },
+  },
+};
+
+/** Himmel, Wolken und Maskottchen wie im Hero der Startseite, darin die Anmeldung */
+function AuthScene({ children }: { children: ReactNode }) {
+  return (
+    <div className="lp lp-auth">
+      <Clouds />
+      <main className="lp-auth__inner">
+        <a href="/" className="lp-auth__brand" aria-label="Relvo, Startseite"><Wordmark /></a>
+        <Mascot />
+        {children}
+      </main>
+    </div>
+  );
+}
 
 function Gate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, getToken } = useAuth();
@@ -24,28 +59,20 @@ function Gate({ children }: { children: ReactNode }) {
   }, [isSignedIn, getToken]);
 
   if (!isLoaded) return null;
-  if (!isSignedIn) return <div className="login"><SignIn routing="hash" /></div>;
+  if (!isSignedIn) return <AuthScene><SignIn routing="hash" appearance={APPEARANCE} /></AuthScene>;
   if (state === "checking") return null;
-  if (state === "waitlist") {
+  if (state === "waitlist" || state === "denied") {
+    const waitlist = state === "waitlist";
     return (
-      <div className="login">
-        <div className="stack" style={{ gap: 12, maxWidth: 420 }}>
-          <h1>{t("Du stehst auf der Warteliste")}</h1>
-          <p className="muted">{t("Relvo ist gerade nur auf Einladung offen. Dein Konto und dein Auftrag sind gespeichert. Sobald du freigeschaltet bist, bekommst du Bescheid.")}</p>
-          <button className="btn" onClick={() => signOut()}>{t("Abmelden")}</button>
+      <AuthScene>
+        <div className="lp-auth__card">
+          <h1>{waitlist ? t("Du stehst auf der Warteliste") : t("Kein Zugriff")}</h1>
+          <p>{waitlist
+            ? t("Relvo ist gerade nur auf Einladung offen. Dein Konto und dein Auftrag sind gespeichert. Sobald du freigeschaltet bist, bekommst du Bescheid.")
+            : t("Dieses Konto darf Relvo nicht benutzen. Melde dich mit dem GitHub-Konto an, das als Besitzer eingetragen ist.")}</p>
+          <button className="lp-btn lp-btn--secondary" onClick={() => signOut()}>{t("Abmelden")}</button>
         </div>
-      </div>
-    );
-  }
-  if (state === "denied") {
-    return (
-      <div className="login">
-        <div className="stack" style={{ gap: 12, maxWidth: 360 }}>
-          <h1>{t("Kein Zugriff")}</h1>
-          <p className="muted">{t("Dieses Konto darf Relvo nicht benutzen. Melde dich mit dem GitHub-Konto an, das als Besitzer eingetragen ist.")}</p>
-          <button className="btn" onClick={() => signOut()}>{t("Abmelden")}</button>
-        </div>
-      </div>
+      </AuthScene>
     );
   }
   return <>{children}</>;
