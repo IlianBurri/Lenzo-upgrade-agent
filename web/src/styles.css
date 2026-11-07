@@ -502,3 +502,19 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 /* Ein Hauch vom Himmel der Startseite oben im Inhalt */
 .content { background: linear-gradient(180deg, rgba(137, 187, 241, 0.32), rgba(184, 219, 247, 0.12) 180px, transparent 360px); }
 :root:not([data-theme="light"]) .content { background: linear-gradient(180deg, rgba(34, 56, 90, 0.55), rgba(22, 35, 59, 0.2) 200px, transparent 380px); }
+
+/* ------------------------------------------------------------ KI-Credits */
+.credits {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; color: var(--text-muted); background: var(--bg-raised); box-shadow: var(--shadow-secondary); white-space: nowrap;
+}
+.credits svg { color: var(--accent); }
+.credits__plan { padding: 1px 8px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-ink); font-weight: 600; }
+.credits--empty { color: var(--amber); }
+.credits--empty svg { color: var(--amber); }
+.ai-improve { display: grid; gap: 8px; margin-top: 8px; }
+.ai-empty {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px;
+  padding: 12px 14px; border-radius: 12px; background: var(--amber-bg);
+}
+@media (max-width: 720px) { .credits > span:not(.credits__plan) { display: none; } }
