@@ -90,7 +90,7 @@ export function ImproveTask({ task, setTask }: { task: string; setTask: (s: stri
         <span className="faint small">{t("1 Credit · {n} übrig", { n: credits.creditsLeft })}</span>
       </div>
       {error && <div className="error-box">{error}</div>}
-      <div className="faint small">{t("Der Text geht dafür an einen KI-Anbieter (Gemini, Groq oder Mistral). Im Gratis-Tier können sie ihn zum Training nutzen, schreib also nichts Geheimes hinein.")}</div>
+      <div className="faint small">{t("Der Text geht dafür an einen KI-Anbieter (Gemini oder Groq). Im Gratis-Tier kann Google ihn zum Training nutzen, schreib also nichts Geheimes hinein.")}</div>
     </div>
   );
 }
