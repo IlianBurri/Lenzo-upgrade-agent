@@ -1,20 +1,32 @@
 // Eigene Grafiken der Startseite: Wortmarke, Maskottchen, Wolken und kleine Symbole.
 import type { ReactNode, SVGProps } from "react";
 
-/** Bildmarke: ein Pfeil nach oben, der aus einer Schleife kommt (Upgrade, Runde für Runde) */
+/** Bildmarke: ein Kreislauf (Runde für Runde nachbessern), der als Pfeil nach oben endet, innen der KI-Funke */
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <linearGradient id="lp-mark" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="lp-mark" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#3c74da" />
-          <stop offset="1" stopColor="#2b63ca" />
+          <stop offset="1" stopColor="#7b5cf5" />
         </linearGradient>
       </defs>
-      <rect width="32" height="32" rx="9" fill="url(#lp-mark)" />
-      <path d="M16 24V9.5M10.5 14.5 16 9l5.5 5.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="16" cy="24" r="2.2" fill="#fff" />
+      <rect width="64" height="64" rx="17" fill="url(#lp-mark)" />
+      <path d="M40.4 42A12 12 0 1 1 40.4 30V14M34.4 20l6-6 6 6" fill="none" stroke="#fff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M30 30.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z" fill="#fff" />
     </svg>
+  );
+}
+
+/** Sonne oder Mond für den Umschalter hell/dunkel */
+export function ThemeButton({ resolved, onToggle, className = "lp-theme" }: { resolved: "light" | "dark"; onToggle: () => void; className?: string }) {
+  const label = resolved === "dark" ? "Helles Design" : "Dunkles Design";
+  return (
+    <button type="button" className={className} onClick={onToggle} aria-label={label} title={label}>
+      {resolved === "dark"
+        ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>}
+    </button>
   );
 }
 
