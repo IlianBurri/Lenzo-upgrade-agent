@@ -634,3 +634,67 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 
 /* Profilbild in der Kopfzeile, Platz reserviert, damit nichts springt, während Clerk lädt */
 .lp-avatar-slot { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; }
+
+/* ------------------------------------------------------------ So baust du mit Lenzo (Scroll-Film)
+   Links Schritte, rechts ein stehendes Fenster. data-scene steuert, wohin die «Kamera» zoomt. */
+.lp-walk__grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 48px; margin-top: 32px; }
+.lp-walk__steps { list-style: none; margin: 0; padding: 0; }
+.lp-walk__steps li { min-height: 70vh; display: grid; align-content: center; gap: 10px; opacity: .35; transition: opacity .5s var(--ease); }
+.lp-walk__steps li.is-active { opacity: 1; }
+.lp-walk__steps h3 { font-size: 28px; letter-spacing: -.5px; }
+.lp-walk__steps p { color: var(--ink-secondary); max-width: 34ch; }
+.lp-walk__n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; background: var(--surface); box-shadow: var(--shadow-card); }
+.lp-walk__stage { position: sticky; top: 14vh; height: 72vh; display: grid; align-items: center; }
+.lp-walk__window { overflow: hidden; height: min(480px, 100%); }
+.lp-walk__camera { height: calc(100% - 38px); overflow: hidden; }
+.lp-walk__app {
+  display: grid; grid-template-columns: 38% 62%; height: 100%; transform-origin: 0 0;
+  transition: transform 1.1s var(--ease);
+}
+/* Kamerafahrt: 0 Eingabe unten links, 1 Chat, 2 alles, 3 Veröffentlichen oben rechts */
+.lp-walk__window[data-scene="0"] .lp-walk__app { transform: translate(-2%, -62%) scale(1.75); }
+.lp-walk__window[data-scene="1"] .lp-walk__app { transform: translate(0, -8%) scale(1.55); }
+.lp-walk__window[data-scene="2"] .lp-walk__app { transform: none; }
+.lp-walk__window[data-scene="3"] .lp-walk__app { transform: translate(-72%, -2%) scale(1.7); }
+
+.lp-walk__chat { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-right: 1px solid var(--hairline); font-size: 12px; }
+.lp-walk__bubble { padding: 8px 10px; border-radius: 12px; line-height: 1.4; display: grid; gap: 3px; transition: opacity .5s var(--ease), transform .5s var(--ease); }
+.lp-walk__bubble--me { align-self: flex-end; max-width: 90%; background: var(--accent-ink); color: #fff; }
+.lp-walk__bubble--agent, .lp-walk__bubble--done { background: rgba(127, 135, 150, .12); }
+.lp-walk__bubble--agent span { color: var(--ink-secondary); }
+.lp-walk__bubble--agent span:first-of-type::first-letter, .lp-walk__bubble--agent span::first-letter { color: var(--green); }
+.lp-walk__spin { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--accent-ink); border-right-color: transparent; animation: lp-walk-spin .8s linear infinite; vertical-align: -1px; }
+@keyframes lp-walk-spin { to { transform: rotate(360deg); } }
+.lp-walk__input { margin-top: auto; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--page); display: flex; align-items: center; min-height: 34px; }
+.lp-walk__typed { white-space: nowrap; overflow: hidden; width: 0; }
+.lp-walk__caret { width: 1.5px; height: 14px; background: var(--ink); animation: lp-walk-blink 1s steps(1) infinite; }
+@keyframes lp-walk-blink { 50% { opacity: 0; } }
+
+.lp-walk__preview { display: grid; grid-template-rows: auto 1fr auto; background: rgba(127, 135, 150, .08); font-size: 12px; }
+.lp-walk__toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--ink-secondary); }
+.lp-walk__publish { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: var(--ink); color: var(--page); font-weight: 600; transition: transform .3s var(--ease); }
+.lp-walk__site { margin: 0 12px; border-radius: 10px; background: #fff7ec; color: #3b2a1a; overflow: hidden; display: grid; align-content: start; transition: opacity .6s var(--ease), transform .8s var(--ease); }
+.lp-walk__hero { padding: 26px 16px; display: grid; gap: 4px; background: linear-gradient(135deg, #f6c177, #f19a5b); color: #2b1a0c; }
+.lp-walk__hero strong { font-size: 20px; }
+.lp-walk__hours { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 16px; }
+.lp-walk__live { margin: 10px 12px 12px; padding: 6px 10px; border-radius: 8px; background: rgba(60, 207, 132, .16); color: var(--green); font-weight: 600; transition: opacity .5s var(--ease), transform .5s var(--ease); }
+
+/* Was in welcher Szene sichtbar ist */
+.lp-walk__window[data-scene="0"] :is(.lp-walk__bubble, .lp-walk__site, .lp-walk__live) { opacity: 0; transform: translateY(8px); }
+.lp-walk__window[data-scene="0"] .lp-walk__typed { animation: lp-walk-type 2.2s steps(46) .3s forwards; }
+@keyframes lp-walk-type { to { width: 100%; } }
+.lp-walk__window[data-scene="1"] :is(.lp-walk__bubble--done, .lp-walk__site, .lp-walk__live) { opacity: 0; transform: translateY(8px); }
+.lp-walk__window:is([data-scene="2"], [data-scene="3"]) .lp-walk__spin { display: none; }
+.lp-walk__window[data-scene="2"] .lp-walk__live { opacity: 0; transform: translateY(8px); }
+.lp-walk__window[data-scene="3"] .lp-walk__publish { transform: scale(.94); }
+.lp-walk__window:not([data-scene="0"]) .lp-walk__typed { display: none; }
+
+@media (max-width: 860px) {
+  .lp-walk__grid { grid-template-columns: 1fr; gap: 0; }
+  .lp-walk__stage { order: -1; top: 70px; height: 46vh; z-index: 1; }
+  .lp-walk__steps li { min-height: 55vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-walk__app { transform: none !important; transition: none; }
+  .lp-walk__typed { width: auto; }
+}

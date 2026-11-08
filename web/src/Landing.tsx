@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
 import { Icons, Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { Waitlist } from "./landing/Waitlist";
+import { Walkthrough } from "./landing/Walkthrough";
 import { useLocalTheme } from "./theme";
 import { TOOL_LOGOS } from "./landing/tools";
 import { getLang, t } from "./i18n";
@@ -547,6 +548,7 @@ export function Landing() {
         <Hero field={field} />
         <Proof />
         <Story />
+        <Walkthrough />
         <Bento />
         <Tour />
         <Stats />
