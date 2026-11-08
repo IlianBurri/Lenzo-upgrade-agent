@@ -1,6 +1,7 @@
 import { locale, t } from "./i18n";
 // Zugriff auf die Server-API und gemeinsamer Zustand mit Live-Updates (SSE).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settings } from "../../src/server/types";
 
 export type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settings };
@@ -194,7 +195,12 @@ export function useRoute(): string[] {
   const read = () => window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const [route, setRoute] = useState(read);
   useEffect(() => {
-    const fn = () => setRoute(read());
+    // Seitenwechsel als weicher Übergang, wo der Browser es kann (CSS: ::view-transition-* in styles.css)
+    const fn = () => {
+      const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+      if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return setRoute(read());
+      doc.startViewTransition(() => flushSync(() => setRoute(read())));
+    };
     window.addEventListener("hashchange", fn);
     return () => window.removeEventListener("hashchange", fn);
   }, []);
