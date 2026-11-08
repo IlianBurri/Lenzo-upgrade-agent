@@ -46,7 +46,7 @@ export function friendlyError(err: unknown): string | undefined {
 }
 const GENERIC_ERROR = "Etwas ist schiefgelaufen. Versuch es nochmal. Wenn es bleibt, schreib an lenzoupgrade.ai@gmail.com.";
 
-export interface ApiRequest { method: string; path: string; query: URLSearchParams; authorization?: string; body: any }
+export interface ApiRequest { method: string; path: string; query: URLSearchParams; authorization?: string; body: any; ip?: string }
 export interface ApiResponse { status: number; body: unknown }
 
 export interface Deps {
@@ -79,6 +79,8 @@ const newId = () => randomUUID().slice(0, 8);
 const now = () => new Date().toISOString();
 const sha256 = (s: string) => createHash("sha256").update(s).digest();
 const OWNER = "owner";
+/** Einträge pro Stunde und IP im öffentlichen Wartelisten-Formular */
+const WAITLIST_PER_HOUR = 5;
 const SETTINGS = "ui";
 const RESULT_STATUS = ["green", "red", "noop"];
 const FACTS_TTL_MS = 60_000;
@@ -841,6 +843,30 @@ export function createApp(deps: Deps) {
     return { due: due.length };
   };
 
+  /**
+   * Warteliste ohne Konto: E-Mail, optional Name und Idee. Spamschutz ohne Bezahldienst: ein verstecktes Feld,
+   * das nur Bots ausfüllen, und höchstens WAITLIST_PER_HOUR Einträge pro Stunde und IP. Die IP wird nur gehasht gespeichert.
+   */
+  const publicWaitlist = async (body: any, ip: string | undefined) => {
+    if (typeof body?.website === "string" && body.website) return { ok: true };
+    const email = str(body?.email, "E-Mail", { max: 200 }).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "Bitte eine gültige E-Mail-Adresse eingeben.");
+    const name = str(body?.name, "Name", { required: false, max: 80 });
+    const task = str(body?.idea, "Idee", { required: false, max: 1000 });
+    const lang = body?.lang === "en" ? "en" : "de";
+    if (ip) {
+      const key = sha256(`waitlist:${ip}`).toString("hex");
+      const hourAgo = Date.now() - 3600_000;
+      const times = ((await db.get<{ times: number[] }>("ratelimit", key))?.times ?? []).filter((t) => t > hourAgo);
+      if (times.length >= WAITLIST_PER_HOUR) throw new HttpError(429, "Zu viele Einträge von hier. Versuch es in einer Stunde nochmal.");
+      await db.put("ratelimit", key, { times: [...times, Date.now()] });
+    }
+    const id = `form:${email}`;
+    const existing = await db.get<{ at: string }>("waitlist", id);
+    await db.put("waitlist", id, { userId: "", email, name, task, lang, source: "form", at: existing?.at ?? now() });
+    return { ok: true };
+  };
+
   /** Admin (RELVO_OWNER_GITHUB) oder ein vom Admin freigeschaltetes Konto. Alle anderen: 401 oder 403. */
   const authenticate = async (authorization: string | undefined): Promise<Identity> => {
     const admin = await deps.verify(authorization);
@@ -859,6 +885,7 @@ export function createApp(deps: Deps) {
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
+      if (req.path === "/api/public/waitlist" && req.method === "POST") return { status: 200, body: await publicWaitlist(req.body, req.ip) };
       // Angemeldet, aber (noch) nicht zugelassen: Eintrag auf der Warteliste, samt Auftrag
       if (req.path === "/api/waitlist" && req.method === "POST") {
         if (await deps.verify(req.authorization)) return { status: 200, body: { owner: true } };

@@ -62,7 +62,9 @@ function Datenschutz() {
             <Row what="Deine Einträge" data={<>Repos (Name, Adresse, Checks), Agent-Profile, Jobs und Zeitpläne,
               Läufe mit Status, Log, Report und Diff, Einstellungen</>}
               where="Supabase (Datenbank in London, UK)" />
-            <Row what="Warteliste" data="E-Mail-Adresse, Zeitpunkt und der Auftrag, den du auf der Startseite geschrieben hast"
+            <Row what="Warteliste" data={<>E-Mail-Adresse, Zeitpunkt und der Auftrag, den du auf der Startseite geschrieben hast.
+              Über das Formular ohne Konto zusätzlich, falls angegeben, Name und «Was willst du bauen?». Gegen Spam
+              speichern wir eine nicht umkehrbare Prüfsumme deiner IP-Adresse, nie die Adresse selbst.</>}
               where="Supabase (London, UK)" />
             <Row what="Schlüssel für den Agent" data={<>Wird im Browser eingegeben, auf dem Server mit dem öffentlichen
               Schlüssel deines Repos verschlüsselt und direkt als Secret an GitHub geschickt. Lenzo speichert

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
 import { Icons, Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
+import { Waitlist } from "./landing/Waitlist";
 import { useLocalTheme } from "./theme";
 import { TOOL_LOGOS } from "./landing/tools";
 import "./landing.css";
@@ -543,6 +544,7 @@ export function Landing() {
         <Tour />
         <Stats />
         <Faq />
+        <Waitlist lang="de" />
       </main>
       <Footer />
     </div>
