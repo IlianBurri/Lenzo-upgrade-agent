@@ -85,10 +85,7 @@ const NAV: { label: string; href?: string; items?: { label: string; hint: string
     { label: "Zeitpläne", hint: "Upgrades regelmässig prüfen", href: "#werkzeuge" },
   ] },
   { label: "Lösungen", href: "#funktionen" },
-  { label: "Ressourcen", items: [
-    { label: "Quellcode auf GitHub", hint: "Lenzo selbst ansehen", href: "https://github.com/IlianBurri/RELVO-upgrade-agent" },
-    { label: "relvo-action", hint: "Läufe in deinen GitHub Actions", href: "https://github.com/IlianBurri/relvo-action" },
-  ] },
+  { label: "So geht's", href: "#so-gehts" },
   { label: "Preise", href: "#zahlen" },
   { label: "Sicherheit", href: "#fragen" },
 ];
@@ -497,8 +494,8 @@ function Faq() {
 function Footer() {
   const cols: [string, [string, string?][]][] = [
     ["Produkt", [["Library-Upgrades", "#ablauf"], ["Freie Aufträge", "#funktionen"], ["Zeitpläne", "#werkzeuge"], ["Dashboard", SIGN_IN]]],
-    ["Lösungen", [["Für Einzelentwickler", "#fragen"], ["Für kleine Teams", "#werkzeuge"], ["Mit GitHub Actions", "https://github.com/IlianBurri/relvo-action"]]],
-    ["Unternehmen", [["Quellcode", "https://github.com/IlianBurri/RELVO-upgrade-agent"], ["Fragen", "#fragen"]]],
+    ["Lösungen", [["Für Einzelentwickler", "#fragen"], ["Für kleine Teams", "#werkzeuge"], ["Mit GitHub Actions", "#werkzeuge"]]],
+    ["Unternehmen", [["Fragen", "#fragen"], ["Warteliste", "#warteliste"], ["Kontakt", "mailto:lenzoupgrade.ai@gmail.com"]]],
     ["Rechtliches", [["Datenschutz", "/datenschutz"], ["Nutzungsbedingungen", "/nutzungsbedingungen"], ["Impressum", "/impressum"]]],
   ];
   return (
@@ -520,7 +517,6 @@ function Footer() {
         <div className="lp-foot__base">
           <span>© {new Date().getFullYear()} Lenzo</span>
           <div className="lp-foot__meta">
-            <a href="https://github.com/IlianBurri/RELVO-upgrade-agent" target="_blank" rel="noreferrer" aria-label={t("Lenzo auf GitHub")}><Icons.github /></a>
             {/* Sprache wechseln: / ist Deutsch, /en Englisch */}
             <a className="lp-foot__lang" href={getLang() === "en" ? "/" : "/en"} hrefLang={getLang() === "en" ? "de" : "en"}><Icons.globe width={18} height={18} />{getLang() === "en" ? "Deutsch" : "English"}</a>
           </div>

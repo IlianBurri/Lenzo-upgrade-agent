@@ -118,4 +118,5 @@ export const landingEn: Record<string, string> = {
   "Mit einem Klick online": "Online in one click", "Veröffentlichen, fertig. Lenzo hält die Seite danach aktuell.": "Publish, done. Lenzo keeps the site up to date afterwards.",
   "Beispiel · Lenzo Builder": "Example · Lenzo Builder", "Fertig. Startseite mit Öffnungszeiten und Karte.": "Done. Home page with opening hours and a map.",
   "Kaffee, Kuchen, Sonne.": "Coffee, cake, sunshine.", "Mo–Fr": "Mon–Fri", "Sa–So": "Sat–Sun",
+  "So geht's": "How it works", "Warteliste": "Waitlist", "Kontakt": "Contact",
 };
