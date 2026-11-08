@@ -5,7 +5,7 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const UA = { "User-Agent": "Relvo", Accept: "application/json" };
+const UA = { "User-Agent": "Lenzo", Accept: "application/json" };
 
 interface Saved { token: string; login: string; scopes: string; savedAt: string }
 interface Pending { deviceCode: string; interval: number; expiresAt: number }

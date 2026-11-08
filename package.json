@@ -1,7 +1,7 @@
 {
   "name": "relvo",
   "version": "0.2.0",
-  "description": "Relvo: baut Library-Updates inklusive Breaking Changes selbst ein",
+  "description": "Lenzo: baut Library-Updates inklusive Breaking Changes selbst ein",
   "license": "MIT",
   "type": "module",
   "bin": {

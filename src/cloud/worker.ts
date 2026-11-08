@@ -37,7 +37,7 @@ const post = async (action: string, body: unknown): Promise<Response> => {
   }
 };
 
-/** Holt im Workflow ein von GitHub signiertes Token für genau diese Relvo-Adresse */
+/** Holt im Workflow ein von GitHub signiertes Token für genau diese Lenzo-Adresse */
 async function claimInActions(): Promise<WorkerConfig> {
   const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL, requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
   if (!url || !requestToken) throw new Error("Kein OIDC-Zugang. Fehlt im Workflow «permissions: id-token: write»?");
@@ -50,7 +50,7 @@ async function claimInActions(): Promise<WorkerConfig> {
     body: JSON.stringify({ runId }),
   });
   const data = await res.json().catch(() => ({})) as { runToken?: string; config?: WorkerConfig; error?: string };
-  if (!res.ok || !data.runToken || !data.config) throw new Error(`Relvo hat den Lauf nicht freigegeben: ${data.error ?? res.status}`);
+  if (!res.ok || !data.runToken || !data.config) throw new Error(`Lenzo hat den Lauf nicht freigegeben: ${data.error ?? res.status}`);
   token = data.runToken;
   writeFileSync(state("token"), token, { mode: 0o600 });
   return data.config;

@@ -81,7 +81,7 @@ const NAV: { label: string; href?: string; items?: { label: string; hint: string
   ] },
   { label: "Lösungen", href: "#funktionen" },
   { label: "Ressourcen", items: [
-    { label: "Quellcode auf GitHub", hint: "Relvo selbst ansehen", href: "https://github.com/IlianBurri/RELVO-upgrade-agent" },
+    { label: "Quellcode auf GitHub", hint: "Lenzo selbst ansehen", href: "https://github.com/IlianBurri/RELVO-upgrade-agent" },
     { label: "relvo-action", hint: "Läufe in deinen GitHub Actions", href: "https://github.com/IlianBurri/relvo-action" },
   ] },
   { label: "Preise", href: "#zahlen" },
@@ -108,7 +108,7 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
   return (
     <header className="lp-bar" ref={bar}>
       <div className="lp-wrap lp-bar__inner">
-        <a href="/" className="lp-bar__brand" aria-label="Relvo, Startseite"><Wordmark /></a>
+        <a href="/" className="lp-bar__brand" aria-label="Lenzo, Startseite"><Wordmark /></a>
         <nav className={`lp-nav ${menu ? "is-open" : ""}`} aria-label="Hauptnavigation">
           <ul>
             {NAV.map((n) => (
@@ -173,11 +173,11 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
       <Mesh />
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
-          <h1 id="lp-title">Sag Relvo, was dein Repo braucht.</h1>
-          <p className="lp-hero__sub">Relvo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.</p>
+          <h1 id="lp-title">Sag Lenzo, was dein Repo braucht.</h1>
+          <p className="lp-hero__sub">Lenzo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.</p>
           <form className="lp-prompt" onSubmit={submit}>
             <Mascot />
-            <label htmlFor="auftrag" className="visually-hidden">Auftrag an Relvo</label>
+            <label htmlFor="auftrag" className="visually-hidden">Auftrag an Lenzo</label>
             <textarea
               id="auftrag" ref={field} value={text} rows={3} maxLength={MAX_TASK_CHARS}
               placeholder={placeholder}
@@ -227,13 +227,13 @@ function ProductShot() {
   const done = visible === DEMO_LOG.length;
 
   return (
-    <div className="lp-shot" aria-label="Vorschau der Relvo-Oberfläche" role="group">
+    <div className="lp-shot" aria-label="Vorschau der Lenzo-Oberfläche" role="group">
       <div className="lp-window">
         <div className="lp-window__bar" aria-hidden="true">
           <i style={{ background: "#ff5f57" }} /><i style={{ background: "#febc2e" }} /><i style={{ background: "#28c840" }} />
           <span>Lauf #3 · emberfall</span>
         </div>
-        <div className="lp-window__body" role="img" aria-label="Beispiel: Relvo aktualisiert three im Repo emberfall, die Checks werden grün und ein Pull Request entsteht.">
+        <div className="lp-window__body" role="img" aria-label="Beispiel: Lenzo aktualisiert three im Repo emberfall, die Checks werden grün und ein Pull Request entsteht.">
           <div className="lp-shot__head" aria-hidden="true">
             <div><b>three 0.170.0 → 0.171.0</b><span>emberfall · Claude</span></div>
             <span className={`lp-badge ${done ? "lp-badge--green" : ""}`}>{done ? "Grün" : "Läuft"}</span>
@@ -283,14 +283,14 @@ function Proof() {
 
 function Story() {
   const steps: { title: string; text: string; art: ReactNode }[] = [
-    { title: "Auftrag schreiben", text: "Ein Satz reicht. Oder Relvo sucht selbst nach veralteten Paketen.",
+    { title: "Auftrag schreiben", text: "Ein Satz reicht. Oder Lenzo sucht selbst nach veralteten Paketen.",
       art: <div className="lp-mini lp-mini--prompt"><span>Ersetze moment.js durch date-fns</span><i><Icons.arrowUp width={14} height={14} strokeWidth={2.4} /></i></div> },
-    { title: "Eigener Branch", text: "Relvo arbeitet auf relvo/… oder upgrade/…, dein main bleibt unberührt.",
+    { title: "Eigener Branch", text: "Lenzo arbeitet auf relvo/… oder upgrade/…, dein main bleibt unberührt.",
       art: <div className="lp-mini lp-mini--branch"><span className="lp-mini__main">main</span><span className="lp-mini__fork">relvo/date-fns</span></div> },
     { title: "Checks bis grün", text: "Tests und Build laufen vorher und nachher. Bis zu drei Runden Nachbessern.",
       art: <div className="lp-mini lp-mini--checks">{["npm test", "npm run build", "smoke.mjs"].map((c) => <span key={c}><Icons.check width={14} height={14} strokeWidth={2.6} />{c}</span>)}</div> },
     { title: "Pull Request für dich", text: "Mit Report und Diff. Gemergt wird nur von dir.",
-      art: <div className="lp-mini lp-mini--pr"><b>Relvo: Ersetze moment.js</b><span>+84 −112 · 9 Dateien</span><em>Bereit zum Review</em></div> },
+      art: <div className="lp-mini lp-mini--pr"><b>Lenzo: Ersetze moment.js</b><span>+84 −112 · 9 Dateien</span><em>Bereit zum Review</em></div> },
   ];
   return (
     <section className="lp-wrap lp-sec" id="ablauf" aria-labelledby="lp-story">
@@ -322,7 +322,7 @@ function Bento() {
       <div className="lp-bento">
         <article className="lp-card lp-card--wide" data-reveal>
           <h3>Library-Upgrades</h3>
-          <p>Relvo liest die Release Notes und baut Breaking Changes ein.</p>
+          <p>Lenzo liest die Release Notes und baut Breaking Changes ein.</p>
           <div className="lp-mini lp-mini--upgrade" aria-hidden="true">
             <span className="lp-chip">0.170.0</span><Icons.arrowUp width={16} height={16} style={{ transform: "rotate(90deg)" }} /><span className="lp-chip lp-chip--accent">0.171.0</span>
             <ul><li><b>Breaking</b> WebGLRenderer.outputEncoding entfernt</li><li><b>Neu</b> outputColorSpace</li></ul>
@@ -332,7 +332,7 @@ function Bento() {
           <h3>Du entscheidest</h3>
           <p>Ohne Checks gibt es nur einen Entwurf.</p>
           <div className="lp-mini lp-mini--post" aria-hidden="true">
-            <b>Relvo: Tests für Preise</b>
+            <b>Lenzo: Tests für Preise</b>
             <span className="lp-badge lp-badge--amber">Wartet auf dein OK</span>
           </div>
         </article>
@@ -374,13 +374,13 @@ const TOUR: { icon: (p: React.SVGProps<SVGSVGElement>) => JSX.Element; tab: stri
     text: "Claude Code, Codex oder ein anderer Coding-Agent, mit deinem eigenen Schlüssel. Du wählst ihn pro Lauf, er bekommt deinen Auftrag, die Fehler der Checks und die Release Notes.",
     art: <ul className="lp-tv lp-tv--agents">{[["Claude Code", true], ["Codex", false], ["Eigener Agent", false]].map(([n, on]) => <li key={String(n)} className={on ? "on" : ""}><i />{n}</li>)}</ul> },
   { icon: Icons.actions, tab: "GitHub Actions", title: "Läuft in deinen GitHub Actions",
-    text: "Ein kleiner Workflow im Repo führt den Lauf aus. Relvo schlägt ihn per Pull Request vor, du mergst ihn mit einem Klick. Kein eigener Server.",
+    text: "Ein kleiner Workflow im Repo führt den Lauf aus. Lenzo schlägt ihn per Pull Request vor, du mergst ihn mit einem Klick. Kein eigener Server.",
     art: <pre className="lp-tv lp-tv--code"><b>.github/workflows/relvo.yml</b>{"\non: workflow_dispatch\njobs:\n  relvo:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: IlianBurri/relvo-action@v1"}</pre> },
   { icon: Icons.key, tab: "Schlüssel", title: "Dein Schlüssel bleibt bei dir",
-    text: "Der Zugang zum Agent liegt als Secret in deinem Repo auf GitHub. Relvo sieht und speichert ihn nicht.",
+    text: "Der Zugang zum Agent liegt als Secret in deinem Repo auf GitHub. Lenzo sieht und speichert ihn nicht.",
     art: <div className="lp-tv lp-tv--secret"><span>Repository secret</span><b>ANTHROPIC_API_KEY</b><code>••••••••••••••••</code><em>Nur GitHub kennt den Wert</em></div> },
   { icon: Icons.clock, tab: "Zeitpläne", title: "Upgrades nach Zeitplan",
-    text: "Relvo prüft Pakete regelmässig und öffnet Pull Requests, wenn es etwas zu tun gibt.",
+    text: "Lenzo prüft Pakete regelmässig und öffnet Pull Requests, wenn es etwas zu tun gibt.",
     art: <ul className="lp-tv lp-tv--cal">{[["Mo", "06:00", "three, vite"], ["Mo", "06:00", "zod"], ["Mo", "06:00", "keine Updates"]].map(([d, t, w], i) => <li key={i}><b>{d}</b><span>{t}</span><em>{w}</em></li>)}</ul> },
   { icon: Icons.shield, tab: "Sicherheit", title: "Nie direkt auf main",
     text: "Jeder Lauf hat seinen eigenen Branch. Gemergt wird nur, was du selbst freigibst.",
@@ -404,7 +404,7 @@ function Tour() {
     <section className="lp-wrap lp-sec" id="werkzeuge" aria-labelledby="lp-tour">
       <div className="lp-dark" data-reveal onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
         <h2 id="lp-tour">Dein Repo, dein Agent, deine Regeln.</h2>
-        <p className="lp-dark__sub">Relvo verbindet die Teile, die du schon hast, und bleibt dabei gratis.</p>
+        <p className="lp-dark__sub">Lenzo verbindet die Teile, die du schon hast, und bleibt dabei gratis.</p>
         <div className="lp-tabs" role="tablist" aria-label="Themen">
           {TOUR.map((t, i) => (
             <button key={t.tab} type="button" role="tab" id={`lp-tab-${i}`} aria-selected={i === active} aria-controls="lp-tabpanel"
@@ -437,7 +437,7 @@ function Stats() {
   ];
   return (
     <section className="lp-wrap lp-sec" id="zahlen" aria-labelledby="lp-stats">
-      <h2 id="lp-stats" className="visually-hidden">Relvo in Zahlen</h2>
+      <h2 id="lp-stats" className="visually-hidden">Lenzo in Zahlen</h2>
       <dl className="lp-stats">
         {stats.map(([label, value], i) => (
           <div key={label} data-reveal style={{ transitionDelay: `${i * 60}ms` }}><dt>{label}</dt><dd>{value}</dd></div>
@@ -450,13 +450,13 @@ function Stats() {
 // ------------------------------------------------------------------ Fragen
 
 const FAQ = [
-  ["Muss ich etwas installieren?", "Nein. Alles läuft im Browser: mit GitHub anmelden, Repo auswählen, Auftrag schreiben. Den kleinen Workflow für dein Repo schlägt Relvo per Pull Request vor, du mergst ihn mit einem Klick. Ein Terminal brauchst du nicht."],
-  ["Was kostet Relvo?", "Relvo selbst ist gratis. Die Läufe brauchen deinen eigenen Zugang zu Claude oder Codex, zum Beispiel einen API-Key von Anthropic oder OpenAI. Das Budget pro Lauf stellst du selbst ein."],
-  ["Wer kann Relvo gerade nutzen?", "Relvo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du samt deinem Auftrag auf die Warteliste."],
-  ["Ändert Relvo meinen main-Branch?", "Nein. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],
-  ["Was passiert, wenn mein Repo keine Checks hat?", "Dann kann Relvo nicht prüfen, ob alles noch funktioniert. Der Pull Request kommt als Entwurf und ist als «ungeprüft» markiert."],
-  ["Wo läuft der Agent?", "In den GitHub Actions deines Repos. Relvo richtet dafür einen kleinen Workflow per Pull Request ein, den du selbst mergst."],
-  ["Was sieht Relvo von meinem Code?", "Nur die Repos, die du hinzufügst. Deinen Schlüssel für den Agent gibst du einmal bei der Einrichtung ein. Relvo verschlüsselt ihn direkt für GitHub, legt ihn als Secret in deinem Repo ab und speichert ihn selbst nicht."],
+  ["Muss ich etwas installieren?", "Nein. Alles läuft im Browser: mit GitHub anmelden, Repo auswählen, Auftrag schreiben. Den kleinen Workflow für dein Repo schlägt Lenzo per Pull Request vor, du mergst ihn mit einem Klick. Ein Terminal brauchst du nicht."],
+  ["Was kostet Lenzo?", "Lenzo selbst ist gratis. Die Läufe brauchen deinen eigenen Zugang zu Claude oder Codex, zum Beispiel einen API-Key von Anthropic oder OpenAI. Das Budget pro Lauf stellst du selbst ein."],
+  ["Wer kann Lenzo gerade nutzen?", "Lenzo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du samt deinem Auftrag auf die Warteliste."],
+  ["Ändert Lenzo meinen main-Branch?", "Nein. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],
+  ["Was passiert, wenn mein Repo keine Checks hat?", "Dann kann Lenzo nicht prüfen, ob alles noch funktioniert. Der Pull Request kommt als Entwurf und ist als «ungeprüft» markiert."],
+  ["Wo läuft der Agent?", "In den GitHub Actions deines Repos. Lenzo richtet dafür einen kleinen Workflow per Pull Request ein, den du selbst mergst."],
+  ["Was sieht Lenzo von meinem Code?", "Nur die Repos, die du hinzufügst. Deinen Schlüssel für den Agent gibst du einmal bei der Einrichtung ein. Lenzo verschlüsselt ihn direkt für GitHub, legt ihn als Secret in deinem Repo ab und speichert ihn selbst nicht."],
 ];
 
 function Faq() {
@@ -510,9 +510,9 @@ function Footer() {
           ))}
         </div>
         <div className="lp-foot__base">
-          <span>© {new Date().getFullYear()} Relvo</span>
+          <span>© {new Date().getFullYear()} Lenzo</span>
           <div className="lp-foot__meta">
-            <a href="https://github.com/IlianBurri/RELVO-upgrade-agent" target="_blank" rel="noreferrer" aria-label="Relvo auf GitHub"><Icons.github /></a>
+            <a href="https://github.com/IlianBurri/RELVO-upgrade-agent" target="_blank" rel="noreferrer" aria-label="Lenzo auf GitHub"><Icons.github /></a>
             <span className="lp-foot__lang"><Icons.globe width={18} height={18} />Deutsch</span>
           </div>
         </div>

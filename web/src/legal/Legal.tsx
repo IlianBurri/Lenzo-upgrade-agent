@@ -1,4 +1,4 @@
-// Impressum und Datenschutz. Die Texte beschreiben, was Relvo tatsächlich tut. Sie ersetzen keine
+// Impressum und Datenschutz. Die Texte beschreiben, was Lenzo tatsächlich tut. Sie ersetzen keine
 // Rechtsberatung. Angaben zum Betreiber kommen aus operator.ts.
 import type { ReactNode } from "react";
 import { ThemeButton, Wordmark } from "../landing/art";
@@ -24,13 +24,13 @@ function Impressum() {
       <h2>Betreiber</h2>
       <Operator />
       <h2>Haftung</h2>
-      <p>Relvo ist ein Werkzeug in Entwicklung und nur auf Einladung nutzbar. Änderungen am Code entstehen
+      <p>Lenzo ist ein Werkzeug in Entwicklung und nur auf Einladung nutzbar. Änderungen am Code entstehen
         ausschliesslich als Pull Request in deinen eigenen Repos und werden erst wirksam, wenn du sie selbst
         mergst. Prüfe jeden Pull Request vor dem Mergen.</p>
       <p>Für Inhalte verlinkter Seiten sind deren Betreiber verantwortlich.</p>
       <h2>Marken</h2>
       <p>Die im Logo-Band gezeigten Logos stammen aus Simple Icons (CC0). Die Marken gehören ihren Inhabern
-        und zeigen nur, mit welchen Werkzeugen Relvo zusammenarbeitet.</p>
+        und zeigen nur, mit welchen Werkzeugen Lenzo zusammenarbeitet.</p>
     </>
   );
 }
@@ -42,7 +42,7 @@ function Datenschutz() {
   return (
     <>
       <h1>Datenschutz</h1>
-      <p>Diese Erklärung beschreibt, welche Daten Relvo verarbeitet, wozu und bei welchen Dienstleistern.
+      <p>Diese Erklärung beschreibt, welche Daten Lenzo verarbeitet, wozu und bei welchen Dienstleistern.
         Sie gilt für die Website und das Dashboard unter relvo-upgrade-agent.vercel.app.</p>
 
       <h2>Verantwortlich</h2>
@@ -55,9 +55,9 @@ function Datenschutz() {
           <tbody>
             <Row what="Anmeldung" data="E-Mail-Adresse, Name, Profilbild, GitHub-Benutzername, Anmeldezeitpunkte"
               where="Clerk Inc., USA" />
-            <Row what="GitHub-Zugriff" data={<>Zugangstoken zu deinem GitHub-Konto. Damit liest Relvo die
+            <Row what="GitHub-Zugriff" data={<>Zugangstoken zu deinem GitHub-Konto. Damit liest Lenzo die
               Repos, die du hinzufügst, legt Branches, Pull Requests, die Workflow-Datei und Secrets an.
-              Das Token verwaltet Clerk, Relvo speichert es nicht selbst.</>}
+              Das Token verwaltet Clerk, Lenzo speichert es nicht selbst.</>}
               where="Clerk Inc., USA; GitHub Inc., USA" />
             <Row what="Deine Einträge" data={<>Repos (Name, Adresse, Checks), Agent-Profile, Jobs und Zeitpläne,
               Läufe mit Status, Log, Report und Diff, Einstellungen</>}
@@ -65,7 +65,7 @@ function Datenschutz() {
             <Row what="Warteliste" data="E-Mail-Adresse, Zeitpunkt und der Auftrag, den du auf der Startseite geschrieben hast"
               where="Supabase (London, UK)" />
             <Row what="Schlüssel für den Agent" data={<>Wird im Browser eingegeben, auf dem Server mit dem öffentlichen
-              Schlüssel deines Repos verschlüsselt und direkt als Secret an GitHub geschickt. Relvo speichert
+              Schlüssel deines Repos verschlüsselt und direkt als Secret an GitHub geschickt. Lenzo speichert
               und protokolliert ihn nicht.</>}
               where="GitHub Inc., USA" />
             <Row what="«Auftrag verbessern»" data={<>Der Text deines Auftrags. Protokolliert werden nur Anbieter,
@@ -85,10 +85,10 @@ function Datenschutz() {
       <h2>Cookies und Speicher im Browser</h2>
       <p>Für die Anmeldung setzt Clerk notwendige Cookies. Im Speicher deines Browsers liegen dein Auftrag von
         der Startseite (höchstens 24 Stunden, bis du angemeldet bist) und deine Wahl zwischen hell und dunkel.
-        Relvo nutzt keine Analyse-, Tracking- oder Werbe-Cookies.</p>
+        Lenzo nutzt keine Analyse-, Tracking- oder Werbe-Cookies.</p>
 
       <h2>Zweck und Grundlage</h2>
-      <p>Wir verarbeiten die Daten, um dir Relvo bereitzustellen: Anmeldung, Zugriff auf deine Repos, Läufe
+      <p>Wir verarbeiten die Daten, um dir Lenzo bereitzustellen: Anmeldung, Zugriff auf deine Repos, Läufe
         und Pull Requests. Grundlage ist die Nutzung des Dienstes, den du angefordert hast, sowie unser
         berechtigtes Interesse an einem sicheren Betrieb (Schweizer DSG, soweit anwendbar DSGVO).</p>
 
@@ -116,7 +116,7 @@ export function Legal({ page }: { page: LegalPage }) {
     <div className="lp lp-legal">
       <header className="lp-bar">
         <div className="lp-wrap lp-bar__inner">
-          <a href="/" className="lp-bar__brand" aria-label="Relvo, Startseite"><Wordmark /></a>
+          <a href="/" className="lp-bar__brand" aria-label="Lenzo, Startseite"><Wordmark /></a>
           <div className="lp-legal__nav">
             <a href="/impressum" aria-current={page === "impressum" ? "page" : undefined}>Impressum</a>
             <a href="/datenschutz" aria-current={page === "datenschutz" ? "page" : undefined}>Datenschutz</a>

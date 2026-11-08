@@ -68,8 +68,8 @@ function gitAuthEnv(token: string): Record<string, string> {
 
 function agentEnv(): Record<string, string> {
   const env: Record<string, string> = {
-    GIT_AUTHOR_NAME: "Relvo", GIT_AUTHOR_EMAIL: "relvo@users.noreply.github.com",
-    GIT_COMMITTER_NAME: "Relvo", GIT_COMMITTER_EMAIL: "relvo@users.noreply.github.com",
+    GIT_AUTHOR_NAME: "Lenzo", GIT_AUTHOR_EMAIL: "relvo@users.noreply.github.com",
+    GIT_COMMITTER_NAME: "Lenzo", GIT_COMMITTER_EMAIL: "relvo@users.noreply.github.com",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
   };
   for (const key of ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY"]) {

@@ -191,7 +191,7 @@ export function SettingsPage() {
           )}
           <div className="card-body faint small" style={{ borderTop: "1px solid var(--border)" }}>
             {CLOUD
-              ? t("Den Schlüssel für den Agent hinterlegst du pro Repo unter «Repos → Einrichten». Relvo verschlüsselt ihn für GitHub und speichert ihn nicht.")
+              ? t("Den Schlüssel für den Agent hinterlegst du pro Repo unter «Repos → Einrichten». Lenzo verschlüsselt ihn für GitHub und speichert ihn nicht.")
               : t("Schlüssel und Tokens werden nie in der Oberfläche eingegeben oder gespeichert, nur über Umgebungsvariablen gesetzt.")}
           </div>
         </section>

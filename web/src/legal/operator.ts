@@ -1,4 +1,4 @@
-// Wer Relvo betreibt. Für Impressum und Datenschutz Pflicht, bitte selbst ausfüllen.
+// Wer Lenzo betreibt. Für Impressum und Datenschutz Pflicht, bitte selbst ausfüllen.
 // Solange etwas leer ist, zeigen die Seiten an dieser Stelle «Angaben folgen».
 export const OPERATOR = {
   /** Vor- und Nachname oder Firma */

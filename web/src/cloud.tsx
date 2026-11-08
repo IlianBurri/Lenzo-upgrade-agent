@@ -41,7 +41,7 @@ function AuthScene({ children }: { children: (dark: boolean) => ReactNode }) {
       <Mesh />
       <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-auth__theme" />
       <main className="lp-auth__inner">
-        <a href="/" className="lp-auth__brand" aria-label="Relvo, Startseite"><Wordmark /></a>
+        <a href="/" className="lp-auth__brand" aria-label="Lenzo, Startseite"><Wordmark /></a>
         <Mascot />
         {children(theme.resolved === "dark")}
       </main>
@@ -76,8 +76,8 @@ function Gate({ children }: { children: ReactNode }) {
         <div className="lp-auth__card">
           <h1>{waitlist ? t("Du stehst auf der Warteliste") : t("Kein Zugriff")}</h1>
           <p>{waitlist
-            ? t("Relvo ist gerade nur auf Einladung offen. Dein Konto und dein Auftrag sind gespeichert. Sobald du freigeschaltet bist, kommst du mit derselben Anmeldung direkt ins Dashboard.")
-            : t("Dieses Konto darf Relvo nicht benutzen. Melde dich mit dem GitHub-Konto an, das als Besitzer eingetragen ist.")}</p>
+            ? t("Lenzo ist gerade nur auf Einladung offen. Dein Konto und dein Auftrag sind gespeichert. Sobald du freigeschaltet bist, kommst du mit derselben Anmeldung direkt ins Dashboard.")
+            : t("Dieses Konto darf Lenzo nicht benutzen. Melde dich mit dem GitHub-Konto an, das als Besitzer eingetragen ist.")}</p>
           <button className="lp-btn lp-btn--secondary" onClick={() => signOut()}>{t("Abmelden")}</button>
         </div>
       )}</AuthScene>

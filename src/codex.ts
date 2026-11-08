@@ -1,5 +1,5 @@
 // Zweites Agent-Backend: OpenAI Codex über das offizielle SDK (@openai/codex-sdk).
-// Prompt, Checks und das Nachprüfen durch Relvo bleiben gleich; nur der Agent
+// Prompt, Checks und das Nachprüfen durch Lenzo bleiben gleich; nur der Agent
 // dazwischen ist ein anderer. Anmeldung: OPENAI_API_KEY oder «codex login»
 // (ChatGPT-Abo, gespeichert in ~/.codex).
 import { Codex, type ThreadItem } from "@openai/codex-sdk";

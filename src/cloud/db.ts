@@ -40,7 +40,7 @@ export function postgresDb(url: string): Db & { run<T>(fn: (sql: postgres.Sql) =
       create table if not exists relvo_log (seq bigserial primary key, run_id text not null, line jsonb not null);
       create index if not exists relvo_log_run on relvo_log (run_id, seq);
       -- Supabase und Neon stellen public über eine öffentliche API bereit. Ohne Regeln kommt
-      -- dort niemand an die Daten, Relvo selbst verbindet sich als Besitzer der Tabellen.
+      -- dort niemand an die Daten, Lenzo selbst verbindet sich als Besitzer der Tabellen.
       alter table relvo_docs enable row level security;
       alter table relvo_log enable row level security;
     `.simple();

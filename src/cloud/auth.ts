@@ -1,4 +1,4 @@
-// Anmeldung über Clerk. Clerk prüft nur, wer jemand ist. Wer Relvo benutzen darf,
+// Anmeldung über Clerk. Clerk prüft nur, wer jemand ist. Wer Lenzo benutzen darf,
 // entscheidet RELVO_OWNER_GITHUB: ohne diese Grenze könnte jeder, der sich
 // registriert, Agents auf deine Kosten starten. Fehlt der Wert, kommt niemand rein.
 import { createClerkClient, verifyToken } from "@clerk/backend";

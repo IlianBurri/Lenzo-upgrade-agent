@@ -63,7 +63,7 @@ export function bumpDependency(loc: DependencyLocation, pkg: string, version: st
   writeFileSync(loc.file, JSON.stringify(json, null, indent) + "\n");
 }
 
-// Relvo setzt für Befehle CI=1. Dann verweigern pnpm und Yarn (ab 2) jede Änderung am
+// Lenzo setzt für Befehle CI=1. Dann verweigern pnpm und Yarn (ab 2) jede Änderung am
 // Lockfile, nach dem Anheben einer Version muss es sich aber ändern dürfen.
 export function installCommand(pm: PackageManager): string {
   if (pm === "npm") return "npm install --no-audit --no-fund";
