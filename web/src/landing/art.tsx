@@ -1,5 +1,6 @@
 // Eigene Grafiken der Startseite: Wortmarke, Maskottchen und kleine Symbole.
 import type { ReactNode, SVGProps } from "react";
+import { GraphBackground } from "./graph";
 
 /** Bildmarke ohne Hintergrund: ein Kreislauf (Runde für Runde nachbessern), der als Pfeil nach oben
  *  endet, innen der KI-Funke. Die Linie nimmt die Textfarbe an, nur der Funke trägt die Markenfarbe. */
@@ -72,8 +73,9 @@ export function Mascot() {
 }
 
 /** Weiche, langsam fliessende Farbflächen als Hintergrund (nur transform, kein Filter: bleibt flüssig) */
+/** Hintergrund: weiche Farbflächen als Grundton, darüber der Abhängigkeitsgraph (graph.tsx) */
 export function Mesh() {
-  return <div className="lp-mesh" aria-hidden="true"><i /><i /><i /><i /></div>;
+  return <div className="lp-mesh" aria-hidden="true"><i /><i /><i /><i /><GraphBackground /></div>;
 }
 
 type IconProps = SVGProps<SVGSVGElement>;

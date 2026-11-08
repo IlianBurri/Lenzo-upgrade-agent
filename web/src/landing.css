@@ -32,7 +32,11 @@
   --mesh-2: rgba(120, 200, 255, .45);
   --mesh-3: rgba(120, 220, 210, .35);
   --mesh-4: rgba(170, 215, 255, .4);
-  --mesh-opacity: .9;
+  --mesh-opacity: .6;
+  --graph-node: #3c74da;
+  --graph-line: #3c74da;
+  --graph-line-alpha: .55;
+  --graph-pulse: #1fa9d1;
   --hero-ink: #0b1220;
   --hero-sub: #2c3443;
   --hero-hint: #3d4757;
@@ -83,7 +87,11 @@
     --mesh-2: rgba(40, 140, 220, .4);
     --mesh-3: rgba(40, 160, 160, .25);
     --mesh-4: rgba(30, 90, 170, .25);
-    --mesh-opacity: .75;
+    --mesh-opacity: .5;
+    --graph-node: #8fb4f5;
+    --graph-line: #7aa5f0;
+    --graph-line-alpha: .45;
+    --graph-pulse: #4fd2f0;
     --hero-ink: #ffffff;
     --hero-sub: #c9ced8;
     --hero-hint: #a1a7b3;
@@ -199,6 +207,7 @@
 .lp-mesh { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
 .lp-mesh i { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; opacity: var(--mesh-opacity); will-change: transform; }
+.lp-graph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .lp-mesh i:nth-child(1) { left: -12%; top: -38%; background: radial-gradient(circle, var(--mesh-1) 0%, transparent 62%); animation: lp-flow-a 26s ease-in-out infinite alternate; }
 .lp-mesh i:nth-child(2) { right: -18%; top: -30%; background: radial-gradient(circle, var(--mesh-2) 0%, transparent 62%); animation: lp-flow-b 32s ease-in-out infinite alternate; }
 .lp-mesh i:nth-child(3) { left: 22%; top: 8%; background: radial-gradient(circle, var(--mesh-3) 0%, transparent 60%); animation: lp-flow-c 38s ease-in-out infinite alternate; }
