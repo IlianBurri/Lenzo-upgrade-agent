@@ -12,36 +12,41 @@ interface ProjectView { project: Project; runs: Run[]; costUsd: number; preview:
 
 const DEVICES = { desktop: "100%", tablet: "768px", phone: "390px" } as const;
 
-/** Liste aller Builder-Projekte und «Neues Projekt» */
+/** Startseite «Was willst du bauen?»: ein Satz legt das Projekt an und schickt ihn als erste Nachricht. Darunter alle Projekte. */
 export function BuilderList() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [name, setName] = useState("");
   const { busy, run } = useAction();
   useEffect(() => { api.get<Project[]>("/api/builder/projects").then(setProjects, (e) => setError(e.message)); }, []);
 
   const create = async () => {
-    const p = await run(() => api.post<Project>("/api/builder/projects", { name: name.trim() }), t("Projekt angelegt"));
+    if (!message.trim() || busy) return;
+    const p = await run(() => api.post<Project>("/api/builder/projects", { message: message.trim(), ...(name.trim() ? { name: name.trim() } : {}) }), t("Projekt angelegt"));
     if (p) go(`/builder/${p.id}`);
   };
 
   if (error) return <div className="card"><Empty title={t("Der Builder ist nicht verfügbar")}>{error}</Empty></div>;
   return (
     <>
-      <div className="page-head">
-        <h1>{t("Builder")}</h1>
-        <span className="sub">{t("Beschreib im Chat, was du willst. Lenzo baut es und hält es aktuell.")}</span>
-      </div>
-      <form className="card builder-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <div className="card-body row">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name, zum Beispiel Café Sonne")} aria-label={t("Name des Projekts")} maxLength={60} />
-          <button className="btn primary" disabled={busy || !name.trim()}>
-            {busy ? <><span className="spinner" /> {t("Lege an … (etwa 30 Sekunden)")}</> : <><Icon name="plus" /> {t("Neue Website")}</>}
-          </button>
+      <form className="builder-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+        <h1>{t("Was willst du bauen?")}</h1>
+        <div className="card builder-new__box">
+          <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} maxLength={4000} autoFocus
+            aria-label={t("Was willst du bauen?")} placeholder={t("Zum Beispiel: Eine Website für mein Café Sonne mit Speisekarte, Öffnungszeiten und Reservierung")}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void create(); } }} />
+          <div className="row">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name (optional, sonst aus deinem Satz)")} aria-label={t("Name des Projekts")} maxLength={60} />
+            <button className="btn primary right" disabled={busy || !message.trim()}>
+              {busy ? <><span className="spinner" /> {t("Lege an … (etwa 30 Sekunden)")}</> : <><Icon name="spark" /> {t("Bauen")}</>}
+            </button>
+          </div>
         </div>
       </form>
+      <h2 className="builder-list-head">{t("Deine Projekte")}</h2>
       {!projects ? <Loader inline label={t("Lade deine Projekte …")} />
-        : projects.length === 0 ? <div className="card"><Empty title={t("Noch kein Projekt")}>{t("Gib oben einen Namen ein und leg los.")}</Empty></div>
+        : projects.length === 0 ? <div className="card"><Empty title={t("Noch kein Projekt")}>{t("Beschreib oben, was du willst, und leg los.")}</Empty></div>
           : (
             <div className="builder-grid">
               {projects.map((p) => (

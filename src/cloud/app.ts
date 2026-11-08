@@ -95,6 +95,15 @@ const newId = () => randomUUID().slice(0, 8);
 const now = () => new Date().toISOString();
 const sha256 = (s: string) => createHash("sha256").update(s).digest();
 const OWNER = "owner";
+/** Name für Repo und Adresse: «Café Sonne» wird cafe-sonne, «Bäckerei» baeckerei */
+const slugName = (text: string) => text.toLowerCase()
+  .replace(/[äöü]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue" })[c]!).replace(/ß/g, "ss")
+  .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+/** Füllwörter, die in keinen Projektnamen gehören («Mach mir eine Website für mein Café» wird cafe) */
+const FILLER = new Set("mach mache baue bau erstelle bitte mir mich ich eine einen ein einer der die das den dem für fuer mit und oder von zu zum zur auf in im an am mein meine meinen meinem unser unsere neue neuen neues website webseite seite homepage landingpage app web make build create a an the for my with and of to new site".split(" "));
+const nameFromMessage = (message: string) =>
+  slugName(message.split(/[^\p{L}\p{N}]+/u).filter((w) => w && !FILLER.has(w.toLowerCase())).slice(0, 3).join(" ")) || "projekt";
 /** Antworten der Einrichtung nach der ersten Anmeldung: nur diese Werte werden gespeichert */
 const PROFILE_CHOICES = {
   experience: ["none", "some", "pro"],
@@ -528,6 +537,25 @@ export function createApp(deps: Deps) {
     return { ok: true };
   };
 
+  /** Eine Chat-Nachricht im Builder: Kostenbremse, Tageslimit, Lauf auf dem Vorschau-Branch mit den aktiven Skills */
+  const builderChat = async (identity: Identity, repo: Repo, task: string, force: boolean) => {
+    const [agent] = await agents(identity);
+    const day = now().slice(0, 10);
+    const spent = (await mine<Run>("run", identity)).filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
+    const cap = deps.builderDailyUsd ?? 10;
+    if (spent >= cap) throw new HttpError(429, `Tageslimit für KI-Kosten erreicht (${cap} $). Morgen geht es weiter, oder erhöhe BUILDER_DAILY_USD.`);
+    await needRunQuota(identity.userId);
+    const run = await enqueue({
+      owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
+      version: "auftrag", branch: BUILDER_BRANCH, builder: true,
+      skills: activeSkills(await skillDefaults(identity.userId), repo.builder?.skills),
+    });
+    // Läuft schon etwas, wartet die Nachricht (ein Lauf pro Repo, siehe dispatch). Mit force geht sie dazwischen.
+    if (force) await jumpQueue(run, repo.id, identity.userId);
+    else await dispatch();
+    return need(await db.get<Run>("run", run.id), "Lauf");
+  };
+
   /** Lauf abbrechen: Sandbox stoppen, Workflow auf GitHub abbrechen, als abgebrochen beenden (startet den nächsten) */
   const cancelRun = async (run: Run) => {
     await stopSandbox(run);
@@ -668,26 +696,29 @@ export function createApp(deps: Deps) {
     ["POST", "/api/builder/projects", async ({ body: b, identity }) => {
       builderOnly(identity);
       const hosting = need(deps.hosting, "Vercel-Anbindung");
-      // Name für Repo und Adresse: «Café Sonne» wird cafe-sonne, «Bäckerei» baeckerei
-      const name = str(b.name, "Name", { max: 60 }).toLowerCase()
-        .replace(/[äöü]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue" })[c]!).replace(/ß/g, "ss")
-        .normalize("NFKD").replace(/[̀-ͯ]/g, "")
-        .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
-      if (!name) throw new HttpError(400, "Bitte einen Namen mit Buchstaben oder Ziffern eingeben.");
+      // Mit erster Nachricht (Startseite «Was willst du bauen?»): Name aus dem Satz, falls keiner angegeben
+      const message = str(b.message, "Nachricht", { required: false, max: MAX_TASK_CHARS });
+      const auto = !b.name;
+      const base = auto ? nameFromMessage(message) : slugName(str(b.name, "Name", { max: 60 }));
+      if (!base) throw new HttpError(400, "Bitte einen Namen mit Buchstaben oder Ziffern eingeben.");
       const token = await deps.githubToken(identity.userId);
-      const template = TEMPLATES.website(name);
-      let fullName: string;
-      try {
-        fullName = await github.createRepo(token, { name, private: true, files: template.files });
-      } catch (err) {
-        if (!/antwortet 422/.test((err as Error).message)) throw err;
-        // Gibt es das Repo schon, weil ein früherer Versuch mittendrin abgebrochen ist? Dann dort weitermachen.
-        fullName = `${identity.login}/${name}`;
-        const taken = (await mine<Repo>("repo", identity)).some((r) => r.path?.toLowerCase() === fullName.toLowerCase());
-        if (taken || !await github.facts(token, fullName).then(() => true, () => false)) {
-          throw new HttpError(409, `Auf GitHub gibt es schon ein Repo «${name}». Wähl einen anderen Namen.`);
+      const mineRepos = await mine<Repo>("repo", identity);
+      let name = base, fullName = "";
+      for (let attempt = 1; !fullName; attempt++) {
+        try {
+          fullName = await github.createRepo(token, { name, private: true, files: TEMPLATES.website(name).files });
+        } catch (err) {
+          if (!/antwortet 422/.test((err as Error).message)) throw err;
+          // Repo gibt es schon. Stammt es aus unserer Vorlage und ist noch nicht eingetragen (früherer Versuch
+          // mittendrin abgebrochen), dort weitermachen. Ein fremdes Repo wird nie übernommen.
+          const existing = `${identity.login}/${name}`;
+          const registered = mineRepos.some((r) => r.path?.toLowerCase() === existing.toLowerCase());
+          if (!registered && await github.hasFile(token, existing, "AGENTS.md").catch(() => false)) { fullName = existing; break; }
+          if (!auto || attempt >= 5) throw new HttpError(409, `Auf GitHub gibt es schon ein Repo «${name}». Wähl einen anderen Namen.`);
+          name = `${base}-${attempt + 1}`;
         }
       }
+      const template = TEMPLATES.website(name);
       // Workflow gleich übernehmen: das Repo gehört dir und ist neu, ein Review des Vorschlags braucht es nicht
       try {
         if (!(await github.facts(token, fullName)).workflow) {
@@ -710,7 +741,8 @@ export function createApp(deps: Deps) {
         builder: { kind: "website", hostingId: site.id, productionUrl: site.productionUrl },
       };
       await db.put("repo", repo.id, repo);
-      return repo;
+      const firstRun = message ? await builderChat(identity, repo, message, false) : undefined;
+      return { ...repo, firstRun };
     }],
     ["GET", "/api/builder/projects/:id", async ({ params, identity }) => {
       builderOnly(identity);
@@ -732,24 +764,7 @@ export function createApp(deps: Deps) {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       need(repo.builder, "Projekt");
-      const task = str(b.message, "Nachricht", { max: MAX_TASK_CHARS });
-      const [agent] = await agents(identity);
-      const mineRuns = await mine<Run>("run", identity);
-      // Kostenbremse: geschätzte KI-Kosten heute im Builder
-      const day = now().slice(0, 10);
-      const spent = mineRuns.filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
-      const cap = deps.builderDailyUsd ?? 10;
-      if (spent >= cap) throw new HttpError(429, `Tageslimit für KI-Kosten erreicht (${cap} $). Morgen geht es weiter, oder erhöhe BUILDER_DAILY_USD.`);
-      await needRunQuota(identity.userId);
-      const run = await enqueue({
-        owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
-        version: "auftrag", branch: BUILDER_BRANCH, builder: true,
-        skills: activeSkills(await skillDefaults(identity.userId), repo.builder?.skills),
-      });
-      // Läuft schon etwas, wartet die Nachricht (ein Lauf pro Repo, siehe dispatch). Mit force geht sie dazwischen.
-      if (b.force === true) await jumpQueue(run, repo.id, identity.userId);
-      else await dispatch();
-      return need(await db.get<Run>("run", run.id), "Lauf");
+      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), b.force === true);
     }],
     ["POST", "/api/builder/projects/:id/runs/:runId/now", async ({ params, identity }) => {
       builderOnly(identity);
