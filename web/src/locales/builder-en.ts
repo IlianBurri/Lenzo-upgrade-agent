@@ -71,4 +71,8 @@ export const builderEn: Record<string, string> = {
   "Fehlersuche": "Debugging", "Wenn etwas kaputt ist, findet Lenzo zuerst die Ursache, statt wild herumzuprobieren.": "When something breaks, Lenzo finds the cause first instead of guessing.",
   "Sicherheit": "Security", "Keine Geheimnisse im Code, sichere Formulare und Eingaben, nur so viele Rechte wie nötig.": "No secrets in code, safe forms and inputs, only the access that's needed.",
   "Tempo": "Speed", "Die Seite lädt schnell, auch mit schwachem Handy-Empfang.": "The site loads fast, even on a weak mobile connection.",
+  "Zum Beispiel: Eine Website für mein Café Sonne mit Speisekarte, Öffnungszeiten und Reservierung": "For example: a website for my Café Sonne with menu, opening hours and reservations",
+  "Name (optional, sonst aus deinem Satz)": "Name (optional, otherwise taken from your sentence)",
+  "Bauen": "Build", "Deine Projekte": "Your projects", "Upgrade-Übersicht": "Upgrade overview",
+  "Beschreib oben, was du willst, und leg los.": "Describe above what you want and get started.",
 };

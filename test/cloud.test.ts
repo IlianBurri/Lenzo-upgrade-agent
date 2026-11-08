@@ -86,10 +86,11 @@ beforeEach(() => {
       mergePullRequest: async (_t, _f, n) => { merged.push(n); hasWorkflow = true; setupPr = null; },
       secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
       // Ersatz für GitHub: Schlüsselpaar erzeugen, verschlüsseln lassen, gleich wieder entschlüsseln
+      hasFile: async (_t, fullName, path) => path === "AGENTS.md" && fullName === "me/vorhanden",
       createBranch: async (_t, fullName, branch) => { branches.push(`${fullName}:${branch}`); },
       fastForward: async (_t, fullName, target, source) => { forwarded.push(`${fullName}:${source}->${target}`); return "abc123"; },
       createRepo: async (_t, r) => {
-        if (r.name === "vorhanden") throw new Error("GitHub antwortet 422 auf /user/repos: name already exists");
+        if (r.name === "vorhanden" || r.name === "fremd" || r.name === "cafe") throw new Error("GitHub antwortet 422 auf /user/repos: name already exists");
         created.push(r); return `me/${r.name}`;
       },
       putSecret: async (_t, _f, name, encrypt) => {
@@ -878,4 +879,18 @@ test("Skills: Standard für alle Projekte, Einstellung pro Projekt geht vor, akt
   assert.deepEqual((await ok("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "ui-design", mode: "default" })).skills, {});
   assert.equal((await call("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "nope", mode: "on" })).status, 400);
   assert.equal((await call("GET", "/api/skills", undefined, MEMBER)).status, 403, "andere Konten: kein Zugriff");
+});
+
+test("Startseite: Projekt aus einem Satz, Name aus dem Satz, erste Nachricht startet sofort; fremde Repos werden nie übernommen", async () => {
+  // «cafe» gibt es auf GitHub schon (fremd, ohne AGENTS.md): automatisch cafe-2
+  const project = await ok("POST", "/api/builder/projects", { message: "Mach mir eine Website für mein Café" });
+  assert.equal(project.name, "cafe-2");
+  assert.equal(project.firstRun.task, "Mach mir eine Website für mein Café");
+  assert.equal(project.firstRun.status, "running");
+  assert.equal(starts[0].config.branch, "relvo/vorschau");
+
+  // Selbst gewählter Name, der schon einem fremden Repo gehört: klare Absage statt Übernahme
+  const taken = await call("POST", "/api/builder/projects", { name: "fremd" });
+  assert.equal(taken.status, 409);
+  assert.ok(!sites.includes("me/fremd"), "fremdes Repo nicht übernommen");
 });

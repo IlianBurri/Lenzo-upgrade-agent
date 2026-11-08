@@ -33,6 +33,8 @@ export interface GithubApi {
   secretNames(token: string, fullName: string): Promise<string[]>;
   /** Legt ein Actions-Secret an oder ersetzt es. encrypt bekommt den öffentlichen Schlüssel des Repos. */
   putSecret(token: string, fullName: string, name: string, encrypt: (publicKey: string) => Promise<string>): Promise<void>;
+  /** Gibt es diese Datei im Standard-Branch? */
+  hasFile(token: string, fullName: string, path: string): Promise<boolean>;
   /** Branch vom Stand des Standard-Branches anlegen */
   createBranch(token: string, fullName: string, branch: string): Promise<void>;
   /** target auf den Stand von source vorspulen (nur vorwärts, nie überschreiben). Gibt den neuen Commit zurück. */
@@ -211,6 +213,10 @@ export const github: GithubApi = {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ encrypted_value: await encrypt(key), key_id }),
     });
+  },
+
+  async hasFile(token, fullName, path) {
+    return (await ghOptional(token, `/repos/${fullName}/contents/${path}`)) !== null;
   },
 
   async createBranch(token, fullName, branch) {

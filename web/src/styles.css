@@ -628,7 +628,12 @@ a.credits:hover { color: var(--text); }
 }
 
 /* ------------------------------------------------------------ Builder */
-.builder-new input { flex: 1; min-width: 0; }
+.builder-new { max-width: 720px; margin: 6vh auto 40px; display: grid; gap: 18px; text-align: center; }
+.builder-new h1 { font-size: clamp(26px, 4vw, 36px); margin: 0; }
+.builder-new__box { padding: 14px; display: grid; gap: 10px; text-align: left; }
+.builder-new__box textarea { border: 0; resize: vertical; font: inherit; font-size: 16px; background: transparent; color: var(--text); outline: none; min-height: 72px; }
+.builder-new__box input { flex: 1; min-width: 0; }
+.builder-list-head { font-size: 15px; margin: 0 0 10px; color: var(--text-muted); }
 .builder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .builder-card { display: grid; gap: 6px; padding: 18px; color: var(--text); text-decoration: none; }
 .builder-card:hover { text-decoration: none; box-shadow: var(--shadow-float); }
