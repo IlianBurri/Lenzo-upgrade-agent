@@ -4,6 +4,7 @@ import { Segmented, Switch, useToast } from "../ui";
 import { LANGUAGES, t } from "../i18n";
 import { GitHubConnect } from "../GitHubConnect";
 import { useMe } from "../me";
+import { PlanCredits, setPlan, type Credits } from "../ai";
 
 interface Status {
   home: string;
@@ -15,7 +16,8 @@ interface Status {
 }
 
 interface WaitlistEntry { userId: string; email: string; at: string; task: string }
-interface Member { userId: string; email: string; addedAt: string }
+interface Member { userId: string; email: string; addedAt: string; credits: Credits | null }
+const PLAN_OPTIONS: [string, string][] = [["free", "Free"], ["pro", "Pro"], ["max", "Max"]];
 
 /** Nur für den Admin: Warteliste freischalten und freigeschaltete Konten verwalten (nur in der Cloud) */
 function Access() {
@@ -29,6 +31,10 @@ function Access() {
   useEffect(load, []);
   const approve = async (w: WaitlistEntry) => {
     try { await api.post("/api/admin/members", { userId: w.userId }); toast(t("{e} ist freigeschaltet", { e: w.email || w.userId })); load(); }
+    catch (err) { toast((err as Error).message, true); }
+  };
+  const changePlan = async (m: Member, plan: string) => {
+    try { await setPlan(m.userId, plan, false); toast(t("Plan für {e} geändert", { e: m.email || m.userId })); load(); }
     catch (err) { toast((err as Error).message, true); }
   };
   const revoke = async (m: Member) => {
@@ -61,6 +67,13 @@ function Access() {
               <div className="list-item" key={m.userId}>
                 <strong>{m.email || m.userId}</strong>
                 <span className="faint small">{t("seit {d}", { d: new Date(m.addedAt).toLocaleDateString() })}</span>
+                {m.credits && <>
+                  <span className="faint small">{t("{n}/{max} Credits", { n: m.credits.creditsLeft, max: m.credits.creditsPerMonth })}</span>
+                  <select className="right" value={m.credits.plan} onChange={(e) => changePlan(m, e.target.value)}
+                    aria-label={t("Plan für {e}", { e: m.email || m.userId })}>
+                    {PLAN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </>}
                 <button className="btn sm ghost danger right" onClick={() => revoke(m)}>{t("Zugang entziehen")}</button>
               </div>
             ))}
@@ -109,6 +122,8 @@ export function SettingsPage() {
       </div>
 
       <div className="stack settings">
+        {CLOUD && <PlanCredits admin={!!me?.admin} userId={me?.userId} />}
+
         <section className="card" aria-labelledby="s-look">
           <div className="card-head"><h2 id="s-look">{t("Darstellung")}</h2></div>
           <Row title={t("Farbschema")} hint={t("«System» folgt der Einstellung deines Betriebssystems.")}>

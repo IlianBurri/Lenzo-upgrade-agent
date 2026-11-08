@@ -583,3 +583,32 @@ test("Limits für eingeladene Konten: Repos, Läufe pro Tag, gleichzeitige Läuf
   const { repo, agent: adminAgent } = await setup();
   assert.equal((await call("POST", "/api/runs", { repoId: repo.id, agentId: adminAgent.id, pkg: "zod" })).status, 200);
 });
+
+test("Plan & Credits: Verlauf ohne Inhalte, Plan setzt nur der Admin, nur für eigene Konten", async () => {
+  const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
+  await anna("POST", "/api/waitlist", { task: "" });
+  await ok("POST", "/api/admin/members", { userId: "user_2" });
+
+  await anna("POST", "/api/ai/improve", { task: "geheimer Inhalt" });
+  const usage = (await anna("GET", "/api/ai/usage")).body as any;
+  assert.equal(usage.credits.plan, "free");
+  assert.deepEqual(usage.plans.map((p: any) => p.id), ["free", "pro", "max"]);
+  assert.equal(usage.history.length, 1);
+  assert.equal(usage.history[0].status, "ok");
+  assert.ok(!JSON.stringify(usage.history).includes("geheim"), "der Verlauf enthält keine Inhalte");
+
+  // Eingeladene dürfen ihren Plan nicht selbst ändern
+  assert.equal((await anna("PUT", "/api/admin/plan/user_2", { plan: "max" })).status, 403);
+  // Der Admin setzt ihn, die Credits werden aufgefüllt
+  const set = await ok("PUT", "/api/admin/plan/user_2", { plan: "pro" });
+  assert.equal(set.plan, "pro");
+  assert.equal(set.creditsLeft, 40);
+  assert.equal(((await anna("GET", "/api/ai/credits")).body as any).planLabel, "Pro");
+  const members = await ok("GET", "/api/admin/members");
+  assert.equal(members[0].credits.plan, "pro");
+
+  assert.equal((await call("PUT", "/api/admin/plan/user_2", { plan: "gold" })).status, 400);
+  assert.equal((await call("PUT", "/api/admin/plan/unbekannt", { plan: "pro" })).status, 404);
+  const me = (await ok("GET", "/api/me")).userId;
+  assert.equal((await ok("PUT", `/api/admin/plan/${me}`, { plan: "max" })).creditsLeft, 150);
+});

@@ -590,7 +590,9 @@ export function createApp(deps: Deps) {
     }],
     ["GET", "/api/admin/members", async ({ identity }) => {
       adminOnly(identity);
-      return (await db.all<Member>("member")).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+      const members = (await db.all<Member>("member")).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+      // Plan und Credits dazu, falls die KI eingerichtet ist
+      return Promise.all(members.map(async (m) => ({ ...m, credits: deps.ai ? await deps.ai.credits(m.userId).catch(() => null) : null })));
     }],
     ["POST", "/api/admin/members", async ({ identity, body }) => {
       adminOnly(identity);
@@ -599,6 +601,12 @@ export function createApp(deps: Deps) {
       await db.put("member", member.userId, member);
       await db.del("waitlist", member.userId);
       return member;
+    }],
+    ["PUT", "/api/admin/plan/:id", async ({ identity, params, body }) => {
+      adminOnly(identity);
+      // Nur für freigeschaltete Konten und den Admin selbst, nicht für beliebige IDs
+      if (params.id !== identity.userId) need(await db.get<Member>("member", params.id), "Konto");
+      return withAi((ai) => ai.setPlan(params.id, body.plan));
     }],
     ["DELETE", "/api/admin/members/:id", async ({ identity, params }) => {
       adminOnly(identity);
@@ -649,6 +657,7 @@ export function createApp(deps: Deps) {
 
     // KI mit Credits. Der Server legt die Anweisung fest, das Frontend schickt nur den Auftrag.
     ["GET", "/api/ai/credits", ({ identity }) => withAi((ai) => ai.credits(identity.userId))],
+    ["GET", "/api/ai/usage", ({ identity }) => withAi((ai) => ai.usage(identity.userId))],
     ["POST", "/api/ai/improve", ({ identity, body }) => withAi((ai) => ai.improveTask(identity.userId, body.task))],
 
     // Einrichtung ohne Terminal: Stand abfragen, Workflow-PR mergen, Schlüssel als Secret anlegen

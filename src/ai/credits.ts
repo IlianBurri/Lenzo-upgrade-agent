@@ -11,6 +11,9 @@ export interface UsageEntry {
   userId: string; provider: string; model: string; tokensIn: number; tokensOut: number; creditsUsed: number; status: UsageStatus;
 }
 
+/** Ein Eintrag im Verlauf, wie ihn das Konto selbst sieht */
+export interface UsageRecord { at: string; provider: string; model: string; creditsUsed: number; status: UsageStatus }
+
 export interface CreditStore {
   /** Konto holen, beim ersten Mal mit dem Free-Plan anlegen, fälligen Monatsreset nachholen */
   account(userId: string): Promise<Account>;
@@ -21,6 +24,8 @@ export interface CreditStore {
   log(entry: UsageEntry): Promise<void>;
   /** Anfragen an die KI seit diesem Zeitpunkt, für das Rate Limit */
   requestsSince(userId: string, since: Date): Promise<number>;
+  /** Letzte Anfragen dieses Kontos, neueste zuerst */
+  history(userId: string, limit: number): Promise<UsageRecord[]>;
   /** Plan setzen und Credits auf den neuen Monatswert auffüllen */
   setPlan(userId: string, plan: Plan): Promise<Account>;
 }
@@ -65,6 +70,8 @@ export function memoryCreditStore(now: () => Date = () => new Date()): CreditSto
     refund: async (userId) => { current(userId).creditsLeft++; },
     log: async (entry) => { usage.push({ ...entry, at: now() }); },
     requestsSince: async (userId, since) => usage.filter((u) => u.userId === userId && u.at >= since).length,
+    history: async (userId, limit) => usage.filter((u) => u.userId === userId).slice(-limit).reverse()
+      .map((u) => ({ at: u.at.toISOString(), provider: u.provider, model: u.model, creditsUsed: u.creditsUsed, status: u.status })),
     setPlan: async (userId, plan) => {
       const acc = current(userId);
       Object.assign(acc, { plan, creditsLeft: monthly(plan), creditsResetAt: nextResetAt(now()).toISOString() });
@@ -157,6 +164,15 @@ export function postgresCreditStore(run: Run, now: () => Date = () => new Date()
     requestsSince: (userId, since) => q(async (sql) => {
       const [{ n }] = await sql`select count(*)::int as n from ai_usage_log where user_id = ${userId} and created_at >= ${since}`;
       return n;
+    }),
+    history: (userId, limit) => q(async (sql) => {
+      const rows = await sql`
+        select provider, model, credits_used, status, created_at from ai_usage_log
+        where user_id = ${userId} order by created_at desc limit ${limit}`;
+      return rows.map((r) => ({
+        at: new Date(r.created_at).toISOString(), provider: r.provider, model: r.model, creditsUsed: r.credits_used,
+        status: r.status === "ok" ? "ok" as const : "busy" as const,
+      }));
     }),
     setPlan: (userId, plan) => q(async (sql) => {
       const at = now();
