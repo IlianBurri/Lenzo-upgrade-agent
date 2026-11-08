@@ -687,6 +687,18 @@ export function createApp(deps: Deps) {
     // KI mit Credits. Der Server legt die Anweisung fest, das Frontend schickt nur den Auftrag.
     ["GET", "/api/ai/credits", ({ identity }) => withAi((ai) => ai.credits(identity.userId))],
     ["GET", "/api/ai/usage", ({ identity }) => withAi((ai) => ai.usage(identity.userId))],
+
+    // Läufe mit Lenzo-Credits statt eigenem Schlüssel gibt es noch nicht. Wer es will, meldet Interesse,
+    // der Admin sieht die Zahl. Später: Lenzo leitet die KI-Anfragen des Workflows weiter und zieht
+    // Credits ab, der eigene Schlüssel darf nie als Secret in fremde Repos (der Workflow könnte ihn lesen).
+    ["GET", "/api/interest", async ({ identity }) => {
+      const all = (await db.all<{ userId: string }>("settings")).filter((d) => d.userId && (d as { feature?: string }).feature === "lenzo-model");
+      return { interested: all.some((d) => d.userId === identity.userId), count: identity.admin ? all.length : undefined };
+    }],
+    ["POST", "/api/interest", async ({ identity }) => {
+      await db.put("settings", `interest:lenzo-model:${identity.userId}`, { feature: "lenzo-model", userId: identity.userId, email: identity.login, at: now() });
+      return { interested: true };
+    }],
     ["POST", "/api/ai/improve", ({ identity, body }) => withAi((ai) => ai.improveTask(identity.userId, body.task))],
 
     // Einrichtung ohne Terminal: Stand abfragen, Workflow-PR mergen, Schlüssel als Secret anlegen

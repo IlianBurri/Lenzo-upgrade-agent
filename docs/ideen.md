@@ -40,6 +40,14 @@ Für Lenzo heute nicht passend, weil Lenzo in Git-Repos arbeitet, nicht in Oberf
 - **Denkbar später:** Ein Lauf prüft nach dem Upgrade eine Web-App mit echten Klicks im Browser,
   zusätzlich zu den Tests. Dafür reicht aber Playwright, Cua wäre für Desktop-Programme.
 
+**Läufe mit Lenzo-Credits statt eigenem Schlüssel**
+Heute nur «Interesse melden» bei der Einrichtung, der Admin sieht die Zahl unter Einstellungen.
+- **Nie** den eigenen Anthropic-Schlüssel als Secret in fremde Repos legen: Der Workflow gehört dem Nutzer,
+  er könnte den Schlüssel ausgeben.
+- **Bauen, wenn genug Interesse da ist:** Der Workflow schickt KI-Anfragen mit seinem Lauf-Token an Lenzo,
+  Lenzo leitet sie mit dem eigenen Schlüssel an Anthropic weiter (ANTHROPIC_BASE_URL im Workflow),
+  zählt die Tokens und zieht Credits ab. Ausgabenlimit beim Anbieter setzen.
+
 **Bezahlte Pläne mit Stripe**
 Vorbereitet: Pläne Free, Pro und Max, `setUserPlan` in `src/ai/credits.ts` ist die Stelle für den Webhook.
 Vorher: Vercel Pro (siehe oben), Nutzungsbedingungen anwaltlich prüfen lassen, Preis auf der Startseite.
