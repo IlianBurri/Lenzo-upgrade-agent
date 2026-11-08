@@ -631,3 +631,6 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 .lp-wait__error { color: #c0392b; margin: 0; }
 .lp-wait__done { padding: 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); font-weight: 500; }
 @media (max-width: 860px) { .lp-wait { grid-template-columns: 1fr; gap: 24px; } .lp-wait__form { grid-template-columns: 1fr; } }
+
+/* Profilbild in der Kopfzeile, Platz reserviert, damit nichts springt, während Clerk lädt */
+.lp-avatar-slot { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; }

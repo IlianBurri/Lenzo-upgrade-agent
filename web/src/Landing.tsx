@@ -1,6 +1,6 @@
 // Startseite: Auftrag ins Feld schreiben, absenden, anmelden, starten.
 // Alle Farben und Masse stehen als Variablen oben in landing.css.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
 import { Icons, Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { Waitlist } from "./landing/Waitlist";
@@ -17,6 +17,8 @@ const EXAMPLES = [
 ];
 
 const SIGN_IN = "/app";
+// Clerk nur laden, wenn jemand angemeldet ist: dann Profilbild mit Menü statt «Kostenlos starten»
+const LandingAccount = lazy(() => import("./cloud").then((m) => ({ default: m.LandingAccount })));
 
 /** Clerk setzt __client_uat auf dieser Domain: 0 = abgemeldet, sonst Zeitpunkt der Anmeldung */
 const signedIn = () => { try { return /(?:^|;\s*)__client_uat(?:_[\w-]+)?=[1-9]\d*/.test(document.cookie); } catch { return false; } };
@@ -91,7 +93,8 @@ const NAV: { label: string; href?: string; items?: { label: string; hint: string
 ];
 
 function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typeof useLocalTheme> }) {
-  const account = t(signedIn() ? "Zum Dashboard" : "Anmelden");
+  const isIn = signedIn();
+  const account = t(isIn ? "Zum Dashboard" : "Anmelden");
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
@@ -138,13 +141,15 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
           </ul>
           <div className="lp-nav__mobile-cta">
             <a className="lp-btn lp-btn--secondary" href={SIGN_IN}>{account}</a>
-            <button className="lp-btn lp-btn--dark" onClick={() => { go(); onStart(); }}>{t("Kostenlos starten")}</button>
+            {!isIn && <button className="lp-btn lp-btn--dark" onClick={() => { go(); onStart(); }}>{t("Kostenlos starten")}</button>}
           </div>
         </nav>
         <div className="lp-bar__actions">
           <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} />
           <a className="lp-bar__signin" href={SIGN_IN}>{account}</a>
-          <button className="lp-btn lp-btn--dark" onClick={onStart}>{t("Kostenlos starten")}</button>
+          {isIn
+            ? <Suspense fallback={<span className="lp-avatar-slot" />}><span className="lp-avatar-slot"><LandingAccount dark={theme.resolved === "dark"} /></span></Suspense>
+            : <button className="lp-btn lp-btn--dark" onClick={onStart}>{t("Kostenlos starten")}</button>}
         </div>
         <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-theme--mobile" />
         <button className="lp-burger" aria-label={t(menu ? "Menü schliessen" : "Menü öffnen")} aria-expanded={menu} onClick={() => setMenu(!menu)}>
