@@ -13,6 +13,8 @@ export interface Repo {
   /** Eigene Checks. Leer = automatisch (typecheck/lint/test/build aus package.json) */
   checks: string[];
   createdAt: string;
+  /** Nur bei Projekten aus dem Builder */
+  builder?: BuilderInfo;
 }
 
 export interface AgentProfile {
@@ -64,6 +66,15 @@ export interface Job {
 
 export type RunStatus = "queued" | "running" | "green" | "red" | "noop" | "error" | "cancelled";
 
+/** Builder-Projekt: eine Website, die im Chat entsteht. Vorschau auf relvo/vorschau, veröffentlicht auf main. */
+export interface BuilderInfo {
+  kind: "website";
+  /** Vercel-Projekt, das bei jedem Push baut */
+  hostingId: string;
+  productionUrl: string;
+  publishedAt?: string;
+}
+
 export interface Run {
   id: string;
   /** Nur in der Cloud: Clerk-Konto, dem der Eintrag gehört. Fehlt bei alten Einträgen (gehören dem Admin). */
@@ -103,6 +114,8 @@ export interface Run {
   runner?: "sandbox" | "actions";
   /** Nur bei GitHub Actions: Nummer des Workflow-Laufs, gesetzt sobald er sich gemeldet hat */
   workflowRunId?: string;
+  /** Chat-Nachricht im Builder: committet direkt auf den Vorschau-Branch, ohne Pull Request */
+  builder?: boolean;
   /** Folge-Auftrag: arbeitet auf dem Branch dieses Laufs weiter, der Pull Request bleibt derselbe */
   parentRunId?: string;
   /** Nur in der Cloud: Name der Vercel Sandbox dieses Laufs */

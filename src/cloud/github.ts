@@ -33,6 +33,10 @@ export interface GithubApi {
   secretNames(token: string, fullName: string): Promise<string[]>;
   /** Legt ein Actions-Secret an oder ersetzt es. encrypt bekommt den öffentlichen Schlüssel des Repos. */
   putSecret(token: string, fullName: string, name: string, encrypt: (publicKey: string) => Promise<string>): Promise<void>;
+  /** Branch vom Stand des Standard-Branches anlegen */
+  createBranch(token: string, fullName: string, branch: string): Promise<void>;
+  /** target auf den Stand von source vorspulen (nur vorwärts, nie überschreiben). Gibt den neuen Commit zurück. */
+  fastForward(token: string, fullName: string, target: string, source: string): Promise<string>;
   /** Neues Repo im eigenen Konto, alle Dateien in einem ersten Commit. Gibt den Namen «name/repo» zurück. */
   createRepo(token: string, repo: { name: string; private: boolean; files: Record<string, string> }): Promise<string>;
 }
@@ -207,6 +211,22 @@ export const github: GithubApi = {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ encrypted_value: await encrypt(key), key_id }),
     });
+  },
+
+  async createBranch(token, fullName, branch) {
+    const repo = await gh<{ default_branch: string }>(token, `/repos/${fullName}`);
+    const head = await gh<{ object: { sha: string } }>(token, `/repos/${fullName}/git/ref/heads/${encodeURIComponent(repo.default_branch)}`);
+    await gh(token, `/repos/${fullName}/git/refs`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object.sha }),
+    });
+  },
+
+  async fastForward(token, fullName, target, source) {
+    const from = await gh<{ object: { sha: string } }>(token, `/repos/${fullName}/git/ref/heads/${source}`);
+    await gh(token, `/repos/${fullName}/git/refs/heads/${target}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sha: from.object.sha, force: false }),
+    });
+    return from.object.sha;
   },
 
   // auto_init legt main mit einer README an, darauf kommt ein Commit mit allen Dateien der Vorlage

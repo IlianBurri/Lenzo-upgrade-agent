@@ -34,6 +34,9 @@ let setupPr: { number: number; url: string } | null;
 let merged: number[];
 let secretsForbidden: boolean;
 let proposeFails = false;
+let branches: string[] = [];
+let forwarded: string[] = [];
+let sites: string[] = [];
 let created: { name: string; private: boolean; files: Record<string, string> }[] = [];
 let app: ReturnType<typeof createApp>;
 
@@ -64,7 +67,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false;
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = [];
   app = createApp({
     db,
     github: {
@@ -82,6 +85,8 @@ beforeEach(() => {
       mergePullRequest: async (_t, _f, n) => { merged.push(n); hasWorkflow = true; setupPr = null; },
       secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
       // Ersatz für GitHub: Schlüsselpaar erzeugen, verschlüsseln lassen, gleich wieder entschlüsseln
+      createBranch: async (_t, fullName, branch) => { branches.push(`${fullName}:${branch}`); },
+      fastForward: async (_t, fullName, target, source) => { forwarded.push(`${fullName}:${source}->${target}`); return "abc123"; },
       createRepo: async (_t, r) => {
         if (r.name === "vorhanden") throw new Error("GitHub antwortet 422 auf /user/repos: name already exists");
         created.push(r); return `me/${r.name}`;
@@ -103,6 +108,15 @@ beforeEach(() => {
     githubToken: async (userId) => userId === "user_1" ? "gh-token" : `gh-${userId}`,
     identify: async (a) => a === MEMBER ? { userId: "user_2", email: "anna@example.com" } : null,
     ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
+    hosting: {
+      createProject: async (name, fullName) => { sites.push(fullName); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
+      deploys: async () => [
+        { url: "https://vorschau.vercel.app", state: "ready", branch: "relvo/vorschau", createdAt: "2026-11-08T12:00:00Z" },
+        { url: "https://live.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-08T11:00:00Z" },
+      ],
+    },
+    builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
+    builderDailyUsd: 1,
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
     env: { apiKey: true, oauthToken: false, openaiKey: false },
@@ -737,4 +751,47 @@ test("Warteliste ohne Konto: speichert, filtert Bots, bremst Spam, Admin sieht d
   for (let i = 0; i < 4; i++) await send({ email: `x${i}@example.com` });
   assert.equal((await send({ email: "zuviel@example.com" })).status, 429, "höchstens 5 pro Stunde und IP");
   assert.equal((await send({ email: "andere@example.com" }, "5.6.7.8")).status, 200, "andere IP geht");
+});
+
+test("Builder: Projekt anlegen, im Chat bauen ohne Pull Request, veröffentlichen, Kostenbremse, nur für den Admin", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Café Sonne" });
+  assert.equal(project.name, "cafe-sonne");
+  assert.ok(created[0].files["app/page.jsx"] && created[0].files["package.json"].includes("next"));
+  assert.equal(created[0].private, true);
+  assert.equal(proposed[0].fullName, "me/cafe-sonne");
+  assert.deepEqual(branches, ["me/cafe-sonne:relvo/vorschau"]);
+  assert.equal(secrets.get("CLAUDE_CODE_OAUTH_TOKEN"), "abo-token", "dein Abo als Secret im eigenen Projekt");
+  assert.deepEqual(sites, ["me/cafe-sonne"]);
+  assert.equal(project.builder.productionUrl, "https://cafe-sonne.vercel.app");
+
+  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mach mir eine Landingpage für ein Café mit Öffnungszeiten" });
+  assert.equal(run.builder, true);
+  assert.equal(starts[0].config.branch, "relvo/vorschau");
+  assert.match(starts[0].config.instructions, /programmiert nicht/);
+  // Solange er läuft, keine zweite Nachricht
+  assert.equal((await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Noch was" })).status, 409);
+
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "", costUsd: 1.5 } }, starts[0].runToken);
+  assert.equal(prs.length, 0, "im Builder kein Pull Request");
+  assert.equal(pushes[0].branch, "relvo/vorschau");
+
+  const view = await ok("GET", `/api/builder/projects/${project.id}`);
+  assert.equal(view.preview.url, "https://vorschau.vercel.app");
+  assert.equal(view.published.url, "https://live.vercel.app");
+  assert.equal(view.runs.length, 1);
+  assert.equal(view.costUsd, 1.5);
+
+  // Tageslimit 1 $ ist mit 1.5 $ überschritten
+  assert.equal((await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mehr" })).status, 429);
+
+  const published = await ok("POST", `/api/builder/projects/${project.id}/publish`);
+  assert.deepEqual(forwarded, ["me/cafe-sonne:relvo/vorschau->main"]);
+  assert.ok(published.builder.publishedAt);
+
+  // Andere Konten: Warteliste
+  await call("POST", "/api/waitlist", { task: "" }, MEMBER);
+  await ok("POST", "/api/admin/members", { userId: "user_2" });
+  const denied = await call("GET", "/api/builder/projects", undefined, MEMBER);
+  assert.equal(denied.status, 403);
+  assert.match((denied.body as any).error, /Warteliste/);
 });

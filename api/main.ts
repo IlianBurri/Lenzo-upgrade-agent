@@ -8,6 +8,7 @@ import { vercelSandbox } from "../src/cloud/sandbox.js";
 import { postgresCreditStore } from "../src/ai/credits.js";
 import { providersFromEnv } from "../src/ai/providers.js";
 import { aiService } from "../src/ai/service.js";
+import { vercelHosting } from "../src/cloud/hosting.js";
 
 // Zeitpläne rechnen in Schweizer Zeit, nicht in der UTC-Zeit des Servers
 process.env.TZ = "Europe/Zurich";
@@ -26,6 +27,11 @@ function getApp() {
     db, github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
     ai: aiService({ store: postgresCreditStore(db.run), providers: providersFromEnv(process.env) }),
     publicUrl, cronSecret: CRON_SECRET,
+    // Builder: nur mit Vercel-Token. Der Agent in deinen eigenen Projekten nutzt dein Claude-Abo, sonst den API-Schlüssel.
+    hosting: process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID ? vercelHosting(process.env.VERCEL_TOKEN, process.env.VERCEL_TEAM_ID) : undefined,
+    builderSecret: process.env.CLAUDE_CODE_OAUTH_TOKEN ? { name: "CLAUDE_CODE_OAUTH_TOKEN", value: process.env.CLAUDE_CODE_OAUTH_TOKEN }
+      : process.env.ANTHROPIC_API_KEY ? { name: "ANTHROPIC_API_KEY", value: process.env.ANTHROPIC_API_KEY } : undefined,
+    builderDailyUsd: Number(process.env.BUILDER_DAILY_USD) || undefined,
     // Hiess früher Relvo: bestehende Workflows zeigen noch auf diese Adresse
     oldUrls: [OLD_URL].filter((u) => u !== publicUrl),
     env: {

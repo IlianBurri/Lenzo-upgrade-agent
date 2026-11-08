@@ -9,6 +9,7 @@ import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
+import type { HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
@@ -67,6 +68,12 @@ export interface Deps {
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
   /** OIDC-Token eines Workflows prüfen; Standard: Signatur von GitHub, Zielgruppe publicUrl */
   verifyActions?: (token: string) => Promise<ActionsClaims | null>;
+  /** Vorschau und Veröffentlichen für den Builder (Vercel). Ohne: Builder-Routen antworten mit 503. */
+  hosting?: HostingApi;
+  /** Schlüssel für den Agent in eigenen Builder-Projekten des Admins, wird dort als Secret angelegt */
+  builderSecret?: { name: string; value: string };
+  /** Höchstens so viele Dollar KI-Kosten pro Tag im Builder (geschätzt, falls über das Abo) */
+  builderDailyUsd?: number;
   /** KI mit Credits (Gratis-Anbieter); ohne sie antworten die /api/ai-Routen mit 503 */
   ai?: AiService;
 }
@@ -79,6 +86,14 @@ const newId = () => randomUUID().slice(0, 8);
 const now = () => new Date().toISOString();
 const sha256 = (s: string) => createHash("sha256").update(s).digest();
 const OWNER = "owner";
+/** Branch, auf dem der Builder arbeitet. Vercel zeigt ihn als Vorschau, «Veröffentlichen» spult main darauf vor. */
+const BUILDER_BRANCH = "relvo/vorschau";
+/** Zusätzliche Regeln für den Agent im Builder: die Antwort liest jemand ohne Programmierkenntnisse */
+const BUILDER_INSTRUCTIONS = [
+  "Du baust eine Website mit Next.js (App Router, JavaScript) und Tailwind. Halte dich an AGENTS.md im Repo.",
+  "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich auf der Seite geändert hat.",
+  "Die Seite muss mit npm run build fehlerfrei bauen.",
+].join("\n");
 /** Einträge pro Stunde und IP im öffentlichen Wartelisten-Formular */
 const WAITLIST_PER_HOUR = 5;
 const SETTINGS = "ui";
@@ -289,10 +304,11 @@ export function createApp(deps: Deps) {
   };
 
   const workerConfig = (run: Run, repo: Repo, agent: AgentProfile): WorkerConfig => ({
-    runId: run.id, kind: run.kind ?? "upgrade", task: run.task, branch: run.parentRunId ? run.branch : undefined,
+    runId: run.id, kind: run.kind ?? "upgrade", task: run.task, branch: run.parentRunId || run.builder ? run.branch : undefined,
     pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
-    provider: agent.provider ?? "claude", allowedTools: agent.allowedTools, instructions: agent.instructions,
+    provider: agent.provider ?? "claude", allowedTools: agent.allowedTools,
+    instructions: run.builder ? [agent.instructions, BUILDER_INSTRUCTIONS].filter(Boolean).join("\n\n") : agent.instructions,
   });
 
   const newRunToken = async (runId: string) => {
@@ -374,7 +390,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl">) => {
+  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl" | "builder">) => {
     const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
     await saveRun(run);
     return run;
@@ -459,7 +475,8 @@ export function createApp(deps: Deps) {
         // Den Branch pusht bei Actions der Workflow selbst, mit seinem eigenen GITHUB_TOKEN
         if (run.runner !== "actions") await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
         // Folge-Auftrag auf demselben Branch: der Pull Request existiert schon und zeigt die neuen Commits von selbst
-        if (run.parentRunId && run.prUrl && branch === run.branch) patch.prUrl = run.prUrl;
+        if (run.builder) patch.prUrl = undefined;
+        else if (run.parentRunId && run.prUrl && branch === run.branch) patch.prUrl = run.prUrl;
         else patch.prUrl = await github.pullRequest(token, {
           fullName: name, head: branch, draft: status !== "green" || unchecked,
           title: `${unchecked ? "[ungeprüft] " : ""}${run.kind === "task" ? `Lenzo: ${run.pkg}` : `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`}`,
@@ -552,6 +569,102 @@ export function createApp(deps: Deps) {
       await db.put("repo", repo.id, repo);
       return repoInfo(repo, await deps.githubToken(identity.userId));
     }],
+    // ---------------------------------------------------------- Builder (vorerst nur der Admin)
+    ["GET", "/api/builder/projects", async ({ identity }) => {
+      builderOnly(identity);
+      const runs = await mine<Run>("run", identity);
+      return (await mine<Repo>("repo", identity)).filter((r) => r.builder).map((r) => ({
+        ...r, costUsd: runs.filter((x) => x.repoId === r.id).reduce((s, x) => s + x.costUsd, 0),
+      }));
+    }],
+    ["POST", "/api/builder/projects", async ({ body: b, identity }) => {
+      builderOnly(identity);
+      const hosting = need(deps.hosting, "Vercel-Anbindung");
+      // Name für Repo und Adresse: «Café Sonne» wird cafe-sonne, «Bäckerei» baeckerei
+      const name = str(b.name, "Name", { max: 60 }).toLowerCase()
+        .replace(/[äöü]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue" })[c]!).replace(/ß/g, "ss")
+        .normalize("NFKD").replace(/[̀-ͯ]/g, "")
+        .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+      if (!name) throw new HttpError(400, "Bitte einen Namen mit Buchstaben oder Ziffern eingeben.");
+      const token = await deps.githubToken(identity.userId);
+      const template = TEMPLATES.website(name);
+      let fullName: string;
+      try {
+        fullName = await github.createRepo(token, { name, private: true, files: template.files });
+      } catch (err) {
+        if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, `Auf GitHub gibt es schon ein Repo «${name}». Wähl einen anderen Namen.`);
+        throw err;
+      }
+      // Workflow gleich übernehmen: das Repo gehört dir und ist neu, ein Review des Vorschlags braucht es nicht
+      try {
+        await github.proposeWorkflow(token, fullName, workflowYaml(deps.publicUrl));
+        const pr = await github.setupPullRequest(token, fullName);
+        if (pr) await github.mergePullRequest(token, fullName, pr.number);
+      } catch (err) {
+        if ((err as Error).message === "workflow-scope") {
+          throw new HttpError(403, "Das Repo ist angelegt, aber GitHub erlaubt Lenzo noch keine Workflow-Dateien (Berechtigung «workflow» fehlt). Melde dich ab und wieder an.");
+        }
+        throw err;
+      }
+      await github.createBranch(token, fullName, BUILDER_BRANCH);
+      if (deps.builderSecret) await github.putSecret(token, fullName, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
+      const site = await hosting.createProject(name, fullName);
+      const repo: Repo = {
+        id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),
+        builder: { kind: "website", hostingId: site.id, productionUrl: site.productionUrl },
+      };
+      await db.put("repo", repo.id, repo);
+      return repo;
+    }],
+    ["GET", "/api/builder/projects/:id", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const site = need(repo.builder, "Projekt");
+      const deploys = deps.hosting ? await deps.hosting.deploys(site.hostingId).catch(() => []) : [];
+      const runs = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id && r.builder).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      await sweep(runs);
+      return {
+        project: repo, runs, costUsd: runs.reduce((s, r) => s + r.costUsd, 0),
+        preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,
+        published: deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null,
+      };
+    }],
+    ["POST", "/api/builder/projects/:id/chat", async ({ params, body: b, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      need(repo.builder, "Projekt");
+      const task = str(b.message, "Nachricht", { max: MAX_TASK_CHARS });
+      const [agent] = await agents(identity);
+      const mineRuns = await mine<Run>("run", identity);
+      if (mineRuns.some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet noch an der letzten Nachricht. Warte, bis sie fertig ist.");
+      // Kostenbremse: geschätzte KI-Kosten heute im Builder
+      const day = now().slice(0, 10);
+      const spent = mineRuns.filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
+      const cap = deps.builderDailyUsd ?? 10;
+      if (spent >= cap) throw new HttpError(429, `Tageslimit für KI-Kosten erreicht (${cap} $). Morgen geht es weiter, oder erhöhe BUILDER_DAILY_USD.`);
+      await needRunQuota(identity.userId);
+      const run = await enqueue({
+        owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
+        version: "auftrag", branch: BUILDER_BRANCH, builder: true,
+      });
+      await dispatch();
+      return need(await db.get<Run>("run", run.id), "Lauf");
+    }],
+    ["POST", "/api/builder/projects/:id/publish", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const site = need(repo.builder, "Projekt");
+      try {
+        await github.fastForward(await deps.githubToken(identity.userId), fullName(repo), "main", BUILDER_BRANCH);
+      } catch (err) {
+        if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, "Veröffentlichen ging nicht, weil sich die veröffentlichte Version inzwischen geändert hat.");
+        throw err;
+      }
+      const next = { ...repo, builder: { ...site, publishedAt: now() } };
+      await db.put("repo", repo.id, next);
+      return next;
+    }],
+
     // Neues Repo auf GitHub aus einer Vorlage, gleich eingetragen. Den Workflow schlägt Lenzo per PR vor wie bei «Einrichten».
     ["GET", "/api/templates", () => Object.entries(TEMPLATES).map(([id, make]) => ({ id, label: make("projekt").label }))],
     ["POST", "/api/repos/new", async ({ body: b, identity }) => {
@@ -881,6 +994,8 @@ export function createApp(deps: Deps) {
     return { userId: user.userId, login: user.email, admin: false };
   };
   const adminOnly = (identity: Identity) => { if (!identity.admin) throw new HttpError(403, "Nur für den Admin."); };
+  // Später: freigeschaltete Konten mit Haken «Builder» (docs/chat-builder-plan.md)
+  const builderOnly = (identity: Identity) => { if (!identity.admin) throw new HttpError(403, "Der Builder ist noch nicht für dein Konto freigeschaltet. Du stehst auf der Warteliste."); };
 
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {

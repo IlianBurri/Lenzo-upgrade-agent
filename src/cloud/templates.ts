@@ -32,6 +32,37 @@ export const TEMPLATES: Record<string, (name: string) => RepoTemplate> = {
     },
   }),
 
+  // Für den Builder: Next.js mit Tailwind, wie Vercel es direkt baut. JavaScript statt TypeScript, damit es ohne Typfehler startet.
+  website: (name) => ({
+    label: "Website (Next.js + Tailwind)",
+    checks: ["npm run build"],
+    files: {
+      "README.md": readme(name, "Website mit Next.js und Tailwind. Gebaut im Chat mit Lenzo."),
+      ".gitignore": GITIGNORE + ".next/\n",
+      "package.json": JSON.stringify({
+        name, version: "0.1.0", private: true,
+        scripts: { dev: "next dev", build: "next build", start: "next start" },
+        dependencies: { next: "^15.0.0", react: "^19.0.0", "react-dom": "^19.0.0" },
+        devDependencies: { tailwindcss: "^4.0.0", "@tailwindcss/postcss": "^4.0.0", postcss: "^8.4.0" },
+      }, null, 2) + "\n",
+      "postcss.config.mjs": 'export default { plugins: { "@tailwindcss/postcss": {} } };\n',
+      "app/globals.css": '@import "tailwindcss";\n',
+      "app/layout.jsx": `import "./globals.css";\n\nexport const metadata = { title: "${name}" };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang="de">\n      <body className="min-h-screen bg-white text-slate-900 antialiased">{children}</body>\n    </html>\n  );\n}\n`,
+      "app/page.jsx": `export default function Home() {\n  return (\n    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-6">\n      <h1 className="text-4xl font-bold tracking-tight">${name}</h1>\n      <p className="text-lg text-slate-600">Beschreib Lenzo im Chat, was hier stehen soll.</p>\n    </main>\n  );\n}\n`,
+      // Anweisungen für den Agent: bleiben im Repo, damit jeder Lauf dieselben Regeln sieht
+      "AGENTS.md": [
+        "# Regeln für dieses Projekt",
+        "",
+        "- Next.js App Router in `app/`, Tailwind für das Aussehen. JavaScript (.jsx), kein TypeScript.",
+        "- Keine neuen Pakete ohne Grund. Bilder als Platzhalter von https://placehold.co oder als SVG.",
+        "- Die Seite muss mit `npm run build` fehlerfrei bauen.",
+        "- Texte für Besucher in der Sprache des Auftrags, freundlich und ohne Fachjargon.",
+        "- Keine Geheimnisse, Schlüssel oder Passwörter in den Code.",
+        "",
+      ].join("\n"),
+    },
+  }),
+
   "vite-react": (name) => ({
     label: "Web-App (Vite + React)",
     checks: ["npm run build"],
