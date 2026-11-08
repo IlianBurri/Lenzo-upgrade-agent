@@ -19,6 +19,8 @@ import { rememberTheme } from "./theme";
 import { LogoMark } from "./landing/art";
 import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
+import { BuilderList, BuilderProject } from "./pages/Builder";
+import { useMe } from "./me";
 import { setLang, t } from "./i18n";
 import { Login } from "./pages/Login";
 import { api } from "./api";
@@ -32,7 +34,7 @@ const IS_LANDING = ["/", "/en", "/en/"].includes(window.location.pathname);
 if (window.location.pathname.startsWith("/en")) setLang("en");
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "Navigation", items: [["", "Übersicht", "home"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
+  { group: "Navigation", items: [["", "Übersicht", "home"], ["builder", "Builder", "spark"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
   { group: "Verwaltung", items: [["jobs", "Jobs & Zeitplan", "jobs"], ["repos", "Repos", "repos"], ["agents", "Agents", "agents"]] },
   { group: "System", items: [["settings", "Einstellungen", "settings"]] },
 ];
@@ -83,6 +85,9 @@ function App() {
   }, [data.loaded, data.repos.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = section ?? "";
   const runPkg = section === "runs" && id ? data.runs.find((r) => r.id === id)?.pkg ?? id : null;
+  // Builder vorerst nur für den Admin (docs/chat-builder-plan.md)
+  const me = useMe();
+  const showBuilder = CLOUD && !!me?.admin;
 
   let page;
   if (section === "runs" && id) page = <RunDetail id={id} tab={sub} />;
@@ -92,6 +97,8 @@ function App() {
   else if (section === "agents") page = <Agents />;
   else if (section === "settings") page = <SettingsPage />;
   else if (section === "usage") page = <Usage />;
+  else if (section === "builder" && id) page = <BuilderProject id={id} />;
+  else if (section === "builder") page = <BuilderList />;
   else if (section && section !== "auftrag") page = (
     <div className="card"><Empty title={t("Diese Seite gibt es im Dashboard nicht")}
       action={<a className="btn primary" href="#/">{t("Zur Übersicht")}</a>}>{t("Vielleicht ist der Link alt. Links in der Navigation findest du alle Bereiche.")}</Empty></div>
@@ -109,7 +116,7 @@ function App() {
           {NAV.map(({ group, items }) => (
             <div key={group} role="group" aria-label={t(group)}>
               <div className="nav-group">{t(group)}</div>
-              {items.map(([path, label, icon]) => (
+              {items.filter(([path]) => path !== "builder" || showBuilder).map(([path, label, icon]) => (
                 <a key={path} href={`#/${path}`} className={`nav-item ${current === path ? "active" : ""}`}
                   aria-current={current === path ? "page" : undefined}>
                   <Icon name={icon} /> {t(label)}
