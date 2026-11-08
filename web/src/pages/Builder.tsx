@@ -1,7 +1,7 @@
 // Chat-Builder: links der Chat, rechts die Vorschau. Code bleibt verborgen.
 // Jede Nachricht ist ein Lauf auf dem Branch relvo/vorschau, Vercel baut daraus die Vorschau.
 import { useEffect, useRef, useState } from "react";
-import { api, go, isActive, money, when, type Repo, type Run } from "../api";
+import { api, duration, go, isActive, money, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
 import { Empty, Icon, Segmented, useAction } from "../ui";
 
@@ -56,8 +56,67 @@ export function BuilderList() {
   );
 }
 
+/** Logzeile in einen Satz ohne Fachjargon übersetzen, für «was macht Lenzo gerade?» */
+function stepText(line: string): string {
+  const round = line.match(/Runde (\d+)/);
+  if (round) return t("Schreibt Code (Runde {n})", { n: round[1] });
+  if (/^Installation/.test(line)) return t("Installiert die Bausteine der Website");
+  if (/^Checks vor/.test(line)) return t("Schaut sich die Website an");
+  if (/^Checks|bestanden|fehlgeschlagen|npm run build/.test(line)) return t("Prüft, ob die Website fehlerfrei baut");
+  if (/^Branch|^Auftrag/.test(line)) return t("Bereitet alles vor");
+  if (/Commit|Report/.test(line)) return t("Speichert die Änderung");
+  return line;
+}
+
+/** Läuft: was Lenzo gerade macht, seit wann, und die letzten Schritte */
+function Progress({ run, onChange }: { run: Run; onChange: () => void }) {
+  const [log, setLog] = useState<LogLine[]>([]);
+  const [now, setNow] = useState(Date.now());
+  const { busy, run: act } = useAction();
+  useEffect(() => {
+    const load = () => api.get<{ log: LogLine[] }>(`/api/runs/${run.id}`).then((r) => setLog(r.log), () => undefined);
+    void load();
+    const poll = setInterval(load, 4000);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => { clearInterval(poll); clearInterval(tick); };
+  }, [run.id]);
+  const steps = log.filter((l) => l.kind === "step");
+  const waitingForGithub = run.runner === "actions" && !run.workflowRunId;
+  const current = waitingForGithub ? t("Wartet, bis GitHub einen Rechner frei hat …") : steps.length ? stepText(steps[steps.length - 1].text) : t("Startet …");
+  const since = run.startedAt ? duration(now - Date.parse(run.startedAt)) : "";
+  return (
+    <div className="bubble bubble--agent bubble--live" aria-live="polite">
+      <div className="row"><span className="spinner" /><strong>{current}</strong><span className="faint small right">{since}</span></div>
+      {steps.length > 1 && (
+        <ul className="builder-steps">
+          {steps.slice(-4, -1).map((l, i) => <li key={i}><span aria-hidden="true">✓</span> {stepText(l.text)}</li>)}
+        </ul>
+      )}
+      <div className="row">
+        <a className="faint small" href={`#/runs/${run.id}`}>{t("Alles ansehen")}</a>
+        <button className="btn sm ghost right" disabled={busy} onClick={async () => { if (await act(() => api.post(`/api/runs/${run.id}/cancel`), t("Gestoppt"))) onChange(); }}>{t("Stoppen")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Wartet in der Reihe: zurücknehmen oder jetzt dazwischen */
+function Queued({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
+  const { busy, run: act } = useAction();
+  return (
+    <div className="bubble bubble--agent bubble--queued">
+      <span>{t("Wartet. Lenzo macht das, sobald die Nachricht davor fertig ist.")}</span>
+      <div className="row">
+        <button className="btn sm" disabled={busy} onClick={async () => { if (await act(() => api.post(`/api/builder/projects/${projectId}/runs/${run.id}/now`))) onChange(); }}
+          title={t("Bricht die laufende Arbeit ab und macht mit beidem weiter")}>{t("Jetzt")}</button>
+        <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await act(() => api.post(`/api/runs/${run.id}/cancel`))) onChange(); }}>{t("Zurücknehmen")}</button>
+      </div>
+    </div>
+  );
+}
+
 /** Erster Absatz des Reports als Antwort im Chat, ohne Überschriften und Markdown-Zeichen */
-function Reply({ run }: { run: Run }) {
+function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
   const [text, setText] = useState("");
   useEffect(() => {
     if (isActive(run) || run.status === "error") return;
@@ -67,7 +126,9 @@ function Reply({ run }: { run: Run }) {
     }, () => undefined);
   }, [run.id, run.status]);
 
-  if (isActive(run)) return <div className="bubble bubble--agent"><span className="spinner" /> {t("Lenzo baut … das dauert meist ein paar Minuten.")}</div>;
+  if (run.status === "queued") return <Queued run={run} projectId={projectId} onChange={onChange} />;
+  if (run.status === "running") return <Progress run={run} onChange={onChange} />;
+  if (run.status === "cancelled") return <div className="bubble bubble--agent faint">{t("Abgebrochen.")}</div>;
   if (run.status === "error") return <div className="bubble bubble--agent bubble--error">{run.error ?? t("Das hat nicht geklappt. Versuch es nochmal.")}</div>;
   return (
     <div className="bubble bubble--agent">
@@ -99,8 +160,10 @@ export function BuilderProject({ id }: { id: string }) {
   useEffect(() => { setFrameKey((k) => k + 1); }, [view?.preview?.url]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [view?.runs.length]);
 
-  const send = async () => {
-    if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim() }))) { setMessage(""); await load(); }
+  // force: laufende Arbeit abbrechen und mit beidem weitermachen
+  const send = async (force = false) => {
+    if (!message.trim()) return;
+    if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force }))) { setMessage(""); await load(); }
   };
   const publish = async () => {
     if (await run(() => api.post(`/api/builder/projects/${id}/publish`), t("Veröffentlicht. Die Seite ist in etwa einer Minute online."))) await load();
@@ -124,7 +187,7 @@ export function BuilderProject({ id }: { id: string }) {
           {runs.map((r, i) => (
             <div key={r.id} className="builder-turn">
               <div className="bubble bubble--me">{r.task}</div>
-              <Reply run={r} />
+              <Reply run={r} projectId={id} onChange={() => void load()} />
               {r.commit && <span className="faint small builder-version">{t("Version {n}", { n: i + 1 })}</span>}
             </div>
           ))}
@@ -132,9 +195,13 @@ export function BuilderProject({ id }: { id: string }) {
         </div>
         <form className="builder-chat__input" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} maxLength={4000} aria-label={t("Nachricht an Lenzo")}
-            placeholder={working ? t("Lenzo arbeitet noch …") : t("Was soll Lenzo ändern oder bauen?")}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (message.trim() && !working) void send(); } }} />
-          <button className="btn primary" disabled={busy || working || !message.trim()}>{t("Senden")}</button>
+            placeholder={working ? t("Lenzo arbeitet. Du kannst trotzdem schreiben, es kommt danach dran.") : t("Was soll Lenzo ändern oder bauen?")}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            {working && <button type="button" className="btn" disabled={busy || !message.trim()} onClick={() => void send(true)}
+              title={t("Bricht die laufende Arbeit ab und macht mit beidem weiter")}>{t("Jetzt senden")}</button>}
+            <button className="btn primary" disabled={busy || !message.trim()}>{working ? t("In die Reihe") : t("Senden")}</button>
+          </div>
         </form>
       </section>
 
