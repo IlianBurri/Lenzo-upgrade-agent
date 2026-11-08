@@ -2,7 +2,8 @@
   "name": "relvo",
   "version": "0.2.0",
   "description": "Lenzo: baut Library-Updates inklusive Breaking Changes selbst ein",
-  "license": "MIT",
+  "license": "UNLICENSED",
+  "private": true,
   "type": "module",
   "bin": {
     "relvo": "./dist/cli.js"
