@@ -35,6 +35,8 @@ export interface Deps {
   githubToken(userId: string): Promise<string>;
   /** Öffentliche Adresse dieser Installation, dorthin melden sich die Sandboxes */
   publicUrl: string;
+  /** Frühere Adressen. Workflows, die damals eingerichtet wurden, melden sich noch dort. */
+  oldUrls?: string[];
   cronSecret?: string;
   env: { apiKey: boolean; oauthToken: boolean; openaiKey: boolean };
   /** Release Notes holen; Standard: npm-Registry und GitHub-Releases mit dem Token des Kontos */
@@ -307,7 +309,7 @@ export function createApp(deps: Deps) {
    */
   const claim = async (authorization: string | undefined, body: any) => {
     const oidc = authorization?.match(/^Bearer (.+)$/)?.[1];
-    const claims = oidc ? await (deps.verifyActions ?? ((t) => verifyActionsToken(t, deps.publicUrl)))(oidc) : null;
+    const claims = oidc ? await (deps.verifyActions ?? ((t) => verifyActionsToken(t, [deps.publicUrl, ...deps.oldUrls ?? []])))(oidc) : null;
     if (!claims) throw new HttpError(401, "Kein gültiger Nachweis von GitHub Actions.");
     const run = await db.get<Run>("run", String(body?.runId ?? ""));
     if (!run || run.runner !== "actions" || run.status !== "running" || run.workflowRunId) {

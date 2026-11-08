@@ -64,8 +64,9 @@ let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 /**
  * Prüft das OIDC-Token eines Workflows. Gültig nur, wenn GitHub es signiert hat,
  * es für diese Lenzo-Adresse ausgestellt ist und von genau dieser Workflow-Datei stammt.
+ * Mehrere Adressen: ältere Workflows rufen noch die frühere Adresse auf.
  */
-export async function verifyActionsToken(token: string, audience: string): Promise<ActionsClaims | null> {
+export async function verifyActionsToken(token: string, audience: string | string[]): Promise<ActionsClaims | null> {
   jwks ??= createRemoteJWKSet(new URL(`${ISSUER}/.well-known/jwks`));
   try {
     const { payload } = await jwtVerify(token, jwks, { issuer: ISSUER, audience });
