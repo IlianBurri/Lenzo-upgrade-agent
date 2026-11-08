@@ -23,8 +23,10 @@ const PLAN_OPTIONS: [string, string][] = [["free", "Free"], ["pro", "Pro"], ["ma
 function Access() {
   const [list, setList] = useState<WaitlistEntry[] | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [interest, setInterest] = useState<number | null>(null);
   const toast = useToast();
   const load = () => {
+    api.get<{ count?: number }>("/api/interest").then((r) => setInterest(r.count ?? null), () => undefined);
     api.get<WaitlistEntry[]>("/api/waitlist").then(setList, () => setList([]));
     api.get<Member[]>("/api/admin/members").then(setMembers, () => setMembers([]));
   };
@@ -79,6 +81,7 @@ function Access() {
             ))}
         <div className="card-body faint small" style={{ borderTop: "1px solid var(--border)" }}>
           {t("Freigeschaltete Konten sehen nur ihre eigenen Repos und Läufe. Ihre Läufe laufen in ihren eigenen GitHub Actions mit ihrem eigenen Schlüssel.")}
+          {interest !== null && <> {t("{n} Konten möchten Läufe mit Lenzo-Credits statt eigenem Schlüssel.", { n: interest })}</>}
         </div>
       </section>
     </>

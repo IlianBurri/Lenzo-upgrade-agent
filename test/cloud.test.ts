@@ -659,3 +659,16 @@ test("Neues Repo aus einer Vorlage: auf GitHub angelegt, eingetragen, Workflow v
   assert.equal((await call("POST", "/api/repos/new", { name: "../hack", template: "empty" })).status, 400);
   assert.equal((await call("POST", "/api/repos/new", { name: "ok", template: "toString" })).status, 400);
 });
+
+test("Interesse am Lenzo-Modell: jedes Konto meldet sich einmal, nur der Admin sieht die Zahl", async () => {
+  const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
+  await anna("POST", "/api/waitlist", { task: "" });
+  await ok("POST", "/api/admin/members", { userId: "user_2" });
+  assert.equal(((await anna("GET", "/api/interest")).body as any).interested, false);
+  await anna("POST", "/api/interest");
+  await anna("POST", "/api/interest");
+  const mine = (await anna("GET", "/api/interest")).body as any;
+  assert.equal(mine.interested, true);
+  assert.equal(mine.count, undefined, "nur der Admin sieht die Zahl");
+  assert.deepEqual(await ok("GET", "/api/interest"), { interested: false, count: 1 });
+});
