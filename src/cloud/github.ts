@@ -153,14 +153,22 @@ export const github: GithubApi = {
     await gh(token, `/repos/${fullName}/git/refs`, {
       method: "POST", headers: json, body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object.sha }),
     });
-    const existing = await ghOptional<{ sha: string }>(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}?ref=${encodeURIComponent(branch)}`);
-    await gh(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}`, {
-      method: "PUT", headers: json,
-      body: JSON.stringify({
-        message: "ci: Lenzo-Workflow einrichten", branch,
-        content: Buffer.from(content, "utf8").toString("base64"), ...(existing ? { sha: existing.sha } : {}),
-      }),
-    });
+    try {
+      const existing = await ghOptional<{ sha: string }>(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}?ref=${encodeURIComponent(branch)}`);
+      await gh(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}`, {
+        method: "PUT", headers: json,
+        body: JSON.stringify({
+          message: "ci: Lenzo-Workflow einrichten", branch,
+          content: Buffer.from(content, "utf8").toString("base64"), ...(existing ? { sha: existing.sha } : {}),
+        }),
+      });
+    } catch (err) {
+      // Kein leerer Branch pro Fehlversuch im Repo des Nutzers
+      await gh(token, `/repos/${fullName}/git/refs/heads/${branch}`, { method: "DELETE" }).catch(() => undefined);
+      // Ohne Berechtigung «workflow» antwortet GitHub beim Schreiben unter .github/workflows mit 404
+      if (/antwortet (403|404|422)/.test((err as Error).message)) throw new Error("workflow-scope");
+      throw err;
+    }
     return this.pullRequest(token, {
       fullName, head: branch, draft: false, title: "Lenzo einrichten",
       body: [
