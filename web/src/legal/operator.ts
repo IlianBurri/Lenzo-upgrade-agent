@@ -2,7 +2,7 @@
 // Solange etwas leer ist, zeigen die Seiten an dieser Stelle «Angaben folgen».
 export const OPERATOR = {
   /** Vor- und Nachname oder Firma */
-  name: "",
+  name: "Ilian Burri",
   /** Strasse und Nummer, PLZ und Ort, Land */
   address: "",
   /** E-Mail für Kontakt und Datenschutz-Anfragen */
