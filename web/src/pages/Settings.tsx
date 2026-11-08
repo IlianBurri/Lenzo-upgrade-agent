@@ -15,7 +15,18 @@ interface Status {
   authRequired?: boolean;
 }
 
-interface WaitlistEntry { userId: string; email: string; at: string; task: string }
+interface WaitlistEntry { userId: string; email: string; at: string; task: string; name?: string; lang?: string; source?: string }
+
+/** Warteliste als CSV für Excel oder Google Sheets. Semikolon und BOM, damit Umlaute und Spalten in Excel stimmen. */
+function downloadCsv(list: WaitlistEntry[]) {
+  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const rows = [["E-Mail", "Name", "Idee", "Sprache", "Herkunft", "Eingetragen"],
+    ...list.map((w) => [w.email, w.name ?? "", w.task ?? "", w.lang ?? "", w.userId ? "Konto" : "Formular", w.at])];
+  const blob = new Blob(["\uFEFF" + rows.map((r) => r.map((c) => cell(String(c))).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `lenzo-warteliste-${new Date().toISOString().slice(0, 10)}.csv` });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 interface Member { userId: string; email: string; addedAt: string; credits: Credits | null }
 const PLAN_OPTIONS: [string, string][] = [["free", "Free"], ["pro", "Pro"], ["max", "Max"]];
 
@@ -47,15 +58,19 @@ function Access() {
   return (
     <>
       <section className="card" aria-labelledby="s-waitlist">
-        <div className="card-head"><h2 id="s-waitlist">{t("Warteliste")}</h2>{list && <span className="badge">{list.length}</span>}</div>
+        <div className="card-head"><h2 id="s-waitlist">{t("Warteliste")}</h2>{list && <span className="badge">{list.length}</span>}
+          {!!list?.length && <button className="btn sm right" onClick={() => downloadCsv(list)}>{t("Als CSV herunterladen")}</button>}</div>
         {!list ? <div className="card-body muted">{t("Lade …")}</div>
           : list.length === 0 ? <div className="card-body muted">{t("Noch niemand auf der Warteliste.")}</div>
             : list.map((w) => (
               <div className="list-item" key={w.userId} style={{ display: "block" }}>
                 <div className="row">
                   <strong>{w.email || w.userId}</strong>
+                  {w.name && <span className="muted small">{w.name}</span>}
                   <span className="faint small">{new Date(w.at).toLocaleString()}</span>
-                  <button className="btn sm primary right" onClick={() => approve(w)}>{t("Freischalten")}</button>
+                  {/* Einträge aus dem Formular haben noch kein Konto: freischalten geht erst, wenn sie sich anmelden */}
+                  {w.userId ? <button className="btn sm primary right" onClick={() => approve(w)}>{t("Freischalten")}</button>
+                    : <span className="badge right" title={t("Eingetragen über das Formular auf der Startseite. Freischalten geht, sobald sich die Person mit dieser E-Mail anmeldet.")}>{t("Ohne Konto")}</span>}
                 </div>
                 {w.task && <div className="muted small" style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{w.task}</div>}
               </div>

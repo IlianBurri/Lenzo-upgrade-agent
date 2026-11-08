@@ -719,3 +719,22 @@ test("Einrichten ohne Berechtigung «workflow»: klare Meldung statt «nicht gef
   assert.equal(res.status, 403);
   assert.match((res.body as any).error, /Berechtigung «workflow»/);
 });
+
+test("Warteliste ohne Konto: speichert, filtert Bots, bremst Spam, Admin sieht die Einträge", async () => {
+  const send = (body: unknown, ip = "1.2.3.4") => app({ method: "POST", path: "/api/public/waitlist", query: new URLSearchParams(), body, ip });
+  assert.equal((await send({ email: "Lea@Example.com", name: "Lea", idea: "Website für mein Café", lang: "en" })).status, 200);
+  assert.equal((await send({ email: "kaputt" })).status, 400);
+  // Verstecktes Feld ausgefüllt: sieht nach Erfolg aus, wird aber nicht gespeichert
+  assert.equal((await send({ email: "bot@spam.com", website: "http://spam" })).status, 200);
+  const list = await ok("GET", "/api/waitlist");
+  assert.equal(list.length, 1);
+  assert.equal(list[0].email, "lea@example.com");
+  assert.equal(list[0].task, "Website für mein Café");
+  assert.equal(list[0].userId, "");
+  assert.ok(!JSON.stringify(list).includes("1.2.3.4"), "die IP steht nirgends");
+
+  // Gezählt werden nur gespeicherte Einträge: Lea plus diese vier ergibt fünf
+  for (let i = 0; i < 4; i++) await send({ email: `x${i}@example.com` });
+  assert.equal((await send({ email: "zuviel@example.com" })).status, 429, "höchstens 5 pro Stunde und IP");
+  assert.equal((await send({ email: "andere@example.com" }, "5.6.7.8")).status, 200, "andere IP geht");
+});

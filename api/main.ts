@@ -45,10 +45,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const { status, body } = await getApp()({
       method: req.method ?? "GET", path: `/api/${sub ?? ""}`, query: url.searchParams,
       authorization: req.headers.authorization, body: req.body,
+      // Vercel setzt die Adresse des Besuchers als ersten Eintrag, nur für den Spamschutz
+      ip: String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim(),
     });
     res.status(status).json(body);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: (err as Error).message });
+    res.status(500).json({ error: "Lenzo hat gerade ein Problem. Versuch es in ein paar Minuten nochmal." });
   }
 }

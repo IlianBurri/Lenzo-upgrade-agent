@@ -613,3 +613,21 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 @media (prefers-reduced-motion: reduce) {
   .lp-hero h1, .lp-hero__sub, .lp-prompt, .lp-hero__hint, .lp-shot { animation: none; }
 }
+
+/* ------------------------------------------------------------ Warteliste */
+.lp-wait { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 48px; align-items: start; }
+.lp-wait__head { display: grid; gap: 10px; }
+.lp-wait__head p { color: var(--ink-secondary); }
+.lp-wait__form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.lp-wait__form label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+.lp-wait__form :is(input, textarea) {
+  font: inherit; font-weight: 400; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; resize: vertical;
+}
+.lp-wait__form :is(input, textarea):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+.lp-wait__wide { grid-column: 1 / -1; }
+.lp-wait__foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.lp-wait__foot small { color: var(--ink-secondary); }
+.lp-wait__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.lp-wait__error { color: #c0392b; margin: 0; }
+.lp-wait__done { padding: 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); font-weight: 500; }
+@media (max-width: 860px) { .lp-wait { grid-template-columns: 1fr; gap: 24px; } .lp-wait__form { grid-template-columns: 1fr; } }
