@@ -6,7 +6,7 @@ import { useLocalTheme } from "../theme";
 import { LEGAL_DATE, OPERATOR } from "./operator";
 import "../landing.css";
 
-export type LegalPage = "impressum" | "datenschutz";
+export type LegalPage = "impressum" | "datenschutz" | "nutzungsbedingungen";
 
 const pending = <em className="lp-legal__pending">Angaben folgen</em>;
 const Operator = () => (
@@ -110,6 +110,67 @@ function Datenschutz() {
   );
 }
 
+function Nutzungsbedingungen() {
+  return (
+    <>
+      <h1>Nutzungsbedingungen</h1>
+      <p>Diese Bedingungen gelten für die Nutzung von Lenzo unter lenzo-ai.vercel.app. Mit der Anmeldung
+        stimmst du ihnen zu.</p>
+
+      <h2>Anbieter</h2>
+      <Operator />
+
+      <h2>Testphase und Zugang</h2>
+      <p>Lenzo ist in Entwicklung und nur auf Einladung nutzbar. In der Testphase ist die Nutzung gratis.
+        Der Zugang kann jederzeit ohne Angabe von Gründen erteilt oder entzogen werden. Ein Anspruch auf
+        Zugang besteht nicht.</p>
+
+      <h2>Was Lenzo tut</h2>
+      <p>Lenzo ändert auf deinen Auftrag Code in GitHub-Repos, die du hinzufügst. Jeder Lauf arbeitet auf einem
+        eigenen Branch und endet als Pull Request. Lenzo mergt nie selbst. Ob du eine Änderung übernimmst,
+        entscheidest allein du. Prüfe jeden Pull Request vor dem Mergen.</p>
+
+      <h2>Deine Pflichten</h2>
+      <ul>
+        <li>Füge nur Repos hinzu, für die du berechtigt bist, Änderungen vorzunehmen.</li>
+        <li>Läufe nutzen deinen eigenen Zugang zu einem KI-Anbieter, zum Beispiel einen API-Schlüssel von
+          Anthropic oder OpenAI, und deine eigenen GitHub-Actions-Minuten. Die Kosten dafür trägst du beim
+          jeweiligen Anbieter, nach dessen Bedingungen.</li>
+        <li>Nutze Lenzo nicht, um Schadcode zu erstellen, fremde Systeme anzugreifen, Grenzen zu umgehen oder den
+          Dienst zu überlasten.</li>
+        <li>Schreib keine Geheimnisse in Aufträge. Schlüssel gehören nur in das dafür vorgesehene Feld bei
+          «Einrichten».</li>
+      </ul>
+
+      <h2>Grenzen und KI-Credits</h2>
+      <p>Für eingeladene Konten gelten Grenzen, zurzeit höchstens 10 Repos, 5 Jobs, 20 Läufe pro Tag und 2 Läufe
+        gleichzeitig. «Auftrag verbessern» verbraucht KI-Credits, die sich jeden Monat erneuern. Grenzen und
+        Credits können sich in der Testphase ändern. Bezahlte Pläne gibt es noch nicht. Kommen sie, siehst du
+        den Preis, bevor etwas kostet.</p>
+
+      <h2>Verfügbarkeit</h2>
+      <p>Lenzo wird ohne Zusage einer bestimmten Verfügbarkeit oder Funktion angeboten. Ausfälle, Fehler und
+        Änderungen am Dienst sind in der Testphase möglich.</p>
+
+      <h2>Haftung</h2>
+      <p>Soweit gesetzlich zulässig, ist die Haftung für Schäden aus der Nutzung von Lenzo ausgeschlossen,
+        insbesondere für fehlerhafte Code-Änderungen, die du übernommen hast, für Kosten bei KI-Anbietern und
+        für Datenverlust. Unberührt bleibt die Haftung für vorsätzlich oder grobfahrlässig verursachte Schäden.</p>
+
+      <h2>Daten</h2>
+      <p>Welche Daten Lenzo verarbeitet, steht in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+
+      <h2>Änderungen</h2>
+      <p>Diese Bedingungen können angepasst werden. Wesentliche Änderungen kündigen wir im Dashboard oder per
+        E-Mail an.</p>
+
+      <h2>Recht und Gerichtsstand</h2>
+      <p>Es gilt Schweizer Recht. Gerichtsstand ist der Wohnsitz des Anbieters, soweit das Gesetz nichts anderes
+        zwingend vorschreibt.</p>
+    </>
+  );
+}
+
 export function Legal({ page }: { page: LegalPage }) {
   const theme = useLocalTheme();
   return (
@@ -120,13 +181,14 @@ export function Legal({ page }: { page: LegalPage }) {
           <div className="lp-legal__nav">
             <a href="/impressum" aria-current={page === "impressum" ? "page" : undefined}>Impressum</a>
             <a href="/datenschutz" aria-current={page === "datenschutz" ? "page" : undefined}>Datenschutz</a>
+            <a href="/nutzungsbedingungen" aria-current={page === "nutzungsbedingungen" ? "page" : undefined}>Bedingungen</a>
             <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} />
           </div>
         </div>
       </header>
       <main className="lp-wrap lp-legal__body">
         <article>
-          {page === "impressum" ? <Impressum /> : <Datenschutz />}
+          {page === "impressum" ? <Impressum /> : page === "datenschutz" ? <Datenschutz /> : <Nutzungsbedingungen />}
           <p className="lp-legal__date">Stand: {LEGAL_DATE}</p>
         </article>
       </main>

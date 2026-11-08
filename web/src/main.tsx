@@ -25,7 +25,7 @@ import { api } from "./api";
 import type { Settings } from "./api";
 
 /** Impressum und Datenschutz sind eigene Seiten neben Startseite und Dashboard */
-const LEGAL_PAGE = ({ "/impressum": "impressum", "/datenschutz": "datenschutz" } as Record<string, LegalPage>)[window.location.pathname.replace(/\/$/, "")];
+const LEGAL_PAGE = ({ "/impressum": "impressum", "/datenschutz": "datenschutz", "/nutzungsbedingungen": "nutzungsbedingungen" } as Record<string, LegalPage>)[window.location.pathname.replace(/\/$/, "")];
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
   { group: "Navigation", items: [["", "Übersicht", "home"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },

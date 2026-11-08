@@ -33,6 +33,9 @@
   --mesh-3: rgba(120, 220, 210, .35);
   --mesh-4: rgba(170, 215, 255, .4);
   --mesh-opacity: .6;
+  /* Farbverlauf der Kicker, beide Enden mit mindestens 4.5:1 Kontrast */
+  --kicker-a: #2a62c9;
+  --kicker-b: #0a7090;
   --graph-node: #3c74da;
   --graph-line: #3c74da;
   --graph-line-alpha: .55;
@@ -88,6 +91,8 @@
     --mesh-3: rgba(40, 160, 160, .25);
     --mesh-4: rgba(30, 90, 170, .25);
     --mesh-opacity: .5;
+    --kicker-a: #7aa5f0;
+    --kicker-b: #4fd2f0;
     --graph-node: #8fb4f5;
     --graph-line: #7aa5f0;
     --graph-line-alpha: .45;
@@ -307,10 +312,10 @@
 .lp-marquee:hover .lp-marquee__track { animation-play-state: paused; }
 .lp-marquee__track li {
   display: inline-flex; align-items: center; gap: 10px; padding: 0 28px; white-space: nowrap;
-  font-size: 18px; font-weight: 600; letter-spacing: -.3px; color: var(--ink-secondary); opacity: .7;
-  transition: opacity .2s var(--ease), color .2s var(--ease);
+  font-size: 18px; font-weight: 600; letter-spacing: -.3px; color: var(--ink-secondary);
+  transition: color .2s var(--ease);
 }
-.lp-marquee__track li:hover { opacity: 1; color: var(--ink-strong); }
+.lp-marquee__track li:hover { color: var(--ink-strong); }
 @keyframes lp-marquee { to { transform: translateX(-50%); } }
 /* Ohne Bewegung: eine ruhige, umbrechende Reihe ohne Doppel */
 @media (prefers-reduced-motion: reduce) {
@@ -323,7 +328,7 @@
 .lp-sec { padding-top: 96px; }
 .lp-sec > h2 { text-align: left; }
 .lp-sec__head { display: grid; gap: 8px; }
-.lp-kicker { font-size: 13px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; background: linear-gradient(90deg, #3c74da, #1fa9d1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lp-kicker { font-size: 13px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; background: linear-gradient(90deg, var(--kicker-a), var(--kicker-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Pipeline: vier Stationen mit Nummer auf einer gemeinsamen Linie */
 .lp-pipe { position: relative; margin-top: 40px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }

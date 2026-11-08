@@ -231,7 +231,7 @@ function ProductShot() {
       <div className="lp-window">
         <div className="lp-window__bar" aria-hidden="true">
           <i style={{ background: "#ff5f57" }} /><i style={{ background: "#febc2e" }} /><i style={{ background: "#28c840" }} />
-          <span>Lauf #3 · emberfall</span>
+          <span>Beispiel · Lauf #3 · emberfall</span>
         </div>
         <div className="lp-window__body" role="img" aria-label="Beispiel: Lenzo aktualisiert three im Repo emberfall, die Checks werden grün und ein Pull Request entsteht.">
           <div className="lp-shot__head" aria-hidden="true">
@@ -430,7 +430,7 @@ function Tour() {
 
 function Stats() {
   const stats = [
-    ["Kosten für den Betrieb", "0 CHF"],
+    ["Kosten für Lenzo in der Testphase", "0 CHF"],
     ["Runden zum Nachbessern", "bis 3"],
     ["Standard-Budget pro Lauf", "2 $"],
     ["Merges ohne dein OK", "0"],
@@ -451,7 +451,7 @@ function Stats() {
 
 const FAQ = [
   ["Muss ich etwas installieren?", "Nein. Alles läuft im Browser: mit GitHub anmelden, Repo auswählen, Auftrag schreiben. Den kleinen Workflow für dein Repo schlägt Lenzo per Pull Request vor, du mergst ihn mit einem Klick. Ein Terminal brauchst du nicht."],
-  ["Was kostet Lenzo?", "Lenzo selbst ist gratis. Die Läufe brauchen deinen eigenen Zugang zu Claude oder Codex, zum Beispiel einen API-Key von Anthropic oder OpenAI. Das Budget pro Lauf stellst du selbst ein."],
+  ["Was kostet Lenzo?", "In der Testphase ist Lenzo gratis. Später gibt es Pläne mit mehr KI-Credits, den Preis siehst du vorher. Die Läufe brauchen deinen eigenen Zugang zu Claude oder Codex, zum Beispiel einen API-Key von Anthropic oder OpenAI. Das Budget pro Lauf stellst du selbst ein."],
   ["Wer kann Lenzo gerade nutzen?", "Lenzo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du samt deinem Auftrag auf die Warteliste."],
   ["Ändert Lenzo meinen main-Branch?", "Nein. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],
   ["Was passiert, wenn mein Repo keine Checks hat?", "Dann kann Lenzo nicht prüfen, ob alles noch funktioniert. Der Pull Request kommt als Entwurf und ist als «ungeprüft» markiert."],
@@ -491,7 +491,7 @@ function Footer() {
     ["Produkt", [["Library-Upgrades", "#ablauf"], ["Freie Aufträge", "#funktionen"], ["Zeitpläne", "#werkzeuge"], ["Dashboard", SIGN_IN]]],
     ["Lösungen", [["Für Einzelentwickler", "#fragen"], ["Für kleine Teams", "#werkzeuge"], ["Mit GitHub Actions", "https://github.com/IlianBurri/relvo-action"]]],
     ["Unternehmen", [["Quellcode", "https://github.com/IlianBurri/RELVO-upgrade-agent"], ["Fragen", "#fragen"]]],
-    ["Rechtliches", [["Datenschutz", "/datenschutz"], ["Impressum", "/impressum"]]],
+    ["Rechtliches", [["Datenschutz", "/datenschutz"], ["Nutzungsbedingungen", "/nutzungsbedingungen"], ["Impressum", "/impressum"]]],
   ];
   return (
     <footer className="lp-foot">

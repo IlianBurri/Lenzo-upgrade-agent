@@ -746,7 +746,8 @@ export function createApp(deps: Deps) {
 
   /** Täglich von Vercel Cron: fällige Jobs auslösen, hängende Läufe aufräumen */
   const cron = async (authorization: string | undefined) => {
-    if (!deps.cronSecret || authorization !== `Bearer ${deps.cronSecret}`) throw new HttpError(401, "Nicht erlaubt.");
+    // Zeitkonstant vergleichen, damit sich das Geheimnis nicht Zeichen für Zeichen erraten lässt
+    if (!deps.cronSecret || !timingSafeEqual(sha256(authorization ?? ""), sha256(`Bearer ${deps.cronSecret}`))) throw new HttpError(401, "Nicht erlaubt.");
     await sweep(await db.all<Run>("run"));
     const due: Job[] = [];
     for (const j of await db.all<Job>("job")) {
@@ -815,7 +816,9 @@ export function createApp(deps: Deps) {
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
       if (status === 500) console.error(err);
-      return { status, body: { error: (err as Error).message } };
+      // Datenbankfehler verraten Tabellen und Abfragen, die gehen nicht an den Browser
+      const internal = status === 500 && (err as Error)?.constructor?.name === "PostgresError";
+      return { status, body: { error: internal ? "Interner Fehler. Bitte später nochmal versuchen." : (err as Error).message } };
     }
   };
 }
