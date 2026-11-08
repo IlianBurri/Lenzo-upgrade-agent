@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, duration, go, isActive, money, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
 import { Empty, Icon, Segmented, useAction } from "../ui";
+import { Loader } from "../Loader";
 
 interface Deploy { url: string; state: "building" | "ready" | "error"; branch: string; createdAt: string }
 interface Project extends Repo { costUsd?: number }
@@ -39,7 +40,7 @@ export function BuilderList() {
           </button>
         </div>
       </form>
-      {!projects ? <div className="muted"><span className="spinner" /> {t("Lade …")}</div>
+      {!projects ? <Loader inline label={t("Lade deine Projekte …")} />
         : projects.length === 0 ? <div className="card"><Empty title={t("Noch kein Projekt")}>{t("Gib oben einen Namen ein und leg los.")}</Empty></div>
           : (
             <div className="builder-grid">
@@ -170,7 +171,7 @@ export function BuilderProject({ id }: { id: string }) {
   };
 
   if (error) return <div className="card"><Empty title={t("Projekt nicht gefunden")} action={<a className="btn" href="#/builder">{t("Zu den Projekten")}</a>}>{error}</Empty></div>;
-  if (!view) return <div className="muted"><span className="spinner" /> {t("Lade …")}</div>;
+  if (!view) return <Loader inline label={t("Öffne das Projekt …")} />;
   const { project, runs, preview } = view;
   const live = project.builder?.productionUrl;
 
