@@ -1,5 +1,5 @@
 // Läufe in den GitHub Actions des Nutzers: Rechenzeit und KI-Schlüssel gehören
-// ihm, Relvo verteilt nur den Auftrag und öffnet am Ende den Pull Request.
+// ihm, Lenzo verteilt nur den Auftrag und öffnet am Ende den Pull Request.
 //
 // Der Workflow weist sich mit dem OIDC-Token von GitHub aus. Das Token ist von
 // GitHub signiert und sagt, aus welchem Repo und welchem Workflow es kommt. So
@@ -17,25 +17,25 @@ export interface ActionsClaims {
   runId: string;
 }
 
-/** Die Workflow-Datei, die Relvo per Pull Request vorschlägt */
+/** Die Workflow-Datei, die Lenzo per Pull Request vorschlägt */
 export function workflowYaml(relvoUrl: string): string {
-  return `# Von Relvo eingerichtet: ${relvoUrl}
-# Relvo startet diesen Workflow für jeden Lauf. Der Agent arbeitet hier, in deinen
+  return `# Von Lenzo eingerichtet: ${relvoUrl}
+# Lenzo startet diesen Workflow für jeden Lauf. Der Agent arbeitet hier, in deinen
 # Actions-Minuten und mit deinem KI-Schlüssel. Hinterlege einen davon als Secret
 # (Settings → Secrets and variables → Actions):
 #   ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN oder OPENAI_API_KEY
-name: Relvo
+name: Lenzo
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Lauf in Relvo
+        description: Lauf in Lenzo
         required: true
 
 permissions:
   contents: write   # Branch mit dem Upgrade pushen
-  id-token: write   # Bei Relvo ausweisen, ohne Geheimnis
+  id-token: write   # Bei Lenzo ausweisen, ohne Geheimnis
 
 concurrency: relvo-\${{ inputs.run_id }}
 
@@ -63,7 +63,7 @@ let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
 /**
  * Prüft das OIDC-Token eines Workflows. Gültig nur, wenn GitHub es signiert hat,
- * es für diese Relvo-Adresse ausgestellt ist und von genau dieser Workflow-Datei stammt.
+ * es für diese Lenzo-Adresse ausgestellt ist und von genau dieser Workflow-Datei stammt.
  */
 export async function verifyActionsToken(token: string, audience: string): Promise<ActionsClaims | null> {
   jwks ??= createRemoteJWKSet(new URL(`${ISSUER}/.well-known/jwks`));

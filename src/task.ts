@@ -168,6 +168,6 @@ ${results.map(checkLine).join("\n") || "- (keine) – **ungeprüft**: nichts wur
 ${summaries.map((s, i) => `### Runde ${i + 1}\n${s}`).join("\n\n")}
 
 ---
-Kosten: ca. $${cost.toFixed(2)} · erstellt von Relvo
+Kosten: ca. $${cost.toFixed(2)} · erstellt von Lenzo
 `;
 }

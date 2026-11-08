@@ -41,12 +41,12 @@ class HttpError extends Error {
 type Handler = (req: http.IncomingMessage, params: Record<string, string>, body: any) => unknown | Promise<unknown>;
 
 export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1" }: { port: number; host?: string }) {
-  // Lokal (Standard) wie bisher. Sobald Relvo von aussen erreichbar ist (eigener
+  // Lokal (Standard) wie bisher. Sobald Lenzo von aussen erreichbar ist (eigener
   // Server, Docker, Tailscale), ist ein Passwort Pflicht.
   const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
   const password = process.env.RELVO_PASSWORD || undefined;
   if (!local && !password) {
-    console.error("\nRelvo soll auf " + host + " lauschen, aber RELVO_PASSWORD ist nicht gesetzt.");
+    console.error("\nLenzo soll auf " + host + " lauschen, aber RELVO_PASSWORD ist nicht gesetzt.");
     console.error("Ohne Passwort könnte jeder im Netz Agents in deinen Repos starten. Abbruch.\n");
     process.exit(1);
   }
@@ -402,7 +402,7 @@ export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1"
 
   server.listen(port, host, () => {
     runner.start();
-    console.log(`\nRelvo läuft auf http://${local ? "localhost" : host}:${port}${auth.enabled ? " (mit Passwort)" : ""}`);
+    console.log(`\nLenzo läuft auf http://${local ? "localhost" : host}:${port}${auth.enabled ? " (mit Passwort)" : ""}`);
     console.log(`   Daten: ${HOME}`);
     if (!existsSync(WEB_DIST)) console.log("   Hinweis: Oberfläche noch nicht gebaut: npm run build");
     console.log("   Beenden mit Ctrl+C. Geplante Läufe laufen nur, solange dieser Server läuft.\n");

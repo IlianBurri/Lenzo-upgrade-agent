@@ -1,4 +1,4 @@
-// Nach dem Anheben einer Version muss sich das Lockfile ändern dürfen, obwohl Relvo
+// Nach dem Anheben einer Version muss sich das Lockfile ändern dürfen, obwohl Lenzo
 // Befehle mit CI=1 startet. Geprüft mit echtem pnpm an einem Monorepo mit veraltetem Lockfile.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

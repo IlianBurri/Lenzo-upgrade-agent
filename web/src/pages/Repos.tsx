@@ -81,7 +81,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
           <div className="note-box">{t("Tipp: Unter Einstellungen → GitHub anmelden, dann erscheinen hier deine Repos zur Auswahl.")}</div>
         )}
         {!repo && source === "url" && (!ghReady || manualUrl) && (
-          <Field label={t("Adresse")} hint={CLOUD ? t("HTTPS-Adresse eines GitHub-Repos, auf das dein Konto Zugriff hat.") : t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Relvo holt vor jedem Lauf den neuesten Stand.")}>
+          <Field label={t("Adresse")} hint={CLOUD ? t("HTTPS-Adresse eines GitHub-Repos, auf das dein Konto Zugriff hat.") : t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Lenzo holt vor jedem Lauf den neuesten Stand.")}>
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/name/repo" autoFocus className="mono" inputMode="url" />
           </Field>
         )}
@@ -183,7 +183,7 @@ export function Repos() {
       {CLOUD && github && !github.connected && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card-body row">
-            <span>{t("Verbinde zuerst GitHub, damit Relvo deine Repos sieht und Pull Requests öffnen kann.")}</span>
+            <span>{t("Verbinde zuerst GitHub, damit Lenzo deine Repos sieht und Pull Requests öffnen kann.")}</span>
             <button className="btn primary right" onClick={() => void connectGithub()}>{t("GitHub verbinden")}</button>
           </div>
         </div>

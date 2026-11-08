@@ -18,7 +18,7 @@ export interface RepoInfo extends Repo {
   detectedChecks: string[];
   packageJsonCount: number;
   upgradeBranches: string[];
-  /** Nur in der Cloud: Relvo-Workflow im Repo, Läufe gehen dann in dessen GitHub Actions */
+  /** Nur in der Cloud: Lenzo-Workflow im Repo, Läufe gehen dann in dessen GitHub Actions */
   workflow?: boolean;
 }
 export interface JobInfo extends Job { scheduleText: string }

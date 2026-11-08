@@ -15,7 +15,7 @@ const MAX_OUTPUT = 12_000;
 
 /**
  * Umgebung für Checks und den Agent: wie die eigene, aber ohne Variablen, die
- * nur für Relvo selbst gelten. Sonst startet z. B. ein Testserver im
+ * nur für Lenzo selbst gelten. Sonst startet z. B. ein Testserver im
  * Projekt auf dem PORT des Dashboards und kollidiert damit. Geheimnisse
  * (Dashboard-Passwort, GitHub-Token) sieht der Agent nie.
  */

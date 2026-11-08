@@ -1,11 +1,11 @@
-// Schlüssel für den Agent als GitHub-Secret anlegen, ohne dass Relvo ihn behält. Der Wert wird
+// Schlüssel für den Agent als GitHub-Secret anlegen, ohne dass Lenzo ihn behält. Der Wert wird
 // mit dem öffentlichen Schlüssel des Repos verschlüsselt (libsodium «sealed box», wie GitHub es
-// verlangt). Nur GitHub kann ihn wieder entschlüsseln. Relvo speichert und protokolliert ihn nie.
+// verlangt). Nur GitHub kann ihn wieder entschlüsseln. Lenzo speichert und protokolliert ihn nie.
 import { createRequire } from "node:module";
 // Das ESM-Paket von libsodium-wrappers 0.7.16 verweist auf eine fehlende Datei, die CommonJS-Fassung geht
 const sodium = createRequire(import.meta.url)("libsodium-wrappers") as typeof import("libsodium-wrappers");
 
-/** Diese Namen liest der Relvo-Workflow (siehe actions.ts) */
+/** Diese Namen liest der Lenzo-Workflow (siehe actions.ts) */
 export const AGENT_SECRETS = {
   ANTHROPIC_API_KEY: { label: "Anthropic API-Key (Claude)", prefix: "sk-ant-" },
   OPENAI_API_KEY: { label: "OpenAI API-Key (Codex)", prefix: "sk-" },

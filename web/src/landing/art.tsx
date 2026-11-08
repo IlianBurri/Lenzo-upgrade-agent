@@ -34,7 +34,7 @@ export function Wordmark() {
   return (
     <span className="lp-logo">
       <LogoMark />
-      <span>Relvo</span>
+      <span>Lenzo</span>
     </span>
   );
 }

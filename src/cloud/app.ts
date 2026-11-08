@@ -120,7 +120,7 @@ export function createApp(deps: Deps) {
   /** Für Abläufe ohne Anfrage (Cron, Rückmeldung eines Laufs): das GitHub-Token dessen, dem der Eintrag gehört */
   const tokenFor = async (doc: { owner?: string }) => {
     const userId = await ownerOf(doc);
-    if (!userId) throw new Error("Bitte einmal im Dashboard anmelden, damit Relvo dein GitHub-Konto kennt.");
+    if (!userId) throw new Error("Bitte einmal im Dashboard anmelden, damit Lenzo dein GitHub-Konto kennt.");
     return deps.githubToken(userId);
   };
 
@@ -429,7 +429,7 @@ export function createApp(deps: Deps) {
         if (run.runner !== "actions") await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
         patch.prUrl = await github.pullRequest(token, {
           fullName: name, head: branch, draft: status !== "green" || unchecked,
-          title: `${unchecked ? "[ungeprüft] " : ""}${run.kind === "task" ? `Relvo: ${run.pkg}` : `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`}`,
+          title: `${unchecked ? "[ungeprüft] " : ""}${run.kind === "task" ? `Lenzo: ${run.pkg}` : `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`}`,
           body: (report ?? "").slice(0, 60_000),
         });
       } catch (err) {
@@ -695,7 +695,7 @@ export function createApp(deps: Deps) {
         await github.putSecret(await deps.githubToken(identity.userId), fullName(repo), body.name, (key) => sealSecret(value, key));
       } catch (err) {
         if (/\b(403|404)\b/.test((err as Error).message)) {
-          throw new HttpError(403, "GitHub erlaubt Relvo nicht, Secrets in diesem Repo anzulegen. Dafür brauchst du Admin-Rechte am Repo.");
+          throw new HttpError(403, "GitHub erlaubt Lenzo nicht, Secrets in diesem Repo anzulegen. Dafür brauchst du Admin-Rechte am Repo.");
         }
         throw new Error("Der Schlüssel konnte nicht bei GitHub gespeichert werden.");
       }
@@ -713,7 +713,7 @@ export function createApp(deps: Deps) {
       } catch (err) {
         const message = (err as Error).message;
         if (/workflow/i.test(message) && /scope|permission|refusing/i.test(message)) {
-          throw new HttpError(403, "GitHub erlaubt Relvo noch keine Workflow-Dateien. Bitte einmal ab- und wieder anmelden, damit der Zugriff «workflow» erteilt wird.");
+          throw new HttpError(403, "GitHub erlaubt Lenzo noch keine Workflow-Dateien. Bitte einmal ab- und wieder anmelden, damit der Zugriff «workflow» erteilt wird.");
         }
         throw err;
       }

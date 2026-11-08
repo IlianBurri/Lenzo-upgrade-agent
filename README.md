@@ -1,7 +1,7 @@
-# Relvo
+# Lenzo
 
 Ein KI-Agent, der Library-Updates **inklusive Breaking Changes** selbst einbaut.
-Dependabot erhöht nur die Versionsnummer. Relvo liest die Release Notes,
+Dependabot erhöht nur die Versionsnummer. Lenzo liest die Release Notes,
 passt deinen Code an, lässt deine Checks laufen und bessert nach, bis alles grün ist.
 
 ```
@@ -17,7 +17,7 @@ relvo three --repo ../emberfall --check "node scripts/smoke.mjs"
 3. Er erstellt einen eigenen Git-Branch `upgrade/<paket>-<version>`, deine `main` bleibt unberührt.
 4. Er hebt die Version an und installiert.
 5. Er lässt die Checks laufen, gibt die Fehler und das Changelog an Claude (Agent SDK) weiter, und Claude repariert den Code.
-6. **Relvo prüft selbst nochmal** (er glaubt dem Agent nicht einfach) und wiederholt das bis zu 3 Runden.
+6. **Lenzo prüft selbst nochmal** (er glaubt dem Agent nicht einfach) und wiederholt das bis zu 3 Runden.
 7. Am Ende schreibt er einen Report nach `.relvo/…md` und macht einen Commit.
 
 ## Einrichten
@@ -171,7 +171,7 @@ In Vercel unter *Settings → Environment Variables* (oder lokal in `.env`, Vorl
 
 Standardmodelle (geprüft am 7.11.2026): `gemini-3.6-flash`, `llama-3.3-70b-versatile`, `mistral-small-latest`. Ein Anbieter ohne Schlüssel wird übersprungen. Bei 429, 5xx, 401/403, Zeitüberschreitung oder leerer Antwort kommt der nächste dran. Ohne jeden Schlüssel ist die Funktion im Dashboard ausgeblendet.
 
-Die Tabellen `ai_accounts` und `ai_usage_log` legt Relvo beim ersten Aufruf selbst an (mit Row Level Security).
+Die Tabellen `ai_accounts` und `ai_usage_log` legt Lenzo beim ersten Aufruf selbst an (mit Row Level Security).
 
 **Datenschutz:** Im Gratis-Tier darf Google Anfragen zum Training nutzen. Im Dialog steht ein Hinweis dazu.
 

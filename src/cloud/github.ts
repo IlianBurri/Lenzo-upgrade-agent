@@ -11,7 +11,7 @@ export interface GithubRepo {
 }
 export interface RepoFacts {
   packageManager: string; branch: string; detectedChecks: string[]; packageJsonCount: number; upgradeBranches: string[];
-  /** Liegt der Relvo-Workflow im Standard-Branch? Dann laufen Läufe in den Actions des Repos. */
+  /** Liegt der Lenzo-Workflow im Standard-Branch? Dann laufen Läufe in den Actions des Repos. */
   workflow: boolean;
 }
 export interface PullRequestInput { fullName: string; head: string; title: string; body: string; draft: boolean }
@@ -21,12 +21,12 @@ export interface GithubApi {
   facts(token: string, fullName: string): Promise<RepoFacts>;
   outdated(token: string, fullName: string): Promise<OutdatedPackage[]>;
   pullRequest(token: string, pr: PullRequestInput): Promise<string>;
-  /** Startet den Relvo-Workflow im Standard-Branch */
+  /** Startet den Lenzo-Workflow im Standard-Branch */
   dispatch(token: string, fullName: string, inputs: Record<string, string>): Promise<void>;
   cancelWorkflowRun(token: string, fullName: string, workflowRunId: string): Promise<void>;
   /** Schlägt die Workflow-Datei per Pull Request vor, gibt dessen Adresse zurück */
   proposeWorkflow(token: string, fullName: string, content: string): Promise<string>;
-  /** Offener Einrichtungs-PR von Relvo (Branch relvo/einrichten-…), falls es einen gibt */
+  /** Offener Einrichtungs-PR von Lenzo (Branch relvo/einrichten-…), falls es einen gibt */
   setupPullRequest(token: string, fullName: string): Promise<{ number: number; url: string } | null>;
   mergePullRequest(token: string, fullName: string, number: number): Promise<void>;
   /** Nur die Namen der Actions-Secrets, Werte gibt GitHub nie heraus */
@@ -41,7 +41,7 @@ const CHECK_SCRIPTS = ["typecheck", "lint", "test", "build"];
 async function gh<T>(token: string, url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`https://api.github.com${url}`, {
     ...init,
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "Relvo", ...init?.headers },
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "Lenzo", ...init?.headers },
   });
   if (!res.ok) throw new Error(`GitHub antwortet ${res.status} auf ${url}: ${(await res.text()).slice(0, 200)}`);
   // 202/204 ohne Inhalt, z. B. beim Starten oder Abbrechen eines Workflows
@@ -155,20 +155,20 @@ export const github: GithubApi = {
     await gh(token, `/repos/${fullName}/contents/${WORKFLOW_PATH}`, {
       method: "PUT", headers: json,
       body: JSON.stringify({
-        message: "ci: Relvo-Workflow einrichten", branch,
+        message: "ci: Lenzo-Workflow einrichten", branch,
         content: Buffer.from(content, "utf8").toString("base64"), ...(existing ? { sha: existing.sha } : {}),
       }),
     });
     return this.pullRequest(token, {
-      fullName, head: branch, draft: false, title: "Relvo einrichten",
+      fullName, head: branch, draft: false, title: "Lenzo einrichten",
       body: [
-        "Mit diesem Workflow laufen Relvo-Upgrades in den GitHub Actions dieses Repos.",
+        "Mit diesem Workflow laufen Lenzo-Upgrades in den GitHub Actions dieses Repos.",
         "",
-        "**Vor dem ersten Lauf:** Hinterlege im Relvo-Dashboard unter «Repos → Einrichten» deinen Schlüssel.",
-        "Relvo legt ihn verschlüsselt als Secret an (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`)",
+        "**Vor dem ersten Lauf:** Hinterlege im Lenzo-Dashboard unter «Repos → Einrichten» deinen Schlüssel.",
+        "Lenzo legt ihn verschlüsselt als Secret an (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`)",
         "und speichert ihn selbst nicht. Du kannst ihn auch selbst unter Settings → Secrets and variables → Actions eintragen.",
         "",
-        "Der Workflow startet nur, wenn Relvo ihn auslöst. Er darf Branches pushen, aber nicht mergen.",
+        "Der Workflow startet nur, wenn Lenzo ihn auslöst. Er darf Branches pushen, aber nicht mergen.",
       ].join("\n"),
     });
   },
@@ -182,7 +182,7 @@ export const github: GithubApi = {
   async mergePullRequest(token, fullName, number) {
     await gh(token, `/repos/${fullName}/pulls/${number}/merge`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ merge_method: "squash", commit_title: "ci: Relvo-Workflow einrichten" }),
+      body: JSON.stringify({ merge_method: "squash", commit_title: "ci: Lenzo-Workflow einrichten" }),
     });
   },
 

@@ -292,7 +292,7 @@ test("ohne CRON_SECRET läuft der Cron gar nicht", async () => {
 
 const claimAs = (oidc: string, runId: string) => call("POST", "/api/actions/claim", { runId }, `Bearer ${oidc}`);
 
-test("mit Workflow startet Relvo GitHub Actions statt einer Sandbox", async () => {
+test("mit Workflow startet Lenzo GitHub Actions statt einer Sandbox", async () => {
   hasWorkflow = true;
   const { repo, agent } = await setup();
   const run = await startRun(repo.id, agent.id);
@@ -317,7 +317,7 @@ test("der Workflow bekommt den Lauf nur mit gültigem Nachweis aus seinem Repo, 
   assert.equal((await claimAs("oidc-game", run.id)).status, 409, "ein zweiter Claim darf kein neues Token bekommen");
   assert.equal((await ok("GET", `/api/runs/${run.id}`)).run.workflowRunId, "777");
 
-  // Der Workflow hat selbst gepusht: Relvo öffnet nur den PR, ohne Sandbox
+  // Der Workflow hat selbst gepusht: Lenzo öffnet nur den PR, ohne Sandbox
   await fromSandbox(run.id, "finish", { result: greenResult }, runToken);
   const { run: done } = await ok("GET", `/api/runs/${run.id}`);
   assert.equal(done.status, "green");
@@ -383,7 +383,7 @@ test("ein freier Auftrag läuft wie ein Upgrade und endet als PR mit eigenem Tit
   const { run: done } = await ok("GET", `/api/runs/${run.id}`);
   assert.equal(done.status, "green");
   assert.equal(pushes[0].branch, "relvo/fix-den-login-bug");
-  assert.equal(prs[0].title, "Relvo: Fix den Login-Bug");
+  assert.equal(prs[0].title, "Lenzo: Fix den Login-Bug");
 });
 
 test("leere und zu lange Aufträge werden abgelehnt", async () => {
@@ -450,7 +450,7 @@ test("KI: nur angemeldet, Credits abrufen, Auftrag verbessern, 402 ohne Credits"
   assert.equal((await ok("GET", "/api/ai/credits")).creditsLeft, 0);
 });
 
-test("Einrichtung: Stand, Workflow-PR mergen, Schlüssel verschlüsselt als Secret, Relvo behält ihn nicht", async () => {
+test("Einrichtung: Stand, Workflow-PR mergen, Schlüssel verschlüsselt als Secret, Lenzo behält ihn nicht", async () => {
   const { repo } = await setup();
   let state = await ok("GET", `/api/repos/${repo.id}/setup`);
   assert.deepEqual([state.workflow, state.setupPr, state.secrets, state.ready, state.canManageSecrets], [false, null, [], false, true]);
@@ -471,7 +471,7 @@ test("Einrichtung: Stand, Workflow-PR mergen, Schlüssel verschlüsselt als Secr
 
   state = await ok("GET", `/api/repos/${repo.id}/setup`);
   assert.deepEqual([state.workflow, state.secrets, state.ready], [true, ["ANTHROPIC_API_KEY"], true]);
-  // Der Schlüssel steht nirgends in Relvos Speicher
+  // Der Schlüssel steht nirgends in Lenzos Speicher
   for (const kind of ["repo", "agent", "job", "run", "detail", "settings", "runtoken", "waitlist"] as const) {
     assert.ok(!JSON.stringify(await db.all(kind)).includes(key), kind);
   }

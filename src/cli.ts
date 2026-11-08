@@ -8,7 +8,7 @@ import path from "node:path";
 import { runUpgrade } from "./upgrade.js";
 
 const HELP = `
-Relvo – baut Library-Updates inklusive Breaking Changes selbst ein
+Lenzo – baut Library-Updates inklusive Breaking Changes selbst ein
 
 Verwendung:
   relvo <paket> [version] [optionen]

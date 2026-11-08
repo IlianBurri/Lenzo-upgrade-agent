@@ -27,7 +27,7 @@ export function Login({ onDone }: { onDone: () => void }) {
     <div className="login">
       <form className="card login-card" onSubmit={submit}>
         <div className="brand" style={{ height: "auto", padding: 0, marginBottom: 20 }}>
-          <LogoMark size={28} /><span>Relvo</span>
+          <LogoMark size={28} /><span>Lenzo</span>
         </div>
         <h1 style={{ marginBottom: 6 }}>{t("Anmelden")}</h1>
         <p className="muted small" style={{ margin: "0 0 18px" }}>{t("Dieses Dashboard ist mit einem Passwort geschützt.")}</p>

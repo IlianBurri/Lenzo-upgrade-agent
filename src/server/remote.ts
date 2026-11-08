@@ -1,4 +1,4 @@
-// Repos, die Relvo selbst klont (auf einem Server gibt es keine lokalen Ordner).
+// Repos, die Lenzo selbst klont (auf einem Server gibt es keine lokalen Ordner).
 // Das GitHub-Token geht nur als HTTP-Header pro Befehl mit und landet nie in
 // .git/config oder in der Prozessliste.
 import { spawn } from "node:child_process";
@@ -50,7 +50,7 @@ export async function cloneRepo(url: string, dest: string) {
   await gitRun(["clone", "--quiet", url, dest], path.dirname(dest), authEnv(url));
 }
 
-/** Holt den neuesten Stand des Standard-Branches (nur für von Relvo geklonte Repos) */
+/** Holt den neuesten Stand des Standard-Branches (nur für von Lenzo geklonte Repos) */
 export async function updateRepo(url: string, dir: string) {
   await gitRun(["pull", "--ff-only", "--quiet"], dir, authEnv(url));
 }

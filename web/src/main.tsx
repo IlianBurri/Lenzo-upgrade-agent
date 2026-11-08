@@ -96,8 +96,8 @@ function App() {
         <nav className="sidebar" aria-label={t("Hauptnavigation")}>
           {/* In der Cloud führt das Logo zurück zur Startseite, lokal gibt es keine */}
           {CLOUD
-            ? <a className="brand brand--link" href="/" title={t("Zur Startseite")}><LogoMark size={28} /><span>Relvo</span></a>
-            : <div className="brand"><LogoMark size={28} /><span>Relvo</span></div>}
+            ? <a className="brand brand--link" href="/" title={t("Zur Startseite")}><LogoMark size={28} /><span>Lenzo</span></a>
+            : <div className="brand"><LogoMark size={28} /><span>Lenzo</span></div>}
           {NAV.map(({ group, items }) => (
             <div key={group} role="group" aria-label={t(group)}>
               <div className="nav-group">{t(group)}</div>
@@ -120,9 +120,9 @@ function App() {
         <div className="content">
           <header className="topbar">
             {/* Nur auf dem Handy: dort sitzt das Logo in der Kopfzeile statt in der Seitenleiste */}
-            <a className="topbar-logo" href={CLOUD ? "/" : "#/"} aria-label={CLOUD ? t("Zur Startseite") : t("Übersicht")}><LogoMark size={26} /><span>Relvo</span></a>
+            <a className="topbar-logo" href={CLOUD ? "/" : "#/"} aria-label={CLOUD ? t("Zur Startseite") : t("Übersicht")}><LogoMark size={26} /><span>Lenzo</span></a>
             <nav className="crumbs" aria-label={t("Pfad")}>
-              <a href="#/">Relvo</a>
+              <a href="#/">Lenzo</a>
               <span className="sep">/</span>
               {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span><span className="here">{runPkg}</span></>
                 : <span className="here">{t(TITLES[current] ?? "Übersicht")}</span>}

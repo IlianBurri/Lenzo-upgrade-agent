@@ -67,7 +67,7 @@ export function SetupDialog({ repo, onClose }: { repo: RepoInfo; onClose: () => 
       {state && (
         <ol className="setup">
           <Step n={1} done={state.workflow} title={t("Workflow ins Repo")}>
-            {state.workflow ? <p className="muted">{t("Der Relvo-Workflow ist im Repo. Läufe starten in deinen GitHub Actions.")}</p>
+            {state.workflow ? <p className="muted">{t("Der Lenzo-Workflow ist im Repo. Läufe starten in deinen GitHub Actions.")}</p>
               : state.setupPr ? (
                 <>
                   <p className="muted">{t("Der Pull Request mit dem Workflow ist offen. Mit einem Klick kommt er ins Repo.")}</p>
@@ -78,7 +78,7 @@ export function SetupDialog({ repo, onClose }: { repo: RepoInfo; onClose: () => 
                 </>
               ) : (
                 <>
-                  <p className="muted">{t("Relvo schlägt eine kleine Workflow-Datei per Pull Request vor. Sie startet nur, wenn Relvo einen Lauf auslöst.")}</p>
+                  <p className="muted">{t("Lenzo schlägt eine kleine Workflow-Datei per Pull Request vor. Sie startet nur, wenn Lenzo einen Lauf auslöst.")}</p>
                   <button className="btn primary" disabled={busy} onClick={propose}>{t("Workflow vorschlagen")}</button>
                 </>
               )}
@@ -100,8 +100,8 @@ export function SetupDialog({ repo, onClose }: { repo: RepoInfo; onClose: () => 
                   </select>
                 </Field>
                 <Field label={t("Schlüssel")} hint={link
-                  ? <>{t("Holen auf")} <a href={link[1]} target="_blank" rel="noreferrer">{link[0]}</a>. {t("Relvo verschlüsselt ihn für GitHub und speichert ihn nicht.")}</>
-                  : t("Relvo verschlüsselt ihn für GitHub und speichert ihn nicht.")}>
+                  ? <>{t("Holen auf")} <a href={link[1]} target="_blank" rel="noreferrer">{link[0]}</a>. {t("Lenzo verschlüsselt ihn für GitHub und speichert ihn nicht.")}</>
+                  : t("Lenzo verschlüsselt ihn für GitHub und speichert ihn nicht.")}>
                   <input type="password" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" spellCheck={false} placeholder="sk-…" />
                 </Field>
                 <div className="row">

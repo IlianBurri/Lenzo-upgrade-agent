@@ -66,19 +66,19 @@ export function GitHubConnect() {
         </div>
       ) : CLOUD ? (
         <div className="row">
-          <span className="muted">{t("Dein Konto ist noch nicht mit GitHub verbunden. Relvo braucht den Zugang, um Repos zu lesen und Pull Requests zu öffnen.")}</span>
+          <span className="muted">{t("Dein Konto ist noch nicht mit GitHub verbunden. Lenzo braucht den Zugang, um Repos zu lesen und Pull Requests zu öffnen.")}</span>
           <button className="btn primary right" onClick={() => void connectGithub()}>{t("GitHub verbinden")}</button>
         </div>
       ) : !status.configured ? (
         <>
           <div className="muted">{status.envToken
-            ? t("Es wird das GITHUB_TOKEN aus der Umgebung benutzt. Für die Anmeldung per Knopfdruck braucht Relvo eine OAuth-App:")
-            : t("Für die Anmeldung per Knopfdruck braucht Relvo einmalig eine OAuth-App auf GitHub:")}</div>
+            ? t("Es wird das GITHUB_TOKEN aus der Umgebung benutzt. Für die Anmeldung per Knopfdruck braucht Lenzo eine OAuth-App:")
+            : t("Für die Anmeldung per Knopfdruck braucht Lenzo einmalig eine OAuth-App auf GitHub:")}</div>
           <ol className="small muted" style={{ margin: 0, paddingLeft: 20 }}>
             <li>{t("github.com → Settings → Developer settings → OAuth Apps → «New OAuth App»")}</li>
-            <li>{t("Name «Relvo», Homepage und Callback-URL: die Adresse deines Dashboards")}</li>
+            <li>{t("Name «Lenzo», Homepage und Callback-URL: die Adresse deines Dashboards")}</li>
             <li>{t("Nach dem Anlegen «Enable Device Flow» anhaken")}</li>
-            <li>{t("Die Client-ID als RELVO_GITHUB_CLIENT_ID in .env eintragen und Relvo neu starten")}</li>
+            <li>{t("Die Client-ID als RELVO_GITHUB_CLIENT_ID in .env eintragen und Lenzo neu starten")}</li>
           </ol>
         </>
       ) : flow ? (
@@ -98,7 +98,7 @@ export function GitHubConnect() {
         </div>
       )}
       {error && <div className="error-box" role="alert">{error}</div>}
-      <div className="faint small">{t("Relvo bekommt Lesezugriff auf deine Repos (und später Schreibzugriff für Branches). Das Token bleibt auf dem Server, der Agent sieht es nie.")}</div>
+      <div className="faint small">{t("Lenzo bekommt Lesezugriff auf deine Repos (und später Schreibzugriff für Branches). Das Token bleibt auf dem Server, der Agent sieht es nie.")}</div>
     </div>
   );
 }
