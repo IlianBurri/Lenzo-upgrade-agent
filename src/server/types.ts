@@ -103,6 +103,8 @@ export interface Run {
   runner?: "sandbox" | "actions";
   /** Nur bei GitHub Actions: Nummer des Workflow-Laufs, gesetzt sobald er sich gemeldet hat */
   workflowRunId?: string;
+  /** Folge-Auftrag: arbeitet auf dem Branch dieses Laufs weiter, der Pull Request bleibt derselbe */
+  parentRunId?: string;
   /** Nur in der Cloud: Name der Vercel Sandbox dieses Laufs */
   sandbox?: string;
   /** Nur in der Cloud: Pull Request mit dem Ergebnis */

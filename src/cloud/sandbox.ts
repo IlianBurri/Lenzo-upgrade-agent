@@ -34,6 +34,8 @@ export interface WorkerConfig {
   /** Fehlt bei älteren Läufen = upgrade */
   kind?: "upgrade" | "task";
   task?: string;
+  /** Folge-Auftrag: auf diesem bestehenden Branch weiterarbeiten statt einen neuen anzulegen */
+  branch?: string;
   pkg: string;
   version: string;
   checks: string[];
@@ -102,6 +104,8 @@ export const vercelSandbox: SandboxApi = {
     });
     try {
       const repo = repoDir(sandbox.cwd, cloneUrl);
+      // Folge-Auftrag: den Branch holen, solange der Klon noch Zugang hat
+      if (config.branch) await must(sandbox, "Branch holen", repo, "git", ["fetch", "origin", `${config.branch}:refs/remotes/origin/${config.branch}`]);
       // Der Klon soll keine Zugangsdaten behalten, bevor der Agent startet
       await must(sandbox, "Token entfernen", repo, "git", ["remote", "set-url", "origin", cloneUrl]);
       const worker = path.join(process.cwd(), "dist-worker");

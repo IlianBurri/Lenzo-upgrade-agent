@@ -16,6 +16,8 @@ export interface TaskOptions {
   /** Der Auftrag in eigenen Worten */
   task: string;
   checks?: string[];
+  /** Folge-Auftrag: auf diesem Branch (origin/…) weiterarbeiten statt einen neuen anzulegen */
+  branch?: string;
   rounds?: number;
   budgetUsd?: number;
   maxTurns?: number;
@@ -68,8 +70,9 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
   if (git(["status", "--porcelain"], root)) {
     throw new Error("Im Repo gibt es ungespeicherte Änderungen. Bitte zuerst committen oder stashen.");
   }
-  const branch = uniqueBranch(`relvo/${taskSlug(task)}`, root);
-  git(["checkout", "-b", branch], root);
+  // Folge-Auftrag: auf dem Stand des vorherigen Laufs weiter, der Klon hat den Branch als origin/…
+  const branch = o.branch ?? uniqueBranch(`relvo/${taskSlug(task)}`, root);
+  git(o.branch ? ["checkout", "-B", branch, `origin/${branch}`] : ["checkout", "-b", branch], root);
   log({ kind: "step", text: `Branch: ${branch}` });
 
   // Abhängigkeiten installieren, damit die Checks laufen können. Das Lockfile bleibt unverändert.
