@@ -62,6 +62,10 @@ function Datenschutz() {
             <Row what="Deine Einträge" data={<>Repos (Name, Adresse, Checks), Agent-Profile, Jobs und Zeitpläne,
               Läufe mit Status, Log, Report und Diff, Einstellungen</>}
               where="Supabase (Datenbank in London, UK)" />
+            <Row what="Profil" data={<>Freiwillig bei der Einrichtung nach der Anmeldung: Vor- und Nachname und Profilbild
+              (bei Clerk), Sprache, ob du selbst programmierst, was du bauen willst und wie du von Lenzo erfahren hast
+              (bei Lenzo). Wir nutzen das, um Lenzo passend einzustellen und zu verstehen, woher Nutzer kommen.</>}
+              where="Clerk Inc., USA; Supabase (London, UK)" />
             <Row what="Warteliste" data={<>E-Mail-Adresse, Zeitpunkt und der Auftrag, den du auf der Startseite geschrieben hast.
               Über das Formular ohne Konto zusätzlich, falls angegeben, Name und «Was willst du bauen?». Gegen Spam
               speichern wir eine nicht umkehrbare Prüfsumme deiner IP-Adresse, nie die Adresse selbst.</>}

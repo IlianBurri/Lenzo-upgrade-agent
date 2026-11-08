@@ -836,3 +836,21 @@ test("Builder: Nachrichten warten in der Reihe, «Jetzt» bricht ab und nimmt be
   assert.equal(starts.length, 3);
   assert.equal(starts[2].config.task, "Füge ein Kontaktformular hinzu");
 });
+
+test("Einrichtung nach der Anmeldung: speichert nur erlaubte Werte, auch auf der Warteliste, Admin sieht die Herkunft", async () => {
+  const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
+  assert.deepEqual((await anna("GET", "/api/profile")).body, {});
+  const saved = (await anna("POST", "/api/profile", { experience: "some", goals: ["website", "hack"], source: "other", sourceOther: "Podcast", language: "en", evil: 1 })).body as any;
+  assert.deepEqual(saved.goals, ["website"]);
+  assert.equal(saved.source, "other");
+  assert.equal(saved.sourceOther, "Podcast");
+  assert.equal(saved.evil, undefined);
+  assert.ok(saved.onboardedAt);
+  assert.equal((await anna("POST", "/api/profile", { experience: "magier" })).body.experience, undefined, "unbekannte Werte fallen weg");
+  assert.equal((await call("GET", "/api/profile", undefined, "Bearer niemand")).status, 401);
+
+  await anna("POST", "/api/profile", { source: "instagram" });
+  await anna("POST", "/api/waitlist", { task: "" });
+  const list = await ok("GET", "/api/waitlist");
+  assert.equal(list[0].profile.source, "instagram");
+});
