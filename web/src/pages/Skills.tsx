@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { Loader } from "../Loader";
 import { Empty, Segmented, Switch, useAction } from "../ui";
 
-interface SkillInfo { id: string; label: string; description: string }
+interface SkillInfo { id: string; label: string; description: string; source: string }
 interface SkillsView { skills: SkillInfo[]; defaults: string[]; projects: { id: string; name: string; skills: Record<string, "on" | "off"> }[] }
 type Mode = "default" | "on" | "off";
 
@@ -44,6 +44,7 @@ export function Skills() {
               </div>
               <div className="card-body stack" style={{ gap: 12 }}>
                 <p className="muted" style={{ margin: 0 }}>{t(s.description)}</p>
+                <p className="faint small" style={{ margin: 0 }}>{t("Quelle: {source}", { source: s.source })}</p>
                 {view.projects.length === 0 ? <p className="faint small" style={{ margin: 0 }}>{t("Pro Projekt einstellen kannst du, sobald du im Builder ein Projekt hast.")}</p> : (
                   <div className="skill-projects">
                     {view.projects.map((p) => {
@@ -64,7 +65,7 @@ export function Skills() {
             </section>
           );
         })}
-        <p className="faint small">{t("Weitere Skills wie Barrierefreiheit und SEO kommen dazu. Aktive Skills machen jede Nachricht etwas länger, aber die Ergebnisse besser.")}</p>
+        <p className="faint small">{t("Aktive Skills machen jede Nachricht etwas länger, aber die Ergebnisse besser. Die Regeln sind zusammengefasst nach bekannten Sammlungen auf GitHub, nicht wörtlich übernommen.")}</p>
       </div>
     </>
   );
