@@ -2,7 +2,7 @@
 // bei Ausfall zurückbuchen, protokollieren. Die Anmeldung prüft vorher die Cloud-API.
 import { MAX_TASK_CHARS } from "../task.js";
 import type { Account, CreditStore } from "./credits.js";
-import { AI_LIMITS, PLANS } from "./plans.js";
+import { AI_LIMITS, isPlan, PLANS } from "./plans.js";
 import { AllProvidersBusy, generateWithFallback, type AIMessage, type AIProvider } from "./providers.js";
 
 /** Fehler mit HTTP-Status, den die Cloud-API so weitergibt */
@@ -15,6 +15,9 @@ export interface CreditsView {
   /** false, solange kein Anbieter-Schlüssel gesetzt ist */
   enabled: boolean;
 }
+
+/** Alle Pläne zum Vergleichen, in der Reihenfolge aus plans.ts */
+const PLAN_LIST = Object.entries(PLANS).map(([id, p]) => ({ id, label: p.label, creditsPerMonth: p.creditsPerMonth }));
 
 const IMPROVE_PROMPT = `Du formulierst Aufträge für einen Coding-Agent um, der in einem Git-Repository arbeitet
 und am Ende einen Pull Request öffnet.
@@ -72,6 +75,17 @@ export function aiService({ store, providers, now = () => new Date() }: { store:
 
   return {
     credits: async (userId: string) => view(await store.account(userId)),
+
+    /** Für die Seite «Plan & Credits»: Stand, alle Pläne und die letzten 20 Anfragen (nur Metadaten) */
+    usage: async (userId: string) => ({
+      credits: view(await store.account(userId)), plans: PLAN_LIST, history: await store.history(userId, 20),
+    }),
+
+    /** Plan von Hand setzen (Admin). Später ruft der Stripe-Webhook dasselbe auf. */
+    async setPlan(userId: string, plan: unknown) {
+      if (!isPlan(plan)) throw new AiError(400, `Unbekannter Plan. Möglich: ${Object.keys(PLANS).join(", ")}`);
+      return view(await store.setPlan(userId, plan));
+    },
 
     async improveTask(userId: string, input: unknown) {
       const task = typeof input === "string" ? input.trim() : "";
