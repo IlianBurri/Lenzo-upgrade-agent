@@ -220,6 +220,9 @@ export function BuilderProject({ id }: { id: string }) {
           </span>
           <div className="row right">
             {preview && <a className="btn sm ghost" href={preview.url} target="_blank" rel="noreferrer">{t("In neuem Tab")}</a>}
+            {/* quickstart=1 öffnet einen laufenden Codespace wieder, statt einen neuen anzulegen */}
+            <a className="btn sm ghost" href={`https://codespaces.new/${project.path}/tree/relvo/vorschau?quickstart=1`} target="_blank" rel="noreferrer"
+              title={t("Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat")}>{t("Im Codespace öffnen")}</a>
             {live && project.builder?.publishedAt && <a className="btn sm" href={live} target="_blank" rel="noreferrer">{t("Live ansehen")}</a>}
             <button className="btn sm primary" disabled={busy || working || runs.length === 0} onClick={publish}>{t("Veröffentlichen")}</button>
           </div>
