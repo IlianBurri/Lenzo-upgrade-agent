@@ -6,7 +6,7 @@ Das funktioniert manchmal, ist aber unzuverlässig, teuer und schwer zu debuggen
 Besser: **Alles, was immer gleich abläuft, programmierst du normal. Nur der kreative Teil geht an den Agent.**
 
 ```
-Relvo
+Lenzo
 │
 ├─ Normaler Code (deterministisch, immer gleich)
 │   ├─ Version herausfinden           project.ts
@@ -40,7 +40,7 @@ Relvo
 
 | Muster | Beschreibung | Beispiel |
 |---|---|---|
-| **Fix-Loop** | Prüfen → Fehler an Agent → prüfen → … | Relvo |
+| **Fix-Loop** | Prüfen → Fehler an Agent → prüfen → … | Lenzo |
 | **Plan → Ausführen** | Agent schreibt zuerst einen Plan, Mensch bestätigt, dann Ausführung | grosse Refactorings |
 | **Extrahieren** | Agent liest unstrukturierte Daten und füllt ein Schema (JSON) | Rechnungen → Buchhaltung |
 | **Reviewer** | Zweiter Agent prüft die Arbeit des ersten, ohne dessen Begründung zu sehen | Code-Review |

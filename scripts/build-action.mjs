@@ -11,8 +11,8 @@ const worker = JSON.parse(readFileSync("dist-worker/package.json", "utf8"));
 writeFileSync(`${out}/package.json`, JSON.stringify({ ...worker, name: "relvo-action" }, null, 2) + "\n");
 
 // Werte aus dem Workflow nur über env, nie direkt in run: (Script-Injection)
-writeFileSync(`${out}/action.yml`, `name: Relvo
-description: Baut ein Library-Update inklusive Breaking Changes ein, gestartet von Relvo.
+writeFileSync(`${out}/action.yml`, `name: Lenzo
+description: Baut ein Library-Update inklusive Breaking Changes ein, gestartet von Lenzo.
 author: Ilian Burri
 branding:
   icon: arrow-up-circle
@@ -20,10 +20,10 @@ branding:
 
 inputs:
   run-id:
-    description: Lauf in Relvo, setzt Relvo beim Start
+    description: Lauf in Lenzo, setzt Lenzo beim Start
     required: true
   relvo-url:
-    description: Adresse der Relvo-Installation
+    description: Adresse der Lenzo-Installation
     required: true
 
 runs:
@@ -33,7 +33,7 @@ runs:
       with:
         node-version: 22
 
-    - name: Relvo installieren
+    - name: Lenzo installieren
       shell: bash
       run: npm install --prefix "$GITHUB_ACTION_PATH" --omit=dev --no-audit --no-fund
 
@@ -44,9 +44,9 @@ runs:
       env:
         RELVO_RUN_ID: \${{ inputs.run-id }}
         RELVO_CALLBACK_URL: \${{ inputs.relvo-url }}
-        GIT_AUTHOR_NAME: Relvo
+        GIT_AUTHOR_NAME: Lenzo
         GIT_AUTHOR_EMAIL: relvo@users.noreply.github.com
-        GIT_COMMITTER_NAME: Relvo
+        GIT_COMMITTER_NAME: Lenzo
         GIT_COMMITTER_EMAIL: relvo@users.noreply.github.com
 
     # Eigener Schritt nach dem Agent: nur hier ist das GITHUB_TOKEN gesetzt. Hooks aus
@@ -64,7 +64,7 @@ runs:
         BRANCH: \${{ steps.run.outputs.branch }}
         GITHUB_TOKEN: \${{ github.token }}
 
-    - name: Ergebnis an Relvo
+    - name: Ergebnis an Lenzo
       if: always()
       shell: bash
       run: node "$GITHUB_ACTION_PATH/worker.mjs" finish
@@ -73,27 +73,27 @@ runs:
         RELVO_CALLBACK_URL: \${{ inputs.relvo-url }}
 `);
 
-writeFileSync(`${out}/README.md`, `# Relvo Action
+writeFileSync(`${out}/README.md`, `# Lenzo Action
 
-Führt einen [Relvo](https://relvo-upgrade-agent.vercel.app)-Lauf in den GitHub Actions deines Repos aus:
+Führt einen [Lenzo](https://relvo-upgrade-agent.vercel.app)-Lauf in den GitHub Actions deines Repos aus:
 Paket anheben, Release Notes lesen, Code mit einem KI-Agent anpassen, Checks laufen lassen, Branch pushen.
-Den Pull Request öffnet Relvo. Gemergt wird nur von dir.
+Den Pull Request öffnet Lenzo. Gemergt wird nur von dir.
 
-Du richtest das nicht von Hand ein: Relvo schlägt die Workflow-Datei \`.github/workflows/relvo.yml\`
+Du richtest das nicht von Hand ein: Lenzo schlägt die Workflow-Datei \`.github/workflows/relvo.yml\`
 per Pull Request vor. Hinterlege danach einen dieser Schlüssel als Secret:
 \`ANTHROPIC_API_KEY\`, \`CLAUDE_CODE_OAUTH_TOKEN\` oder \`OPENAI_API_KEY\`.
 
 ## Was die Action darf
 
 - **Lesen und Branches pushen** in diesem Repo (\`contents: write\`). Sie merged nie.
-- **Sich bei Relvo ausweisen** mit dem OIDC-Token von GitHub (\`id-token: write\`). Darin steht nur,
-  aus welchem Repo und Workflow der Lauf stammt. Relvo gibt einen Lauf nur einmal und nur an sein Repo frei.
+- **Sich bei Lenzo ausweisen** mit dem OIDC-Token von GitHub (\`id-token: write\`). Darin steht nur,
+  aus welchem Repo und Workflow der Lauf stammt. Lenzo gibt einen Lauf nur einmal und nur an sein Repo frei.
 - Der Agent läuft in einem eigenen Schritt **ohne** \`GITHUB_TOKEN\`. Gepusht wird danach in einem
   getrennten Schritt, ohne Git-Hooks.
 
 Der Agent sieht deinen KI-Schlüssel, denn er braucht ihn. Setze beim Anbieter ein Ausgabenlimit.
 
-\`worker.mjs\` ist aus dem Relvo-Quellcode gebaut.
+\`worker.mjs\` ist aus dem Lenzo-Quellcode gebaut.
 `);
 writeFileSync(`${out}/LICENSE`, `MIT License
 

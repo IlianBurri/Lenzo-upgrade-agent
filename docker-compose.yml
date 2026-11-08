@@ -1,11 +1,11 @@
-# Relvo mit Docker Compose. Werte kommen aus .env (Vorlage: .env.example).
+# Lenzo mit Docker Compose. Werte kommen aus .env (Vorlage: .env.example).
 #
 # Weg A, eigener Server mit Domain und HTTPS:
 #   docker compose --profile https up -d --build
 # Weg B, Gerät zu Hause mit Tailscale:
 #   docker compose up -d --build   und dann   tailscale serve --bg 4317
 #
-# Relvo lauscht nach aussen nur auf 127.0.0.1. Erreichbar wird es erst über
+# Lenzo lauscht nach aussen nur auf 127.0.0.1. Erreichbar wird es erst über
 # Caddy (Weg A) oder Tailscale (Weg B), nie direkt aus dem Internet.
 services:
   relvo:
@@ -30,7 +30,7 @@ services:
     restart: unless-stopped
     depends_on: [relvo]
     environment:
-      # Nur für Weg A nötig. Ohne Wert startet Caddy nicht (Relvo selbst schon).
+      # Nur für Weg A nötig. Ohne Wert startet Caddy nicht (Lenzo selbst schon).
       RELVO_DOMAIN: ${RELVO_DOMAIN:-}
     ports:
       - "80:80"

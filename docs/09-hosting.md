@@ -1,7 +1,7 @@
-# 9. Relvo dauerhaft laufen lassen (Laptop zu, Steuerung vom Handy)
+# 9. Lenzo dauerhaft laufen lassen (Laptop zu, Steuerung vom Handy)
 
-Lokal läuft Relvo nur, solange dein Laptop an ist. Damit Läufe und Zeitpläne weiterlaufen
-und du sie vom Handy aus steuern kannst, kommt Relvo auf einen Rechner, der immer an ist.
+Lokal läuft Lenzo nur, solange dein Laptop an ist. Damit Läufe und Zeitpläne weiterlaufen
+und du sie vom Handy aus steuern kannst, kommt Lenzo auf einen Rechner, der immer an ist.
 Zwei Wege, beide mit Docker:
 
 | | Weg A: eigener Server | Weg B: Gerät zu Hause + Tailscale |
@@ -20,7 +20,7 @@ Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
    ```bash
    claude setup-token
    ```
-   Das Token gilt für dein Abo und ist nur für dich gedacht. Sobald andere Relvo nutzen,
+   Das Token gilt für dein Abo und ist nur für dich gedacht. Sobald andere Lenzo nutzen,
    brauchst du stattdessen einen API-Key von console.anthropic.com.
 2. **GitHub-Token** (für private Repos): github.com → Settings → Developer settings →
    Fine-grained tokens → nur die gewünschten Repos, Berechtigung «Contents: Read-only».
@@ -80,11 +80,11 @@ HandleLidSwitch=ignore
 HandleLidSwitchExternalPower=ignore
 ```
 
-Docker und Tailscale starten nach einem Neustart von selbst, Relvo wegen `restart: unless-stopped` auch.
+Docker und Tailscale starten nach einem Neustart von selbst, Lenzo wegen `restart: unless-stopped` auch.
 
 ## Weg B auf Proxmox
 
-Auf einem Proxmox-Server bekommt Relvo eine eigene **VM**. Eine VM ist besser als ein LXC-Container:
+Auf einem Proxmox-Server bekommt Lenzo eine eigene **VM**. Eine VM ist besser als ein LXC-Container:
 Der Agent führt Befehle aus, und eine VM ist vom Proxmox-Host vollständig getrennt (ein LXC teilt
 sich den Kernel mit dem Host). Docker und Tailscale laufen in der VM ohne Sonderkonfiguration.
 
@@ -92,12 +92,12 @@ sich den Kernel mit dem Host). Docker und Tailscale laufen in der VM ohne Sonder
    - ISO: Debian 12 (netinst) oder Ubuntu Server 24.04
    - 2 vCPU, 4 GB RAM (mit Browser-Tests), 32 GB Disk, Netzwerk «vmbr0»
    - Bei der Installation: SSH-Server an, keine Desktop-Umgebung
-   - In den VM-Optionen «Start at boot» einschalten, damit Relvo nach einem Neustart des Hosts wieder läuft
+   - In den VM-Optionen «Start at boot» einschalten, damit Lenzo nach einem Neustart des Hosts wieder läuft
    - Optional unter «Options → QEMU Guest Agent» einschalten und in der VM `sudo apt install qemu-guest-agent`
 2. **Per SSH in die VM**, dann wie bei Weg B: Docker, Tailscale, `git clone`, `.env`, `docker compose up -d --build`,
    `tailscale serve --bg 4317`. Den Abschnitt «Gerät wach halten» brauchst du nicht.
 3. **Backups**: In Proxmox unter «Datacenter → Backup» einen täglichen Job für die VM anlegen.
-   Damit sind auch alle Relvo-Daten (Volume `relvo-data`) gesichert.
+   Damit sind auch alle Lenzo-Daten (Volume `relvo-data`) gesichert.
 
 **Alternative LXC-Container** (spart etwas RAM, ist aber weniger getrennt): unprivilegierter Debian-12-Container
 mit den Optionen `nesting=1,keyctl=1`. Für Tailscale zusätzlich auf dem Proxmox-Host in
@@ -112,16 +112,16 @@ lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
 
 - Adresse öffnen und mit dem Passwort anmelden. Die Sitzung hält 30 Tage.
 - **iPhone:** Teilen → «Zum Home-Bildschirm». **Android:** Menü → «App installieren».
-  Relvo öffnet sich dann ohne Browserleiste wie eine App.
+  Lenzo öffnet sich dann ohne Browserleiste wie eine App.
 - Repos fügst du dort mit «Von GitHub klonen» hinzu, Ordner auf dem Server gibt es ja keine.
 
 ## GitHub-Anmeldung im Dashboard
 
 Damit du dich unter **Einstellungen → GitHub** per Knopfdruck anmelden und Repos aus einer Liste
-wählen kannst, braucht Relvo einmalig eine OAuth-App:
+wählen kannst, braucht Lenzo einmalig eine OAuth-App:
 
 1. github.com → Settings → Developer settings → **OAuth Apps → New OAuth App**
-2. Name `Relvo`, Homepage URL und Authorization callback URL: die Adresse deines Dashboards
+2. Name `Lenzo`, Homepage URL und Authorization callback URL: die Adresse deines Dashboards
    (z. B. `https://revel.tail342b4e.ts.net`)
 3. Nach dem Anlegen **Enable Device Flow** anhaken und speichern
 4. Die **Client ID** (kein Secret nötig) in `.env` als `RELVO_GITHUB_CLIENT_ID=` eintragen,
@@ -156,7 +156,7 @@ setzen und neu bauen: `docker compose up -d --build`. Das Image wird dadurch run
 
 ```bash
 docker compose logs -f relvo       # Live-Log des Servers
-git pull && docker compose up -d --build   # Relvo aktualisieren
+git pull && docker compose up -d --build   # Lenzo aktualisieren
 docker compose down                # stoppen (Daten bleiben im Volume relvo-data)
 ```
 

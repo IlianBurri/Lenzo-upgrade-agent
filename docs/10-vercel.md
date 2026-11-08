@@ -1,7 +1,7 @@
-# 10. Relvo auf Vercel mit Clerk
+# 10. Lenzo auf Vercel mit Clerk
 
-Damit läuft Relvo ohne eigenen Server: Du meldest dich im Browser mit GitHub an, wählst
-ein Repo, und am Ende eines Laufs liegt ein Pull Request auf GitHub. Das Repo von Relvo
+Damit läuft Lenzo ohne eigenen Server: Du meldest dich im Browser mit GitHub an, wählst
+ein Repo, und am Ende eines Laufs liegt ein Pull Request auf GitHub. Das Repo von Lenzo
 selbst kann privat bleiben, Vercel baut es, Besucher sehen nur die fertige Seite.
 
 ## So greift es ineinander
@@ -43,7 +43,7 @@ Browser (Dashboard)  ──Clerk-Token──▶  Vercel Function (api/main.ts)  
 2. Unter **SSO connections → GitHub** eine eigene OAuth-App hinterlegen (**Use custom credentials**).
    Die Callback-URL zeigt Clerk an. Die OAuth-App legst du auf GitHub unter
    Settings → Developer settings → OAuth Apps an.
-3. Bei der GitHub-Verbindung den Scope **`repo`** ergänzen. Ohne ihn sieht Relvo keine privaten Repos und
+3. Bei der GitHub-Verbindung den Scope **`repo`** ergänzen. Ohne ihn sieht Lenzo keine privaten Repos und
    kann keine Pull Requests öffnen.
 4. Schlüssel kopieren: `VITE_CLERK_PUBLISHABLE_KEY` und `CLERK_SECRET_KEY`.
 
@@ -52,8 +52,8 @@ Der Scope `repo` gilt für alle deine Repos. Deshalb bekommt der Agent dieses To
 ### 2. Postgres
 
 Projekt bei Supabase oder Neon anlegen und die **Pooler-Adresse** als `DATABASE_URL` kopieren.
-Die Tabellen legt Relvo beim ersten Aufruf selbst an, mit aktivierter Row Level Security und ohne
-Regeln: Über die öffentliche API des Anbieters ist nichts lesbar, nur Relvo selbst kommt an die Daten.
+Die Tabellen legt Lenzo beim ersten Aufruf selbst an, mit aktivierter Row Level Security und ohne
+Regeln: Über die öffentliche API des Anbieters ist nichts lesbar, nur Lenzo selbst kommt an die Daten.
 
 ### 3. Vercel
 
@@ -72,7 +72,7 @@ Regeln: Über die öffentliche API des Anbieters ist nichts lesbar, nur Relvo se
 | `RELVO_SANDBOX_ALLOW` | optional, weitere Hosts für die Sandbox, kommagetrennt |
 
 Statt `ANTHROPIC_API_KEY` geht `CLAUDE_CODE_OAUTH_TOKEN` aus `claude setup-token`, aber nur, solange
-ausschliesslich du Relvo benutzt.
+ausschliesslich du Lenzo benutzt.
 
 3. Deployen, die Adresse öffnen, mit GitHub anmelden, unter **Repos** ein Repo wählen.
 
@@ -86,18 +86,18 @@ mit den Actions-Minuten und dem KI-Schlüssel des Repos. Dich kostet das nichts,
 bleiben frei. Repos ohne die Datei laufen weiter in der Vercel Sandbox.
 
 1. In Clerk bei der GitHub-Verbindung zu `repo` den Scope **`workflow`** ergänzen, dann einmal ab- und
-   wieder anmelden. Ohne ihn darf Relvo keine Workflow-Dateien vorschlagen.
-2. Im Dashboard unter **Repos** auf **In GitHub Actions einrichten** klicken. Relvo öffnet einen PR mit der Datei.
+   wieder anmelden. Ohne ihn darf Lenzo keine Workflow-Dateien vorschlagen.
+2. Im Dashboard unter **Repos** auf **In GitHub Actions einrichten** klicken. Lenzo öffnet einen PR mit der Datei.
 3. Den PR mergen und im Repo unter Settings → Secrets and variables → Actions einen Schlüssel hinterlegen:
    `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`.
 
 Der Workflow benutzt die öffentliche Action [`IlianBurri/relvo-action@v1`](https://github.com/IlianBurri/relvo-action).
 Sie wird mit `node scripts/build-action.mjs` aus diesem Repo gebaut (Ausgabe in `dist-action/`).
 
-So weist sich ein Lauf aus: Relvo startet den Workflow nur mit der Lauf-Nummer. Der Workflow holt sich bei
-GitHub ein signiertes OIDC-Token für die Relvo-Adresse und tauscht es gegen Auftrag und Lauf-Token. Relvo
+So weist sich ein Lauf aus: Lenzo startet den Workflow nur mit der Lauf-Nummer. Der Workflow holt sich bei
+GitHub ein signiertes OIDC-Token für die Lenzo-Adresse und tauscht es gegen Auftrag und Lauf-Token. Lenzo
 prüft Signatur, Repo und Workflow-Datei und gibt jeden Lauf nur einmal frei. Gepusht wird in einem eigenen
-Schritt nach dem Agent, mit dem kurzlebigen `GITHUB_TOKEN` des Workflows. Den PR öffnet Relvo mit deinem
+Schritt nach dem Agent, mit dem kurzlebigen `GITHUB_TOKEN` des Workflows. Den PR öffnet Lenzo mit deinem
 Zugang, damit die CI des Repos darauf läuft.
 
 ## Sicherheit
@@ -108,7 +108,7 @@ Der Agent führt Befehle aus und liest fremde Texte wie Release Notes. Darum ist
 - **Das GitHub-Token sieht der Agent nie.** Beim Klonen ist es dabei und wird entfernt, bevor der Agent
   startet. Gepusht wird erst nach dem Lauf, mit dem Token nur für diesen einen Befehl, ohne Git-Hooks
   und mit fester Zieladresse.
-- **Netz nur auf Liste:** npm, GitHub, Anthropic, OpenAI und deine Relvo-Adresse.
+- **Netz nur auf Liste:** npm, GitHub, Anthropic, OpenAI und deine Lenzo-Adresse.
 - **Angaben aus der Sandbox gelten als unsicher:** Branch-Namen und Status werden geprüft.
 
 Eine Grenze bleibt: Der **Anthropic-Schlüssel** muss in der Sandbox liegen, der Agent könnte ihn also
@@ -117,11 +117,11 @@ Liste. Setze deshalb in der Anthropic-Konsole ein Ausgabenlimit für diesen Schl
 
 ## Grenzen gegenüber dem lokalen Betrieb
 
-- **Zeitpläne:** Der Hobby-Plan erlaubt einen Cron-Lauf pro Tag. Relvo prüft um 05:00 UTC, was fällig ist.
+- **Zeitpläne:** Der Hobby-Plan erlaubt einen Cron-Lauf pro Tag. Lenzo prüft um 05:00 UTC, was fällig ist.
   «Alle 6 Stunden» läuft also höchstens täglich, Uhrzeiten gelten als UTC.
 - **Laufzeit:** höchstens 40 Minuten pro Lauf (Hobby-Limit der Sandbox: 45).
 - **Veraltete Pakete:** Die Liste liest nur die `package.json` im Wurzelordner. Ein Lauf selbst sieht das ganze Monorepo.
-- **Nutzung:** Die Seite zeigt nur Läufe von Relvo, keine Abo-Limits.
+- **Nutzung:** Die Seite zeigt nur Läufe von Lenzo, keine Abo-Limits.
 - **Pfade in Workflows:** Der Scope `repo` erlaubt keine Änderungen an `.github/workflows`. Betrifft ein
   Upgrade solche Dateien, schlägt der Push fehl.
 - **Checks mit Browser** (Playwright) brauchen zusätzliche Hosts in `RELVO_SANDBOX_ALLOW`.

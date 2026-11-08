@@ -1,4 +1,4 @@
-# HTTPS für Relvo auf einem eigenen Server (Weg A). Caddy holt das Zertifikat
+# HTTPS für Lenzo auf einem eigenen Server (Weg A). Caddy holt das Zertifikat
 # automatisch, sobald die Domain auf den Server zeigt.
 {$RELVO_DOMAIN} {
 	encode zstd gzip

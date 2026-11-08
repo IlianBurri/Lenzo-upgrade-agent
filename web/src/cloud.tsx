@@ -86,9 +86,15 @@ function Gate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Eigene Titel in Clerks Masken. Sonst setzt Clerk den Anwendungsnamen aus seinem Dashboard ein. */
+const LOCALIZATION = {
+  signIn: { start: { title: "Sign in to Lenzo", subtitle: "Welcome back! Please sign in to continue" } },
+  signUp: { start: { title: "Create your Lenzo account", subtitle: "Welcome! Please fill in the details to get started." } },
+};
+
 export function CloudRoot({ children }: { children: ReactNode }) {
   return (
-    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY}>
+    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY} localization={LOCALIZATION}>
       <Gate>{children}</Gate>
     </ClerkProvider>
   );
