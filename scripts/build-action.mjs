@@ -75,7 +75,7 @@ runs:
 
 writeFileSync(`${out}/README.md`, `# Lenzo Action
 
-Führt einen [Lenzo](https://relvo-upgrade-agent.vercel.app)-Lauf in den GitHub Actions deines Repos aus:
+Führt einen [Lenzo](https://lenzo-ai.vercel.app)-Lauf in den GitHub Actions deines Repos aus:
 Paket anheben, Release Notes lesen, Code mit einem KI-Agent anpassen, Checks laufen lassen, Branch pushen.
 Den Pull Request öffnet Lenzo. Gemergt wird nur von dir.
 
