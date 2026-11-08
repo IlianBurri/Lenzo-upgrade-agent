@@ -67,6 +67,40 @@ Deutsch und Englisch.
 **P6: Mobile**
 - Vorlage Expo, Web-Version über Vercel mit QR-Code.
 
+## Nächste Runde (Antworten vom 8. November 2026)
+
+Reihenfolge nach Nutzen. Jeder Punkt wird einzeln gebaut, getestet und committet.
+
+**1. Skills für den Builder (zuerst nur «UI-Design»)**
+- Neuer Bereich «Skills» im Dashboard. Ein Skill ist eine Sammlung von Regeln, die der Agent bei jeder
+  Nachricht mitbekommt (wie heute `BUILDER_INSTRUCTIONS` in `src/cloud/app.ts`).
+- Erster Skill «UI-Design»: Abstände, Typografie, Farben, Komponenten, Responsiveness, professionelle
+  Bildsprache. Inhalt in `src/cloud/skills/ui-design.md`, damit er sich ohne Code pflegen lässt.
+- Schalter pro Skill: «Für alle Projekte» (Einstellung des Kontos) und pro Projekt «an», «aus» oder
+  «wie Standard». Gespeichert in den Einstellungen und im Projekt (Repo.builder.skills).
+- Beim Lauf: aktive Skills werden an die Anweisungen gehängt. Später weitere Skills (Barrierefreiheit, SEO,
+  Texte) ohne neuen Code, nur neue Dateien.
+- Test: Skill an/aus global und pro Projekt, Anweisungen im Lauf enthalten den Skill.
+
+**2. OpenCode als weiterer Agent**
+- Im Worker (`src/agent.ts`) ein dritter Anbieter neben Claude und Codex: OpenCode ohne Bildschirm
+  (`opencode run`), Modell und Schlüssel aus dem Agent-Profil bzw. den Secrets des Repos.
+- Vorher prüfen: aktuelle Installations- und Startbefehle, welche Umgebungsvariablen es liest.
+- Action neu veröffentlichen (1.3.0), Tag v1 nachziehen (wie bei 1.2.0, Befehle für dich).
+- Erst wenn ein echter Lauf mit OpenCode grün war: Logo ins Werkzeug-Band der Startseite.
+
+**3. Dashboard: Chat als Startseite**
+- Nach dem Login zuerst ein grosses Feld «Was willst du bauen?» (wie auf der Startseite), darunter die
+  Builder-Projekte als Karten. Absenden legt ein neues Builder-Projekt an und schickt die erste Nachricht.
+- Die bisherige Übersicht mit Statistiken bleibt als eigener Punkt «Upgrades» erreichbar.
+- Nichts wird entfernt, nur neu angeordnet.
+
+**4. VM auf Oracle Always Free (Vorbereitung)**
+- Anleitung `docs/vm-oracle.md`: Konto, Server (ARM, Ubuntu), Docker, Desktop-Container mit noVNC,
+  Absicherung (nur über Tunnel, kein offener Port), Verbindung zu Lenzo.
+- Die Einrichtung machst du mit der Anleitung (Kreditkarte nötig, Oracle belastet sie nicht im Free Tier).
+- Danach im Builder ein Bereich «Agent zusehen», der den Desktop live zeigt. Erst bauen, wenn der Server läuft.
+
 ## Was später mit bezahlten Diensten anders wäre
 
 - Vorschau in Sekunden statt Minuten (Cloud-Sandbox oder WebContainers mit Lizenz).
