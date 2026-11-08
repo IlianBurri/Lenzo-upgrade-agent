@@ -7,7 +7,7 @@ import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settin
 export type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Schedule, Settings };
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: "system", density: "comfortable", defaultAgentId: "", defaultVersion: "next", schedulerPaused: false,
+  theme: "dark", density: "comfortable", defaultAgentId: "", defaultVersion: "next", schedulerPaused: false,
   maxParallel: 1, language: "de",
 };
 
