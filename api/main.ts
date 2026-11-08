@@ -9,6 +9,9 @@ import { postgresCreditStore } from "../src/ai/credits.js";
 import { providersFromEnv } from "../src/ai/providers.js";
 import { aiService } from "../src/ai/service.js";
 
+// Zeitpläne rechnen in Schweizer Zeit, nicht in der UTC-Zeit des Servers
+process.env.TZ = "Europe/Zurich";
+
 let app: ReturnType<typeof createApp> | undefined;
 const OLD_URL = "https://relvo-upgrade-agent.vercel.app";
 

@@ -612,3 +612,28 @@ test("Plan & Credits: Verlauf ohne Inhalte, Plan setzt nur der Admin, nur für e
   const me = (await ok("GET", "/api/me")).userId;
   assert.equal((await ok("PUT", `/api/admin/plan/${me}`, { plan: "max" })).creditsLeft, 150);
 });
+
+test("Cron: Jobs eines Kontos, dem der Zugang entzogen wurde, laufen nicht mehr", async () => {
+  const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
+  await anna("POST", "/api/waitlist", { task: "" });
+  await ok("POST", "/api/admin/members", { userId: "user_2" });
+  hasWorkflow = true;
+  const repo = (await anna("POST", "/api/repos", { url: "https://github.com/anna/app" })).body as any;
+  const [agent] = (await anna("GET", "/api/agents")).body as any[];
+  const job = (await anna("POST", "/api/jobs", {
+    name: "Nachts", repoId: repo.id, agentId: agent.id, packages: ["zod"], step: "next", maxPackages: 1,
+    schedule: { kind: "daily", time: "06:00" }, enabled: true,
+  })).body as any;
+  await db.put("job", job.id, { ...job, nextRunAt: new Date(Date.now() - 1000).toISOString() });
+
+  await ok("DELETE", "/api/admin/members/user_2");
+  assert.deepEqual((await call("GET", "/api/cron", undefined, "Bearer cron-secret")).body, { due: 0 });
+});
+
+test("Zeitpläne in der Cloud: keine Intervalle, Uhrzeit fest auf den täglichen Cron", async () => {
+  const { repo, agent } = await setup();
+  const base = { name: "Plan", repoId: repo.id, agentId: agent.id, packages: [], step: "next", maxPackages: 1, enabled: true };
+  assert.equal((await call("POST", "/api/jobs", { ...base, schedule: { kind: "interval", hours: 6 } })).status, 400);
+  const job = await ok("POST", "/api/jobs", { ...base, schedule: { kind: "daily", time: "18:00" } });
+  assert.equal(job.schedule.time, "06:00");
+});
