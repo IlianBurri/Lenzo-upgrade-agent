@@ -1,7 +1,7 @@
 // Chat-Builder: links der Chat, rechts die Vorschau. Code bleibt verborgen.
 // Jede Nachricht ist ein Lauf auf dem Branch relvo/vorschau, Vercel baut daraus die Vorschau.
 import { useEffect, useRef, useState } from "react";
-import { api, duration, go, isActive, money, when, type LogLine, type Repo, type Run } from "../api";
+import { api, duration, go, isActive, money, useData, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
 import { Empty, Icon, Segmented, useAction } from "../ui";
 import { Loader } from "../Loader";
@@ -11,6 +11,13 @@ interface Project extends Repo { costUsd?: number }
 interface ProjectView { project: Project; runs: Run[]; costUsd: number; preview: Deploy | null; published: Deploy | null }
 
 const DEVICES = { desktop: "100%", tablet: "768px", phone: "390px" } as const;
+/** Vorschläge unter dem Eingabefeld: ein Klick füllt einen Satz ein, den man noch anpassen kann */
+const IDEAS: [string, string][] = [
+  ["Landingpage", "Eine Landingpage für mein Produkt mit Vorteilen, Preisen und Kontaktformular"],
+  ["Portfolio", "Ein Portfolio mit meinen Projekten, einem kurzen Lebenslauf und Kontakt"],
+  ["Restaurant", "Eine Website für mein Restaurant mit Speisekarte, Öffnungszeiten und Reservierung"],
+  ["Online-Shop", "Ein kleiner Online-Shop mit Produktseiten und Warenkorb"],
+];
 
 /** Startseite «Was willst du bauen?»: ein Satz legt das Projekt an und schickt ihn als erste Nachricht. Darunter alle Projekte. */
 export function BuilderList() {
@@ -19,6 +26,7 @@ export function BuilderList() {
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
   const { busy, run } = useAction();
+  const { runs } = useData();
   useEffect(() => { api.get<Project[]>("/api/builder/projects").then(setProjects, (e) => setError(e.message)); }, []);
 
   const create = async () => {
@@ -38,24 +46,36 @@ export function BuilderList() {
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void create(); } }} />
           <div className="row">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name (optional, sonst aus deinem Satz)")} aria-label={t("Name des Projekts")} maxLength={60} />
-            <button className="btn primary right" disabled={busy || !message.trim()}>
-              {busy ? <><span className="spinner" /> {t("Lege an … (etwa 30 Sekunden)")}</> : <><Icon name="spark" /> {t("Bauen")}</>}
+            <a className="chip-btn" href="#/skills"><Icon name="agents" size={14} /> {t("Skills")}</a>
+            <button className="send-btn" disabled={busy || !message.trim()} aria-label={t("Bauen")} title={t("Bauen")}>
+              {busy ? <span className="spinner" /> : <Icon name="up" size={18} />}
             </button>
           </div>
         </div>
+        {busy ? <p className="muted small">{t("Lege an … (etwa 30 Sekunden)")}</p> : (
+          <div className="chips builder-ideas">
+            {IDEAS.map(([label, text]) => <button key={label} type="button" className="chip-btn" onClick={() => setMessage(t(text))}>{t(label)}</button>)}
+          </div>
+        )}
       </form>
       <h2 className="builder-list-head">{t("Deine Projekte")}</h2>
       {!projects ? <Loader inline label={t("Lade deine Projekte …")} />
         : projects.length === 0 ? <div className="card"><Empty title={t("Noch kein Projekt")}>{t("Beschreib oben, was du willst, und leg los.")}</Empty></div>
           : (
-            <div className="builder-grid">
-              {projects.map((p) => (
-                <a key={p.id} className="card builder-card" href={`#/builder/${p.id}`}>
-                  <strong>{p.name}</strong>
-                  <span className="muted small">{p.builder?.publishedAt ? t("Veröffentlicht {when}", { when: when(p.builder.publishedAt) }) : t("Noch nicht veröffentlicht")}</span>
-                  <span className="faint small">{t("KI-Kosten bisher: {cost}", { cost: money(p.costUsd ?? 0) })}</span>
-                </a>
-              ))}
+            <div className="card builder-rows">
+              {projects.map((p) => {
+                const working = runs.some((r) => r.repoId === p.id && isActive(r));
+                return (
+                  <a key={p.id} className="builder-row" href={`#/builder/${p.id}`}>
+                    <strong>{p.name}</strong>
+                    <span className={`builder-status ${working ? "is-working" : p.builder?.publishedAt ? "is-live" : ""}`}>
+                      {working ? t("arbeitet") : p.builder?.publishedAt ? t("Live") : t("Entwurf")}
+                    </span>
+                    <span className="faint small hide-sm">{money(p.costUsd ?? 0)}</span>
+                    <span className="faint small">{p.builder?.publishedAt ? when(p.builder.publishedAt) : when(p.createdAt)}</span>
+                  </a>
+                );
+              })}
             </div>
           )}
     </>
@@ -150,6 +170,7 @@ export function BuilderProject({ id }: { id: string }) {
   const [message, setMessage] = useState("");
   const [device, setDevice] = useState<keyof typeof DEVICES>("desktop");
   const [frameKey, setFrameKey] = useState(0);
+  const [pane, setPane] = useState<"chat" | "preview">("chat");
   const { busy, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
 
@@ -175,16 +196,17 @@ export function BuilderProject({ id }: { id: string }) {
     if (await run(() => api.post(`/api/builder/projects/${id}/publish`), t("Veröffentlicht. Die Seite ist in etwa einer Minute online."))) await load();
   };
 
-  if (error) return <div className="card"><Empty title={t("Projekt nicht gefunden")} action={<a className="btn" href="#/builder">{t("Zu den Projekten")}</a>}>{error}</Empty></div>;
+  if (error) return <div className="card"><Empty title={t("Projekt nicht gefunden")} action={<a className="btn" href="#/">{t("Zu den Projekten")}</a>}>{error}</Empty></div>;
   if (!view) return <Loader inline label={t("Öffne das Projekt …")} />;
   const { project, runs, preview } = view;
   const live = project.builder?.productionUrl;
 
   return (
-    <div className="builder">
+    <div className="builder" data-pane={pane}>
+      <div className="builder-switch"><Segmented value={pane} onChange={setPane} options={[["chat", t("Chat")], ["preview", t("Vorschau")]]} /></div>
       <section className="builder-chat card" aria-label={t("Chat")}>
         <div className="card-head">
-          <a href="#/builder" className="back"><Icon name="left" size={14} /></a>
+          <a href="#/" className="back" aria-label={t("Zu den Projekten")}><Icon name="left" size={14} /></a>
           <h2>{project.name}</h2>
           <span className="faint small right">{t("KI-Kosten: {cost}", { cost: money(view.costUsd) })}</span>
         </div>
@@ -214,8 +236,8 @@ export function BuilderProject({ id }: { id: string }) {
       <section className="builder-preview card" aria-label={t("Vorschau")}>
         <div className="card-head builder-preview__bar">
           <Segmented value={device} onChange={setDevice} options={[["desktop", t("Desktop")], ["tablet", t("Tablet")], ["phone", t("Handy")]]} />
-          <span className="small muted">
-            {!preview ? t("Noch keine Vorschau") : preview.state === "building" ? <><span className="spinner" /> {t("Vorschau wird gebaut …")}</>
+          <span className="small muted builder-url">
+            {preview?.state === "ready" ? preview.url.replace(/^https?:\/\//, "") : !preview ? t("Noch keine Vorschau") : preview.state === "building" ? <><span className="spinner" /> {t("Vorschau wird gebaut …")}</>
               : preview.state === "error" ? t("Die Vorschau konnte nicht gebaut werden") : t("Vorschau bereit")}
           </span>
           <div className="row right">

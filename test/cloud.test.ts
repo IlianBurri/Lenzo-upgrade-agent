@@ -557,8 +557,8 @@ test("Mehrere Konten: Admin schaltet frei, jedes Konto sieht nur seine Daten", a
   assert.ok(((await anna("GET", "/api/runs")).body as any[]).every((r) => r.owner === "user_2"));
 
   // Einstellungen pro Konto
-  await anna("PUT", "/api/settings", { theme: "dark" });
-  assert.notEqual((await ok("GET", "/api/settings")).theme, "dark");
+  await anna("PUT", "/api/settings", { theme: "light" });
+  assert.notEqual((await ok("GET", "/api/settings")).theme, "light");
 
   // Zugang entziehen: Daten bleiben, Zugriff nicht
   await ok("DELETE", "/api/admin/members/user_2");

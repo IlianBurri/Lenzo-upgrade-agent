@@ -35,12 +35,26 @@ const LEGAL_PAGE = ({ "/impressum": "impressum", "/datenschutz": "datenschutz", 
 const IS_LANDING = ["/", "/en", "/en/"].includes(window.location.pathname);
 if (window.location.pathname.startsWith("/en")) setLang("en");
 
-const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "Navigation", items: [["", "Übersicht", "home"], ["upgrades", "Upgrade-Übersicht", "runs"], ["skills", "Skills", "agents"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
-  { group: "Verwaltung", items: [["jobs", "Jobs & Zeitplan", "jobs"], ["repos", "Repos", "repos"], ["agents", "Agents", "agents"]] },
-  { group: "System", items: [["settings", "Einstellungen", "settings"]] },
-];
-const TITLES: Record<string, string> = Object.fromEntries(NAV.flatMap((g) => g.items.map(([p, l]) => [p, l])));
+// Vier Bereiche in der Leiste, die übrigen Seiten sind Reiter darin (SubNav)
+const GROUP: Record<string, string> = {
+  builder: "build", upgrades: "upgrades", runs: "upgrades", jobs: "upgrades", repos: "upgrades",
+  skills: "skills", settings: "settings", agents: "settings", usage: "settings",
+};
+const TITLES: Record<string, string> = {
+  "": "Übersicht", upgrades: "Übersicht", runs: "Läufe", jobs: "Jobs & Zeitplan", repos: "Repos",
+  skills: "Skills", settings: "Allgemein", agents: "Agents", usage: "Nutzung", builder: "Bauen",
+};
+
+/** Reiter oben in «Upgrades» und «Einstellungen» */
+function SubNav({ tabs, current }: { tabs: [string, string][]; current: string }) {
+  return (
+    <nav className="subnav" aria-label={t("Bereich")}>
+      {tabs.map(([path, label]) => (
+        <a key={path} href={`#/${path}`} className={current === path ? "active" : ""} aria-current={current === path ? "page" : undefined}>{t(label)}</a>
+      ))}
+    </nav>
+  );
+}
 
 /** Setzt Farbschema und Dichte auf <html>. «System» folgt der Einstellung des Betriebssystems. */
 function useAppearance({ theme, density }: Settings) {
@@ -111,56 +125,61 @@ function App() {
   else if (CLOUD && !me) page = <Loader inline />;
   else page = showBuilder ? <BuilderList /> : <Overview />;
 
+  // Ohne Builder ist die Startseite die Upgrade-Übersicht
+  const group = GROUP[current] ?? (showBuilder ? "build" : "upgrades");
+  const overview = showBuilder ? "upgrades" : "";
+  const rail: [string, string, string, string][] = [
+    ...(showBuilder ? [["build", "", "Bauen", "spark"] as [string, string, string, string]] : []),
+    ["upgrades", overview, "Upgrades", "runs"],
+    ...(showBuilder ? [["skills", "skills", "Skills", "agents"] as [string, string, string, string]] : []),
+    ["settings", "settings", "Einstellungen", "settings"],
+  ];
+  const tabs: [string, string][] | null = group === "upgrades" ? [[overview, "Übersicht"], ["runs", "Läufe"], ["jobs", "Jobs & Zeitplan"], ["repos", "Repos"]]
+    : group === "settings" ? [["settings", "Allgemein"], ["agents", "Agents"], ["usage", "Nutzung"]] : null;
+  // Im Projekt zählt jeder Pixel für Chat und Vorschau: keine Kopfzeile
+  const flush = section === "builder" && !!id;
+  const dark = document.documentElement.dataset.theme === "dark";
+
   return (
     <DataContext.Provider value={data}>
       <div className="app">
-        <nav className="sidebar" aria-label={t("Hauptnavigation")}>
+        <nav className="rail" aria-label={t("Hauptnavigation")}>
           {/* In der Cloud führt das Logo zurück zur Startseite, lokal gibt es keine */}
-          {CLOUD
-            ? <a className="brand brand--link" href="/" title={t("Zur Startseite")}><LogoMark size={28} /><span>Lenzo</span></a>
-            : <div className="brand"><LogoMark size={28} /><span>Lenzo</span></div>}
-          {NAV.map(({ group, items }) => (
-            <div key={group} role="group" aria-label={t(group)}>
-              <div className="nav-group">{t(group)}</div>
-              {items.filter(([path]) => (path !== "upgrades" && path !== "skills") || showBuilder).map(([path, label, icon]) => (
-                <a key={path} href={`#/${path}`} className={`nav-item ${current === path ? "active" : ""}`}
-                  aria-current={current === path ? "page" : undefined}>
-                  <Icon name={path === "" && showBuilder ? "spark" : icon} /> {t(path === "" && showBuilder ? "Bauen" : label)}
-                  {path === "runs" && active > 0 && <span className="count" aria-label={`${active} aktiv`}>{active}</span>}
-                </a>
-              ))}
-            </div>
+          <a className="rail-logo" href={CLOUD ? "/" : "#/"} aria-label={CLOUD ? t("Zur Startseite") : t("Übersicht")}><LogoMark size={26} /></a>
+          {rail.map(([key, path, label, icon]) => (
+            <a key={key} href={`#/${path}`} className={`rail-item ${group === key ? "active" : ""}`} aria-current={group === key ? "page" : undefined} data-label={t(label)}>
+              <Icon name={icon} size={19} /><span className="rail-label">{t(label)}</span>
+              {key === "upgrades" && active > 0 && <span className="count" aria-label={`${active} aktiv`}>{active}</span>}
+            </a>
           ))}
-          <div className="sidebar-foot">
-            {data.settings.schedulerPaused && <a href="#/settings" className="paused-note">{t("Zeitplan pausiert")}</a>}
-            {CLOUD && <a href="/" className="nav-item home-link"><Icon name="left" /> {t("Zur Startseite")}</a>}
+          <div className="rail-foot">
+            <button className="rail-item" onClick={() => data.saveSettings({ theme: dark ? "light" : "dark" })} data-label={t("Hell oder dunkel")} aria-label={t("Hell oder dunkel")}>
+              <Icon name={dark ? "sun" : "moon"} size={18} />
+            </button>
             {CLOUD && <Suspense fallback={null}><CloudUser /></Suspense>}
-            <span className="faint">{t("Version 0.2.0")}</span>
           </div>
         </nav>
         <div className="content">
-          <header className="topbar">
-            {/* Nur auf dem Handy: dort sitzt das Logo in der Kopfzeile statt in der Seitenleiste */}
-            <a className="topbar-logo" href={CLOUD ? "/" : "#/"} aria-label={CLOUD ? t("Zur Startseite") : t("Übersicht")}><LogoMark size={26} /><span>Lenzo</span></a>
-            <nav className="crumbs" aria-label={t("Pfad")}>
-              <a href="#/">Lenzo</a>
-              <span className="sep">/</span>
-              {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span><span className="here">{runPkg}</span></>
-                : <span className="here">{t(TITLES[current] ?? "Übersicht")}</span>}
-            </nav>
-            <div className="actions">
-              {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
-              {CLOUD && <CreditsBadge />}
-              {CLOUD && <button className="btn" onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
-              <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>
-              <button className="icon-btn" onClick={() => data.saveSettings({ theme: document.documentElement.dataset.theme === "dark" ? "light" : "dark" })}
-                aria-label={t("Hell oder dunkel")} title={t("Hell oder dunkel")}><Icon name={document.documentElement.dataset.theme === "dark" ? "sun" : "moon"} /></button>
-              {/* Auf dem Handy ist die Seitenleiste samt Konto-Knopf weg, darum hier */}
-              {CLOUD && <span className="topbar-user"><Suspense fallback={null}><CloudUser /></Suspense></span>}
-              <a className="icon-btn" href="#/settings" aria-label={t("Einstellungen")} title={t("Einstellungen")}><Icon name="settings" /></a>
-            </div>
-          </header>
-          <main className="main">{data.loaded ? page : data.loadError ? (
+          {!flush && (
+            <header className="topbar">
+              {/* Nur auf dem Handy: dort sitzt das Logo in der Kopfzeile, die Leiste ist unten */}
+              <a className="topbar-logo" href={CLOUD ? "/" : "#/"} aria-label={CLOUD ? t("Zur Startseite") : t("Übersicht")}><LogoMark size={24} /><span>Lenzo</span></a>
+              <span className="topbar-title">
+                {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span>{runPkg}</> : group === "build" ? "" : t(TITLES[current] ?? "Übersicht")}
+              </span>
+              <div className="actions">
+                {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
+                {data.settings.schedulerPaused && <a href="#/settings" className="paused-note small">{t("Zeitplan pausiert")}</a>}
+                {CLOUD && <CreditsBadge />}
+                {group === "upgrades" && CLOUD && <button className="btn" onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
+                {group === "upgrades" && <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>}
+                {CLOUD && <span className="topbar-user"><Suspense fallback={null}><CloudUser /></Suspense></span>}
+              </div>
+            </header>
+          )}
+          <main className={`main ${flush ? "main--flush" : ""}`}>
+            {tabs && !runPkg && <SubNav tabs={tabs} current={current} />}
+            {data.loaded ? page : data.loadError ? (
             <div className="error-box stack" role="alert" style={{ gap: 8 }}>
               <strong>{t("Das hat nicht geklappt")}</strong><span>{data.loadError}</span>
               <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => void data.reload()}>{t("Erneut versuchen")}</button>

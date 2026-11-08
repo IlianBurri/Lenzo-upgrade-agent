@@ -77,4 +77,11 @@ export const builderEn: Record<string, string> = {
   "Beschreib oben, was du willst, und leg los.": "Describe above what you want and get started.",
   "Im Codespace öffnen": "Open in Codespace",
   "Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat": "Your own computer with a desktop on GitHub, about 60 free hours a month",
+  "Upgrades": "Upgrades", "Allgemein": "General", "Bereich": "Section",
+  "Landingpage": "Landing page", "Portfolio": "Portfolio", "Restaurant": "Restaurant", "Online-Shop": "Online shop",
+  "Live": "Live", "arbeitet": "working", "Entwurf": "Draft",
+  "Eine Landingpage für mein Produkt mit Vorteilen, Preisen und Kontaktformular": "A landing page for my product with benefits, pricing and a contact form",
+  "Ein Portfolio mit meinen Projekten, einem kurzen Lebenslauf und Kontakt": "A portfolio with my projects, a short CV and contact details",
+  "Eine Website für mein Restaurant mit Speisekarte, Öffnungszeiten und Reservierung": "A website for my restaurant with menu, opening hours and reservations",
+  "Ein kleiner Online-Shop mit Produktseiten und Warenkorb": "A small online shop with product pages and a cart",
 };
