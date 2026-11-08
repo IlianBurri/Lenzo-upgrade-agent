@@ -20,6 +20,7 @@ import { LogoMark } from "./landing/art";
 import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
 import { BuilderList, BuilderProject } from "./pages/Builder";
+import { Skills } from "./pages/Skills";
 import { useMe } from "./me";
 import { Loader } from "./Loader";
 import { setLang, t } from "./i18n";
@@ -35,7 +36,7 @@ const IS_LANDING = ["/", "/en", "/en/"].includes(window.location.pathname);
 if (window.location.pathname.startsWith("/en")) setLang("en");
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "Navigation", items: [["", "Übersicht", "home"], ["builder", "Builder", "spark"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
+  { group: "Navigation", items: [["", "Übersicht", "home"], ["builder", "Builder", "spark"], ["skills", "Skills", "agents"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
   { group: "Verwaltung", items: [["jobs", "Jobs & Zeitplan", "jobs"], ["repos", "Repos", "repos"], ["agents", "Agents", "agents"]] },
   { group: "System", items: [["settings", "Einstellungen", "settings"]] },
 ];
@@ -100,6 +101,7 @@ function App() {
   else if (section === "usage") page = <Usage />;
   else if (section === "builder" && id) page = <BuilderProject id={id} />;
   else if (section === "builder") page = <BuilderList />;
+  else if (section === "skills") page = <Skills />;
   else if (section && section !== "auftrag") page = (
     <div className="card"><Empty title={t("Diese Seite gibt es im Dashboard nicht")}
       action={<a className="btn primary" href="#/">{t("Zur Übersicht")}</a>}>{t("Vielleicht ist der Link alt. Links in der Navigation findest du alle Bereiche.")}</Empty></div>
@@ -117,7 +119,7 @@ function App() {
           {NAV.map(({ group, items }) => (
             <div key={group} role="group" aria-label={t(group)}>
               <div className="nav-group">{t(group)}</div>
-              {items.filter(([path]) => path !== "builder" || showBuilder).map(([path, label, icon]) => (
+              {items.filter(([path]) => (path !== "builder" && path !== "skills") || showBuilder).map(([path, label, icon]) => (
                 <a key={path} href={`#/${path}`} className={`nav-item ${current === path ? "active" : ""}`}
                   aria-current={current === path ? "page" : undefined}>
                   <Icon name={icon} /> {t(label)}

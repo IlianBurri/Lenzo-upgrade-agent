@@ -73,6 +73,8 @@ export interface BuilderInfo {
   hostingId: string;
   productionUrl: string;
   publishedAt?: string;
+  /** Skills pro Projekt: an oder aus. Fehlt ein Skill, gilt der Standard des Kontos. */
+  skills?: Record<string, "on" | "off">;
 }
 
 export interface Run {
@@ -116,6 +118,8 @@ export interface Run {
   workflowRunId?: string;
   /** Chat-Nachricht im Builder: committet direkt auf den Vorschau-Branch, ohne Pull Request */
   builder?: boolean;
+  /** Skills, die bei diesem Lauf aktiv waren (beim Absenden festgehalten) */
+  skills?: string[];
   /** Folge-Auftrag: arbeitet auf dem Branch dieses Laufs weiter, der Pull Request bleibt derselbe */
   parentRunId?: string;
   /** Nur in der Cloud: Name der Vercel Sandbox dieses Laufs */

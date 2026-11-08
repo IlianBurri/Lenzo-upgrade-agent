@@ -854,3 +854,28 @@ test("Einrichtung nach der Anmeldung: speichert nur erlaubte Werte, auch auf der
   const list = await ok("GET", "/api/waitlist");
   assert.equal(list[0].profile.source, "instagram");
 });
+
+test("Skills: Standard für alle Projekte, Einstellung pro Projekt geht vor, aktive Skills landen beim Agent", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "skills-test" });
+  const view = await ok("GET", "/api/skills");
+  assert.ok(view.skills.some((s: any) => s.id === "ui-design"));
+  assert.deepEqual(view.defaults, []);
+
+  // Standard an: der Lauf bekommt den Skill
+  assert.deepEqual((await ok("PUT", "/api/skills", { defaults: ["ui-design", "gibts-nicht"] })).defaults, ["ui-design"]);
+  const first = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Startseite" });
+  assert.deepEqual(first.skills, ["ui-design"]);
+  assert.match(starts[0].config.instructions, /Skill UI-Design/);
+  await fromSandbox(first.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
+
+  // Im Projekt aus: geht vor dem Standard
+  await ok("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "ui-design", mode: "off" });
+  const second = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Kontakt" });
+  assert.deepEqual(second.skills, []);
+  assert.doesNotMatch(starts[1].config.instructions, /Skill UI-Design/);
+
+  // Zurück auf «Wie Standard»
+  assert.deepEqual((await ok("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "ui-design", mode: "default" })).skills, {});
+  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "nope", mode: "on" })).status, 400);
+  assert.equal((await call("GET", "/api/skills", undefined, MEMBER)).status, 403, "andere Konten: kein Zugriff");
+});
