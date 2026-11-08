@@ -215,6 +215,9 @@ export function createApp(deps: Deps) {
     await own("repo", repoId, identity, "Repo");
     await own("agent", agentId, identity, "Agent");
     if (!validSchedule(b.schedule)) throw new HttpError(400, "Zeitplan ist ungültig.");
+    // Der Cron weckt Lenzo nur einmal am Tag (vercel.json, 05:00 UTC): keine Intervalle, Uhrzeit fest 06:00
+    if (b.schedule.kind === "interval") throw new HttpError(400, "Zeitpläne laufen hier täglich oder wöchentlich, Intervalle gibt es nicht.");
+    if ("time" in b.schedule) b.schedule = { ...b.schedule, time: "06:00" };
     if (b.step !== "next" && b.step !== "latest") throw new HttpError(400, "«Schritt» muss next oder latest sein.");
     const packages = strList(b.packages, "Pakete");
     if (packages.some((p) => !/^(@[\w.-]+\/)?[\w.-]+(@[\w.-]+)?$/.test(p))) throw new HttpError(400, "Ungültiger Paketname.");
@@ -752,7 +755,10 @@ export function createApp(deps: Deps) {
     const due: Job[] = [];
     for (const j of await db.all<Job>("job")) {
       if (!j.enabled || !j.nextRunAt || new Date(j.nextRunAt) > new Date()) continue;
-      if ((await settings(await ownerOf(j))).schedulerPaused) continue;
+      const owner = await ownerOf(j);
+      // Wem der Zugang entzogen wurde, dessen Jobs laufen nicht mehr
+      if (!await isAdmin(owner) && !await db.get("member", owner)) continue;
+      if ((await settings(owner)).schedulerPaused) continue;
       due.push(j);
     }
     for (const job of due) {
