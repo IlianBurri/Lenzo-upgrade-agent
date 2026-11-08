@@ -264,7 +264,7 @@ export function createApp(deps: Deps) {
   };
 
   const workerConfig = (run: Run, repo: Repo, agent: AgentProfile): WorkerConfig => ({
-    runId: run.id, kind: run.kind ?? "upgrade", task: run.task,
+    runId: run.id, kind: run.kind ?? "upgrade", task: run.task, branch: run.parentRunId ? run.branch : undefined,
     pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
     provider: agent.provider ?? "claude", allowedTools: agent.allowedTools, instructions: agent.instructions,
@@ -349,7 +349,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task">) => {
+  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl">) => {
     const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
     await saveRun(run);
     return run;
@@ -433,7 +433,9 @@ export function createApp(deps: Deps) {
         const token = await tokenFor(run);
         // Den Branch pusht bei Actions der Workflow selbst, mit seinem eigenen GITHUB_TOKEN
         if (run.runner !== "actions") await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
-        patch.prUrl = await github.pullRequest(token, {
+        // Folge-Auftrag auf demselben Branch: der Pull Request existiert schon und zeigt die neuen Commits von selbst
+        if (run.parentRunId && run.prUrl && branch === run.branch) patch.prUrl = run.prUrl;
+        else patch.prUrl = await github.pullRequest(token, {
           fullName: name, head: branch, draft: status !== "green" || unchecked,
           title: `${unchecked ? "[ungeprüft] " : ""}${run.kind === "task" ? `Lenzo: ${run.pkg}` : `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`}`,
           body: (report ?? "").slice(0, 60_000),
@@ -648,9 +650,15 @@ export function createApp(deps: Deps) {
       const repo = await own<Repo>("repo", str(b.repoId, "Repo"), identity, "Repo");
       const agent = await own<AgentProfile>("agent", str(b.agentId, "Agent"), identity, "Agent");
       const task = str(b.task, "Auftrag", { max: MAX_TASK_CHARS });
+      // Folge-Auftrag wie in einem Chat: weiter auf dem Branch eines fertigen Auftrags im selben Repo
+      const parent = b.continueRunId ? await own<Run>("run", str(b.continueRunId, "Lauf"), identity, "Lauf") : undefined;
+      if (parent && (parent.kind !== "task" || !parent.branch || parent.repoId !== repo.id || isActive(parent))) {
+        throw new HttpError(409, "Weitermachen geht nur bei einem fertigen Auftrag mit Branch im selben Repo.");
+      }
       await needRunQuota(identity.userId);
       const run = await enqueue({
         owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task), version: "auftrag",
+        ...parent && { parentRunId: parent.id, branch: parent.branch, prUrl: parent.prUrl },
       });
       await dispatch();
       return need(await db.get<Run>("run", run.id), "Lauf");

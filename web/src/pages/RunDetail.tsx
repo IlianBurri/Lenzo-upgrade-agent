@@ -1,10 +1,48 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
-import { api, duration, isActive, money, tokens, totalTokens, when, useData, type LogLine, type RunFull, CLOUD } from "../api";
+import { api, duration, go, isActive, money, tokens, totalTokens, when, useData, type LogLine, type Run, type RunFull, CLOUD } from "../api";
 import { DiffView, Empty, Icon, LogView, Markdown, StatusBadge, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
 
 type Tab = "log" | "report" | "diff" | "notes";
+
+/** Aufträge auf einem Branch als Verlauf wie in einem Chat, darunter der nächste Auftrag auf denselben Branch */
+function TaskThread({ run }: { run: Run }) {
+  const { runs, reload } = useData();
+  const [text, setText] = useState("");
+  const { busy, run: act } = useAction();
+  const thread = runs.filter((r) => r.kind === "task" && r.repoId === run.repoId && r.branch && r.branch === run.branch)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const last = thread.at(-1) ?? run;
+  const waiting = thread.some(isActive);
+
+  const send = async () => {
+    const next = await act(() => api.post<Run>("/api/tasks", { repoId: run.repoId, agentId: run.agentId, task: text.trim(), continueRunId: last.id }), t("Auftrag gestartet"));
+    if (next) { setText(""); await reload(); go(`/runs/${next.id}`); }
+  };
+
+  return (
+    <div className="card thread" style={{ marginBottom: 16 }}>
+      <div className="card-head"><h2>{t("Verlauf auf {branch}", { branch: run.branch ?? "" })}</h2></div>
+      <div className="card-body stack">
+        {thread.map((r) => (
+          <a key={r.id} href={`#/runs/${r.id}`} className={`thread-msg ${r.id === run.id ? "is-current" : ""}`}>
+            <span className="thread-msg__text">{r.task ?? r.pkg}</span>
+            <span className="row small"><StatusBadge status={r.status} unchecked={r.unchecked} /><span className="faint">{when(r.createdAt)}</span></span>
+          </a>
+        ))}
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={4000}
+            placeholder={t("Was soll als Nächstes passieren? Zum Beispiel: Mach den Knopf blau und schreib einen Test dazu.")} aria-label={t("Nächster Auftrag")} />
+          <div className="row">
+            <button type="submit" className="btn primary" disabled={busy || waiting || !text.trim()}>{t("Weiter verbessern")}</button>
+            <span className="faint small">{waiting ? t("Wartet, bis der laufende Auftrag fertig ist.") : t("Arbeitet auf demselben Branch weiter, der Pull Request bleibt derselbe.")}</span>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
 
 const TABS: Tab[] = ["log", "report", "diff", "notes"];
 
@@ -110,6 +148,8 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
           )}
         </div>
       </div>
+
+      {CLOUD && run.kind === "task" && run.branch && <TaskThread run={run} />}
 
       <div className="card">
         <div className="tabs" role="tablist">

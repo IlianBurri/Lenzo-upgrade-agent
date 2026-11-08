@@ -591,3 +591,13 @@ a.credits:hover { color: var(--text); }
 .brand--link:hover { text-decoration: none; opacity: .85; }
 .sidebar-foot .home-link { padding-left: 0; padding-right: 0; font-size: 13px; }
 .sidebar-foot .home-link:hover { background: none; }
+
+/* ------------------------------------------------------------ Verlauf eines Auftrags (Chat) */
+.thread .stack { gap: 10px; }
+.thread-msg {
+  display: grid; gap: 6px; padding: 10px 14px; border-radius: 14px; max-width: 640px;
+  background: var(--bg-raised); box-shadow: var(--shadow-secondary); color: var(--text); text-decoration: none;
+}
+.thread-msg:hover { box-shadow: var(--shadow-card); }
+.thread-msg.is-current { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.thread-msg__text { white-space: pre-wrap; }

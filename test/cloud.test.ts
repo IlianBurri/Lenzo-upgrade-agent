@@ -672,3 +672,23 @@ test("Interesse am Lenzo-Modell: jedes Konto meldet sich einmal, nur der Admin s
   assert.equal(mine.count, undefined, "nur der Admin sieht die Zahl");
   assert.deepEqual(await ok("GET", "/api/interest"), { interested: false, count: 1 });
 });
+
+test("Folge-Auftrag wie im Chat: gleicher Branch, kein zweiter Pull Request", async () => {
+  const { repo, agent } = await setup();
+  const first = await ok("POST", "/api/tasks", { repoId: repo.id, agentId: agent.id, task: "Baue eine Login-Seite" });
+  await fromSandbox(first.id, "finish", { result: { ...greenResult, branch: "relvo/baue-eine-login-seite", from: "", to: "" } }, starts[0].runToken);
+  assert.equal(prs.length, 1);
+
+  const next = await ok("POST", "/api/tasks", { repoId: repo.id, agentId: agent.id, task: "Mach den Knopf blau", continueRunId: first.id });
+  assert.equal(next.parentRunId, first.id);
+  assert.equal(starts[1].config.branch, "relvo/baue-eine-login-seite");
+  await fromSandbox(next.id, "finish", { result: { ...greenResult, branch: "relvo/baue-eine-login-seite", from: "", to: "" } }, starts[1].runToken);
+  const { run: done } = await ok("GET", `/api/runs/${next.id}`);
+  assert.equal(prs.length, 1, "kein zweiter PR");
+  assert.equal(done.prUrl, "https://github.com/me/game/pull/1");
+  assert.equal(pushes[1].branch, "relvo/baue-eine-login-seite");
+
+  // Ein Upgrade ist kein Auftrag, darauf lässt sich nicht weitermachen
+  const upgrade = await startRun(repo.id, agent.id);
+  assert.equal((await call("POST", "/api/tasks", { repoId: repo.id, agentId: agent.id, task: "x", continueRunId: upgrade.id })).status, 409);
+});
