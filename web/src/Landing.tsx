@@ -6,6 +6,7 @@ import { Icons, Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { Waitlist } from "./landing/Waitlist";
 import { useLocalTheme } from "./theme";
 import { TOOL_LOGOS } from "./landing/tools";
+import { getLang, t } from "./i18n";
 import "./landing.css";
 
 const EXAMPLES = [
@@ -18,7 +19,7 @@ const EXAMPLES = [
 const SIGN_IN = "/app";
 
 /** Clerk setzt __client_uat auf dieser Domain: 0 = abgemeldet, sonst Zeitpunkt der Anmeldung */
-const signedIn = () => { try { return /(?:^|;s*)__client_uat(?:_[w-]+)?=[1-9]d*/.test(document.cookie); } catch { return false; } };
+const signedIn = () => { try { return /(?:^|;\s*)__client_uat(?:_[\w-]+)?=[1-9]\d*/.test(document.cookie); } catch { return false; } };
 
 function useReducedMotion() {
   const query = "(prefers-reduced-motion: reduce)";
@@ -52,13 +53,13 @@ function useTypewriter(active: boolean, reduced: boolean) {
     if (!active) return;
     if (reduced) {
       let i = 0;
-      setShown(EXAMPLES[0]);
-      const t = setInterval(() => setShown(EXAMPLES[++i % EXAMPLES.length]), 4000);
-      return () => clearInterval(t);
+      setShown(t(EXAMPLES[0]));
+      const timer = setInterval(() => setShown(t(EXAMPLES[++i % EXAMPLES.length])), 4000);
+      return () => clearInterval(timer);
     }
     let example = 0, pos = 0, deleting = false, timer = 0;
     const tick = () => {
-      const full = EXAMPLES[example];
+      const full = t(EXAMPLES[example]);
       pos += deleting ? -1 : 1;
       setShown(full.slice(0, pos));
       let wait = deleting ? 18 : 38 + Math.random() * 40;
@@ -90,7 +91,7 @@ const NAV: { label: string; href?: string; items?: { label: string; hint: string
 ];
 
 function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typeof useLocalTheme> }) {
-  const account = signedIn() ? "Zum Dashboard" : "Anmelden";
+  const account = t(signedIn() ? "Zum Dashboard" : "Anmelden");
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
@@ -109,44 +110,44 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
   return (
     <header className="lp-bar" ref={bar}>
       <div className="lp-wrap lp-bar__inner">
-        <a href="/" className="lp-bar__brand" aria-label="Lenzo, Startseite"><Wordmark /></a>
-        <nav className={`lp-nav ${menu ? "is-open" : ""}`} aria-label="Hauptnavigation">
+        <a href="/" className="lp-bar__brand" aria-label={t("Lenzo, Startseite")}><Wordmark /></a>
+        <nav className={`lp-nav ${menu ? "is-open" : ""}`} aria-label={t("Hauptnavigation")}>
           <ul>
             {NAV.map((n) => (
               <li key={n.label} className="lp-nav__item">
                 {n.items ? (
                   <>
                     <button className="lp-pill" aria-expanded={open === n.label} onClick={() => setOpen(open === n.label ? null : n.label)}>
-                      {n.label}<Icons.chevron width={16} height={16} className="lp-nav__chev" />
+                      {t(n.label)}<Icons.chevron width={16} height={16} className="lp-nav__chev" />
                     </button>
                     {open === n.label && (
                       <ul className="lp-drop">
                         {n.items.map((i) => (
                           <li key={i.label}>
                             <a href={i.href} onClick={go} {...(i.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>
-                              <strong>{i.label}</strong><span>{i.hint}</span>
+                              <strong>{t(i.label)}</strong><span>{t(i.hint)}</span>
                             </a>
                           </li>
                         ))}
                       </ul>
                     )}
                   </>
-                ) : <a className="lp-pill" href={n.href} onClick={go}>{n.label}</a>}
+                ) : <a className="lp-pill" href={n.href} onClick={go}>{t(n.label)}</a>}
               </li>
             ))}
           </ul>
           <div className="lp-nav__mobile-cta">
             <a className="lp-btn lp-btn--secondary" href={SIGN_IN}>{account}</a>
-            <button className="lp-btn lp-btn--dark" onClick={() => { go(); onStart(); }}>Kostenlos starten</button>
+            <button className="lp-btn lp-btn--dark" onClick={() => { go(); onStart(); }}>{t("Kostenlos starten")}</button>
           </div>
         </nav>
         <div className="lp-bar__actions">
           <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} />
           <a className="lp-bar__signin" href={SIGN_IN}>{account}</a>
-          <button className="lp-btn lp-btn--dark" onClick={onStart}>Kostenlos starten</button>
+          <button className="lp-btn lp-btn--dark" onClick={onStart}>{t("Kostenlos starten")}</button>
         </div>
         <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-theme--mobile" />
-        <button className="lp-burger" aria-label={menu ? "Menü schliessen" : "Menü öffnen"} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+        <button className="lp-burger" aria-label={t(menu ? "Menü schliessen" : "Menü öffnen")} aria-expanded={menu} onClick={() => setMenu(!menu)}>
           {menu ? <Icons.close /> : <Icons.menu />}
         </button>
       </div>
@@ -174,11 +175,11 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
       <Mesh />
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
-          <h1 id="lp-title">Sag Lenzo, was dein Repo braucht.</h1>
-          <p className="lp-hero__sub">Lenzo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.</p>
+          <h1 id="lp-title">{t("Sag Lenzo, was dein Repo braucht.")}</h1>
+          <p className="lp-hero__sub">{t("Lenzo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.")}</p>
           <form className="lp-prompt" onSubmit={submit}>
             <Mascot />
-            <label htmlFor="auftrag" className="visually-hidden">Auftrag an Lenzo</label>
+            <label htmlFor="auftrag" className="visually-hidden">{t("Auftrag an Lenzo")}</label>
             <textarea
               id="auftrag" ref={field} value={text} rows={3} maxLength={MAX_TASK_CHARS}
               placeholder={placeholder}
@@ -187,13 +188,13 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
             />
             <div className="lp-prompt__foot">
-              <span>Enter zum Senden</span>
-              <button type="submit" className="lp-prompt__send" aria-label="Auftrag absenden" disabled={!text.trim()}>
+              <span>{t("Enter zum Senden")}</span>
+              <button type="submit" className="lp-prompt__send" aria-label={t("Auftrag absenden")} disabled={!text.trim()}>
                 <Icons.arrowUp width={20} height={20} strokeWidth={2.2} />
               </button>
             </div>
           </form>
-          <p className="lp-hero__hint">Nach dem Absenden meldest du dich mit GitHub an und wählst das Repo.</p>
+          <p className="lp-hero__hint">{t("Nach dem Absenden meldest du dich mit GitHub an und wählst das Repo.")}</p>
         </div>
         <ProductShot />
       </div>
@@ -228,26 +229,26 @@ function ProductShot() {
   const done = visible === DEMO_LOG.length;
 
   return (
-    <div className="lp-shot" aria-label="Vorschau der Lenzo-Oberfläche" role="group">
+    <div className="lp-shot" aria-label={t("Vorschau der Lenzo-Oberfläche")} role="group">
       <div className="lp-window">
         <div className="lp-window__bar" aria-hidden="true">
           <i style={{ background: "#ff5f57" }} /><i style={{ background: "#febc2e" }} /><i style={{ background: "#28c840" }} />
-          <span>Beispiel · Lauf #3 · emberfall</span>
+          <span>{t("Beispiel · Lauf #3 · emberfall")}</span>
         </div>
-        <div className="lp-window__body" role="img" aria-label="Beispiel: Lenzo aktualisiert three im Repo emberfall, die Checks werden grün und ein Pull Request entsteht.">
+        <div className="lp-window__body" role="img" aria-label={t("Beispiel: Lenzo aktualisiert three im Repo emberfall, die Checks werden grün und ein Pull Request entsteht.")}>
           <div className="lp-shot__head" aria-hidden="true">
             <div><b>three 0.170.0 → 0.171.0</b><span>emberfall · Claude</span></div>
-            <span className={`lp-badge ${done ? "lp-badge--green" : ""}`}>{done ? "Grün" : "Läuft"}</span>
+            <span className={`lp-badge ${done ? "lp-badge--green" : ""}`}>{t(done ? "Grün" : "Läuft")}</span>
           </div>
           <ol className="lp-shot__log" aria-hidden="true">
-            {DEMO_LOG.slice(0, visible).map(([tone, line]) => <li key={line} className={tone}>{line}</li>)}
+            {DEMO_LOG.slice(0, visible).map(([tone, line]) => <li key={line} className={tone}>{t(line)}</li>)}
           </ol>
           <div className={`lp-shot__pr ${done ? "is-done" : ""}`} aria-hidden="true">
             <Icons.check width={16} height={16} strokeWidth={2.6} />
-            <span><b>Pull Request bereit</b><em>+42 −17 · 6 Dateien</em></span>
+            <span><b>{t("Pull Request bereit")}</b><em>{t("+42 −17 · 6 Dateien")}</em></span>
           </div>
           {!reduced && (
-            <button className="lp-glassbtn" onClick={() => setPaused(!paused)} aria-label={paused ? "Animation abspielen" : "Animation anhalten"}>
+            <button className="lp-glassbtn" onClick={() => setPaused(!paused)} aria-label={t(paused ? "Animation abspielen" : "Animation anhalten")}>
               {paused ? <Icons.play width={16} height={16} /> : <Icons.pause width={16} height={16} />}
             </button>
           )}
@@ -262,7 +263,7 @@ function ProductShot() {
 function Proof() {
   return (
     <section className="lp-wrap lp-proof" aria-labelledby="lp-proof" data-reveal>
-      <h2 id="lp-proof">Arbeitet mit den Werkzeugen, die du schon hast.</h2>
+      <h2 id="lp-proof">{t("Arbeitet mit den Werkzeugen, die du schon hast.")}</h2>
       {/* Endlos-Band: die Liste steht zweimal hintereinander und wandert um eine Länge nach links */}
       <div className="lp-marquee">
         <ul className="lp-marquee__track">
@@ -285,27 +286,27 @@ function Proof() {
 function Story() {
   const steps: { title: string; text: string; art: ReactNode }[] = [
     { title: "Auftrag schreiben", text: "Ein Satz reicht. Oder Lenzo sucht selbst nach veralteten Paketen.",
-      art: <div className="lp-mini lp-mini--prompt"><span>Ersetze moment.js durch date-fns</span><i><Icons.arrowUp width={14} height={14} strokeWidth={2.4} /></i></div> },
+      art: <div className="lp-mini lp-mini--prompt"><span>{t("Ersetze moment.js durch date-fns")}</span><i><Icons.arrowUp width={14} height={14} strokeWidth={2.4} /></i></div> },
     { title: "Eigener Branch", text: "Lenzo arbeitet auf relvo/… oder upgrade/…, dein main bleibt unberührt.",
       art: <div className="lp-mini lp-mini--branch"><span className="lp-mini__main">main</span><span className="lp-mini__fork">relvo/date-fns</span></div> },
     { title: "Checks bis grün", text: "Tests und Build laufen vorher und nachher. Bis zu drei Runden Nachbessern.",
       art: <div className="lp-mini lp-mini--checks">{["npm test", "npm run build", "smoke.mjs"].map((c) => <span key={c}><Icons.check width={14} height={14} strokeWidth={2.6} />{c}</span>)}</div> },
     { title: "Pull Request für dich", text: "Mit Report und Diff. Gemergt wird nur von dir.",
-      art: <div className="lp-mini lp-mini--pr"><b>Lenzo: Ersetze moment.js</b><span>+84 −112 · 9 Dateien</span><em>Bereit zum Review</em></div> },
+      art: <div className="lp-mini lp-mini--pr"><b>{t("Lenzo: Ersetze moment.js")}</b><span>{t("+84 −112 · 9 Dateien")}</span><em>{t("Bereit zum Review")}</em></div> },
   ];
   return (
     <section className="lp-wrap lp-sec" id="ablauf" aria-labelledby="lp-story">
       <div className="lp-sec__head" data-reveal>
-        <span className="lp-kicker">So läuft es</span>
-        <h2 id="lp-story">Vom Auftrag zum Pull Request.</h2>
+        <span className="lp-kicker">{t("So läuft es")}</span>
+        <h2 id="lp-story">{t("Vom Auftrag zum Pull Request.")}</h2>
       </div>
       {/* Pipeline: vier Stationen auf einer Linie, auf dem Handy untereinander */}
       <ol className="lp-pipe">
         {steps.map((s, i) => (
           <li key={s.title} data-reveal style={{ transitionDelay: `${i * 80}ms` }}>
             <span className="lp-pipe__n" aria-hidden="true">{i + 1}</span>
-            <h3>{s.title}</h3>
-            <p>{s.text}</p>
+            <h3>{t(s.title)}</h3>
+            <p>{t(s.text)}</p>
             <div className="lp-pipe__art" aria-hidden="true">{s.art}</div>
           </li>
         ))}
@@ -319,47 +320,47 @@ function Story() {
 function Bento() {
   return (
     <section className="lp-wrap lp-sec" id="funktionen" aria-labelledby="lp-bento">
-      <h2 id="lp-bento" data-reveal>Für deine Repos gemacht.</h2>
+      <h2 id="lp-bento" data-reveal>{t("Für deine Repos gemacht.")}</h2>
       <div className="lp-bento">
         <article className="lp-card lp-card--wide" data-reveal>
-          <h3>Library-Upgrades</h3>
-          <p>Lenzo liest die Release Notes und baut Breaking Changes ein.</p>
+          <h3>{t("Library-Upgrades")}</h3>
+          <p>{t("Lenzo liest die Release Notes und baut Breaking Changes ein.")}</p>
           <div className="lp-mini lp-mini--upgrade" aria-hidden="true">
             <span className="lp-chip">0.170.0</span><Icons.arrowUp width={16} height={16} style={{ transform: "rotate(90deg)" }} /><span className="lp-chip lp-chip--accent">0.171.0</span>
-            <ul><li><b>Breaking</b> WebGLRenderer.outputEncoding entfernt</li><li><b>Neu</b> outputColorSpace</li></ul>
+            <ul><li><b>Breaking</b> {t("WebGLRenderer.outputEncoding entfernt")}</li><li><b>{t("Neu")}</b> outputColorSpace</li></ul>
           </div>
         </article>
         <article className="lp-card" data-reveal>
-          <h3>Du entscheidest</h3>
-          <p>Ohne Checks gibt es nur einen Entwurf.</p>
+          <h3>{t("Du entscheidest")}</h3>
+          <p>{t("Ohne Checks gibt es nur einen Entwurf.")}</p>
           <div className="lp-mini lp-mini--post" aria-hidden="true">
-            <b>Lenzo: Tests für Preise</b>
-            <span className="lp-badge lp-badge--amber">Wartet auf dein OK</span>
+            <b>{t("Lenzo: Tests für Preise")}</b>
+            <span className="lp-badge lp-badge--amber">{t("Wartet auf dein OK")}</span>
           </div>
         </article>
         <article className="lp-card" data-reveal>
-          <h3>Release Notes</h3>
-          <p>Aus npm und GitHub, Version für Version.</p>
+          <h3>{t("Release Notes")}</h3>
+          <p>{t("Aus npm und GitHub, Version für Version.")}</p>
           <div className="lp-mini lp-mini--sources" aria-hidden="true">
-            <span className="lp-mini__stack"><i /><i /><i /></span><b>7 Versionen</b><span>gelesen</span>
+            <span className="lp-mini__stack"><i /><i /><i /></span><b>{t("7 Versionen")}</b><span>{t("gelesen")}</span>
           </div>
         </article>
         <article className="lp-card lp-card--wide" data-reveal>
-          <h3>Freie Aufträge</h3>
-          <p>Fehler beheben, Tests schreiben, aufräumen.</p>
+          <h3>{t("Freie Aufträge")}</h3>
+          <p>{t("Fehler beheben, Tests schreiben, aufräumen.")}</p>
           <div className="lp-mini lp-mini--slide" aria-hidden="true">
-            <span>Auftrag</span><b>Behebe den Login mit Sonderzeichen</b><em>Claude · 4 Min</em>
+            <span>{t("Auftrag")}</span><b>{t("Behebe den Login mit Sonderzeichen")}</b><em>{t("Claude · 4 Min")}</em>
           </div>
         </article>
         <article className="lp-card lp-card--full" data-reveal>
-          <h3>Alle Läufe im Blick</h3>
-          <p>Status, Dauer und Kosten pro Lauf.</p>
+          <h3>{t("Alle Läufe im Blick")}</h3>
+          <p>{t("Status, Dauer und Kosten pro Lauf.")}</p>
           <table className="lp-mini lp-mini--table" aria-hidden="true">
-            <thead><tr><th>Repo</th><th>Paket</th><th>Status</th><th>Dauer</th></tr></thead>
+            <thead><tr><th>Repo</th><th>{t("Paket")}</th><th>Status</th><th>{t("Dauer")}</th></tr></thead>
             <tbody>
-              <tr><td>emberfall</td><td>three</td><td><span className="lp-dot lp-dot--green" />Grün</td><td>6:12</td></tr>
-              <tr><td>shop-api</td><td>zod</td><td><span className="lp-dot lp-dot--unchecked" />Ungeprüft</td><td>3:48</td></tr>
-              <tr><td>docs</td><td>vite</td><td><span className="lp-dot lp-dot--green" />Grün</td><td>2:05</td></tr>
+              <tr><td>emberfall</td><td>three</td><td><span className="lp-dot lp-dot--green" />{t("Grün")}</td><td>6:12</td></tr>
+              <tr><td>shop-api</td><td>zod</td><td><span className="lp-dot lp-dot--unchecked" />{t("Ungeprüft")}</td><td>3:48</td></tr>
+              <tr><td>docs</td><td>vite</td><td><span className="lp-dot lp-dot--green" />{t("Grün")}</td><td>2:05</td></tr>
             </tbody>
           </table>
         </article>
@@ -373,19 +374,19 @@ function Bento() {
 const TOUR: { icon: (p: React.SVGProps<SVGSVGElement>) => JSX.Element; tab: string; title: string; text: string; art: ReactNode }[] = [
   { icon: Icons.agent, tab: "Dein Agent", title: "Bring your own agent",
     text: "Claude Code, Codex oder ein anderer Coding-Agent, mit deinem eigenen Schlüssel. Du wählst ihn pro Lauf, er bekommt deinen Auftrag, die Fehler der Checks und die Release Notes.",
-    art: <ul className="lp-tv lp-tv--agents">{[["Claude Code", true], ["Codex", false], ["Eigener Agent", false]].map(([n, on]) => <li key={String(n)} className={on ? "on" : ""}><i />{n}</li>)}</ul> },
+    art: <ul className="lp-tv lp-tv--agents">{[["Claude Code", true], ["Codex", false], ["Eigener Agent", false]].map(([n, on]) => <li key={String(n)} className={on ? "on" : ""}><i />{t(String(n))}</li>)}</ul> },
   { icon: Icons.actions, tab: "GitHub Actions", title: "Läuft in deinen GitHub Actions",
     text: "Ein kleiner Workflow im Repo führt den Lauf aus. Lenzo schlägt ihn per Pull Request vor, du mergst ihn mit einem Klick. Kein eigener Server.",
     art: <pre className="lp-tv lp-tv--code"><b>.github/workflows/relvo.yml</b>{"\non: workflow_dispatch\njobs:\n  relvo:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: IlianBurri/relvo-action@v1"}</pre> },
   { icon: Icons.key, tab: "Schlüssel", title: "Dein Schlüssel bleibt bei dir",
     text: "Der Zugang zum Agent liegt als Secret in deinem Repo auf GitHub. Lenzo sieht und speichert ihn nicht.",
-    art: <div className="lp-tv lp-tv--secret"><span>Repository secret</span><b>ANTHROPIC_API_KEY</b><code>••••••••••••••••</code><em>Nur GitHub kennt den Wert</em></div> },
+    art: <div className="lp-tv lp-tv--secret"><span>Repository secret</span><b>ANTHROPIC_API_KEY</b><code>••••••••••••••••</code><em>{t("Nur GitHub kennt den Wert")}</em></div> },
   { icon: Icons.clock, tab: "Zeitpläne", title: "Upgrades nach Zeitplan",
     text: "Lenzo prüft Pakete regelmässig und öffnet Pull Requests, wenn es etwas zu tun gibt.",
-    art: <ul className="lp-tv lp-tv--cal">{[["Mo", "06:00", "three, vite"], ["Mo", "06:00", "zod"], ["Mo", "06:00", "keine Updates"]].map(([d, t, w], i) => <li key={i}><b>{d}</b><span>{t}</span><em>{w}</em></li>)}</ul> },
+    art: <ul className="lp-tv lp-tv--cal">{[["Mo", "06:00", "three, vite"], ["Mo", "06:00", "zod"], ["Mo", "06:00", "keine Updates"]].map(([d, time, w], i) => <li key={i}><b>{t(d)}</b><span>{time}</span><em>{t(w)}</em></li>)}</ul> },
   { icon: Icons.shield, tab: "Sicherheit", title: "Nie direkt auf main",
     text: "Jeder Lauf hat seinen eigenen Branch. Gemergt wird nur, was du selbst freigibst.",
-    art: <div className="lp-tv lp-tv--branch"><span className="m">main</span><span className="b">relvo/date-fns</span><em>PR #12 · wartet auf dein Review</em></div> },
+    art: <div className="lp-tv lp-tv--branch"><span className="m">main</span><span className="b">relvo/date-fns</span><em>{t("PR #12 · wartet auf dein Review")}</em></div> },
 ];
 const TOUR_MS = 6000;
 
@@ -404,21 +405,21 @@ function Tour() {
   return (
     <section className="lp-wrap lp-sec" id="werkzeuge" aria-labelledby="lp-tour">
       <div className="lp-dark" data-reveal onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
-        <h2 id="lp-tour">Dein Repo, dein Agent, deine Regeln.</h2>
-        <p className="lp-dark__sub">Lenzo verbindet die Teile, die du schon hast, und bleibt dabei gratis.</p>
-        <div className="lp-tabs" role="tablist" aria-label="Themen">
-          {TOUR.map((t, i) => (
-            <button key={t.tab} type="button" role="tab" id={`lp-tab-${i}`} aria-selected={i === active} aria-controls="lp-tabpanel"
+        <h2 id="lp-tour">{t("Dein Repo, dein Agent, deine Regeln.")}</h2>
+        <p className="lp-dark__sub">{t("Lenzo verbindet die Teile, die du schon hast, und bleibt dabei gratis.")}</p>
+        <div className="lp-tabs" role="tablist" aria-label={t("Themen")}>
+          {TOUR.map((tab, i) => (
+            <button key={tab.tab} type="button" role="tab" id={`lp-tab-${i}`} aria-selected={i === active} aria-controls="lp-tabpanel"
               className={`lp-tab ${i === active ? "is-active" : ""}`} onClick={() => setActive(i)}>
-              <t.icon width={18} height={18} /><span>{t.tab}</span>
+              <tab.icon width={18} height={18} /><span>{t(tab.tab)}</span>
               {i === active && !reduced && !hold && <i className="lp-tab__bar" style={{ animationDuration: `${TOUR_MS}ms` }} />}
             </button>
           ))}
         </div>
         <div className="lp-panel" role="tabpanel" id="lp-tabpanel" aria-labelledby={`lp-tab-${active}`} key={active}>
           <div className="lp-panel__text">
-            <h3>{item.title}</h3>
-            <p>{item.text}</p>
+            <h3>{t(item.title)}</h3>
+            <p>{t(item.text)}</p>
           </div>
           <div className="lp-panel__art" aria-hidden="true">{item.art}</div>
         </div>
@@ -438,10 +439,10 @@ function Stats() {
   ];
   return (
     <section className="lp-wrap lp-sec" id="zahlen" aria-labelledby="lp-stats">
-      <h2 id="lp-stats" className="visually-hidden">Lenzo in Zahlen</h2>
+      <h2 id="lp-stats" className="visually-hidden">{t("Lenzo in Zahlen")}</h2>
       <dl className="lp-stats">
         {stats.map(([label, value], i) => (
-          <div key={label} data-reveal style={{ transitionDelay: `${i * 60}ms` }}><dt>{label}</dt><dd>{value}</dd></div>
+          <div key={label} data-reveal style={{ transitionDelay: `${i * 60}ms` }}><dt>{t(label)}</dt><dd>{t(value)}</dd></div>
         ))}
       </dl>
     </section>
@@ -466,18 +467,18 @@ function Faq() {
     <section className="lp-wrap lp-sec lp-faq" id="fragen" aria-labelledby="lp-faq">
       <div className="lp-faq__head" data-reveal>
         <span className="lp-kicker">FAQ</span>
-        <h2 id="lp-faq">Fragen, beantwortet.</h2>
-        <p>Was du vor dem ersten Lauf wissen willst.</p>
+        <h2 id="lp-faq">{t("Fragen, beantwortet.")}</h2>
+        <p>{t("Was du vor dem ersten Lauf wissen willst.")}</p>
       </div>
       <ul data-reveal>
         {FAQ.map(([q, a], i) => (
           <li key={q}>
             <h3>
               <button aria-expanded={open === i} aria-controls={`lp-faq-${i}`} onClick={() => setOpen(open === i ? null : i)}>
-                {q}{open === i ? <Icons.minus width={18} height={18} /> : <Icons.plus width={18} height={18} />}
+                {t(q)}{open === i ? <Icons.minus width={18} height={18} /> : <Icons.plus width={18} height={18} />}
               </button>
             </h3>
-            <div id={`lp-faq-${i}`} hidden={open !== i}><p>{a}</p></div>
+            <div id={`lp-faq-${i}`} hidden={open !== i}><p>{t(a)}</p></div>
           </li>
         ))}
       </ul>
@@ -498,14 +499,14 @@ function Footer() {
     <footer className="lp-foot">
       <div className="lp-wrap">
         <div className="lp-foot__cols">
-          <div className="lp-foot__brand"><Wordmark /><p>Updates, die sich selbst einbauen.</p></div>
+          <div className="lp-foot__brand"><Wordmark /><p>{t("Updates, die sich selbst einbauen.")}</p></div>
           {cols.map(([title, links]) => (
-            <nav key={title} aria-label={title}>
-              <h2>{title}</h2>
+            <nav key={title} aria-label={t(title)}>
+              <h2>{t(title)}</h2>
               <ul>{links.map(([label, href]) => (
                 <li key={label}>{href
-                  ? <a href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>{label}</a>
-                  : <span>{label}</span>}</li>
+                  ? <a href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>{t(label)}</a>
+                  : <span>{t(label)}</span>}</li>
               ))}</ul>
             </nav>
           ))}
@@ -513,8 +514,9 @@ function Footer() {
         <div className="lp-foot__base">
           <span>© {new Date().getFullYear()} Lenzo</span>
           <div className="lp-foot__meta">
-            <a href="https://github.com/IlianBurri/RELVO-upgrade-agent" target="_blank" rel="noreferrer" aria-label="Lenzo auf GitHub"><Icons.github /></a>
-            <span className="lp-foot__lang"><Icons.globe width={18} height={18} />Deutsch</span>
+            <a href="https://github.com/IlianBurri/RELVO-upgrade-agent" target="_blank" rel="noreferrer" aria-label={t("Lenzo auf GitHub")}><Icons.github /></a>
+            {/* Sprache wechseln: / ist Deutsch, /en Englisch */}
+            <a className="lp-foot__lang" href={getLang() === "en" ? "/" : "/en"} hrefLang={getLang() === "en" ? "de" : "en"}><Icons.globe width={18} height={18} />{getLang() === "en" ? "Deutsch" : "English"}</a>
           </div>
         </div>
       </div>
@@ -534,7 +536,7 @@ export function Landing() {
 
   return (
     <div className="lp" id="lp-top">
-      <a className="lp-skip" href="#lp-main">Zum Inhalt springen</a>
+      <a className="lp-skip" href="#lp-main">{t("Zum Inhalt springen")}</a>
       <TopBar onStart={start} theme={theme} />
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
@@ -544,7 +546,7 @@ export function Landing() {
         <Tour />
         <Stats />
         <Faq />
-        <Waitlist lang="de" />
+        <Waitlist lang={getLang() === "en" ? "en" : "de"} />
       </main>
       <Footer />
     </div>

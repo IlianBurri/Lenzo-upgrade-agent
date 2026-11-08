@@ -27,7 +27,8 @@
     { "source": "/app/:path*", "destination": "/index.html" },
     { "source": "/impressum", "destination": "/index.html" },
     { "source": "/datenschutz", "destination": "/index.html" },
-    { "source": "/nutzungsbedingungen", "destination": "/index.html" }
+    { "source": "/nutzungsbedingungen", "destination": "/index.html" },
+    { "source": "/en", "destination": "/index.html" }
   ],
   "crons": [
     { "path": "/api/cron", "schedule": "0 5 * * *" }

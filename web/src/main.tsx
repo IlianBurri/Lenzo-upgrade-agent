@@ -27,6 +27,10 @@ import type { Settings } from "./api";
 /** Impressum und Datenschutz sind eigene Seiten neben Startseite und Dashboard */
 const LEGAL_PAGE = ({ "/impressum": "impressum", "/datenschutz": "datenschutz", "/nutzungsbedingungen": "nutzungsbedingungen" } as Record<string, LegalPage>)[window.location.pathname.replace(/\/$/, "")];
 
+/** Startseite auf Deutsch unter /, auf Englisch unter /en */
+const IS_LANDING = ["/", "/en", "/en/"].includes(window.location.pathname);
+if (window.location.pathname.startsWith("/en")) setLang("en");
+
 const NAV: { group: string; items: [string, string, string][] }[] = [
   { group: "Navigation", items: [["", "Übersicht", "home"], ["runs", "Läufe", "runs"], ["usage", "Nutzung", "usage"]] },
   { group: "Verwaltung", items: [["jobs", "Jobs & Zeitplan", "jobs"], ["repos", "Repos", "repos"], ["agents", "Agents", "agents"]] },
@@ -199,6 +203,6 @@ class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode><Crash><ToastProvider>{CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
-    : CLOUD && window.location.pathname === "/" ? <Landing />
+    : CLOUD && IS_LANDING ? <Landing />
     : CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></Crash></StrictMode>,
 );
