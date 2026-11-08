@@ -43,7 +43,7 @@ function Datenschutz() {
     <>
       <h1>Datenschutz</h1>
       <p>Diese Erklärung beschreibt, welche Daten Lenzo verarbeitet, wozu und bei welchen Dienstleistern.
-        Sie gilt für die Website und das Dashboard unter relvo-upgrade-agent.vercel.app.</p>
+        Sie gilt für die Website und das Dashboard unter lenzo-ai.vercel.app.</p>
 
       <h2>Verantwortlich</h2>
       <Operator />
