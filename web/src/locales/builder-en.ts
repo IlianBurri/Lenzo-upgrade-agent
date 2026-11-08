@@ -75,4 +75,6 @@ export const builderEn: Record<string, string> = {
   "Name (optional, sonst aus deinem Satz)": "Name (optional, otherwise taken from your sentence)",
   "Bauen": "Build", "Deine Projekte": "Your projects", "Upgrade-Übersicht": "Upgrade overview",
   "Beschreib oben, was du willst, und leg los.": "Describe above what you want and get started.",
+  "Im Codespace öffnen": "Open in Codespace",
+  "Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat": "Your own computer with a desktop on GitHub, about 60 free hours a month",
 };

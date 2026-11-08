@@ -51,6 +51,20 @@ export const TEMPLATES: Record<string, (name: string) => RepoTemplate> = {
       "app/globals.css": '@import "tailwindcss";\n',
       "app/layout.jsx": `import "./globals.css";\n\nexport const metadata = { title: "${name}" };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang="de">\n      <body className="min-h-screen bg-white text-slate-900 antialiased">{children}</body>\n    </html>\n  );\n}\n`,
       "app/page.jsx": `export default function Home() {\n  return (\n    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-6">\n      <h1 className="text-4xl font-bold tracking-tight">${name}</h1>\n      <p className="text-lg text-slate-600">Beschreib Lenzo im Chat, was hier stehen soll.</p>\n    </main>\n  );\n}\n`,
+      // GitHub Codespace mit Desktop im Browser (Port 6080), um dem Agent zuzusehen. Ohne Passwort:
+      // der weitergeleitete Port ist nur mit deiner GitHub-Anmeldung erreichbar.
+      ".devcontainer/devcontainer.json": JSON.stringify({
+        name,
+        image: "mcr.microsoft.com/devcontainers/javascript-node:22",
+        features: {
+          "ghcr.io/devcontainers/features/desktop-lite:1": { password: "noPassword" },
+          "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+        },
+        forwardPorts: [6080, 3000],
+        portsAttributes: { 6080: { label: "Desktop", onAutoForward: "openBrowser" }, 3000: { label: "Website" } },
+        postCreateCommand: "npm install",
+        hostRequirements: { cpus: 2 },
+      }, null, 2) + "\n",
       // Anweisungen für den Agent: bleiben im Repo, damit jeder Lauf dieselben Regeln sieht
       "AGENTS.md": [
         "# Regeln für dieses Projekt",
