@@ -23,6 +23,29 @@ export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/**
+ * Technische Fehler (GitHub, Netz) als Satz, den Nutzer verstehen. Undefined, wenn nichts passt.
+ * Die Rohmeldung bleibt im Server-Log, im Browser steht sie nie (sie enthält Adressen und Antworten).
+ */
+export function friendlyError(err: unknown): string | undefined {
+  const msg = (err as Error)?.message ?? "";
+  const gh = msg.match(/GitHub antwortet (\d+)/);
+  if (gh) {
+    const status = Number(gh[1]);
+    if (status === 401) return "GitHub hat deine Anmeldung nicht akzeptiert. Melde dich bei Lenzo ab und wieder an.";
+    if ((status === 403 || status === 429) && /rate limit/i.test(msg)) return "GitHub bremst gerade, weil zu viele Anfragen kamen. Versuch es in ein paar Minuten nochmal.";
+    if (status === 403) return "GitHub erlaubt das deinem Konto nicht. Prüfe, ob du in diesem Repo Schreibrechte hast.";
+    if (status === 404) return "GitHub findet das Repo oder den Branch nicht, oder dein Konto hat keinen Zugriff darauf.";
+    if (status === 409 || status === 422) return "GitHub hat die Änderung abgelehnt, zum Beispiel weil es den Branch oder Pull Request schon gibt.";
+    if (status >= 500) return "GitHub hat gerade Probleme. Versuch es später nochmal.";
+    return "GitHub hat die Anfrage abgelehnt.";
+  }
+  if (/Clerk hat kein GitHub-Token/.test(msg)) return "Dein GitHub-Konto ist nicht mehr verbunden. Melde dich bei Lenzo ab und wieder an.";
+  if (/fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|CONNECT_TIMEOUT|socket hang up/i.test(msg)) return "Ein Dienst war gerade nicht erreichbar. Versuch es gleich nochmal.";
+  return undefined;
+}
+const GENERIC_ERROR = "Etwas ist schiefgelaufen. Versuch es nochmal. Wenn es bleibt, schreib an lenzoupgrade.ai@gmail.com.";
+
 export interface ApiRequest { method: string; path: string; query: URLSearchParams; authorization?: string; body: any }
 export interface ApiResponse { status: number; body: unknown }
 
@@ -123,7 +146,7 @@ export function createApp(deps: Deps) {
   /** Für Abläufe ohne Anfrage (Cron, Rückmeldung eines Laufs): das GitHub-Token dessen, dem der Eintrag gehört */
   const tokenFor = async (doc: { owner?: string }) => {
     const userId = await ownerOf(doc);
-    if (!userId) throw new Error("Bitte einmal im Dashboard anmelden, damit Lenzo dein GitHub-Konto kennt.");
+    if (!userId) throw new HttpError(409, "Bitte einmal im Dashboard anmelden, damit Lenzo dein GitHub-Konto kennt.");
     return deps.githubToken(userId);
   };
 
@@ -303,7 +326,7 @@ export function createApp(deps: Deps) {
         callbackUrl: deps.publicUrl, runToken,
       });
     } catch (err) {
-      await finishRun(run, { status: "error", error: (err as Error).message });
+      await finishRun(run, { status: "error", error: friendlyError(err) ?? (err as Error).message });
     }
   };
 
@@ -442,7 +465,8 @@ export function createApp(deps: Deps) {
         });
       } catch (err) {
         patch.status = "error";
-        patch.error = `Ergebnis konnte nicht zu GitHub: ${(err as Error).message}`;
+        console.error(err);
+        patch.error = `Das Ergebnis konnte nicht zu GitHub. ${friendlyError(err) ?? "Versuch den Lauf nochmal."}`;
       }
     }
     await stopSandbox(run);
@@ -757,7 +781,7 @@ export function createApp(deps: Deps) {
         if (/\b(403|404)\b/.test((err as Error).message)) {
           throw new HttpError(403, "GitHub erlaubt Lenzo nicht, Secrets in diesem Repo anzulegen. Dafür brauchst du Admin-Rechte am Repo.");
         }
-        throw new Error("Der Schlüssel konnte nicht bei GitHub gespeichert werden.");
+        throw new HttpError(502, "Der Schlüssel konnte nicht bei GitHub gespeichert werden. Versuch es nochmal.");
       }
       return { ok: true };
     }],
@@ -811,7 +835,7 @@ export function createApp(deps: Deps) {
       const next = { ...job, nextRunAt: nextRun(job.schedule)?.toISOString() };
       await db.put("job", job.id, next);
       await tokenFor(job).then((token) => triggerJob(next, "schedule", token)).catch((err) =>
-        db.put("job", job.id, { ...next, lastNote: `Fehler: ${(err as Error).message}` }));
+        db.put("job", job.id, { ...next, lastNote: `Fehler: ${friendlyError(err) ?? (err as Error).message}` }));
     }
     await dispatch();
     return { due: due.length };
@@ -868,9 +892,8 @@ export function createApp(deps: Deps) {
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
       if (status === 500) console.error(err);
-      // Datenbankfehler verraten Tabellen und Abfragen, die gehen nicht an den Browser
-      const internal = status === 500 && (err as Error)?.constructor?.name === "PostgresError";
-      return { status, body: { error: internal ? "Interner Fehler. Bitte später nochmal versuchen." : (err as Error).message } };
+      // Nur eigene Meldungen (HttpError) gehen wörtlich an den Browser. Rohe Fehler verraten Adressen und Abfragen.
+      return { status, body: { error: err instanceof HttpError ? err.message : friendlyError(err) ?? GENERIC_ERROR } };
     }
   };
 }

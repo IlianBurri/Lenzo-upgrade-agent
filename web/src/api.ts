@@ -30,17 +30,34 @@ export const CLOUD = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 let authToken: (() => Promise<string | null>) | null = null;
 export const setAuthToken = (fn: () => Promise<string | null>) => { authToken = fn; };
 
+/** Falls der Server keine eigene Meldung schickt: ein Satz, den man ohne Technikwissen versteht */
+const HTTP_TEXT: Record<number, string> = {
+  400: "Die Eingabe passt nicht. Prüf die Felder und versuch es nochmal.",
+  401: "Du bist nicht mehr angemeldet. Bitte melde dich neu an.",
+  403: "Dafür hast du keinen Zugriff.",
+  404: "Das gibt es nicht oder nicht mehr.",
+  413: "Das ist zu gross. Bitte kürzer fassen.",
+  429: "Zu viele Anfragen auf einmal. Warte kurz und versuch es nochmal.",
+};
+export const statusText = (status: number) =>
+  HTTP_TEXT[status] ?? (status >= 500 ? "Lenzo hat gerade ein Problem. Versuch es in ein paar Minuten nochmal." : `Etwas hat nicht geklappt (Fehler ${status}).`);
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const token = await authToken?.();
-  const res = await fetch(url, {
-    method,
-    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw Object.assign(new Error("Keine Verbindung zu Lenzo. Prüf dein Internet und versuch es nochmal."), { status: 0 });
+  }
   const data = await res.json().catch(() => ({}));
   // Sitzung abgelaufen: die Oberfläche zeigt wieder die Anmeldung
   if (res.status === 401 && url !== "/api/login") window.dispatchEvent(new Event("relvo:logout"));
-  if (!res.ok) throw Object.assign(new Error(data.error ?? `Fehler ${res.status}`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error ?? statusText(res.status)), { status: res.status });
   return data as T;
 }
 
