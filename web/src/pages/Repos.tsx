@@ -103,6 +103,47 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
   );
 }
 
+/** Neues Repo auf GitHub aus einer Vorlage. Danach geht es direkt in die Einrichtung (Workflow-PR, Schlüssel). */
+function NewRepoDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (repo: RepoInfo) => void }) {
+  const { reload } = useData();
+  const [templates, setTemplates] = useState<{ id: string; label: string }[]>([]);
+  const [name, setName] = useState("");
+  const [template, setTemplate] = useState("vite-react");
+  const [visibility, setVisibility] = useState<"private" | "public">("private");
+  const { busy, run } = useAction();
+  useEffect(() => { api.get<{ id: string; label: string }[]>("/api/templates").then(setTemplates, () => undefined); }, []);
+  const valid = /^[A-Za-z0-9._-]+$/.test(name.trim());
+
+  const create = async () => {
+    const repo = await run(() => api.post<RepoInfo>("/api/repos/new", { name: name.trim(), template, private: visibility === "private" }), t("Repo angelegt"));
+    if (repo) { await reload(); onCreated(repo); }
+  };
+
+  return (
+    <Dialog title={t("Neues Repo")} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
+      <button className="btn primary" disabled={busy || !valid} onClick={create}>
+        {busy ? <><span className="spinner" /> {t("Lege an …")}</> : t("Anlegen")}
+      </button>
+    </>}>
+      <div className="form">
+        <Field label={t("Name")} hint={t("Wird so auf GitHub angelegt: Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.")}>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="mein-projekt" autoFocus className="mono" />
+        </Field>
+        <Field label={t("Vorlage")}>
+          <select value={template} onChange={(e) => setTemplate(e.target.value)}>
+            {templates.map((x) => <option key={x.id} value={x.id}>{t(x.label)}</option>)}
+          </select>
+        </Field>
+        <div className="field">
+          <span className="label">{t("Sichtbarkeit")}</span>
+          <Segmented value={visibility} onChange={setVisibility} options={[["private", t("Privat")], ["public", t("Öffentlich")]]} />
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function OutdatedList({ repo, onUpgrade }: { repo: RepoInfo; onUpgrade: (pkg: string) => void }) {
   const [list, setList] = useState<Outdated[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -157,6 +198,7 @@ export function Repos() {
   const [editing, setEditing] = useState<RepoInfo | "new" | null>(null);
   const [upgrade, setUpgrade] = useState<{ repoId: string; pkg: string } | null>(null);
   const [settingUp, setSettingUp] = useState<RepoInfo | null>(null);
+  const [creating, setCreating] = useState(false);
   const { run } = useAction();
   const me = useMe();
   const [github] = useGithubStatus();
@@ -171,7 +213,10 @@ export function Repos() {
       <div className="page-head">
         <h1>{t("Repos")}</h1>
         <span className="sub">{t("Projekte, die der Agent aktualisieren darf")}</span>
-        <div className="actions"><button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button></div>
+        <div className="actions">
+          {CLOUD && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{" "}{t("Neues Repo")}</button>}
+          <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button>
+        </div>
       </div>
 
       {repos.length === 0 && (
@@ -189,6 +234,7 @@ export function Repos() {
         </div>
       )}
       {settingUp && <SetupDialog repo={settingUp} onClose={() => { setSettingUp(null); void reload(); }} />}
+      {creating && <NewRepoDialog onClose={() => setCreating(false)} onCreated={(r) => { setCreating(false); setSettingUp(r); }} />}
 
       <div className="stack">
         {repos.map((r) => (

@@ -17,6 +17,7 @@ import { verifyActionsToken, workflowYaml, type ActionsClaims } from "./actions.
 import { AiError, type AiService } from "../ai/service.js";
 import { AGENT_SECRETS, checkSecretValue, isAgentSecret, sealSecret } from "./secrets.js";
 import { MEMBER_LIMITS } from "./limits.js";
+import { TEMPLATES } from "./templates.js";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -522,6 +523,31 @@ export function createApp(deps: Deps) {
       };
       await db.put("repo", repo.id, repo);
       return repoInfo(repo, await deps.githubToken(identity.userId));
+    }],
+    // Neues Repo auf GitHub aus einer Vorlage, gleich eingetragen. Den Workflow schlägt Lenzo per PR vor wie bei «Einrichten».
+    ["GET", "/api/templates", () => Object.entries(TEMPLATES).map(([id, make]) => ({ id, label: make("projekt").label }))],
+    ["POST", "/api/repos/new", async ({ body: b, identity }) => {
+      const name = str(b.name, "Name", { max: 100 });
+      if (!/^[A-Za-z0-9._-]+$/.test(name) || /^\.+$/.test(name)) throw new HttpError(400, "Name: nur Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich.");
+      const make = Object.hasOwn(TEMPLATES, b.template) ? TEMPLATES[b.template] : undefined;
+      if (!make) throw new HttpError(400, "Unbekannte Vorlage.");
+      if (!identity.admin && (await mine<Repo>("repo", identity)).length >= MEMBER_LIMITS.repos) throw new HttpError(409, `Höchstens ${MEMBER_LIMITS.repos} Repos pro Konto.`);
+      const token = await deps.githubToken(identity.userId);
+      const template = make(name);
+      let fullName: string;
+      try {
+        fullName = await github.createRepo(token, { name, private: b.private !== false, files: template.files });
+      } catch (err) {
+        if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, `Auf GitHub gibt es schon ein Repo «${name}».`);
+        throw err;
+      }
+      const repo: Repo = {
+        id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),
+      };
+      await db.put("repo", repo.id, repo);
+      // Ohne Zugriff «workflow» klappt der Vorschlag nicht, dann bleibt «Einrichten» wie bei jedem Repo
+      const setupPr = await github.proposeWorkflow(token, fullName, workflowYaml(deps.publicUrl)).catch(() => null);
+      return { ...await repoInfo(repo, token), setupPr };
     }],
     ["PUT", "/api/repos/:id", async ({ params, body: b, identity }) => {
       const repo = await own<Repo>("repo", params.id, identity, "Repo");

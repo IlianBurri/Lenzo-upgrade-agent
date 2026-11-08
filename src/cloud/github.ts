@@ -33,6 +33,8 @@ export interface GithubApi {
   secretNames(token: string, fullName: string): Promise<string[]>;
   /** Legt ein Actions-Secret an oder ersetzt es. encrypt bekommt den öffentlichen Schlüssel des Repos. */
   putSecret(token: string, fullName: string, name: string, encrypt: (publicKey: string) => Promise<string>): Promise<void>;
+  /** Neues Repo im eigenen Konto, alle Dateien in einem ersten Commit. Gibt den Namen «name/repo» zurück. */
+  createRepo(token: string, repo: { name: string; private: boolean; files: Record<string, string> }): Promise<string>;
 }
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
@@ -197,6 +199,26 @@ export const github: GithubApi = {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ encrypted_value: await encrypt(key), key_id }),
     });
+  },
+
+  // auto_init legt main mit einer README an, darauf kommt ein Commit mit allen Dateien der Vorlage
+  async createRepo(token, { name, private: priv, files }) {
+    const json = { "Content-Type": "application/json" };
+    const repo = await gh<{ full_name: string; default_branch: string }>(token, "/user/repos", {
+      method: "POST", headers: json, body: JSON.stringify({ name, private: priv, auto_init: true }),
+    });
+    const fullName = repo.full_name;
+    const ref = `/repos/${fullName}/git/refs/heads/${encodeURIComponent(repo.default_branch)}`;
+    const head = await gh<{ object: { sha: string } }>(token, ref);
+    const tree = await gh<{ sha: string }>(token, `/repos/${fullName}/git/trees`, {
+      method: "POST", headers: json,
+      body: JSON.stringify({ base_tree: head.object.sha, tree: Object.entries(files).map(([path, content]) => ({ path, mode: "100644", type: "blob", content })) }),
+    });
+    const commit = await gh<{ sha: string }>(token, `/repos/${fullName}/git/commits`, {
+      method: "POST", headers: json, body: JSON.stringify({ message: "Projekt angelegt mit Lenzo", tree: tree.sha, parents: [head.object.sha] }),
+    });
+    await gh(token, ref, { method: "PATCH", headers: json, body: JSON.stringify({ sha: commit.sha }) });
+    return fullName;
   },
 };
 

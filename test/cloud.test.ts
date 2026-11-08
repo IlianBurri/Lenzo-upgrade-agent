@@ -33,6 +33,7 @@ let secrets: Map<string, string>;
 let setupPr: { number: number; url: string } | null;
 let merged: number[];
 let secretsForbidden: boolean;
+let created: { name: string; private: boolean; files: Record<string, string> }[] = [];
 let app: ReturnType<typeof createApp>;
 
 const call = (method: string, path: string, body?: unknown, authorization: string | undefined = OWNER) =>
@@ -62,7 +63,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false;
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = [];
   app = createApp({
     db,
     github: {
@@ -77,6 +78,10 @@ beforeEach(() => {
       mergePullRequest: async (_t, _f, n) => { merged.push(n); hasWorkflow = true; setupPr = null; },
       secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
       // Ersatz für GitHub: Schlüsselpaar erzeugen, verschlüsseln lassen, gleich wieder entschlüsseln
+      createRepo: async (_t, r) => {
+        if (r.name === "vorhanden") throw new Error("GitHub antwortet 422 auf /user/repos: name already exists");
+        created.push(r); return `me/${r.name}`;
+      },
       putSecret: async (_t, _f, name, encrypt) => {
         if (secretsForbidden) throw new Error("GitHub antwortet 403 auf /repos/me/game/actions/secrets");
         await sodium.ready;
@@ -636,4 +641,21 @@ test("Zeitpläne in der Cloud: keine Intervalle, Uhrzeit fest auf den täglichen
   assert.equal((await call("POST", "/api/jobs", { ...base, schedule: { kind: "interval", hours: 6 } })).status, 400);
   const job = await ok("POST", "/api/jobs", { ...base, schedule: { kind: "daily", time: "18:00" } });
   assert.equal(job.schedule.time, "06:00");
+});
+
+test("Neues Repo aus einer Vorlage: auf GitHub angelegt, eingetragen, Workflow vorgeschlagen", async () => {
+  const templates = await ok("GET", "/api/templates");
+  assert.ok(templates.some((t: any) => t.id === "node"));
+  const repo = await ok("POST", "/api/repos/new", { name: "mein-tool", template: "node", private: true });
+  assert.equal(created[0].name, "mein-tool");
+  assert.ok(created[0].files["package.json"].includes('"test"'));
+  assert.equal(repo.path, "me/mein-tool");
+  assert.deepEqual(repo.checks, ["npm test"]);
+  assert.equal(repo.setupPr, "https://github.com/me/game/pull/9");
+  assert.equal(proposed[0].fullName, "me/mein-tool");
+  assert.ok((await ok("GET", "/api/repos")).some((r: any) => r.path === "me/mein-tool"));
+
+  assert.equal((await call("POST", "/api/repos/new", { name: "vorhanden", template: "empty" })).status, 409);
+  assert.equal((await call("POST", "/api/repos/new", { name: "../hack", template: "empty" })).status, 400);
+  assert.equal((await call("POST", "/api/repos/new", { name: "ok", template: "toString" })).status, 400);
 });
