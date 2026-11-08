@@ -1,0 +1,75 @@
+# Chat-Builder: Plan
+
+Stand: 8. November 2026. Ziel: In einem Chat beschreiben, was man will, Lenzo baut daraus eine Website,
+Web-App oder Mobile-App, zeigt sie live und stellt sie online. Der Unterschied zu anderen Buildern:
+Die Upgrade-Runs halten jedes Projekt danach aktuell. Vorerst nur für den Admin, öffentlich nur die Warteliste.
+
+Grundsätze: alles gratis (nur Free Tiers), bestehender Code wird ergänzt statt ersetzt, Texte ohne Fachjargon,
+Deutsch und Englisch.
+
+## Entscheidungen
+
+| Thema | Entscheidung | Warum |
+|---|---|---|
+| Name | Lenzo | Seit November 2026 umbenannt |
+| Warteliste | Formular ohne Konto (E-Mail, Name, «Was willst du bauen?») zusätzlich zur Anmeldung | Weniger Hürde |
+| Spamschutz | Verstecktes Feld (Honeypot) und höchstens 5 Einträge pro Stunde je IP (gehasht) | Ohne Bezahldienst |
+| Zugang zum Builder | Bestehendes System: Admin über `RELVO_OWNER_GITHUB`, später Haken «Builder» bei freigeschalteten Konten | Freischalten ohne Umbau |
+| Stack neuer Projekte | Next.js + Tailwind | Vercel baut es direkt |
+| Agent | Claude Agent SDK in den GitHub Actions des Projekt-Repos (schon gebaut, `relvo-action`) | Gratis-Minuten von GitHub |
+| KI-Kosten | Für eigene Projekte das Claude-Abo (`CLAUDE_CODE_OAUTH_TOKEN`) als Secret im Projekt-Repo | Keine Kosten pro Nutzung |
+| Kostenbremsen | Budget, Schritte und Runden pro Agent (vorhanden), Läufe pro Tag (vorhanden), neu: Summe pro Projekt und Tageslimit in Dollar | Bei API-Schlüssel |
+| Versionen | Builder-Projekte: jede Chat-Nachricht ein Commit auf `main`. Bestehende Repos: Branch und Pull Request wie bisher | Einfach für Nicht-Entwickler |
+| Live-Vorschau | Vorschau-Deploys von Vercel im rechten Fenster, hinter einer eigenen Schnittstelle (`PreviewProvider`) | Gratis, kein neuer Dienst, auch am Handy |
+| Veröffentlichen | Vercel Hobby: privates GitHub-Repo pro Projekt, verbundenes Vercel-Projekt, `VERCEL_TOKEN` als Umgebungsvariable | Gratis für persönliche Projekte |
+| Datenbank für Apps | Ein gemeinsames Supabase-Projekt «Lenzo Apps», ein Schema pro App | Free Tier hat nur 2 Projekte |
+| Mobile | Zuerst Web-Version über Vercel mit QR-Code, Expo Go später im lokalen Modus | Expo-Server gehostet kostet |
+| Updates übernehmen | Nur Builder-Projekte, Schalter pro Projekt, nur Patch-Updates mit grünem Build und Smoke-Test. Grössere: «Übernehmen» / «Später» | «Lenzo mergt nie» bleibt für fremde Repos |
+| Upgrade-Checks | Bestehender täglicher Vercel-Cron | Gratis, schon da |
+
+## Gratis-Dienste und ihre Grenzen
+
+| Dienst | Wofür | Grenze (Free/Hobby) |
+|---|---|---|
+| Vercel Hobby | Lenzo selbst, Vorschau und Veröffentlichen der Projekte | Nur nicht-kommerziell, 100 Deploys pro Tag, 1 Cron pro Tag |
+| Supabase Free | Lenzo-Daten, später Apps | 2 Projekte, 500 MB Datenbank, pausiert nach 7 Tagen ohne Nutzung |
+| GitHub Free | Repos, Actions für den Agent | Private Repos 2000 Actions-Minuten pro Monat, öffentliche unbegrenzt |
+| Clerk Free | Anmeldung | 10 000 aktive Nutzer pro Monat |
+| Gemini / Groq Free | «Auftrag verbessern» | Tageslimits der Anbieter, Gemini darf Inhalte im Gratis-Tier nutzen |
+| Claude-Abo | Agent für eigene Projekte | Zählt gegen das Abo-Limit, nur für eigene Nutzung |
+
+## Phasen
+
+**P1: Öffentliche Warteliste**
+- Formular ohne Konto auf der Startseite, Spamschutz, Einträge in der bestehenden Datenbank.
+- CSV-Export in der Admin-Ansicht.
+- Startseite auf Englisch.
+- Datenschutz um das Formular ergänzen.
+
+**P2: Builder-Grundversion (nur Admin)**
+- Projekt anlegen mit Vorlage «Website» (Next.js + Tailwind): privates GitHub-Repo, Workflow, Vercel-Projekt.
+- Builder-Ansicht: Chat links, Vorschau rechts (Vercel-Vorschau), Umschalter Desktop/Tablet/Handy.
+- Chat-Nachricht startet einen Lauf, der direkt auf `main` committet. Versionsverlauf aus den Commits.
+- «Veröffentlichen» setzt die Produktions-Adresse. Projektliste mit Live-Adresse und letztem Deploy.
+- Kostensumme pro Projekt, Tageslimit.
+
+**P3: Bestehende Repos mit Vorschau**
+- Vorschau-Deploy pro Branch, Änderungen weiter als Pull Request.
+
+**P4: Upgrades im Builder**
+- Builder-Projekte automatisch als Upgrade-Job registrieren.
+- Patch-Updates automatisch übernehmen (Schalter), grössere mit «Übernehmen» / «Später».
+- Rollback per Klick (Revert-Commit und neuer Deploy). Upgrade-Ereignisse im Chat-Verlauf.
+
+**P5: Web-Apps mit Login und Datenbank**
+- Vorlage Next.js + Supabase, eigenes Schema pro App im gemeinsamen Projekt.
+
+**P6: Mobile**
+- Vorlage Expo, Web-Version über Vercel mit QR-Code.
+
+## Was später mit bezahlten Diensten anders wäre
+
+- Vorschau in Sekunden statt Minuten (Cloud-Sandbox oder WebContainers mit Lizenz).
+- Eigenes Supabase-Projekt pro App statt Schemas.
+- Kommerzielle Nutzung: Vercel Pro.
+- Läufe mit Lenzo-Credits statt eigenem Schlüssel (siehe `docs/ideen.md`).
