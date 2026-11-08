@@ -19,6 +19,7 @@ import { AiError, type AiService } from "../ai/service.js";
 import { AGENT_SECRETS, checkSecretValue, isAgentSecret, sealSecret } from "./secrets.js";
 import { MEMBER_LIMITS } from "./limits.js";
 import { TEMPLATES } from "./templates.js";
+import { activeSkills, isSkill, SKILLS } from "./skills.js";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -197,6 +198,8 @@ export function createApp(deps: Deps) {
     (await db.all<T>(kind)).filter((d) => d.owner === identity.userId);
 
   const isAdmin = async (userId: string) => userId === await adminId();
+  /** Skills, die ein Konto «für alle Projekte» eingeschaltet hat */
+  const skillDefaults = async (userId: string) => (await db.get<{ defaults: string[] }>("settings", `skills:${userId}`))?.defaults?.filter(isSkill) ?? [];
 
   /** Läufe, die dieses Konto heute (UTC) angelegt hat */
   const runsToday = async (owner: string) => {
@@ -328,7 +331,9 @@ export function createApp(deps: Deps) {
     pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
     provider: agent.provider ?? "claude", allowedTools: agent.allowedTools,
-    instructions: run.builder ? [agent.instructions, BUILDER_INSTRUCTIONS].filter(Boolean).join("\n\n") : agent.instructions,
+    instructions: run.builder
+      ? [agent.instructions, BUILDER_INSTRUCTIONS, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
+      : agent.instructions,
   });
 
   const newRunToken = async (runId: string) => {
@@ -410,7 +415,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl" | "builder">) => {
+  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl" | "builder" | "skills">) => {
     const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
     await saveRun(run);
     return run;
@@ -625,6 +630,31 @@ export function createApp(deps: Deps) {
       await db.put("repo", repo.id, repo);
       return repoInfo(repo, await deps.githubToken(identity.userId));
     }],
+    // ---------------------------------------------------------- Skills für den Builder
+    ["GET", "/api/skills", async ({ identity }) => {
+      builderOnly(identity);
+      const defaults = await skillDefaults(identity.userId);
+      const projects = (await mine<Repo>("repo", identity)).filter((r) => r.builder).map((r) => ({ id: r.id, name: r.name, skills: r.builder!.skills ?? {} }));
+      return { skills: Object.entries(SKILLS).map(([id, s]) => ({ id, label: s.label, description: s.description })), defaults, projects };
+    }],
+    ["PUT", "/api/skills", async ({ identity, body: b }) => {
+      builderOnly(identity);
+      const defaults = Array.isArray(b.defaults) ? [...new Set(b.defaults.filter(isSkill))] as string[] : [];
+      await db.put("settings", `skills:${identity.userId}`, { defaults });
+      return { defaults };
+    }],
+    ["PUT", "/api/builder/projects/:id/skills", async ({ params, identity, body: b }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const site = need(repo.builder, "Projekt");
+      if (!isSkill(b.skill)) throw new HttpError(400, "Unbekannter Skill.");
+      const skills = { ...site.skills };
+      if (b.mode === "on" || b.mode === "off") skills[b.skill] = b.mode; else delete skills[b.skill];
+      const next = { ...repo, builder: { ...site, skills } };
+      await db.put("repo", repo.id, next);
+      return { skills };
+    }],
+
     // ---------------------------------------------------------- Builder (vorerst nur der Admin)
     ["GET", "/api/builder/projects", async ({ identity }) => {
       builderOnly(identity);
@@ -712,6 +742,7 @@ export function createApp(deps: Deps) {
       const run = await enqueue({
         owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
         version: "auftrag", branch: BUILDER_BRANCH, builder: true,
+        skills: activeSkills(await skillDefaults(identity.userId), repo.builder?.skills),
       });
       // Läuft schon etwas, wartet die Nachricht (ein Lauf pro Repo, siehe dispatch). Mit force geht sie dazwischen.
       if (b.force === true) await jumpQueue(run, repo.id, identity.userId);

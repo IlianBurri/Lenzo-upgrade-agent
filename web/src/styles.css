@@ -659,3 +659,8 @@ a.credits:hover { color: var(--text); }
 .bubble--queued { border: 1px dashed var(--border-strong); background: transparent; }
 .builder-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; color: var(--text-muted); }
 .builder-steps span { color: var(--green); }
+
+/* Skills: Projekte untereinander, Umschalter rechts */
+.skill-projects { display: grid; gap: 8px; }
+.skill-projects .row { padding: 8px 0; border-top: 1px solid var(--border); }
+.skill-projects .row:first-child { border-top: 0; }

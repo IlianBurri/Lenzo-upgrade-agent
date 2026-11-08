@@ -49,4 +49,15 @@ export const builderEn: Record<string, string> = {
   "Programmierst du selbst?": "Do you code yourself?", "Was willst du bauen?": "What do you want to build?",
   "Wie hast du von Lenzo erfahren?": "How did you hear about Lenzo?", "Wo denn?": "Where?", "Überspringen": "Skip",
   "Speichere …": "Saving …", "Weiter": "Continue",
+  "Skills": "Skills", "Für alle Projekte an": "On for all projects", "Für alle Projekte aus": "Off for all projects",
+  "Skills sind nicht verfügbar": "Skills aren't available", "Lade Skills …": "Loading skills …",
+  "Fähigkeiten, die Lenzo im Builder bei jeder Nachricht mitbringt.": "Abilities Lenzo brings to every builder message.",
+  "Für alle Projekte": "For all projects", "{name} für alle Projekte": "{name} for all projects",
+  "Pro Projekt einstellen kannst du, sobald du im Builder ein Projekt hast.": "You can set this per project once you have a builder project.",
+  "aktiv": "active", "aus": "off", "Wie Standard": "Default", "An": "On", "Aus": "Off",
+  "Weitere Skills wie Barrierefreiheit und SEO kommen dazu. Aktive Skills machen jede Nachricht etwas länger, aber die Ergebnisse besser.":
+    "More skills like accessibility and SEO are coming. Active skills make each message a bit longer, but the results better.",
+  "UI-Design": "UI design",
+  "Seiten sehen professionell aus: klare Abstände, gute Schrift, stimmige Farben, sauber auf dem Handy.":
+    "Pages look professional: clear spacing, good type, matching colours, clean on phones.",
 };
