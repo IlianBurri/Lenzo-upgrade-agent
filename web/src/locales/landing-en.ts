@@ -109,4 +109,13 @@ export const landingEn: Record<string, string> = {
   "Mit GitHub Actions": "With GitHub Actions", "Unternehmen": "Company", "Quellcode": "Source code", "Fragen": "FAQ",
   "Rechtliches": "Legal", "Datenschutz": "Privacy", "Nutzungsbedingungen": "Terms", "Impressum": "Imprint",
   "Lenzo auf GitHub": "Lenzo on GitHub", "Zum Inhalt springen": "Skip to content",
+
+  // Walkthrough
+  "In vier Schritten": "In four steps", "So baust du mit Lenzo.": "How you build with Lenzo.",
+  "Beschreib, was du willst": "Describe what you want", "Ein Satz reicht, so wie du es einer Person sagen würdest.": "One sentence is enough, just like you'd tell a person.",
+  "Lenzo baut und prüft": "Lenzo builds and checks", "Du siehst jeden Schritt. Schreib ruhig weiter, neue Wünsche kommen danach dran.": "You see every step. Keep writing, new wishes come next.",
+  "Schau dir die Vorschau an": "Check the preview", "Auf dem Computer, Tablet oder Handy. Gefällt dir etwas nicht, sag es im Chat.": "On desktop, tablet or phone. Don't like something? Say so in the chat.",
+  "Mit einem Klick online": "Online in one click", "Veröffentlichen, fertig. Lenzo hält die Seite danach aktuell.": "Publish, done. Lenzo keeps the site up to date afterwards.",
+  "Beispiel · Lenzo Builder": "Example · Lenzo Builder", "Fertig. Startseite mit Öffnungszeiten und Karte.": "Done. Home page with opening hours and a map.",
+  "Kaffee, Kuchen, Sonne.": "Coffee, cake, sunshine.", "Mo–Fr": "Mon–Fri", "Sa–So": "Sat–Sun",
 };
