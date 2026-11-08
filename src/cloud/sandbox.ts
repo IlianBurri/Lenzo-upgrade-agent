@@ -43,7 +43,7 @@ export interface WorkerConfig {
   budgetUsd: number;
   maxTurns: number;
   model?: string;
-  provider: "claude" | "codex";
+  provider: "claude" | "codex" | "opencode";
   allowedTools: string[];
   instructions: string;
 }

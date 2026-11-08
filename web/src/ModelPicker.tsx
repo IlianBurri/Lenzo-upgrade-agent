@@ -4,7 +4,7 @@ import { api } from "./api";
 import { t } from "./i18n";
 import { Segmented } from "./ui";
 
-export type Provider = "claude" | "codex";
+export type Provider = "claude" | "codex" | "opencode";
 interface ModelOption { value: string; label: string; description?: string }
 interface ProviderModels { available: boolean; auth: string; models: ModelOption[]; error?: string }
 type ModelsResponse = Record<Provider, ProviderModels>;
@@ -19,7 +19,7 @@ export function useModels() {
   return data;
 }
 
-export const providerName = (p?: string) => (p === "codex" ? "Codex" : "Claude");
+export const providerName = (p?: string) => (p === "codex" ? "Codex" : p === "opencode" ? "OpenCode" : "Claude");
 
 const CUSTOM = "__custom__";
 
@@ -35,6 +35,7 @@ export function ModelPicker({ provider, model, onChange }: {
   const authText = (p: Provider) => {
     const a = data?.[p]?.auth;
     if (p === "claude") return a === "api-key" ? t("API-Key") : a === "oauth-token" ? t("Abo-Token") : t("Claude-Code-Login");
+    if (p === "opencode") return t("Schlüssel im Repo (ANTHROPIC_API_KEY oder OPENAI_API_KEY)");
     return a === "api-key" ? t("API-Key") : a === "chatgpt-login" ? t("ChatGPT-Login") : t("nicht angemeldet");
   };
 
@@ -43,7 +44,7 @@ export function ModelPicker({ provider, model, onChange }: {
       <div className="field">
         <span className="label">{t("Anbieter")}</span>
         <Segmented value={provider} onChange={(p) => { setCustom(false); onChange(p, ""); }}
-          options={[["claude", "Claude"], ["codex", "Codex"]]} />
+          options={[["claude", "Claude"], ["codex", "Codex"], ["opencode", "OpenCode"]]} />
         {data && <span className="hint">{t("Anmeldung: {a}", { a: authText(provider) })}</span>}
         {data && !list?.available && (
           <div className="note-box">
@@ -59,7 +60,7 @@ export function ModelPicker({ provider, model, onChange }: {
           if (e.target.value === CUSTOM) { setCustom(true); return; }
           setCustom(false); onChange(provider, e.target.value);
         }}>
-          <option value="">{provider === "codex" ? t("Codex-Voreinstellung") : t("Standard des Kontos")}</option>
+          <option value="">{provider === "codex" ? t("Codex-Voreinstellung") : provider === "opencode" ? t("OpenCode-Voreinstellung") : t("Standard des Kontos")}</option>
           {list?.models.map((m) => <option key={m.value} value={m.value}>{m.label}{m.description ? `: ${m.description}` : ""}</option>)}
           <option value={CUSTOM}>{t("Eigenes Modell …")}</option>
         </select>
@@ -68,7 +69,7 @@ export function ModelPicker({ provider, model, onChange }: {
       {custom && (
         <label className="field">
           <span className="label">{t("Modellname")}</span>
-          <input className="mono" value={model} onChange={(e) => onChange(provider, e.target.value)} placeholder={provider === "codex" ? "gpt-…" : "claude-…"} autoFocus />
+          <input className="mono" value={model} onChange={(e) => onChange(provider, e.target.value)} placeholder={provider === "codex" ? "gpt-…" : provider === "opencode" ? "anbieter/modell" : "claude-…"} autoFocus />
         </label>
       )}
     </div>

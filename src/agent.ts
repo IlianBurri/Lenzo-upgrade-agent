@@ -7,7 +7,7 @@ import type { Logger } from "./log.js";
 /** Standard-Tools, wenn ein Agent-Profil nichts anderes sagt. */
 export { DEFAULT_TOOLS };
 
-export type Provider = "claude" | "codex";
+export type Provider = "claude" | "codex" | "opencode";
 
 export interface AgentTask {
   cwd: string;
@@ -22,7 +22,7 @@ export interface AgentTask {
   /** Höchstens so viel darf diese Runde kosten, danach bricht das SDK ab. */
   maxBudgetUsd: number;
   model?: string;
-  /** Welches Agent-Backend: Claude (Agent SDK) oder OpenAI Codex. Standard: claude */
+  /** Welches Agent-Backend: Claude (Agent SDK), OpenAI Codex oder OpenCode. Standard: claude */
   provider?: Provider;
   /** Tools, die der Agent ohne Rückfrage benutzen darf (Standard: DEFAULT_TOOLS). */
   allowedTools?: string[];
@@ -147,6 +147,10 @@ export async function runAgent(t: AgentTask): Promise<AgentOutcome> {
   if (t.provider === "codex") {
     const { runCodexAgent } = await import("./codex.js");
     return runCodexAgent(t, buildPrompt(t));
+  }
+  if (t.provider === "opencode") {
+    const { runOpencodeAgent } = await import("./opencode.js");
+    return runOpencodeAgent(t, buildPrompt(t));
   }
   let summary = "";
   let costUsd = 0;

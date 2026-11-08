@@ -24,7 +24,7 @@ export interface AgentProfile {
   name: string;
   description: string;
   /** Agent-Backend; fehlt bei älteren Profilen = claude */
-  provider?: "claude" | "codex";
+  provider?: "claude" | "codex" | "opencode";
   /** leer = Voreinstellung des Anbieters */
   model: string;
   budgetUsd: number;
