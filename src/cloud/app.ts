@@ -41,6 +41,14 @@ export function friendlyError(err: unknown): string | undefined {
     if (status >= 500) return "GitHub hat gerade Probleme. Versuch es später nochmal.";
     return "GitHub hat die Anfrage abgelehnt.";
   }
+  const vc = msg.match(/Vercel antwortet (\d+)/);
+  if (vc) {
+    const status = Number(vc[1]);
+    if (status === 401 || status === 403) return "Vercel erlaubt Lenzo das nicht. Dem Vercel-Token (VERCEL_TOKEN) fehlt die Berechtigung, oder es gehört zu einem anderen Team.";
+    if (status === 409) return "Bei Vercel gibt es schon ein Projekt mit diesem Namen. Wähl einen anderen Namen.";
+    if (/repository|github|install/i.test(msg)) return "Vercel hat keinen Zugriff auf das neue GitHub-Repo. Gib der Vercel-App auf GitHub Zugriff auf alle Repos.";
+    return "Vercel hat die Anfrage abgelehnt. Versuch es nochmal.";
+  }
   if (/Clerk hat kein GitHub-Token/.test(msg)) return "Dein GitHub-Konto ist nicht mehr verbunden. Melde dich bei Lenzo ab und wieder an.";
   if (/fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|CONNECT_TIMEOUT|socket hang up/i.test(msg)) return "Ein Dienst war gerade nicht erreichbar. Versuch es gleich nochmal.";
   return undefined;
@@ -592,21 +600,29 @@ export function createApp(deps: Deps) {
       try {
         fullName = await github.createRepo(token, { name, private: true, files: template.files });
       } catch (err) {
-        if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, `Auf GitHub gibt es schon ein Repo «${name}». Wähl einen anderen Namen.`);
-        throw err;
+        if (!/antwortet 422/.test((err as Error).message)) throw err;
+        // Gibt es das Repo schon, weil ein früherer Versuch mittendrin abgebrochen ist? Dann dort weitermachen.
+        fullName = `${identity.login}/${name}`;
+        const taken = (await mine<Repo>("repo", identity)).some((r) => r.path?.toLowerCase() === fullName.toLowerCase());
+        if (taken || !await github.facts(token, fullName).then(() => true, () => false)) {
+          throw new HttpError(409, `Auf GitHub gibt es schon ein Repo «${name}». Wähl einen anderen Namen.`);
+        }
       }
       // Workflow gleich übernehmen: das Repo gehört dir und ist neu, ein Review des Vorschlags braucht es nicht
       try {
-        await github.proposeWorkflow(token, fullName, workflowYaml(deps.publicUrl));
-        const pr = await github.setupPullRequest(token, fullName);
-        if (pr) await github.mergePullRequest(token, fullName, pr.number);
+        if (!(await github.facts(token, fullName)).workflow) {
+          await github.proposeWorkflow(token, fullName, workflowYaml(deps.publicUrl));
+          const pr = await github.setupPullRequest(token, fullName);
+          if (pr) await github.mergePullRequest(token, fullName, pr.number);
+        }
       } catch (err) {
         if ((err as Error).message === "workflow-scope") {
           throw new HttpError(403, "Das Repo ist angelegt, aber GitHub erlaubt Lenzo noch keine Workflow-Dateien (Berechtigung «workflow» fehlt). Melde dich ab und wieder an.");
         }
         throw err;
       }
-      await github.createBranch(token, fullName, BUILDER_BRANCH);
+      // Branch gibt es schon (Wiederholung): kein Fehler
+      await github.createBranch(token, fullName, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
       if (deps.builderSecret) await github.putSecret(token, fullName, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
       const site = await hosting.createProject(name, fullName);
       const repo: Repo = {

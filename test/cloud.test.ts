@@ -795,3 +795,13 @@ test("Builder: Projekt anlegen, im Chat bauen ohne Pull Request, veröffentliche
   assert.equal(denied.status, 403);
   assert.match((denied.body as any).error, /Warteliste/);
 });
+
+test("Builder: abgebrochenes Anlegen lässt sich wiederholen, Vercel-Fehler verständlich", async () => {
+  // Das Repo gibt es auf GitHub schon (früherer Versuch): Lenzo richtet es fertig ein
+  const project = await ok("POST", "/api/builder/projects", { name: "vorhanden" });
+  assert.equal(project.path, "me/vorhanden");
+  assert.deepEqual(sites, ["me/vorhanden"]);
+  // Ist es schon eingetragen, gibt es eine klare Absage
+  assert.equal((await call("POST", "/api/builder/projects", { name: "vorhanden" })).status, 409);
+  assert.match(friendlyError(new Error('Vercel antwortet 403 auf /v11/projects: {"error":{"code":"forbidden"}}'))!, /Vercel-Token/);
+});
