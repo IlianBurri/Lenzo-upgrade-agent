@@ -1,6 +1,7 @@
 // Vorschau und Veröffentlichen für Builder-Projekte. Heute Vercel Hobby (gratis für persönliche Projekte):
-// Ein Vercel-Projekt ist mit dem GitHub-Repo verbunden und baut bei jedem Push von selbst. Der Branch
-// relvo/vorschau wird zur Vorschau, main zur veröffentlichten Seite. Hinter HostingApi, damit sich
+// Ein Vercel-Projekt ist mit dem GitHub-Repo verbunden. Gebaut wird nicht bei jedem Push, sondern wenn Lenzo es
+// auslöst: Vercel Hobby baut bei privaten Repos nur Commits des Kontos selbst, die Commits des Agents würden
+// blockiert. Ein Deploy über die API mit dem Token des Kontos geht. relvo/vorschau wird zur Vorschau, main zur Live-Seite. Hinter HostingApi, damit sich
 // später eine andere Vorschau (Docker, WebContainers, Cloud-Sandbox) einstecken lässt.
 
 export type DeployState = "building" | "ready" | "error";
@@ -9,6 +10,8 @@ export interface Deploy { url: string; state: DeployState; branch: string; creat
 export interface HostingApi {
   /** Projekt für ein GitHub-Repo anlegen, ohne Login-Schutz für Vorschauen. Gibt Projekt-ID und feste Adresse zurück. */
   createProject(name: string, fullName: string): Promise<{ id: string; productionUrl: string }>;
+  /** Deploy eines Branches auslösen; production für die Live-Seite, sonst Vorschau */
+  deploy(projectId: string, fullName: string, ref: string, sha: string | undefined, production: boolean): Promise<void>;
   /** Neueste Deploys des Projekts, neueste zuerst */
   deploys(projectId: string): Promise<Deploy[]>;
 }
@@ -31,6 +34,17 @@ export function vercelHosting(token: string, teamId: string): HostingApi {
       await vc(`/v9/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ ssoProtection: null }) });
       const domains = await vc<{ domains: { name: string }[] }>(`/v9/projects/${project.id}/domains`).catch(() => ({ domains: [] }));
       return { id: project.id, productionUrl: `https://${domains.domains[0]?.name ?? `${project.name}.vercel.app`}` };
+    },
+    async deploy(projectId, fullName, ref, sha, production) {
+      const [org, repo] = fullName.split("/");
+      await vc("/v13/deployments?forceNew=1&skipAutoDetectionConfirmation=1", {
+        method: "POST",
+        body: JSON.stringify({
+          name: repo, project: projectId, ...(production ? { target: "production" } : {}),
+          gitSource: { type: "github", org, repo, ref, ...(sha ? { sha } : {}) },
+          projectSettings: { framework: "nextjs" },
+        }),
+      });
     },
     async deploys(projectId) {
       const { deployments } = await vc<{ deployments: { url: string; state?: string; readyState?: string; created: number; meta?: { githubCommitRef?: string } }[] }>(
