@@ -743,3 +743,26 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
   .lp-walk__sticky { order: -1; top: 72px; z-index: 1; }
   .lp-walk__steps li { min-height: 60vh; }
 }
+
+/* ------------------------------------------------------------ Einrichtung nach der Anmeldung */
+.lp-onb { width: min(520px, 100%); display: grid; gap: 16px; text-align: left; }
+.lp-onb h1 { text-align: center; }
+.lp-onb > p { text-align: center; }
+.lp-onb__me { display: grid; grid-template-columns: auto 1fr 1fr; gap: 12px; align-items: end; }
+.lp-onb__me label, .lp-onb fieldset { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink-secondary); }
+.lp-onb fieldset { border: 0; margin: 0; padding: 0; }
+.lp-onb legend { padding: 0; margin-bottom: 6px; }
+.lp-onb :is(input:not([type=file])) { font: inherit; font-weight: 400; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.lp-onb__avatar { position: relative; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; border: 0; padding: 0; cursor: pointer;
+  background: linear-gradient(135deg, #3c74da, #1fa9d1); color: #fff; font-size: 24px; font-weight: 600; display: grid; place-items: center; }
+.lp-onb__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.lp-onb__avatar em { position: absolute; inset: auto 0 0; padding: 3px 0; font-size: 10px; font-style: normal; background: rgba(0, 0, 0, .45); color: #fff; }
+.lp-onb__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-onb__chips button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
+  transition: background .16s var(--ease), border-color .16s var(--ease), transform 60ms; }
+.lp-onb__chips button.is-on { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.lp-onb__chips button:active { transform: scale(.97); }
+.lp-onb__other { margin-top: 8px; }
+.lp-onb__error { color: #c0392b; margin: 0; }
+.lp-onb__foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+@media (max-width: 480px) { .lp-onb__me { grid-template-columns: auto 1fr; } .lp-onb__me label:last-child { grid-column: 1 / -1; } }

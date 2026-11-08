@@ -8,6 +8,7 @@ import { t } from "./i18n";
 import { Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { useLocalTheme } from "./theme";
 import { Loader } from "./Loader";
+import { Onboarding } from "./Onboarding";
 import "./landing.css";
 
 /** Clerk-Box in den Farben der Startseite, hell oder dunkel */
@@ -53,23 +54,27 @@ function AuthScene({ children }: { children: (dark: boolean) => ReactNode }) {
 function Gate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { signOut } = useClerk();
-  const [state, setState] = useState<"checking" | "ok" | "waitlist" | "denied">("checking");
+  const [state, setState] = useState<"checking" | "onboarding" | "ok" | "waitlist" | "denied">("checking");
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (!isSignedIn) return;
     setAuthToken(() => getToken());
-    // Nicht zugelassene Konten kommen samt Auftrag auf die Warteliste
-    api.get("/api/status").then(() => setState("ok"), () =>
+    // Zuerst einmal das Profil einrichten (neue Konten), dann: Zugang oder Warteliste
+    const access = () => api.get("/api/status").then(() => setState("ok"), () =>
+      // Nicht zugelassene Konten kommen samt Auftrag auf die Warteliste
       api.post<{ waitlist?: boolean }>("/api/waitlist", { task: readDraft() ?? "" })
         .then((r) => { if (r.waitlist) { clearDraft(); setState("waitlist"); } else setState("denied"); }, () => setState("denied")));
+    api.get<{ onboardedAt?: string }>("/api/profile").then((p) => (p.onboardedAt ? access() : setState("onboarding")), () => access());
     const onLogout = () => setState("denied");
     window.addEventListener("relvo:logout", onLogout);
     return () => window.removeEventListener("relvo:logout", onLogout);
-  }, [isSignedIn, getToken]);
+  }, [isSignedIn, getToken, round]);
 
   if (!isLoaded) return <Loader label={t("Anmeldung wird geprüft …")} />;
   if (!isSignedIn) return <AuthScene>{(dark) => <SignIn routing="hash" appearance={appearance(dark)} />}</AuthScene>;
   if (state === "checking") return <Loader label={t("Dein Dashboard wird geöffnet …")} />;
+  if (state === "onboarding") return <AuthScene>{() => <Onboarding onDone={() => { setState("checking"); setRound((r) => r + 1); }} />}</AuthScene>;
   if (state === "waitlist" || state === "denied") {
     const waitlist = state === "waitlist";
     return (

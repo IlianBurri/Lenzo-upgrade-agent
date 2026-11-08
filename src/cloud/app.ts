@@ -94,6 +94,18 @@ const newId = () => randomUUID().slice(0, 8);
 const now = () => new Date().toISOString();
 const sha256 = (s: string) => createHash("sha256").update(s).digest();
 const OWNER = "owner";
+/** Antworten der Einrichtung nach der ersten Anmeldung: nur diese Werte werden gespeichert */
+const PROFILE_CHOICES = {
+  experience: ["none", "some", "pro"],
+  goals: ["website", "webapp", "mobile", "repo"],
+  source: ["instagram", "tiktok", "youtube", "google", "friends", "other"],
+  language: ["de", "en"],
+} as const;
+export interface Profile {
+  experience?: string; goals?: string[]; source?: string; sourceOther?: string; language?: string;
+  /** Einrichtung abgeschlossen oder übersprungen */
+  onboardedAt?: string; skipped?: boolean;
+}
 /** Branch, auf dem der Builder arbeitet. Vercel zeigt ihn als Vorschau, «Veröffentlichen» spult main darauf vor. */
 const BUILDER_BRANCH = "relvo/vorschau";
 /** Zusätzliche Regeln für den Agent im Builder: die Antwort liest jemand ohne Programmierkenntnisse */
@@ -821,7 +833,8 @@ export function createApp(deps: Deps) {
     // Nur der Admin: Warteliste ansehen und Konten freischalten
     ["GET", "/api/waitlist", async ({ identity }) => {
       adminOnly(identity);
-      return (await db.all<{ at: string }>("waitlist")).sort((a, b) => b.at.localeCompare(a.at));
+      const list = (await db.all<{ at: string; userId: string }>("waitlist")).sort((a, b) => b.at.localeCompare(a.at));
+      return Promise.all(list.map(async (w) => ({ ...w, profile: w.userId ? await db.get<Profile>("settings", `profile:${w.userId}`) ?? null : null })));
     }],
     ["GET", "/api/admin/members", async ({ identity }) => {
       adminOnly(identity);
@@ -1040,6 +1053,28 @@ export function createApp(deps: Deps) {
     return { ok: true };
   };
 
+  /**
+   * Einrichtung nach der Anmeldung: für jedes angemeldete Konto, auch auf der Warteliste. Name und Bild liegen bei
+   * Clerk (setzt der Browser), hier nur Vorlieben und «Wie hast du von Lenzo erfahren?». Nur erlaubte Werte.
+   */
+  const profileRoute = async (method: string, authorization: string | undefined, body: any) => {
+    const user = await deps.identify?.(authorization) ?? await deps.verify(authorization);
+    if (!user) throw new HttpError(401, "Bitte anmelden.");
+    const key = `profile:${user.userId}`;
+    if (method === "GET") return (await db.get<Profile>("settings", key)) ?? {};
+    const pick = <T extends string>(v: unknown, allowed: readonly T[]) => (allowed as readonly string[]).includes(v as string) ? v as T : undefined;
+    const profile: Profile = {
+      experience: pick(body?.experience, PROFILE_CHOICES.experience),
+      goals: Array.isArray(body?.goals) ? body.goals.filter((g: unknown) => pick(g, PROFILE_CHOICES.goals)).slice(0, 4) : undefined,
+      source: pick(body?.source, PROFILE_CHOICES.source),
+      sourceOther: body?.source === "other" ? str(body?.sourceOther, "Herkunft", { required: false, max: 100 }) : undefined,
+      language: pick(body?.language, PROFILE_CHOICES.language),
+      skipped: body?.skipped === true, onboardedAt: now(),
+    };
+    await db.put("settings", key, profile);
+    return profile;
+  };
+
   /** Admin (RELVO_OWNER_GITHUB) oder ein vom Admin freigeschaltetes Konto. Alle anderen: 401 oder 403. */
   const authenticate = async (authorization: string | undefined): Promise<Identity> => {
     const admin = await deps.verify(authorization);
@@ -1060,6 +1095,7 @@ export function createApp(deps: Deps) {
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
+      if (req.path === "/api/profile" && (req.method === "GET" || req.method === "POST")) return { status: 200, body: await profileRoute(req.method, req.authorization, req.body) };
       if (req.path === "/api/public/waitlist" && req.method === "POST") return { status: 200, body: await publicWaitlist(req.body, req.ip) };
       // Angemeldet, aber (noch) nicht zugelassen: Eintrag auf der Warteliste, samt Auftrag
       if (req.path === "/api/waitlist" && req.method === "POST") {

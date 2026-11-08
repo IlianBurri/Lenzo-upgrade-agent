@@ -41,4 +41,12 @@ export const builderEn: Record<string, string> = {
   "Lenzo lädt …": "Lenzo is loading …", "Anmeldung wird geprüft …": "Checking your sign-in …",
   "Dein Dashboard wird geöffnet …": "Opening your dashboard …", "Lade deine Projekte …": "Loading your projects …",
   "Öffne das Projekt …": "Opening the project …",
+  "Nein": "No", "Ein bisschen": "A little", "Beruflich": "Professionally", "Website": "Website", "Web-App": "Web app",
+  "Mobile App": "Mobile app", "Bestehendes Projekt": "Existing project", "Freunde": "Friends", "Anderes": "Other",
+  "Bitte ein Bild bis 5 MB wählen.": "Please choose an image up to 5 MB.", "Willkommen bei Lenzo": "Welcome to Lenzo",
+  "Ein paar Angaben, damit Lenzo zu dir passt. Alles freiwillig und später änderbar.": "A few details so Lenzo fits you. All optional, you can change them later.",
+  "Profilbild wählen": "Choose profile picture", "Ändern": "Change", "Vorname": "First name", "Nachname": "Last name",
+  "Programmierst du selbst?": "Do you code yourself?", "Was willst du bauen?": "What do you want to build?",
+  "Wie hast du von Lenzo erfahren?": "How did you hear about Lenzo?", "Wo denn?": "Where?", "Überspringen": "Skip",
+  "Speichere …": "Saving …", "Weiter": "Continue",
 };

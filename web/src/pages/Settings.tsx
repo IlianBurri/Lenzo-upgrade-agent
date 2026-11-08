@@ -15,13 +15,21 @@ interface Status {
   authRequired?: boolean;
 }
 
-interface WaitlistEntry { userId: string; email: string; at: string; task: string; name?: string; lang?: string; source?: string }
+interface WaitlistEntry {
+  userId: string; email: string; at: string; task: string; name?: string; lang?: string; source?: string;
+  /** Antworten aus der Einrichtung nach der Anmeldung (nur bei Konten) */
+  profile?: { experience?: string; goals?: string[]; source?: string; sourceOther?: string } | null;
+}
+const SOURCE_LABEL: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", google: "Google", friends: "Freunde", other: "Anderes" };
+const EXPERIENCE_LABEL: Record<string, string> = { none: "Programmiert nicht", some: "Programmiert ein bisschen", pro: "Programmiert beruflich" };
+const sourceOf = (w: WaitlistEntry) => w.profile?.source ? (w.profile.source === "other" && w.profile.sourceOther ? w.profile.sourceOther : SOURCE_LABEL[w.profile.source]) : "";
 
 /** Warteliste als CSV für Excel oder Google Sheets. Semikolon und BOM, damit Umlaute und Spalten in Excel stimmen. */
 function downloadCsv(list: WaitlistEntry[]) {
   const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const rows = [["E-Mail", "Name", "Idee", "Sprache", "Herkunft", "Eingetragen"],
-    ...list.map((w) => [w.email, w.name ?? "", w.task ?? "", w.lang ?? "", w.userId ? "Konto" : "Formular", w.at])];
+  const rows = [["E-Mail", "Name", "Idee", "Sprache", "Eingetragen über", "Gefunden über", "Erfahrung", "Will bauen", "Eingetragen"],
+    ...list.map((w) => [w.email, w.name ?? "", w.task ?? "", w.lang ?? "", w.userId ? "Konto" : "Formular", sourceOf(w),
+      w.profile?.experience ? EXPERIENCE_LABEL[w.profile.experience] ?? "" : "", (w.profile?.goals ?? []).join(", "), w.at])];
   const blob = new Blob(["\uFEFF" + rows.map((r) => r.map((c) => cell(String(c))).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `lenzo-warteliste-${new Date().toISOString().slice(0, 10)}.csv` });
   a.click();
@@ -67,6 +75,7 @@ function Access() {
                 <div className="row">
                   <strong>{w.email || w.userId}</strong>
                   {w.name && <span className="muted small">{w.name}</span>}
+                  {sourceOf(w) && <span className="badge" title={t("Wie hat diese Person von Lenzo erfahren?")}>{t(sourceOf(w))}</span>}
                   <span className="faint small">{new Date(w.at).toLocaleString()}</span>
                   {/* Einträge aus dem Formular haben noch kein Konto: freischalten geht erst, wenn sie sich anmelden */}
                   {w.userId ? <button className="btn sm primary right" onClick={() => approve(w)}>{t("Freischalten")}</button>
