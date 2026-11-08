@@ -264,7 +264,7 @@ export function createApp(deps: Deps) {
   const agentFromBody = (b: any): Omit<AgentProfile, "id" | "createdAt"> => ({
     name: str(b.name, "Name", { max: 80 }),
     description: str(b.description, "Beschreibung", { required: false, max: 500 }),
-    provider: b.provider === "codex" ? "codex" : "claude",
+    provider: b.provider === "codex" || b.provider === "opencode" ? b.provider : "claude",
     model: str(b.model, "Modell", { required: false, max: 100 }),
     budgetUsd: num(b.budgetUsd, "Budget", 0.05, 50),
     rounds: num(b.rounds, "Runden", 1, 10),
@@ -566,6 +566,8 @@ export function createApp(deps: Deps) {
     ["GET", "/api/models", () => ({
       claude: { available: deps.env.apiKey || deps.env.oauthToken, auth: deps.env.apiKey ? "api-key" : "oauth-token", models: CLAUDE_MODELS },
       codex: { available: deps.env.openaiKey, auth: deps.env.openaiKey ? "api-key" : "none", models: [] },
+      // OpenCode nutzt den Schlüssel im Repo (ANTHROPIC_API_KEY oder OPENAI_API_KEY), nicht den Claude-Abo-Token
+      opencode: { available: true, auth: "repo-secret", models: CLAUDE_MODELS.map((m) => ({ value: `anthropic/${m.value}`, label: `${m.label} (Anthropic)` })) },
     })],
 
     // Wer sich z. B. mit Google angemeldet hat, muss GitHub erst verbinden

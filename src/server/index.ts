@@ -125,7 +125,7 @@ export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1"
   const agentFromBody = (b: any): Omit<AgentProfile, "id" | "createdAt"> => ({
     name: str(b.name, "Name", { max: 80 }),
     description: str(b.description, "Beschreibung", { required: false, max: 500 }),
-    provider: b.provider === "codex" ? "codex" : "claude",
+    provider: b.provider === "codex" || b.provider === "opencode" ? b.provider : "claude",
     model: str(b.model, "Modell", { required: false, max: 100 }),
     budgetUsd: num(b.budgetUsd, "Budget", 0.05, 50),
     rounds: num(b.rounds, "Runden", 1, 10),
