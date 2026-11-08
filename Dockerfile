@@ -1,4 +1,4 @@
-# Relvo als Container: läuft auf einem Server oder einem Immer-an-Rechner.
+# Lenzo als Container: läuft auf einem Server oder einem Immer-an-Rechner.
 # Der Agent führt Befehle nur innerhalb dieses Containers aus.
 #
 #   docker compose up -d --build            (siehe docs/09-hosting.md)
@@ -24,8 +24,8 @@ ENV NODE_ENV=production \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     # Codex: der Container ist die Sandbox (Landlock steht in Docker/LXC oft nicht zur Verfügung)
     RELVO_CODEX_SANDBOX=danger-full-access \
-    GIT_AUTHOR_NAME=Relvo GIT_AUTHOR_EMAIL=relvo@localhost \
-    GIT_COMMITTER_NAME=Relvo GIT_COMMITTER_EMAIL=relvo@localhost
+    GIT_AUTHOR_NAME=Lenzo GIT_AUTHOR_EMAIL=relvo@localhost \
+    GIT_COMMITTER_NAME=Lenzo GIT_COMMITTER_EMAIL=relvo@localhost
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates tini \

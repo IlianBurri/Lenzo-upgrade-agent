@@ -1,7 +1,7 @@
-# Anleitung: KI-Agents bauen (am Beispiel Relvo)
+# Anleitung: KI-Agents bauen (am Beispiel Lenzo)
 
 Eine praktische Anleitung, wie man eigene KI-Agents baut, die echte Arbeit erledigen,
-geschrieben anhand von Relvo in diesem Repo.
+geschrieben anhand von Lenzo in diesem Repo.
 
 | Kapitel | Inhalt |
 |---|---|
