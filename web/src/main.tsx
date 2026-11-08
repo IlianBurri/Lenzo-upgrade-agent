@@ -1,8 +1,8 @@
-import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from "react";
+import { Component, lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { CLOUD, DataContext, isActive, useAppData, useRoute } from "./api";
-import { Icon, ToastProvider } from "./ui";
+import { Empty, Icon, ToastProvider } from "./ui";
 import { Overview } from "./pages/Overview";
 import { Runs } from "./pages/Runs";
 import { RunDetail } from "./pages/RunDetail";
@@ -88,6 +88,10 @@ function App() {
   else if (section === "agents") page = <Agents />;
   else if (section === "settings") page = <SettingsPage />;
   else if (section === "usage") page = <Usage />;
+  else if (section && section !== "auftrag") page = (
+    <div className="card"><Empty title={t("Diese Seite gibt es im Dashboard nicht")}
+      action={<a className="btn primary" href="#/">{t("Zur Übersicht")}</a>}>{t("Vielleicht ist der Link alt. Links in der Navigation findest du alle Bereiche.")}</Empty></div>
+  );
   else page = <Overview />;
 
   return (
@@ -141,7 +145,7 @@ function App() {
           </header>
           <main className="main">{data.loaded ? page : data.loadError ? (
             <div className="error-box stack" role="alert" style={{ gap: 8 }}>
-              <span>{t("Laden fehlgeschlagen: {e}", { e: data.loadError })}</span>
+              <strong>{t("Das hat nicht geklappt")}</strong><span>{data.loadError}</span>
               <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => void data.reload()}>{t("Erneut versuchen")}</button>
             </div>
           ) : <div className="row muted"><span className="spinner" />{" "}{t("Lade …")}</div>}</main>
@@ -172,8 +176,29 @@ function Root() {
   return <App />;
 }
 
+/** Stürzt die Oberfläche ab, zeigt sie eine verständliche Seite statt eines weissen Bildschirms */
+class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(err: unknown) { console.error(err); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="crash" role="alert">
+        <h1>{t("Hier ist etwas abgestürzt")}</h1>
+        <p>{t("Das ist unser Fehler, nicht deiner. Lade die Seite neu. Deine Repos, Läufe und Einstellungen sind gespeichert.")}</p>
+        <div className="row" style={{ justifyContent: "center" }}>
+          <button className="btn primary" onClick={() => window.location.reload()}>{t("Neu laden")}</button>
+          <a className="btn" href="/">{t("Zur Startseite")}</a>
+        </div>
+        <p className="faint small">{t("Passiert es wieder? Schreib an lenzoupgrade.ai@gmail.com.")}</p>
+      </main>
+    );
+  }
+}
+
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><ToastProvider>{CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
+  <StrictMode><Crash><ToastProvider>{CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
     : CLOUD && window.location.pathname === "/" ? <Landing />
-    : CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></StrictMode>,
+    : CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></Crash></StrictMode>,
 );

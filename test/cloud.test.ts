@@ -2,7 +2,7 @@
 // geprüft wird der Ablauf eines Laufs und wer was darf.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { createApp, type ApiRequest } from "../src/cloud/app.js";
+import { createApp, friendlyError, type ApiRequest } from "../src/cloud/app.js";
 import { verifyOwner } from "../src/cloud/auth.js";
 import { memoryDb, type Db } from "../src/cloud/db.js";
 import { fullNameFromUrl } from "../src/cloud/github.js";
@@ -227,7 +227,8 @@ test("schlägt der Push fehl, ist der Lauf ein Fehler", async () => {
   await fromSandbox(run.id, "finish", { result: greenResult }, starts[0].runToken);
   const { run: done } = await ok("GET", `/api/runs/${run.id}`);
   assert.equal(done.status, "error");
-  assert.match(done.error, /kaputt/);
+  assert.match(done.error, /Ergebnis konnte nicht zu GitHub/);
+  assert.doesNotMatch(done.error, /kaputt/, "keine Rohmeldung");
   assert.deepEqual(stopped, [run.sandbox]);
 });
 
@@ -691,4 +692,18 @@ test("Folge-Auftrag wie im Chat: gleicher Branch, kein zweiter Pull Request", as
   // Ein Upgrade ist kein Auftrag, darauf lässt sich nicht weitermachen
   const upgrade = await startRun(repo.id, agent.id);
   assert.equal((await call("POST", "/api/tasks", { repoId: repo.id, agentId: agent.id, task: "x", continueRunId: upgrade.id })).status, 409);
+});
+
+test("Fehlermeldungen: verständlich für Nutzer, nie die Rohmeldung", async () => {
+  assert.match(friendlyError(new Error("GitHub antwortet 404 auf /repos/x/y: {}"))!, /findet das Repo/);
+  assert.match(friendlyError(new Error("GitHub antwortet 403 auf /x: API rate limit exceeded"))!, /bremst/);
+  assert.match(friendlyError(new Error("fetch failed"))!, /nicht erreichbar/);
+  assert.equal(friendlyError(new Error("irgendwas")), undefined);
+
+  // Ein unerwarteter Fehler (hier aus der Datenbank) erreicht den Browser nur als allgemeiner Satz
+  db.all = async () => { throw new Error("relation \"relvo_docs\" does not exist at db.pooler.supabase.com:6543"); };
+  const res = await call("GET", "/api/jobs");
+  assert.equal(res.status, 500);
+  assert.doesNotMatch((res.body as any).error, /relvo_docs|supabase/);
+  assert.match((res.body as any).error, /schiefgelaufen/);
 });
