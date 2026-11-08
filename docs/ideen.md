@@ -34,6 +34,14 @@ schon eine saubere Lösung: Gemini, dann Groq, mit Credits (siehe `src/ai/`).
 
 ## Produkt
 
+**Agent mit eigenem Computer, live zuschauen vom Handy** (Anstoss: GrokBot)
+Der Agent arbeitet auf einem eigenen Linux-Desktop in einer VM. Man sieht im Browser oder am Handy live zu,
+wie er klickt und tippt, und kann ihm per Chat Anweisungen geben.
+- **Gratis-Weg für später:** Ein Docker-Container mit leichtem Desktop (Xfce) und noVNC, die Ansicht im
+  Dashboard eingebettet. Läuft auf dem eigenen Rechner oder dem Oracle-Always-Free-Server (siehe oben).
+- **Heute schon nah dran:** Das Log jedes Laufs und der Verlauf im Chat zeigen live, was der Agent tut.
+- **Wann:** Nach dem Chat-Builder (docs/chat-builder-plan.md), wenn die Vorschau steht.
+
 **Lenzo für Software ohne Schnittstelle** (Anstoss: Beitrag über Cua Perception)
 Cua erkennt Knöpfe und Felder auf dem Bildschirm, damit ein Agent alte Programme ohne API bedienen kann.
 Für Lenzo heute nicht passend, weil Lenzo in Git-Repos arbeitet, nicht in Oberflächen.
