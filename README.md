@@ -3,12 +3,19 @@
 Ein KI-Agent, der Library-Updates **inklusive Breaking Changes** selbst einbaut.
 Dependabot erhöht nur die Versionsnummer. Lenzo liest die Release Notes,
 passt deinen Code an, lässt deine Checks laufen und bessert nach, bis alles grün ist.
+Am Ende steht ein Pull Request, gemergt wird nur von dir.
 
-```
-relvo three --repo ../emberfall --check "node scripts/smoke.mjs"
-```
+**Ausprobieren:** [lenzo-ai.vercel.app](https://lenzo-ai.vercel.app), im Browser, ohne Installation (zurzeit nur auf Einladung).
 
-📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](docs/README.md)
+![Startseite von Lenzo](docs/assets/landing.jpg)
+
+| Wo | Was |
+|---|---|
+| Web (Cloud) | Repo hinzufügen, «Einrichten» schlägt den Workflow per PR vor, Läufe laufen in deinen eigenen GitHub Actions. |
+| Lokal (CLI und Dashboard) | `relvo three --repo ../emberfall --check "node scripts/smoke.mjs"`, siehe [Einrichten](#einrichten). |
+| GitHub Action | [IlianBurri/relvo-action](https://github.com/IlianBurri/relvo-action), öffentlich, wird von «Einrichten» eingebunden. |
+
+📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](docs/README.md) · 🔒 **Sicherheit:** [SECURITY.md](SECURITY.md) · ⚖️ **Lizenz:** [LICENSE](LICENSE)
 
 ## So funktioniert's
 
