@@ -96,8 +96,8 @@ Reihenfolge nach Nutzen. Jeder Punkt wird einzeln gebaut, getestet und committet
 - Nichts wird entfernt, nur neu angeordnet.
 
 **4. VM auf Oracle Always Free (Vorbereitung)**
-- Anleitung `docs/vm-oracle.md`: Konto, Server (ARM, Ubuntu), Docker, Desktop-Container mit noVNC,
-  Absicherung (nur über Tunnel, kein offener Port), Verbindung zu Lenzo.
+- Anleitung `docs/vm-oracle.md`: Konto, Server (ARM, Ubuntu), Docker, Desktop-Container «webtop» im Browser,
+  Absicherung (nur über Tailscale, kein offener Port). Erledigt: [vm-oracle.md](vm-oracle.md).
 - Die Einrichtung machst du mit der Anleitung (Kreditkarte nötig, Oracle belastet sie nicht im Free Tier).
 - Danach im Builder ein Bereich «Agent zusehen», der den Desktop live zeigt. Erst bauen, wenn der Server läuft.
 
