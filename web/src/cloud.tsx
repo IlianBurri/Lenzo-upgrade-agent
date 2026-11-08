@@ -7,6 +7,7 @@ import { clearDraft, readDraft } from "./draft";
 import { t } from "./i18n";
 import { Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { useLocalTheme } from "./theme";
+import { Loader } from "./Loader";
 import "./landing.css";
 
 /** Clerk-Box in den Farben der Startseite, hell oder dunkel */
@@ -66,9 +67,9 @@ function Gate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("relvo:logout", onLogout);
   }, [isSignedIn, getToken]);
 
-  if (!isLoaded) return null;
+  if (!isLoaded) return <Loader label={t("Anmeldung wird geprüft …")} />;
   if (!isSignedIn) return <AuthScene>{(dark) => <SignIn routing="hash" appearance={appearance(dark)} />}</AuthScene>;
-  if (state === "checking") return null;
+  if (state === "checking") return <Loader label={t("Dein Dashboard wird geöffnet …")} />;
   if (state === "waitlist" || state === "denied") {
     const waitlist = state === "waitlist";
     return (

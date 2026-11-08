@@ -38,4 +38,7 @@ export const builderEn: Record<string, string> = {
   "Jetzt": "Now", "Zurücknehmen": "Take back", "Abgebrochen.": "Cancelled.",
   "Lenzo arbeitet. Du kannst trotzdem schreiben, es kommt danach dran.": "Lenzo is working. You can still write, it will be next.",
   "Jetzt senden": "Send now", "In die Reihe": "Add to queue",
+  "Lenzo lädt …": "Lenzo is loading …", "Anmeldung wird geprüft …": "Checking your sign-in …",
+  "Dein Dashboard wird geöffnet …": "Opening your dashboard …", "Lade deine Projekte …": "Loading your projects …",
+  "Öffne das Projekt …": "Opening the project …",
 };

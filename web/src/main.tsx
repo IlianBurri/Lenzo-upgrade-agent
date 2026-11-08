@@ -21,6 +21,7 @@ import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
 import { BuilderList, BuilderProject } from "./pages/Builder";
 import { useMe } from "./me";
+import { Loader } from "./Loader";
 import { setLang, t } from "./i18n";
 import { Login } from "./pages/Login";
 import { api } from "./api";
@@ -159,7 +160,7 @@ function App() {
               <strong>{t("Das hat nicht geklappt")}</strong><span>{data.loadError}</span>
               <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => void data.reload()}>{t("Erneut versuchen")}</button>
             </div>
-          ) : <div className="row muted"><span className="spinner" />{" "}{t("Lade …")}</div>}</main>
+          ) : <Loader inline label={t("Lade deine Projekte …")} />}</main>
         </div>
       </div>
       {newRun && <NewRunDialog onClose={() => setNewRun(false)} />}
@@ -211,5 +212,5 @@ class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
 createRoot(document.getElementById("root")!).render(
   <StrictMode><Crash><ToastProvider>{CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
     : CLOUD && IS_LANDING ? <Landing />
-    : CLOUD ? <Suspense fallback={null}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></Crash></StrictMode>,
+    : CLOUD ? <Suspense fallback={<Loader />}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></Crash></StrictMode>,
 );
