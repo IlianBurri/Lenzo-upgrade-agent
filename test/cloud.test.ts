@@ -33,6 +33,7 @@ let secrets: Map<string, string>;
 let setupPr: { number: number; url: string } | null;
 let merged: number[];
 let secretsForbidden: boolean;
+let proposeFails = false;
 let created: { name: string; private: boolean; files: Record<string, string> }[] = [];
 let app: ReturnType<typeof createApp>;
 
@@ -63,7 +64,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false;
   app = createApp({
     db,
     github: {
@@ -73,7 +74,10 @@ beforeEach(() => {
       pullRequest: async (_t, pr) => { prs.push(pr); return "https://github.com/me/game/pull/1"; },
       dispatch: async (token, fullName, inputs) => { dispatches.push({ fullName, inputs }); dispatchTokens.push(token); },
       cancelWorkflowRun: async (_t, _f, id) => { cancelled.push(id); },
-      proposeWorkflow: async (_t, fullName, content) => { proposed.push({ fullName, content }); return "https://github.com/me/game/pull/9"; },
+      proposeWorkflow: async (_t, fullName, content) => {
+        if (proposeFails) throw new Error("workflow-scope");
+        proposed.push({ fullName, content }); return "https://github.com/me/game/pull/9";
+      },
       setupPullRequest: async () => setupPr,
       mergePullRequest: async (_t, _f, n) => { merged.push(n); hasWorkflow = true; setupPr = null; },
       secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
@@ -706,4 +710,12 @@ test("Fehlermeldungen: verständlich für Nutzer, nie die Rohmeldung", async () 
   assert.equal(res.status, 500);
   assert.doesNotMatch((res.body as any).error, /relvo_docs|supabase/);
   assert.match((res.body as any).error, /schiefgelaufen/);
+});
+
+test("Einrichten ohne Berechtigung «workflow»: klare Meldung statt «nicht gefunden»", async () => {
+  const { repo } = await setup();
+  proposeFails = true;
+  const res = await call("POST", `/api/repos/${repo.id}/setup`);
+  assert.equal(res.status, 403);
+  assert.match((res.body as any).error, /Berechtigung «workflow»/);
 });

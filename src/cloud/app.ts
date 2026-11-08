@@ -796,8 +796,8 @@ export function createApp(deps: Deps) {
         return { prUrl };
       } catch (err) {
         const message = (err as Error).message;
-        if (/workflow/i.test(message) && /scope|permission|refusing/i.test(message)) {
-          throw new HttpError(403, "GitHub erlaubt Lenzo noch keine Workflow-Dateien. Bitte einmal ab- und wieder anmelden, damit der Zugriff «workflow» erteilt wird.");
+        if (message === "workflow-scope" || (/workflow/i.test(message) && /scope|permission|refusing/i.test(message))) {
+          throw new HttpError(403, "GitHub erlaubt Lenzo noch nicht, Workflow-Dateien anzulegen (Berechtigung «workflow» fehlt). Melde dich bei Lenzo ab und wieder an und bestätige bei GitHub die neue Berechtigung. Fragt GitHub nicht danach, ist sie bei Lenzo noch nicht freigeschaltet.");
         }
         throw err;
       }
