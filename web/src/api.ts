@@ -199,7 +199,11 @@ export function useRoute(): string[] {
     const fn = () => {
       const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
       if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return setRoute(read());
-      doc.startViewTransition(() => flushSync(() => setRoute(read())));
+      // Sicherung: Zeichnet der Browser gerade nicht (Fenster im Hintergrund), käme der Übergang nie dran
+      let done = false;
+      const update = () => { if (!done) { done = true; flushSync(() => setRoute(read())); } };
+      doc.startViewTransition(update);
+      setTimeout(update, 300);
     };
     window.addEventListener("hashchange", fn);
     return () => window.removeEventListener("hashchange", fn);

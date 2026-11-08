@@ -3,13 +3,14 @@
 // Die ganze Oberfläche rendert neu, wenn sich die Sprache in den Einstellungen ändert.
 import { en } from "./locales/en";
 import { landingEn } from "./locales/landing-en";
+import { builderEn } from "./locales/builder-en";
 import { fr } from "./locales/fr";
 import { it } from "./locales/it";
 
 export type Lang = "de" | "en" | "fr" | "it";
 export const LANGUAGES: [Lang, string][] = [["de", "Deutsch"], ["en", "English"], ["fr", "Français"], ["it", "Italiano"]];
 
-const DICTS: Record<Exclude<Lang, "de">, Record<string, string>> = { en: { ...landingEn, ...en }, fr, it };
+const DICTS: Record<Exclude<Lang, "de">, Record<string, string>> = { en: { ...landingEn, ...builderEn, ...en }, fr, it };
 const LOCALES: Record<Lang, string> = { de: "de-CH", en: "en-GB", fr: "fr-CH", it: "it-CH" };
 
 let current: Lang = "de";
