@@ -37,6 +37,7 @@ let proposeFails = false;
 let branches: string[] = [];
 let forwarded: string[] = [];
 let sites: string[] = [];
+let deployed: string[] = [];
 let created: { name: string; private: boolean; files: Record<string, string> }[] = [];
 let app: ReturnType<typeof createApp>;
 
@@ -67,7 +68,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = [];
   app = createApp({
     db,
     github: {
@@ -109,6 +110,7 @@ beforeEach(() => {
     identify: async (a) => a === MEMBER ? { userId: "user_2", email: "anna@example.com" } : null,
     ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
     hosting: {
+      deploy: async (_id, fullName, ref, sha, production) => { deployed.push(`${fullName}:${ref}:${sha ?? ""}:${production ? "live" : "vorschau"}`); },
       createProject: async (name, fullName) => { sites.push(fullName); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
       deploys: async () => [
         { url: "https://vorschau.vercel.app", state: "ready", branch: "relvo/vorschau", createdAt: "2026-11-08T12:00:00Z" },
@@ -768,12 +770,15 @@ test("Builder: Projekt anlegen, im Chat bauen ohne Pull Request, veröffentliche
   assert.equal(run.builder, true);
   assert.equal(starts[0].config.branch, "relvo/vorschau");
   assert.match(starts[0].config.instructions, /programmiert nicht/);
-  // Solange er läuft, keine zweite Nachricht
-  assert.equal((await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Noch was" })).status, 409);
+  // Solange er läuft, wartet eine zweite Nachricht (hier gleich wieder zurückgenommen)
+  const waiting = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Noch was" });
+  assert.equal(waiting.status, "queued");
+  await ok("POST", `/api/runs/${waiting.id}/cancel`);
 
   await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "", costUsd: 1.5 } }, starts[0].runToken);
   assert.equal(prs.length, 0, "im Builder kein Pull Request");
   assert.equal(pushes[0].branch, "relvo/vorschau");
+  assert.deepEqual(deployed, ["me/cafe-sonne:relvo/vorschau:abc:vorschau"], "Lenzo löst die Vorschau selbst aus");
 
   const view = await ok("GET", `/api/builder/projects/${project.id}`);
   assert.equal(view.preview.url, "https://vorschau.vercel.app");
@@ -786,6 +791,7 @@ test("Builder: Projekt anlegen, im Chat bauen ohne Pull Request, veröffentliche
 
   const published = await ok("POST", `/api/builder/projects/${project.id}/publish`);
   assert.deepEqual(forwarded, ["me/cafe-sonne:relvo/vorschau->main"]);
+  assert.equal(deployed.at(-1), "me/cafe-sonne:main:abc123:live");
   assert.ok(published.builder.publishedAt);
 
   // Andere Konten: Warteliste
@@ -804,4 +810,29 @@ test("Builder: abgebrochenes Anlegen lässt sich wiederholen, Vercel-Fehler vers
   // Ist es schon eingetragen, gibt es eine klare Absage
   assert.equal((await call("POST", "/api/builder/projects", { name: "vorhanden" })).status, 409);
   assert.match(friendlyError(new Error('Vercel antwortet 403 auf /v11/projects: {"error":{"code":"forbidden"}}'))!, /Vercel-Token/);
+});
+
+test("Builder: Nachrichten warten in der Reihe, «Jetzt» bricht ab und nimmt beide Aufträge mit", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "reihe" });
+  const chat = (message: string, force = false) => ok("POST", `/api/builder/projects/${project.id}/chat`, { message, force });
+  const first = await chat("Baue die Startseite");
+  const second = await chat("Füge ein Kontaktformular hinzu");
+  const third = await chat("Mach den Knopf blau");
+  assert.equal(first.status, "running");
+  assert.equal(second.status, "queued");
+  assert.equal(starts.length, 1, "pro Projekt nur ein Lauf gleichzeitig");
+
+  // «Jetzt» bei der dritten: die erste wird abgebrochen, die dritte startet vor der zweiten, mit beiden Aufträgen
+  const now = await ok("POST", `/api/builder/projects/${project.id}/runs/${third.id}/now`);
+  assert.equal(now.status, "running");
+  assert.equal(starts.length, 2);
+  assert.match(starts[1].config.task, /Baue die Startseite[\s\S]*Nachtrag: Mach den Knopf blau/);
+  const { run: cancelled } = await ok("GET", `/api/runs/${first.id}`);
+  assert.equal(cancelled.status, "cancelled");
+  assert.equal((await ok("GET", `/api/runs/${second.id}`)).run.status, "queued", "die zweite wartet weiter");
+
+  // Wenn die dritte fertig ist, kommt die zweite dran
+  await fromSandbox(third.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[1].runToken);
+  assert.equal(starts.length, 3);
+  assert.equal(starts[2].config.task, "Füge ein Kontaktformular hinzu");
 });

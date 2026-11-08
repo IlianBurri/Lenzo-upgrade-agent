@@ -496,9 +496,45 @@ export function createApp(deps: Deps) {
         patch.error = `Das Ergebnis konnte nicht zu GitHub. ${friendlyError(err) ?? "Versuch den Lauf nochmal."}`;
       }
     }
+    // Builder: Vorschau selbst auslösen. Scheitert das, bleibt der Lauf trotzdem gültig, nur ohne neue Vorschau.
+    if (run.builder && branch && r.commit && patch.status !== "error" && deps.hosting) {
+      const repo = await db.get<Repo>("repo", run.repoId);
+      if (repo?.builder) {
+        await deps.hosting.deploy(repo.builder.hostingId, fullName(repo), branch, String(r.commit), false).catch((err) => {
+          console.error(err);
+          patch.error = `Die Änderung ist gespeichert, aber die Vorschau konnte nicht gestartet werden. ${friendlyError(err) ?? ""}`.trim();
+        });
+      }
+    }
     await stopSandbox(run);
     await finishRun(run, patch);
     return { ok: true };
+  };
+
+  /** Lauf abbrechen: Sandbox stoppen, Workflow auf GitHub abbrechen, als abgebrochen beenden (startet den nächsten) */
+  const cancelRun = async (run: Run) => {
+    await stopSandbox(run);
+    if (run.workflowRunId) {
+      const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
+      await github.cancelWorkflowRun(await tokenFor(run), fullName(repo), run.workflowRunId).catch(() => undefined);
+    }
+    await finishRun(run, { status: "cancelled" });
+  };
+
+  /**
+   * «Jetzt» im Builder: die laufende Nachricht abbrechen und diese hier als Nächstes starten, mit beiden Aufträgen,
+   * damit nichts verloren geht. Erst nach vorne stellen, dann abbrechen, sonst startet die älteste wartende.
+   */
+  const jumpQueue = async (run: Run, repoId: string, owner: string) => {
+    const runs = (await db.all<Run>("run")).filter((r) => r.repoId === repoId && r.owner === owner);
+    const active = runs.find((r) => r.status === "running");
+    const queued = runs.filter((r) => r.status === "queued" && r.id !== run.id);
+    const first = queued.map((r) => r.createdAt).sort()[0];
+    if (active) run.task = `${active.task ?? ""}\n\nNachtrag: ${run.task ?? ""}`.slice(0, MAX_TASK_CHARS);
+    if (first && first <= run.createdAt) run.createdAt = new Date(Date.parse(first) - 1).toISOString();
+    await saveRun(run);
+    if (active) await cancelRun(active);
+    else await dispatch();
   };
 
   const stopSandbox = (run: Run) => run.sandbox ? sandbox.stop(run.sandbox).catch(() => undefined) : Promise.resolve();
@@ -637,7 +673,10 @@ export function createApp(deps: Deps) {
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
       const deploys = deps.hosting ? await deps.hosting.deploys(site.hostingId).catch(() => []) : [];
-      const runs = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id && r.builder).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      // Zurückgenommene Nachrichten, die nie gestartet sind, gehören nicht in den Verlauf
+      const runs = (await mine<Run>("run", identity))
+        .filter((r) => r.repoId === repo.id && r.builder && !(r.status === "cancelled" && !r.startedAt))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       await sweep(runs);
       return {
         project: repo, runs, costUsd: runs.reduce((s, r) => s + r.costUsd, 0),
@@ -652,7 +691,6 @@ export function createApp(deps: Deps) {
       const task = str(b.message, "Nachricht", { max: MAX_TASK_CHARS });
       const [agent] = await agents(identity);
       const mineRuns = await mine<Run>("run", identity);
-      if (mineRuns.some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet noch an der letzten Nachricht. Warte, bis sie fertig ist.");
       // Kostenbremse: geschätzte KI-Kosten heute im Builder
       const day = now().slice(0, 10);
       const spent = mineRuns.filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
@@ -663,7 +701,17 @@ export function createApp(deps: Deps) {
         owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
         version: "auftrag", branch: BUILDER_BRANCH, builder: true,
       });
-      await dispatch();
+      // Läuft schon etwas, wartet die Nachricht (ein Lauf pro Repo, siehe dispatch). Mit force geht sie dazwischen.
+      if (b.force === true) await jumpQueue(run, repo.id, identity.userId);
+      else await dispatch();
+      return need(await db.get<Run>("run", run.id), "Lauf");
+    }],
+    ["POST", "/api/builder/projects/:id/runs/:runId/now", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const run = await own<Run>("run", params.runId, identity, "Nachricht");
+      if (run.repoId !== repo.id || run.status !== "queued") throw new HttpError(409, "Diese Nachricht wartet nicht mehr.");
+      await jumpQueue(run, repo.id, identity.userId);
       return need(await db.get<Run>("run", run.id), "Lauf");
     }],
     ["POST", "/api/builder/projects/:id/publish", async ({ params, identity }) => {
@@ -671,7 +719,8 @@ export function createApp(deps: Deps) {
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
       try {
-        await github.fastForward(await deps.githubToken(identity.userId), fullName(repo), "main", BUILDER_BRANCH);
+        const sha = await github.fastForward(await deps.githubToken(identity.userId), fullName(repo), "main", BUILDER_BRANCH);
+        await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, fullName(repo), "main", sha, true);
       } catch (err) {
         if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, "Veröffentlichen ging nicht, weil sich die veröffentlichte Version inzwischen geändert hat.");
         throw err;
@@ -838,12 +887,7 @@ export function createApp(deps: Deps) {
     ["POST", "/api/runs/:id/cancel", async ({ params, identity }) => {
       const run = await own<Run>("run", params.id, identity, "Lauf");
       if (!isActive(run)) return { ok: false };
-      await stopSandbox(run);
-      if (run.workflowRunId) {
-        const repo = need(await db.get<Repo>("repo", run.repoId), "Repo");
-        await github.cancelWorkflowRun(await tokenFor(run), fullName(repo), run.workflowRunId).catch(() => undefined);
-      }
-      await finishRun(run, { status: "cancelled" });
+      await cancelRun(run);
       return { ok: true };
     }],
 

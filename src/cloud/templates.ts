@@ -45,6 +45,8 @@ export const TEMPLATES: Record<string, (name: string) => RepoTemplate> = {
         dependencies: { next: "^15.0.0", react: "^19.0.0", "react-dom": "^19.0.0" },
         devDependencies: { tailwindcss: "^4.0.0", "@tailwindcss/postcss": "^4.0.0", postcss: "^8.4.0" },
       }, null, 2) + "\n",
+      // Vercel baut nicht bei jedem Push, Lenzo löst die Deploys aus (siehe src/cloud/hosting.ts)
+      "vercel.json": JSON.stringify({ git: { deploymentEnabled: false } }, null, 2) + "\n",
       "postcss.config.mjs": 'export default { plugins: { "@tailwindcss/postcss": {} } };\n',
       "app/globals.css": '@import "tailwindcss";\n',
       "app/layout.jsx": `import "./globals.css";\n\nexport const metadata = { title: "${name}" };\n\nexport default function RootLayout({ children }) {\n  return (\n    <html lang="de">\n      <body className="min-h-screen bg-white text-slate-900 antialiased">{children}</body>\n    </html>\n  );\n}\n`,
