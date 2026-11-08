@@ -60,4 +60,15 @@ export const builderEn: Record<string, string> = {
   "UI-Design": "UI design",
   "Seiten sehen professionell aus: klare Abstände, gute Schrift, stimmige Farben, sauber auf dem Handy.":
     "Pages look professional: clear spacing, good type, matching colours, clean on phones.",
+  "Quelle: {source}": "Source: {source}",
+  "Aktive Skills machen jede Nachricht etwas länger, aber die Ergebnisse besser. Die Regeln sind zusammengefasst nach bekannten Sammlungen auf GitHub, nicht wörtlich übernommen.":
+    "Active skills make each message a bit longer, but the results better. The rules are summarised from well-known collections on GitHub, not copied word for word.",
+  "Seiten sehen professionell und eigenständig aus statt wie eine Vorlage: klare Abstände, gute Schrift, stimmige Farben.": "Pages look professional and distinctive instead of templated: clear spacing, good type, matching colours.",
+  "Barrierefreiheit": "Accessibility", "Alle können die Seite benutzen: mit Tastatur, Screenreader, schwachen Augen oder auf kleinen Bildschirmen.": "Everyone can use the site: by keyboard, screen reader, with low vision or on small screens.",
+  "SEO": "SEO", "Die Seite wird bei Google gefunden und sieht beim Teilen in WhatsApp, Instagram und Co. gut aus.": "The site is found on Google and looks good when shared on WhatsApp, Instagram and the like.",
+  "Texte": "Copy", "Klare Website-Texte aus Sicht der Besucher, ohne Fachjargon und ohne leere Floskeln.": "Clear website copy from the visitor's point of view, without jargon or empty phrases.",
+  "Tests & Qualität": "Tests & quality", "Lenzo prüft selbst, bevor er «fertig» sagt, und baut Wichtiges mit Tests ab.": "Lenzo checks before saying “done” and backs important logic with tests.",
+  "Fehlersuche": "Debugging", "Wenn etwas kaputt ist, findet Lenzo zuerst die Ursache, statt wild herumzuprobieren.": "When something breaks, Lenzo finds the cause first instead of guessing.",
+  "Sicherheit": "Security", "Keine Geheimnisse im Code, sichere Formulare und Eingaben, nur so viele Rechte wie nötig.": "No secrets in code, safe forms and inputs, only the access that's needed.",
+  "Tempo": "Speed", "Die Seite lädt schnell, auch mit schwachem Handy-Empfang.": "The site loads fast, even on a weak mobile connection.",
 };

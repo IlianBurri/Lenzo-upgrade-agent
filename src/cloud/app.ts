@@ -637,7 +637,7 @@ export function createApp(deps: Deps) {
       builderOnly(identity);
       const defaults = await skillDefaults(identity.userId);
       const projects = (await mine<Repo>("repo", identity)).filter((r) => r.builder).map((r) => ({ id: r.id, name: r.name, skills: r.builder!.skills ?? {} }));
-      return { skills: Object.entries(SKILLS).map(([id, s]) => ({ id, label: s.label, description: s.description })), defaults, projects };
+      return { skills: Object.entries(SKILLS).map(([id, s]) => ({ id, label: s.label, description: s.description, source: s.source })), defaults, projects };
     }],
     ["PUT", "/api/skills", async ({ identity, body: b }) => {
       builderOnly(identity);
