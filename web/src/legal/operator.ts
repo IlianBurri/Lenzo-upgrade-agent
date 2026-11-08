@@ -6,7 +6,7 @@ export const OPERATOR = {
   /** Strasse und Nummer, PLZ und Ort, Land */
   address: "Kapuzinerweg 8, 6170 Schüpfheim, Schweiz",
   /** E-Mail für Kontakt und Datenschutz-Anfragen */
-  email: "",
+  email: "lenzoupgrade.ai@gmail.com",
 };
 
 /** Stand der Texte, bei Änderungen anpassen */

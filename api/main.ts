@@ -10,6 +10,7 @@ import { providersFromEnv } from "../src/ai/providers.js";
 import { aiService } from "../src/ai/service.js";
 
 let app: ReturnType<typeof createApp> | undefined;
+const OLD_URL = "https://relvo-upgrade-agent.vercel.app";
 
 function getApp() {
   if (app) return app;
@@ -22,6 +23,8 @@ function getApp() {
     db, github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
     ai: aiService({ store: postgresCreditStore(db.run), providers: providersFromEnv(process.env) }),
     publicUrl, cronSecret: CRON_SECRET,
+    // Hiess früher Relvo: bestehende Workflows zeigen noch auf diese Adresse
+    oldUrls: [OLD_URL].filter((u) => u !== publicUrl),
     env: {
       apiKey: !!process.env.ANTHROPIC_API_KEY, oauthToken: !!process.env.CLAUDE_CODE_OAUTH_TOKEN,
       openaiKey: !!process.env.OPENAI_API_KEY,
