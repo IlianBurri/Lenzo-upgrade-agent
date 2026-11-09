@@ -100,7 +100,7 @@ const LOCALIZATION = {
 
 export function CloudRoot({ children }: { children: ReactNode }) {
   return (
-    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY} localization={LOCALIZATION}>
+    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY} localization={LOCALIZATION} signInForceRedirectUrl="/app" signUpForceRedirectUrl="/app">
       <Gate>{children}</Gate>
     </ClerkProvider>
   );
@@ -116,6 +116,21 @@ const menuIcon = (d: string) => (
  * Startseite, angemeldet: Profilbild statt «Kostenlos starten». Das Menü führt ins Dashboard, in den Builder
  * und zu den Einstellungen; «Konto verwalten» und «Abmelden» bringt Clerk selbst mit.
  */
+function AuthProbe({ onSignedIn }: { onSignedIn: () => void }) {
+  const { isLoaded, isSignedIn } = useAuth();
+  useEffect(() => { if (isLoaded && isSignedIn) onSignedIn(); }, [isLoaded, isSignedIn, onSignedIn]);
+  return null;
+}
+
+/** Startseite: Fragt Clerk selbst, ob jemand angemeldet ist, wenn das Cookie allein es noch nicht zeigt */
+export function LandingAuthProbe({ onSignedIn }: { onSignedIn: () => void }) {
+  return (
+    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY} localization={LOCALIZATION}>
+      <AuthProbe onSignedIn={onSignedIn} />
+    </ClerkProvider>
+  );
+}
+
 export function LandingAccount({ dark }: { dark: boolean }) {
   return (
     <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY} localization={LOCALIZATION} afterSignOutUrl="/">
