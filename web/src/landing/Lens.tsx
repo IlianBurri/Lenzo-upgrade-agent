@@ -9,10 +9,11 @@ export function Lens({ energy, typing }: { energy: { current: number }; typing: 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let stop: (() => void) | null = null, gone = false;
-    void import("./lens-gl").then(({ startLens }) => {
+    // Erst nach dem ersten Bild: Die Shader blockieren sonst auf schwachen Handys die Eingabe
+    const later = setTimeout(() => void import("./lens-gl").then(({ startLens }) => {
       if (!gone && canvas.current) stop = startLens(canvas.current, energy, () => setLive(true));
-    });
-    return () => { gone = true; stop?.(); };
+    }), 1500);
+    return () => { gone = true; clearTimeout(later); stop?.(); };
   }, [energy]);
 
   return (

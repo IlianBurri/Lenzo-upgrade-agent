@@ -320,8 +320,6 @@
   html:has(.lp) { scroll-behavior: auto; }
 }
 html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 80px; }
-body:has(.lp) { background: #f5f5f7; }
-:root[data-theme="dark"] body:has(.lp) { background: #161618; }
 
 /* ---------------------------------------------------------------- Anmeldung, Warteliste */
 .lp-auth {
@@ -383,7 +381,6 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 
 /* Hero tritt beim Laden gestaffelt auf. translate statt transform, damit die Neigung der Produktansicht bleibt. */
 @keyframes lp-rise { from { opacity: 0; translate: 0 16px; } }
-.lp-hero h1 { animation: lp-rise var(--dur-3) var(--ease-out) both; }
 .lp-hero__sub { animation: lp-rise var(--dur-3) 40ms var(--ease-out) both; }
 .lp-prompt { animation: lp-rise var(--dur-3) 80ms var(--ease-out) both; }
 .lp-hero__hint { animation: lp-rise var(--dur-3) 120ms var(--ease-out) both; }
@@ -430,8 +427,10 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
    verschiebt sie (Kamera), darum hier feste Pixel. */
 .lp-walk__grid { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 48px; margin-top: 32px; }
 .lp-walk__steps { list-style: none; margin: 0; padding: 0; }
-.lp-walk__steps li { min-height: 75vh; display: grid; align-content: center; gap: 10px; opacity: .3; transition: opacity .5s var(--ease); }
-.lp-walk__steps li.is-active { opacity: 1; }
+.lp-walk__steps li { min-height: 75vh; display: grid; align-content: center; gap: 10px; }
+.lp-walk__steps li :is(h3, p) { color: var(--text-muted); transition: color .5s var(--ease); }
+.lp-walk__steps li.is-active h3 { color: var(--text-strong); }
+.lp-walk__steps li.is-active p { color: var(--text); }
 .lp-walk__steps h3 { font-size: 28px; letter-spacing: -.5px; }
 .lp-walk__steps p { color: var(--ink-secondary); max-width: 34ch; }
 .lp-walk__n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; background: var(--surface); box-shadow: var(--shadow-card); }

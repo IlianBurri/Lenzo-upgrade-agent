@@ -44,8 +44,9 @@ export function revealTheme(next: "light" | "dark", commit: () => void, from?: {
 
 /** Für Seiten ohne Server-Einstellungen (Startseite, Anmeldung): gespeicherte Wahl, sonst System */
 export function useLocalTheme() {
-  const [choice, setChoice] = useState<ThemeChoice>(storedTheme);
-  const [resolved, setResolved] = useState(() => resolveTheme(choice));
+  const [choice, setChoice] = useState<ThemeChoice>("system");
+  useEffect(() => setChoice(storedTheme()), []);
+  const [resolved, setResolved] = useState<"light" | "dark">("dark"); // Vorgerendert: Der Effekt unten setzt den echten Wert
   useEffect(() => {
     const apply = () => {
       const r = resolveTheme(choice);

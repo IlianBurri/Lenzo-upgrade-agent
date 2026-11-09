@@ -18,6 +18,7 @@
 .lz-gallery__rail:active { cursor: grabbing; }
 .lz-example { position: relative; flex: 0 0 min(760px, 84vw); margin: 0; padding-right: 56px; scroll-snap-align: center; }
 .lz-example img { display: block; width: 100%; height: auto; user-select: none; }
+.lz-foot__mark::before { content: "Lenzo"; }
 .lz-example__desk { border-radius: var(--r-2); overflow: hidden; background: var(--surface-2); box-shadow: var(--shadow-2); }
 .lz-example__bar { display: flex; align-items: center; height: 32px; padding: 0 12px; }
 .lz-example__bar span { font: 13px var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

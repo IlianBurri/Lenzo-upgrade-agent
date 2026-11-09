@@ -212,4 +212,8 @@ export const landingEn: Record<string, string> = {
   "Entwickeln": "Develop",
   "Rechtliches & Kontakt": "Legal & contact",
   "Repo-Agent": "Repo agent",
+  "Desktop": "Desktop",
+  "Handy": "Phone",
+  "Bereitet alles vor": "Getting ready",
+  "Installiert die Bausteine der Website": "Installing the website's building blocks",
 };

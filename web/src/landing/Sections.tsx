@@ -299,7 +299,7 @@ export function Footer() {
           <a href={en ? "/" : "/en"} hrefLang={en ? "de" : "en"}><Icons.globe width={16} height={16} /> {en ? "Deutsch" : "English"}</a>
         </div>
       </div>
-      <div className="lz-foot__mark" aria-hidden="true">Lenzo</div>
+      <div className="lz-foot__mark" aria-hidden="true" />
     </footer>
   );
 }
