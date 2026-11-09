@@ -183,4 +183,5 @@ export const fr: Record<string, string> = {
   "Trennen": "Déconnecter",
   "Verbunden": "Connecté",
   "Warte auf Bestätigung auf GitHub …": "En attente de confirmation sur GitHub …",
+  "Mehr": "Plus",
 };

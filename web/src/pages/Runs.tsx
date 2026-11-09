@@ -32,7 +32,7 @@ export function Runs() {
       </div>
       <div className="card">
         {shown.length === 0
-          ? <Empty title={runs.length ? t("Kein Lauf passt zum Filter") : t("Noch keine Läufe")} />
+          ? <Empty lens={!runs.length} title={runs.length ? t("Kein Lauf passt zum Filter") : t("Noch keine Läufe")} />
           : <RunTable runs={shown} />}
       </div>
       {newRun && <NewRunDialog onClose={() => setNewRun(false)} />}

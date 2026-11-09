@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, CLOUD, useData, type Outdated, type RepoInfo } from "../api";
-import { Dialog, Empty, Field, Icon, Segmented, useAction } from "../ui";
+import { Dialog, Empty, Field, Icon, Segmented, Skeletons, useAction } from "../ui";
 import { SetupDialog } from "./Setup";
 import { connectGithub, useMe } from "../me";
 import { useGithubStatus } from "../GitHubConnect";
@@ -16,7 +16,7 @@ function GithubRepoPicker({ value, onPick, taken }: { value: string; onPick: (ur
   const [query, setQuery] = useState("");
   useEffect(() => { api.get<GithubRepo[]>("/api/github/repos").then(setRepos, (e) => setError(e.message)); }, []);
   if (error) return <div className="error-box">{error}</div>;
-  if (!repos) return <div className="row muted small"><span className="spinner" /> {t("Lade deine Repos von GitHub …")}</div>;
+  if (!repos) return <Skeletons rows={3} label={t("Lade deine Repos von GitHub …")} />;
   const q = query.trim().toLowerCase();
   const shown = repos.filter((r) => !q || r.fullName.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q));
   return (
@@ -220,7 +220,7 @@ export function Repos() {
       </div>
 
       {repos.length === 0 && (
-        <div className="card"><Empty title={t("Noch kein Repo")} action={
+        <div className="card"><Empty lens title={t("Noch kein Repo")} action={
           <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button>
         }>{CLOUD ? t("Wähle ein GitHub-Repo mit package.json aus.") : t("Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.")}</Empty></div>
       )}

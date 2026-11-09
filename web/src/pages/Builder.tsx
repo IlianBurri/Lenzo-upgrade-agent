@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { api, duration, go, isActive, money, useData, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
-import { useToast, Dialog, Empty, Icon, Segmented, Switch, useAction } from "../ui";
-import { Loader } from "../Loader";
+import { useToast, Dialog, Empty, Icon, Menu, Segmented, Skeletons, Switch, useAction } from "../ui";
+import { clearDraft, readDraft } from "../draft";
 import { BuildScene } from "../BuildScene";
 
 interface Deploy { url: string; state: "building" | "ready" | "error"; branch: string; createdAt: string }
@@ -25,7 +25,7 @@ const IDEAS: [string, string][] = [
 export function BuilderList() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(() => readDraft() ?? "");
   const [name, setName] = useState("");
   const { busy, run } = useAction();
   const { runs, repos } = useData();
@@ -45,7 +45,7 @@ export function BuilderList() {
     setCreating(true);
     const p = await run(() => api.post<Project>("/api/builder/projects", { message: message.trim(), kind, ...(name.trim() ? { name: name.trim() } : {}) }), t("Projekt angelegt"));
     setCreating(false);
-    if (p) go(`/builder/${p.id}`);
+    if (p) { clearDraft(); go(`/builder/${p.id}`); }
   };
 
   if (error) return <div className="card"><Empty title={t("Der Builder ist nicht verfügbar")}>{error}</Empty></div>;
@@ -83,8 +83,8 @@ export function BuilderList() {
           <button className="btn" disabled={busy || !importId}>{t("Öffnen")}</button>
         </form>
       )}
-      {!projects ? <Loader inline label={t("Lade deine Projekte …")} />
-        : projects.length === 0 ? <div className="card"><Empty title={t("Noch kein Projekt")}>{t("Beschreib oben, was du willst, und leg los.")}</Empty></div>
+      {!projects ? <div className="builder-rows-wrap"><Skeletons rows={3} label={t("Lade deine Projekte …")} /></div>
+        : projects.length === 0 ? <div className="card builder-rows-wrap"><Empty lens title={t("Noch kein Projekt")}>{t("Beschreib oben, was du willst, und leg los.")}</Empty></div>
           : (
             <div className="card builder-rows">
               {projects.map((p) => {
@@ -287,7 +287,7 @@ function MemoryDialog({ projectId, onClose }: { projectId: string; onClose: () =
       <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
       <button className="btn primary" disabled={busy || text === null} onClick={() => void save()}>{t("Speichern")}</button>
     </>}>
-      {text === null ? <Loader inline /> : (
+      {text === null ? <Skeletons rows={3} /> : (
         <div className="form">
           <p className="muted" style={{ margin: 0 }}>{t("Lenzo liest das bei jeder Nachricht. Schreib hier Regeln hinein, an die er sich immer halten soll, zum Beispiel: Die Preise nie ändern.")}</p>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={12} maxLength={8000} aria-label={t("Was Lenzo über dein Projekt weiss")} />
@@ -421,7 +421,15 @@ export function BuilderProject({ id }: { id: string }) {
   };
 
   if (error) return <div className="card"><Empty title={t("Projekt nicht gefunden")} action={<a className="btn" href="#/">{t("Zu den Projekten")}</a>}>{error}</Empty></div>;
-  if (!view) return <Loader inline label={t("Öffne das Projekt …")} />;
+  if (!view) return (
+    <div className="builder" data-pane="chat" role="status" aria-label={t("Öffne das Projekt …")}>
+      <section className="builder-chat card skel-chat">
+        <span className="skeleton" style={{ width: "46%", height: 18 }} />
+        <span className="skeleton skel-chat__me" /><span className="skeleton skel-chat__agent" /><span className="skeleton skel-chat__me" />
+      </section>
+      <section className="builder-preview card"><div className="builder-preview__stage skeleton" /></section>
+    </div>
+  );
   const { project, runs, preview, upgrades, applied, canRollback } = view;
   // Solange Lenzo arbeitet und der Lauf einen Live-Link hat, zeigt das Fenster die entstehende Seite
   const liveUrl = runs.find((r) => isActive(r) && r.liveUrl)?.liveUrl;
@@ -439,8 +447,10 @@ export function BuilderProject({ id }: { id: string }) {
       <section className="builder-chat card" aria-label={t("Chat")}>
         <div className="card-head">
           <a href="#/" className="back" aria-label={t("Zu den Projekten")}><Icon name="left" size={14} /></a>
-          <h2>{project.name}</h2>
-          <span className="faint small right">{t("{spent} von {cap} diesen Monat", { spent: money(view.limits.monthSpentUsd), cap: money(view.limits.monthlyUsd) })}</span>
+          <div className="builder-title">
+            <h2 title={project.name}>{project.name}</h2>
+            <span className="faint small">{t("{spent} von {cap} diesen Monat", { spent: money(view.limits.monthSpentUsd), cap: money(view.limits.monthlyUsd) })}</span>
+          </div>
           <button className="icon-btn" onClick={() => setMemory(true)} aria-label={t("Was Lenzo über dein Projekt weiss")} title={t("Was Lenzo über dein Projekt weiss")}><Icon name="edit" size={14} /></button>
           <button className="icon-btn" onClick={() => setDeleting(true)} aria-label={t("Projekt löschen")} title={t("Projekt löschen")}><Icon name="trash" size={14} /></button>
         </div>
@@ -512,13 +522,15 @@ export function BuilderProject({ id }: { id: string }) {
               : preview.state === "error" ? t("Die Vorschau konnte nicht gebaut werden") : t("Vorschau bereit")}
           </span>
           <div className="row right">
-            {preview && <a className="btn sm ghost" href={preview.url} target="_blank" rel="noreferrer">{t("In neuem Tab")}</a>}
-            {dev && <a className="btn sm ghost" href={`https://github.com/${project.path}/tree/relvo/vorschau`} target="_blank" rel="noreferrer">{t("Code")}</a>}
-            {dev && <a className="btn sm ghost" href={`https://github.com/${project.path}/edit/relvo/vorschau/AGENTS.md`} target="_blank" rel="noreferrer">AGENTS.md</a>}
-            {/* quickstart=1 öffnet einen laufenden Codespace wieder, statt einen neuen anzulegen */}
-            <a className="btn sm ghost" href={`https://codespaces.new/${project.path}/tree/relvo/vorschau?quickstart=1`} target="_blank" rel="noreferrer"
-              title={t("Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat")}>{t("Im Codespace öffnen")}</a>
-            {canRollback && <button className="btn sm ghost" disabled={busy} onClick={rollback}>{t("Zurück")}</button>}
+            <Menu label={t("Mehr")}>
+              {preview && <a className="btn sm ghost" href={preview.url} target="_blank" rel="noreferrer">{t("In neuem Tab")}</a>}
+              {dev && <a className="btn sm ghost" href={`https://github.com/${project.path}/tree/relvo/vorschau`} target="_blank" rel="noreferrer">{t("Code")}</a>}
+              {dev && <a className="btn sm ghost" href={`https://github.com/${project.path}/edit/relvo/vorschau/AGENTS.md`} target="_blank" rel="noreferrer">AGENTS.md</a>}
+              {/* quickstart=1 öffnet einen laufenden Codespace wieder, statt einen neuen anzulegen */}
+              <a className="btn sm ghost" href={`https://codespaces.new/${project.path}/tree/relvo/vorschau?quickstart=1`} target="_blank" rel="noreferrer"
+                title={t("Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat")}>{t("Im Codespace öffnen")}</a>
+              {canRollback && <button className="btn sm ghost" disabled={busy} onClick={rollback}>{t("Zurück")}</button>}
+            </Menu>
             {live && project.builder?.publishedAt && <a className="btn sm" href={live} target="_blank" rel="noreferrer">{t("Live ansehen")}</a>}
             {existing && project.builder?.prUrl
               ? <a className="btn sm primary" href={project.builder.prUrl} target="_blank" rel="noreferrer">{t("Pull Request ansehen")}</a>
@@ -531,7 +543,7 @@ export function BuilderProject({ id }: { id: string }) {
             ? <iframe src={liveUrl} title={t("Live-Ansicht von {name}", { name: project.name })} style={{ width: DEVICES[device] }} />
             : preview?.state === "ready"
             ? <iframe key={frameKey} src={preview.url} title={t("Vorschau von {name}", { name: project.name })} style={{ width: DEVICES[device] }} />
-            : <Empty title={runs.length ? t("Die Vorschau erscheint, sobald Vercel fertig gebaut hat") : mobile ? t("Hier erscheint deine App") : t("Hier erscheint deine Website")} />}
+            : <Empty lens title={runs.length ? t("Die Vorschau erscheint, sobald Vercel fertig gebaut hat") : mobile ? t("Hier erscheint deine App") : t("Hier erscheint deine Website")} />}
           {mobile && preview?.state === "ready" && (
             <div className="builder-qr card"><Qr text={preview.url} /><span className="small muted">{t("Mit dem Handy scannen")}</span></div>
           )}
