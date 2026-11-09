@@ -707,3 +707,12 @@ a.credits:hover { color: var(--text); }
 .builder-agent + .builder-cost { margin-right: 0; }
 .link-btn { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .builder-auto input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; height: 30px; }
+.builder-proof { display: grid; gap: 8px; margin-top: 4px; white-space: normal; }
+.builder-proof strong { font-size: 13px; font-weight: 500; }
+.builder-proof .is-ok { color: var(--green); }
+.builder-proof .is-warn { color: var(--amber); }
+.builder-proof ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-muted); }
+.builder-proof__shots { display: flex; gap: 8px; align-items: flex-start; }
+.builder-proof__shots button { padding: 0; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; background: none; cursor: zoom-in; }
+.builder-proof__shots img { display: block; height: 96px; width: auto; }
+.builder-proof__big { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }

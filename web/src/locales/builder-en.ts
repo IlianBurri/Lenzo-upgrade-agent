@@ -138,4 +138,9 @@ export const builderEn: Record<string, string> = {
   "Gespeichert": "Saved",
   "Geschützte Dateien, z. B. lib/auth.js app/impressum/*": "Protected files, e.g. lib/auth.js app/legal/*",
   "Geschützte Dateien": "Protected files",
+  "Testet die fertige Seite im Browser": "Testing the finished page in a browser",
+  "Im Browser getestet: {n} Punkte gefunden": "Tested in a browser: {n} issues found",
+  "Im Browser getestet: {n} Seiten ohne Fehler": "Tested in a browser: {n} pages without errors",
+  "Screenshot {name} vergrössern": "Enlarge {name} screenshot",
+  "Screenshot {name}": "{name} screenshot",
 };

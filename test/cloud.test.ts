@@ -1115,3 +1115,30 @@ test("Versionen und Schutz: alte Version als neuer Commit, geschützte Pfade geh
   assert.deepEqual(restored, ["me/schutz:relvo/vorschau:abc"]);
   assert.deepEqual(deployed, ["me/schutz:relvo/vorschau:wieder1:vorschau"]);
 });
+
+test("Funktioniert-Beweis: Modus je Projektart, Screenshots werden geprüft, alte werden aufgeräumt", async () => {
+  const site = await ok("POST", "/api/builder/projects", { name: "Beweis" });
+  const shot = { label: "desktop", jpeg: "QUJD" };
+  const finish = async (i: number, proof: unknown) => {
+    await new Promise((r) => setTimeout(r, 3)); // eindeutige Reihenfolge nach Zeit
+    const run = await ok("POST", `/api/builder/projects/${site.id}/chat`, { message: `Nachricht ${i}`, retry: true });
+    await fromSandbox(run.id, "finish", { result: { ...greenResult, costUsd: 0, branch: "relvo/vorschau", from: "", to: "", proof } }, starts.at(-1).runToken);
+    return run;
+  };
+  const first = await finish(0, { shots: [shot], pages: 3, problems: ["Link ohne Ziel: «Kaufen»"] });
+  assert.equal(starts[0].config.proof, "next");
+  const detail = await ok("GET", `/api/runs/${first.id}`);
+  assert.equal(detail.proof.pages, 3);
+  assert.equal(detail.proof.shots[0].jpeg, "QUJD");
+
+  // Fremder Inhalt wird nicht gespeichert
+  const bad = await finish(1, { shots: [{ label: "desktop", jpeg: "<script>" }, { label: "x", jpeg: "QUJD" }], pages: 1, problems: [] });
+  assert.equal((await ok("GET", `/api/runs/${bad.id}`)).proof.shots.length, 0);
+
+  for (let i = 2; i < 7; i++) await finish(i, { shots: [shot], pages: 1, problems: [] });
+  assert.equal((await ok("GET", `/api/runs/${first.id}`)).proof, undefined, "ältere Screenshots sind weg");
+
+  const app = await ok("POST", "/api/builder/projects", { name: "Mit Login", kind: "app" });
+  await ok("POST", `/api/builder/projects/${app.id}/chat`, { message: "Los", retry: true });
+  assert.equal(starts.at(-1).config.proof, undefined, "App mit Login läuft erst in der Vorschau");
+});

@@ -107,6 +107,7 @@ function stepText(line: string): string {
   if (round) return t("Schreibt Code (Runde {n})", { n: round[1] });
   if (/^Installation/.test(line)) return t("Installiert die Bausteine der Website");
   if (/^Checks vor/.test(line)) return t("Schaut sich die Website an");
+  if (/^Prüft die Seite im Browser/.test(line)) return t("Testet die fertige Seite im Browser");
   if (/^Checks|bestanden|fehlgeschlagen|npm run build/.test(line)) return t("Prüft, ob die Website fehlerfrei baut");
   if (/^Branch|^Auftrag/.test(line)) return t("Bereitet alles vor");
   if (/Commit|Report/.test(line)) return t("Speichert die Änderung");
@@ -175,12 +176,35 @@ function DevInfo({ run, path }: { run: Run; path?: string }) {
   );
 }
 
+interface RunProof { shots: { label: "desktop" | "phone"; jpeg: string }[]; pages: number; problems: string[] }
+
+/** Beweis im Chat: was im Browser geprüft wurde, mit Screenshots zum Vergrössern */
+function ProofView({ proof }: { proof: RunProof }) {
+  const [open, setOpen] = useState<RunProof["shots"][number] | null>(null);
+  const title = (label: string) => label === "phone" ? t("Handy") : t("Desktop");
+  const src = (jpeg: string) => `data:image/jpeg;base64,${jpeg}`;
+  return (
+    <div className="builder-proof">
+      <strong className={proof.problems.length ? "is-warn" : "is-ok"}>
+        {proof.problems.length ? t("Im Browser getestet: {n} Punkte gefunden", { n: proof.problems.length }) : t("Im Browser getestet: {n} Seiten ohne Fehler", { n: proof.pages })}
+      </strong>
+      {proof.problems.length > 0 && <ul>{proof.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      <div className="builder-proof__shots">
+        {proof.shots.map((s) => <button key={s.label} type="button" onClick={() => setOpen(s)} aria-label={t("Screenshot {name} vergrössern", { name: title(s.label) })}><img src={src(s.jpeg)} alt={t("Screenshot {name}", { name: title(s.label) })} /></button>)}
+      </div>
+      {open && <Dialog wide title={t("Screenshot {name}", { name: title(open.label) })} onClose={() => setOpen(null)}><img className="builder-proof__big" src={src(open.jpeg)} alt="" /></Dialog>}
+    </div>
+  );
+}
+
 /** Erster Absatz des Reports als Antwort im Chat, ohne Überschriften und Markdown-Zeichen */
 function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
   const [text, setText] = useState("");
+  const [proof, setProof] = useState<RunProof | null>(null);
   useEffect(() => {
     if (isActive(run) || run.status === "error") return;
-    api.get<{ report?: string }>(`/api/runs/${run.id}`).then((r) => {
+    api.get<{ report?: string; proof?: RunProof }>(`/api/runs/${run.id}`).then((r) => {
+      setProof(r.proof ?? null);
       const para = (r.report ?? "").split(/\n\s*\n/).map((s) => s.trim()).find((s) => s && !s.startsWith("#"));
       setText((para ?? "").replace(/[*_`>#]/g, "").slice(0, 600));
     }, () => undefined);
@@ -193,6 +217,7 @@ function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onCh
   return (
     <div className="bubble bubble--agent">
       {text || (run.status === "green" ? t("Fertig. Die Vorschau wird aktualisiert.") : t("Fertig, aber nicht alles hat geklappt. Schau dir die Vorschau an."))}
+      {proof && <ProofView proof={proof} />}
       <a className="faint small" href={`#/runs/${run.id}`}>{t("Details")}</a>
     </div>
   );

@@ -73,7 +73,7 @@ async function upgrade(config: WorkerConfig, repo: string): Promise<UpgradeResul
     log: (e: Omit<LogLine, "t">) => { pending.push({ t: new Date().toISOString(), ...e }); console.log(`[${e.kind}] ${e.text}`); },
   };
   try {
-    if (config.kind === "task") return await runTask({ ...common, task: config.task ?? "", branch: config.branch, protectedPaths: config.protectedPaths, guardDeletions: config.guardDeletions });
+    if (config.kind === "task") return await runTask({ ...common, task: config.task ?? "", branch: config.branch, protectedPaths: config.protectedPaths, guardDeletions: config.guardDeletions, proof: config.proof });
     return await runUpgrade({
       ...common, pkg: config.pkg, version: config.version,
       // Der Server hat ein GitHub-Token und damit kein Rate-Limit, der Lauf bekommt keins
