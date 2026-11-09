@@ -34,7 +34,7 @@ function CafeSite({ phone }: { phone: boolean }) {
   return (
     <div className={`cafe ${phone ? "cafe--phone" : ""}`}>
       <header className="cafe__nav">
-        <b className="cafe__logo"><span>☀</span> Café Sonne</b>
+        <b className="cafe__logo">Café Sonne</b>
         {!phone && <nav><span>{t("Karte")}</span><span>{t("Über uns")}</span><span>{t("Öffnungszeiten")}</span></nav>}
         <span className="cafe__btn cafe__btn--small">{t("Tisch reservieren")}</span>
       </header>
@@ -54,8 +54,8 @@ function CafeSite({ phone }: { phone: boolean }) {
         </div>
       </section>
       <section className="cafe__cards">
-        {[["☕", "Kaffee", "Espresso, Cappuccino und Filterkaffee aus eigener Röstung."], ["🍰", "Kuchen", "Jeden Tag frisch: Rüebli, Schoggi und Saisonfrüchte."], ["🥐", "Frühstück", "Ab 7 Uhr, bis 11 Uhr, am Wochenende den ganzen Tag."]]
-          .map(([icon, title, text]) => <div key={title} className="cafe__card"><span>{icon}</span><b>{t(title)}</b><p>{t(text)}</p></div>)}
+        {[["Kaffee", "Espresso, Cappuccino und Filterkaffee aus eigener Röstung."], ["Kuchen", "Jeden Tag frisch: Rüebli, Schoggi und Saisonfrüchte."], ["Frühstück", "Ab 7 Uhr, bis 11 Uhr, am Wochenende den ganzen Tag."]]
+          .map(([title, text]) => <div key={title} className="cafe__card"><b>{t(title)}</b><p>{t(text)}</p></div>)}
       </section>
       <section className="cafe__info">
         <div className="cafe__hours"><b>{t("Öffnungszeiten")}</b>
@@ -164,11 +164,8 @@ export function Walkthrough() {
   const ty = clamp(view.h / 2 - s * c.y, view.h - s * APP_H, 0);
 
   return (
-    <section className="lp-wrap lp-sec lp-walk" id="so-gehts" aria-labelledby="lp-walk">
-      <div className="lp-sec__head" data-reveal>
-        <span className="lp-kicker">{t("In vier Schritten")}</span>
-        <h2 id="lp-walk">{t("So baust du mit Lenzo.")}</h2>
-      </div>
+    <section className="lp-wrap lz-section lp-walk" id="live" aria-labelledby="lp-walk">
+      <div className="lz-head" data-reveal><h2 id="lp-walk">{t("Schau zu, wie deine Seite entsteht")}</h2></div>
       <div className="lp-walk__grid">
         <ol className="lp-walk__steps">
           {STEPS.map((st, i) => (
@@ -215,7 +212,7 @@ export function Walkthrough() {
                 </div>
                 {!reduced && (
                   <div className="lp-walk__cursor" style={{ left: cursor.x, top: cursor.y }}>
-                    <svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#0b1220" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+                    <svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#16171d" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
                     <i key={cursor.click} className={cursor.click ? "lp-walk__ripple" : ""} />
                   </div>
                 )}
