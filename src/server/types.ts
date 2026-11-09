@@ -158,6 +158,8 @@ export interface Settings {
   maxParallel: number;
   /** Sprache der Oberfläche */
   language: "de" | "en" | "fr" | "it";
+  /** Dev-Modus: im Builder Code, Logs und Kosten pro Lauf zeigen und den Agent wählen lassen */
+  devMode?: boolean;
 }
 
 export interface LogLine {

@@ -582,8 +582,9 @@ export function createApp(deps: Deps) {
   };
 
   /** Eine Chat-Nachricht im Builder: Kostenbremse, Tageslimit, Lauf auf dem Vorschau-Branch mit den aktiven Skills */
-  const builderChat = async (identity: Identity, repo: Repo, task: string, force: boolean) => {
-    const [agent] = await agents(identity);
+  const builderChat = async (identity: Identity, repo: Repo, task: string, force: boolean, agentId?: string) => {
+    // Dev-Modus: anderer Agent für diese Nachricht
+    const agent = agentId ? await own<AgentProfile>("agent", agentId, identity, "Agent") : (await agents(identity))[0];
     const day = now().slice(0, 10);
     const spent = (await mine<Run>("run", identity)).filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
     const cap = deps.builderDailyUsd ?? 10;
@@ -663,6 +664,7 @@ export function createApp(deps: Deps) {
       if (typeof b.schedulerPaused === "boolean") patch.schedulerPaused = b.schedulerPaused;
       if (b.maxParallel !== undefined) patch.maxParallel = num(b.maxParallel, "Gleichzeitige Läufe", 1, identity.admin ? 10 : MEMBER_LIMITS.maxParallel);
       if (["de", "en", "fr", "it"].includes(b.language)) patch.language = b.language;
+      if (typeof b.devMode === "boolean") patch.devMode = b.devMode;
       const next = { ...await settings(identity.userId), ...patch };
       await db.put("settings", `${SETTINGS}:${identity.userId}`, next);
       if (patch.maxParallel) await dispatch();
@@ -838,11 +840,24 @@ export function createApp(deps: Deps) {
         published: site.kind !== "existing" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
       };
     }],
+    // Entfernt das Projekt aus Lenzo samt Update-Job und Vercel-Projekt. Das GitHub-Repo und die Daten einer App bleiben.
+    // Ein bestehendes Repo bleibt in den Upgrades, nur die Vorschau verschwindet.
+    ["DELETE", "/api/builder/projects/:id", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const site = need(repo.builder, "Projekt");
+      if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Stopp das zuerst.");
+      await deps.hosting?.removeProject(site.hostingId).catch((err) => { if (!/antwortet 404/.test((err as Error).message)) throw err; });
+      for (const job of await mine<Job>("job", identity)) if (job.repoId === repo.id) await db.del("job", job.id);
+      if (site.kind === "existing") { const { builder: _removed, ...plain } = repo; await db.put("repo", repo.id, plain); }
+      else await db.del("repo", repo.id);
+      return { ok: true };
+    }],
     ["POST", "/api/builder/projects/:id/chat", async ({ params, body: b, identity }) => {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       need(repo.builder, "Projekt");
-      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), b.force === true);
+      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), b.force === true, b.agentId ? str(b.agentId, "Agent") : undefined);
     }],
     ["POST", "/api/builder/projects/:id/runs/:runId/now", async ({ params, identity }) => {
       builderOnly(identity);
