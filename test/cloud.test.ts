@@ -38,6 +38,7 @@ let proposeFails = false;
 let branches: string[] = [];
 let forwarded: string[] = [];
 let synced: string[] = [];
+let frameworks: (string | null)[] = [];
 let envs: Record<string, Record<string, string>> = {};
 let sites: string[] = [];
 let deployed: string[] = [];
@@ -71,7 +72,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {};
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = [];
   app = createApp({
     db,
     github: {
@@ -117,7 +118,7 @@ beforeEach(() => {
     hosting: {
       deploy: async (_id, fullName, ref, sha, production) => { deployed.push(`${fullName}:${ref}:${sha ?? ""}:${production ? "live" : "vorschau"}`); },
       setEnv: async (id, vars) => { envs[id] = vars; },
-      createProject: async (name, fullName) => { sites.push(fullName); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
+      createProject: async (name, fullName, fw) => { sites.push(fullName); frameworks.push(fw); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
       deploys: async () => [
         { url: "https://vorschau.vercel.app", state: "ready", branch: "relvo/vorschau", createdAt: "2026-11-08T12:00:00Z" },
         { url: "https://live.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-08T11:00:00Z", sha: "neu" },
@@ -1004,4 +1005,16 @@ test("App-Datenbank: Rollenname ist sicher für SQL, Adresse passt zum Supabase-
   assert.equal(url.username, "app_x.abc");
   assert.equal(url.password, "pw");
   assert.equal(url.port, "6543");
+});
+
+test("Builder: Handy-App mit Expo, Web-Export als Vorschau, eigene Regeln für den Agent", async () => {
+  const project = await ok("POST", "/api/builder/projects", { message: "Eine Trainings-App für mein Handy", kind: "mobile" });
+  assert.equal(project.builder.kind, "mobile");
+  assert.deepEqual(frameworks, [null], "Vercel baut nach vercel.json, nicht als Next.js");
+  const files = created[0].files;
+  assert.ok(files["App.js"] && files["app.json"] && !files["app/page.jsx"]);
+  assert.equal(JSON.parse(files["vercel.json"]).outputDirectory, "dist");
+  assert.deepEqual(project.checks, ["npx expo export -p web"]);
+  assert.match(starts[0].config.instructions, /Handy-App mit Expo/);
+  assert.doesNotMatch(starts[0].config.instructions, /Next\.js/);
 });

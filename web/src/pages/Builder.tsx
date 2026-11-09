@@ -1,6 +1,7 @@
 // Chat-Builder: links der Chat, rechts die Vorschau. Code bleibt verborgen.
 // Jede Nachricht ist ein Lauf auf dem Branch relvo/vorschau, Vercel baut daraus die Vorschau.
 import { useEffect, useRef, useState } from "react";
+import qrcode from "qrcode-generator";
 import { api, duration, go, isActive, money, useData, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
 import { Empty, Icon, Segmented, Switch, useAction } from "../ui";
@@ -28,7 +29,7 @@ export function BuilderList() {
   const { busy, run } = useAction();
   const { runs, repos } = useData();
   const [importId, setImportId] = useState("");
-  const [kind, setKind] = useState<"website" | "app">("website");
+  const [kind, setKind] = useState<"website" | "app" | "mobile">("website");
   // Repos aus den Upgrades, die noch nicht im Builder sind
   const importable = repos.filter((r) => !r.builder);
   const importRepo = async () => {
@@ -48,7 +49,7 @@ export function BuilderList() {
     <>
       <form className="builder-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <h1>{t("Was willst du bauen?")}</h1>
-        <div className="builder-kind"><Segmented value={kind} onChange={setKind} options={[["website", t("Website")], ["app", t("App mit Login")]]} /></div>
+        <div className="builder-kind"><Segmented value={kind} onChange={setKind} options={[["website", t("Website")], ["app", t("App mit Login")], ["mobile", t("Handy-App")]]} /></div>
         <div className="card builder-new__box">
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} maxLength={4000} autoFocus
             aria-label={t("Was willst du bauen?")} placeholder={t("Zum Beispiel: Eine Website für mein Café Sonne mit Speisekarte, Öffnungszeiten und Reservierung")}
@@ -182,6 +183,22 @@ function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onCh
   );
 }
 
+/** QR-Code als SVG, damit man die Vorschau mit dem Handy öffnen kann */
+function Qr({ text }: { text: string }) {
+  const code = qrcode(0, "M");
+  code.addData(text);
+  code.make();
+  const size = code.getModuleCount();
+  let path = "";
+  for (let row = 0; row < size; row++) for (let col = 0; col < size; col++) if (code.isDark(row, col)) path += `M${col} ${row}h1v1h-1z`;
+  return (
+    <svg viewBox={`-2 -2 ${size + 4} ${size + 4}`} role="img" aria-label={t("QR-Code zur Vorschau")}>
+      <rect x={-2} y={-2} width={size + 4} height={size + 4} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
+
 /** Grösseres Update: Lenzo hat es geprüft, du entscheidest */
 function UpgradeCard({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
   const { busy, run: act } = useAction();
@@ -216,6 +233,9 @@ export function BuilderProject({ id }: { id: string }) {
   const existing = view?.project.builder?.kind === "existing";
   const building = view?.preview?.state === "building";
   useEffect(() => { void load(); }, [id]);
+  // Handy-App: gleich in Handy-Grösse zeigen
+  const mobile = view?.project.builder?.kind === "mobile";
+  useEffect(() => { if (mobile) setDevice("phone"); }, [mobile]);
   // Solange Lenzo arbeitet oder Vercel baut, öfter nachfragen
   useEffect(() => {
     const timer = setInterval(() => void load(), working || building ? 5000 : 20000);
@@ -318,7 +338,10 @@ export function BuilderProject({ id }: { id: string }) {
         <div className="builder-preview__stage">
           {preview?.state === "ready"
             ? <iframe key={frameKey} src={preview.url} title={t("Vorschau von {name}", { name: project.name })} style={{ width: DEVICES[device] }} />
-            : <Empty title={runs.length ? t("Die Vorschau erscheint, sobald Vercel fertig gebaut hat") : t("Hier erscheint deine Website")} />}
+            : <Empty title={runs.length ? t("Die Vorschau erscheint, sobald Vercel fertig gebaut hat") : mobile ? t("Hier erscheint deine App") : t("Hier erscheint deine Website")} />}
+          {mobile && preview?.state === "ready" && (
+            <div className="builder-qr card"><Qr text={preview.url} /><span className="small muted">{t("Mit dem Handy scannen")}</span></div>
+          )}
         </div>
       </section>
     </div>

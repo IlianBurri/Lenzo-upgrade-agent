@@ -28,6 +28,7 @@
     "jose": "^6.2.15",
     "libsodium-wrappers": "^0.7.16",
     "postgres": "^4.1.0",
+    "qrcode-generator": "^2.0.4",
     "semver": "^7.6.3"
   },
   "devDependencies": {

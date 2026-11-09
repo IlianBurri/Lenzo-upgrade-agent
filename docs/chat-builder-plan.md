@@ -65,7 +65,7 @@ Deutsch und Englisch.
 - Vorlage Next.js + Supabase, eigenes Schema pro App im gemeinsamen Projekt. Gebaut, Einrichtung in [apps-supabase.md](apps-supabase.md).
 
 **P6: Mobile**
-- Vorlage Expo, Web-Version über Vercel mit QR-Code.
+- Vorlage Expo, Web-Version über Vercel mit QR-Code. Erledigt.
 
 ## Nächste Runde (Antworten vom 8. November 2026)
 

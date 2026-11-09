@@ -9,7 +9,7 @@ import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
-import { appTemplate } from "./app-template.js";
+import { appTemplate, mobileTemplate } from "./app-template.js";
 import type { AppDbApi } from "./appdb.js";
 import type { Deploy, HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
@@ -128,6 +128,11 @@ const BUILDER_INSTRUCTIONS = [
   "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich auf der Seite geändert hat.",
   "Die Seite muss mit npm run build fehlerfrei bauen.",
 ].join("\n");
+const MOBILE_INSTRUCTIONS = [
+  "Du baust eine Handy-App mit Expo und React Native (JavaScript). Halte dich an AGENTS.md im Repo.",
+  "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich in der App geändert hat.",
+  "Die App muss mit npx expo export -p web fehlerfrei bauen.",
+].join("\n");
 const EXISTING_INSTRUCTIONS = [
   "Du änderst ein bestehendes Projekt. Lies zuerst README und AGENTS.md (falls vorhanden) und halte dich an Aufbau, Stil und Werkzeuge, die schon da sind.",
   "Kleine, gezielte Änderungen statt Umbauten. Keine neuen Pakete ohne Grund.",
@@ -141,7 +146,7 @@ const previousLive = (deploys: Deploy[]) => {
 };
 /** Upgrade fertig und grün, Pull Request offen: wartet auf «Übernehmen» */
 const pendingUpgrade = (r: Run) => r.status === "green" && !!r.prUrl && !r.applied && r.kind !== "task" && !r.builder;
-const framework = (site: { kind: string }) => site.kind === "existing" ? null : "nextjs";
+const framework = (site: { kind: string }) => site.kind === "existing" || site.kind === "mobile" ? null : "nextjs";
 /** Einträge pro Stunde und IP im öffentlichen Wartelisten-Formular */
 const WAITLIST_PER_HOUR = 5;
 const SETTINGS = "ui";
@@ -359,7 +364,7 @@ export function createApp(deps: Deps) {
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
     provider: agent.provider ?? "claude", allowedTools: agent.allowedTools,
     instructions: run.builder
-      ? [agent.instructions, repo.builder?.kind === "existing" ? EXISTING_INSTRUCTIONS : BUILDER_INSTRUCTIONS, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
+      ? [agent.instructions, repo.builder?.kind === "existing" ? EXISTING_INSTRUCTIONS : repo.builder?.kind === "mobile" ? MOBILE_INSTRUCTIONS : BUILDER_INSTRUCTIONS, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
       : agent.instructions,
   });
 
@@ -735,9 +740,9 @@ export function createApp(deps: Deps) {
     ["POST", "/api/builder/projects", async ({ body: b, identity }) => {
       builderOnly(identity);
       const hosting = need(deps.hosting, "Vercel-Anbindung");
-      const kind = b.kind === "app" ? "app" : "website";
+      const kind = b.kind === "app" || b.kind === "mobile" ? b.kind as "app" | "mobile" : "website";
       if (kind === "app" && !deps.appDb) throw new HttpError(409, "Für Apps mit Login fehlt noch die Datenbank. Die Einrichtung steht in docs/apps-supabase.md.");
-      const makeTemplate = kind === "app" ? appTemplate : TEMPLATES.website;
+      const makeTemplate = kind === "app" ? appTemplate : kind === "mobile" ? mobileTemplate : TEMPLATES.website;
       // Mit erster Nachricht (Startseite «Was willst du bauen?»): Name aus dem Satz, falls keiner angegeben
       const message = str(b.message, "Nachricht", { required: false, max: MAX_TASK_CHARS });
       const auto = !b.name;
@@ -777,7 +782,7 @@ export function createApp(deps: Deps) {
       // Branch gibt es schon (Wiederholung): kein Fehler
       await github.createBranch(token, fullName, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
       if (deps.builderSecret) await github.putSecret(token, fullName, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
-      const site = await hosting.createProject(name, fullName, "nextjs");
+      const site = await hosting.createProject(name, fullName, framework({ kind }));
       if (kind === "app") await hosting.setEnv(site.id, await deps.appDb!.create(name));
       const repo: Repo = {
         id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),

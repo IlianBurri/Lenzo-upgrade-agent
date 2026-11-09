@@ -697,3 +697,7 @@ a.credits:hover { color: var(--text); }
 .builder-event { margin: 0; display: flex; align-items: center; gap: 6px; justify-content: center; }
 .builder-auto { display: flex; align-items: center; gap: 8px; padding: 8px 16px 0; }
 .builder-kind { display: flex; justify-content: center; }
+.builder-preview__stage { position: relative; }
+.builder-qr { position: absolute; right: 14px; bottom: 14px; width: 132px; padding: 10px; display: grid; gap: 6px; text-align: center; }
+.builder-qr svg { display: block; width: 100%; border-radius: 6px; }
+@media (max-width: 900px) { .builder-qr { display: none; } }
