@@ -9,7 +9,7 @@ import { Loader } from "../Loader";
 
 interface Deploy { url: string; state: "building" | "ready" | "error"; branch: string; createdAt: string }
 interface Project extends Repo { costUsd?: number }
-interface ProjectView { project: Project; runs: Run[]; upgrades: Run[]; applied: Run[]; canRollback: boolean; costUsd: number; preview: Deploy | null; published: Deploy | null }
+interface ProjectView { project: Project; runs: Run[]; upgrades: Run[]; applied: Run[]; canRollback: boolean; limits: { perMessageUsd: number; monthlyUsd: number; monthSpentUsd: number; failStreak: number; failStreakStop: number; estimate: { low: number; high: number } | null }; costUsd: number; preview: Deploy | null; published: Deploy | null }
 
 const DEVICES = { desktop: "100%", tablet: "768px", phone: "390px" } as const;
 /** Vorschläge unter dem Eingabefeld: ein Klick füllt einen Satz ein, den man noch anpassen kann */
@@ -266,7 +266,9 @@ export function BuilderProject({ id }: { id: string }) {
   // force: laufende Arbeit abbrechen und mit beidem weitermachen
   const send = async (force = false) => {
     if (!message.trim()) return;
-    if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force, ...(dev && agentId ? { agentId } : {}) }))) { setMessage(""); await load(); }
+    const retry = !!view && view.limits.failStreak >= view.limits.failStreakStop;
+    if (retry && !confirm(t("Lenzo ist hier mehrmals hintereinander gescheitert. Trotzdem weitermachen? Das kostet erneut."))) return;
+    if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force, retry, ...(dev && agentId ? { agentId } : {}) }))) { setMessage(""); await load(); }
   };
   const publish = async () => {
     const done = existing ? t("Pull Request erstellt. Prüfe und merge ihn auf GitHub.") : t("Veröffentlicht. Die Seite ist in etwa einer Minute online.");
@@ -302,7 +304,7 @@ export function BuilderProject({ id }: { id: string }) {
         <div className="card-head">
           <a href="#/" className="back" aria-label={t("Zu den Projekten")}><Icon name="left" size={14} /></a>
           <h2>{project.name}</h2>
-          <span className="faint small right">{t("KI-Kosten: {cost}", { cost: money(view.costUsd) })}</span>
+          <span className="faint small right">{t("{spent} von {cap} diesen Monat", { spent: money(view.limits.monthSpentUsd), cap: money(view.limits.monthlyUsd) })}</span>
           <button className="icon-btn" disabled={busy} onClick={() => void remove()} aria-label={t("Projekt löschen")} title={t("Projekt löschen")}><Icon name="trash" size={14} /></button>
         </div>
         <div className="builder-chat__log">
@@ -321,6 +323,7 @@ export function BuilderProject({ id }: { id: string }) {
                 : t("{pkg} auf {to} aktualisiert", { pkg: r.pkg, to: r.to ?? "" })}
             </p>
           ))}
+          {view.limits.failStreak >= view.limits.failStreakStop && <div className="bubble bubble--agent bubble--error">{t("Lenzo ist hier mehrmals hintereinander gescheitert und macht Pause, damit nicht weiter Geld verloren geht. Beschreib den Auftrag am besten anders oder einfacher.")}</div>}
           {upgrades.map((r) => <UpgradeCard key={r.id} run={r} projectId={id} onChange={() => void load()} />)}
           <div ref={end} />
         </div>
@@ -340,6 +343,10 @@ export function BuilderProject({ id }: { id: string }) {
                 {agents.map((a, i) => <option key={a.id} value={i === 0 ? "" : a.id}>{a.name}</option>)}
               </select>
             )}
+            <span className="faint small builder-cost">
+              {view.limits.estimate && <>{t("etwa {low}–{high}", { low: money(view.limits.estimate.low), high: money(view.limits.estimate.high) })} · </>}
+              {t("höchstens {max}", { max: money(view.limits.perMessageUsd) })}
+            </span>
             {working && <button type="button" className="btn" disabled={busy || !message.trim()} onClick={() => void send(true)}
               title={t("Bricht die laufende Arbeit ab und macht mit beidem weiter")}>{t("Jetzt senden")}</button>}
             <button className="btn primary" disabled={busy || !message.trim()}>{working ? t("In die Reihe") : t("Senden")}</button>

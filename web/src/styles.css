@@ -703,3 +703,5 @@ a.credits:hover { color: var(--text); }
 @media (max-width: 900px) { .builder-qr { display: none; } }
 .builder-dev { display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); }
 .builder-agent { width: auto; margin-right: auto; }
+.builder-cost { margin-right: auto; white-space: nowrap; }
+.builder-agent + .builder-cost { margin-right: 0; }

@@ -37,6 +37,7 @@ function getApp() {
     builderSecret: process.env.CLAUDE_CODE_OAUTH_TOKEN ? { name: "CLAUDE_CODE_OAUTH_TOKEN", value: process.env.CLAUDE_CODE_OAUTH_TOKEN }
       : process.env.ANTHROPIC_API_KEY ? { name: "ANTHROPIC_API_KEY", value: process.env.ANTHROPIC_API_KEY } : undefined,
     builderDailyUsd: Number(process.env.BUILDER_DAILY_USD) || undefined,
+    projectMonthlyUsd: Number(process.env.BUILDER_PROJECT_MONTHLY_USD) || undefined,
     // Hiess früher Relvo: bestehende Workflows zeigen noch auf diese Adresse
     oldUrls: [OLD_URL].filter((u) => u !== publicUrl),
     env: {

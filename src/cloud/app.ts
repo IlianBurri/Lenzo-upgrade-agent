@@ -90,6 +90,8 @@ export interface Deps {
   appDb?: AppDbApi;
   /** Höchstens so viele Dollar KI-Kosten pro Tag im Builder (geschätzt, falls über das Abo) */
   builderDailyUsd?: number;
+  /** Höchstens so viele Dollar KI-Kosten pro Projekt und Monat, Upgrades eingerechnet (Standard 25) */
+  projectMonthlyUsd?: number;
   /** KI mit Credits (Gratis-Anbieter); ohne sie antworten die /api/ai-Routen mit 503 */
   ai?: AiService;
 }
@@ -146,6 +148,19 @@ const EXISTING_INSTRUCTIONS = [
 const previousLive = (deploys: Deploy[]) => {
   const live = deploys.filter((d) => d.branch === "main" && d.state === "ready" && d.sha);
   return live.find((d) => d.sha !== live[0].sha);
+};
+/** Spanne der letzten fertigen Nachrichten im Projekt. Nur eine Orientierung, verlässlich ist die Grenze pro Nachricht. */
+const costEstimate = (runs: Run[]) => {
+  const costs = runs.filter((r) => r.builder && r.finishedAt && r.costUsd > 0).slice(-5).map((r) => r.costUsd);
+  return costs.length ? { low: Math.min(...costs), high: Math.max(...costs) } : null;
+};
+/** Nach so vielen Fehlversuchen in Folge fragt Lenzo nach, statt weiter Geld auszugeben */
+const FAIL_STREAK_STOP = 3;
+/** Gescheiterte Nachrichten in Folge, die neuesten zuerst gezählt */
+const failStreak = (runs: Run[]) => {
+  const tried = runs.filter((r) => r.builder && r.status !== "cancelled" && !isActive(r)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const firstOk = tried.findIndex((r) => r.status !== "error" && r.status !== "red");
+  return firstOk === -1 ? tried.length : firstOk;
 };
 /** Upgrade fertig und grün, Pull Request offen: wartet auf «Übernehmen» */
 const pendingUpgrade = (r: Run) => r.status === "green" && !!r.prUrl && !r.applied && r.kind !== "task" && !r.builder;
@@ -488,6 +503,11 @@ export function createApp(deps: Deps) {
     // shortcut: auf GitHub von Hand gemergte Pull Requests merkt Lenzo nicht, die Karte bleibt bis «Übernehmen» scheitert.
     const busy = new Set((await db.all<Run>("run")).filter((r) => r.repoId === repo.id && (isActive(r) || (repo.builder && pendingUpgrade(r)))).map((r) => r.pkg));
     const runs: Run[] = [];
+    // Monatslimit gilt auch für automatische Updates
+    if (repo.builder && monthSpent(await db.all<Run>("run"), repo.id) >= monthlyCap()) {
+      await db.put("job", job.id, { ...job, lastRunAt: now(), lastNote: "Monatslimit des Projekts erreicht" });
+      return runs;
+    }
     let room = await runsLeftToday(await ownerOf(job));
     let limited = false;
     for (const [name, version] of specs.map(splitPackage)) {
@@ -609,13 +629,22 @@ export function createApp(deps: Deps) {
   };
 
   /** Eine Chat-Nachricht im Builder: Kostenbremse, Tageslimit, Lauf auf dem Vorschau-Branch mit den aktiven Skills */
-  const builderChat = async (identity: Identity, repo: Repo, task: string, force: boolean, agentId?: string) => {
+  const monthlyCap = () => deps.projectMonthlyUsd ?? 25;
+  const monthSpent = (runs: Run[], repoId: string) => {
+    const month = now().slice(0, 7);
+    return runs.filter((r) => r.repoId === repoId && r.createdAt.startsWith(month)).reduce((s, r) => s + r.costUsd, 0);
+  };
+
+  const builderChat = async (identity: Identity, repo: Repo, task: string, force: boolean, agentId?: string, retry = false) => {
     // Dev-Modus: anderer Agent für diese Nachricht
     const agent = agentId ? await own<AgentProfile>("agent", agentId, identity, "Agent") : (await agents(identity))[0];
     const day = now().slice(0, 10);
     const spent = (await mine<Run>("run", identity)).filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
     const cap = deps.builderDailyUsd ?? 10;
     if (spent >= cap) throw new HttpError(429, `Tageslimit für KI-Kosten erreicht (${cap} $). Morgen geht es weiter, oder erhöhe BUILDER_DAILY_USD.`);
+    const projectRuns = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id);
+    if (monthSpent(projectRuns, repo.id) >= monthlyCap()) throw new HttpError(429, `Monatslimit für dieses Projekt erreicht (${monthlyCap()} $). Nächsten Monat geht es weiter.`);
+    if (!retry && failStreak(projectRuns) >= FAIL_STREAK_STOP) throw new HttpError(409, "Lenzo ist hier mehrmals hintereinander gescheitert. Beschreib den Auftrag anders und bestätige, dass es weitergehen soll.");
     await needRunQuota(identity.userId);
     const run = await enqueue({
       owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
@@ -863,6 +892,10 @@ export function createApp(deps: Deps) {
         upgrades: upgradeRuns.filter((r) => pendingUpgrade(r) && !(r.deferredUntil && r.deferredUntil > now())),
         applied: upgradeRuns.filter((r) => r.applied),
         canRollback: site.kind !== "existing" && !!previousLive(deploys),
+        limits: {
+          perMessageUsd: (await agents(identity))[0].budgetUsd, monthlyUsd: monthlyCap(), monthSpentUsd: monthSpent([...runs, ...upgradeRuns], repo.id),
+          failStreak: failStreak(runs), failStreakStop: FAIL_STREAK_STOP, estimate: costEstimate(runs),
+        },
         preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,
         published: site.kind !== "existing" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
       };
@@ -899,7 +932,7 @@ export function createApp(deps: Deps) {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       need(repo.builder, "Projekt");
-      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), b.force === true, b.agentId ? str(b.agentId, "Agent") : undefined);
+      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), b.force === true, b.agentId ? str(b.agentId, "Agent") : undefined, b.retry === true);
     }],
     ["POST", "/api/builder/projects/:id/runs/:runId/now", async ({ params, identity }) => {
       builderOnly(identity);
