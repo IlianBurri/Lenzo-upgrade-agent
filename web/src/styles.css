@@ -722,3 +722,40 @@ a.credits:hover { color: var(--text); }
 .builder-findings strong { font-weight: 500; }
 .builder-livedot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 4px; animation: pulse-live 1.4s ease-in-out infinite; }
 @keyframes pulse-live { 50% { opacity: .35; } }
+
+/* ------------------------------------------------------------ Baustelle beim Anlegen eines Projekts */
+.bs { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; background: var(--bg); text-align: center; animation: bs-fade .25s ease; }
+.bs__art { width: min(560px, 92vw); height: auto; overflow: visible; }
+.bs__title { font-size: 22px; font-weight: 600; letter-spacing: -.4px; color: var(--text-strong); }
+.bs__step { color: var(--text-muted); font-size: 15px; animation: bs-step .4s var(--ease); }
+.bs__note { color: var(--text-faint); font-size: 13px; }
+.bs svg * { transform-box: fill-box; }
+.bs-cloud path { fill: var(--border-strong); }
+.bs-cloud--a { animation: bs-drift 11s ease-in-out infinite alternate; }
+.bs-cloud--b { animation: bs-drift 8s ease-in-out infinite alternate-reverse; }
+.bs-ground { stroke: var(--border-strong); stroke-width: 3; stroke-linecap: round; }
+.bs-browser { fill: var(--bg-raised); stroke: var(--border-strong); stroke-width: 2.5; }
+.bs-browser__bar { fill: var(--bg-hover); }
+.bs-shadow { fill: rgba(37, 60, 89, .2); transform-origin: center; animation: bs-shadow 1s ease-in-out infinite; }
+.bs-kistl { transform-origin: 118px 256px; transform-box: view-box; animation: bs-squash 1s ease-in-out infinite; }
+.bs-hammer { transform-origin: 0% 100%; animation: bs-swing 1s cubic-bezier(.5, 0, .3, 1) infinite; }
+.bs-eyes { transform-origin: center; animation: bs-blink 4s infinite; }
+.bs-sparks { opacity: 0; animation: bs-sparks 1s infinite; }
+.bs-part { transform-origin: center; animation: bs-pop 7s var(--ease-spring) infinite both; }
+.bs-part--2 { animation-delay: .5s; }
+.bs-part--3 { animation-delay: 1.2s; }
+.bs-part--4 { animation-delay: 1.9s; }
+.bs-part--5 { animation-delay: 2.6s; }
+.bs-brick { transform-origin: center; animation: bs-throw 1.4s ease-in infinite; }
+.bs-done { transform-origin: center; animation: bs-done 7s var(--ease-spring) infinite both; }
+@keyframes bs-fade { from { opacity: 0; } }
+@keyframes bs-step { from { opacity: 0; translate: 0 6px; } }
+@keyframes bs-drift { to { translate: 34px 0; } }
+@keyframes bs-squash { 0%, 100% { scale: 1 1; } 30% { scale: 1.03 .95; } 55% { scale: .97 1.05; translate: 0 -8px; } }
+@keyframes bs-shadow { 55% { scale: .85 1; } }
+@keyframes bs-swing { 0%, 100% { rotate: -38deg; } 45% { rotate: -46deg; } 62% { rotate: 28deg; } 72% { rotate: 22deg; } }
+@keyframes bs-sparks { 0%, 58% { opacity: 0; scale: .6; } 66% { opacity: 1; scale: 1.1; } 84%, 100% { opacity: 0; scale: 1.2; } }
+@keyframes bs-blink { 0%, 92%, 100% { scale: 1 1; } 96% { scale: 1 .1; } }
+@keyframes bs-pop { 0% { scale: 0; opacity: 0; } 8%, 88% { scale: 1; opacity: 1; } 96%, 100% { scale: 0; opacity: 0; } }
+@keyframes bs-throw { 0% { translate: 0 0; rotate: 0deg; opacity: 0; } 12% { opacity: 1; } 50% { translate: 75px -78px; rotate: 200deg; } 88% { opacity: 1; } 100% { translate: 150px 10px; rotate: 400deg; opacity: 0; } }
+@keyframes bs-done { 0%, 58% { scale: 0; } 66%, 88% { scale: 1; } 96%, 100% { scale: 0; } }

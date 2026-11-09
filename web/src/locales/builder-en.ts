@@ -169,4 +169,11 @@ export const builderEn: Record<string, string> = {
   "Startet die Live-Vorschau": "Starting the live preview",
   "Live, während Lenzo arbeitet": "Live while Lenzo works",
   "Live-Ansicht von {name}": "Live view of {name}",
+  "Kistl packt das Werkzeug aus": "Kistl is unpacking the tools",
+  "Legt dein Repo an": "Creating your repo",
+  "Richtet die Baustelle ein": "Setting up the building site",
+  "Verbindet die Vorschau": "Connecting the preview",
+  "Gleich geht es los": "Almost there",
+  "Lenzo baut dein Projekt": "Lenzo is building your project",
+  "Das dauert etwa eine halbe Minute.": "This takes about half a minute.",
 };

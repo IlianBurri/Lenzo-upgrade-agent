@@ -6,6 +6,7 @@ import { api, duration, go, isActive, money, useData, when, type LogLine, type R
 import { t } from "../i18n";
 import { useToast, Dialog, Empty, Icon, Segmented, Switch, useAction } from "../ui";
 import { Loader } from "../Loader";
+import { BuildScene } from "../BuildScene";
 
 interface Deploy { url: string; state: "building" | "ready" | "error"; branch: string; createdAt: string }
 interface Project extends Repo { costUsd?: number }
@@ -29,6 +30,7 @@ export function BuilderList() {
   const { busy, run } = useAction();
   const { runs, repos } = useData();
   const [importId, setImportId] = useState("");
+  const [creating, setCreating] = useState(false);
   const [kind, setKind] = useState<"website" | "app" | "mobile">("website");
   // Repos aus den Upgrades, die noch nicht im Builder sind
   const importable = repos.filter((r) => !r.builder);
@@ -40,13 +42,16 @@ export function BuilderList() {
 
   const create = async () => {
     if (!message.trim() || busy) return;
+    setCreating(true);
     const p = await run(() => api.post<Project>("/api/builder/projects", { message: message.trim(), kind, ...(name.trim() ? { name: name.trim() } : {}) }), t("Projekt angelegt"));
+    setCreating(false);
     if (p) go(`/builder/${p.id}`);
   };
 
   if (error) return <div className="card"><Empty title={t("Der Builder ist nicht verfügbar")}>{error}</Empty></div>;
   return (
     <>
+      {creating && <BuildScene />}
       <form className="builder-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <h1>{t("Was willst du bauen?")}</h1>
         <div className="builder-kind"><Segmented value={kind} onChange={setKind} options={[["website", t("Website")], ["app", t("App mit Login")], ["mobile", t("Handy-App")]]} /></div>
