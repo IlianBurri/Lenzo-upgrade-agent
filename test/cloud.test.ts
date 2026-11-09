@@ -132,6 +132,7 @@ beforeEach(() => {
     appDb: { create: async (name) => ({ DATABASE_URL: `postgres://${name}`, NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }) },
     builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
     builderDailyUsd: 1,
+    projectMonthlyUsd: 3,
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
     env: { apiKey: true, oauthToken: false, openaiKey: false },
@@ -1071,4 +1072,28 @@ test("Handy-Nachrichten: nur bekannte Push-Dienste, Meldung bei fertigem Lauf, a
   const second = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Noch mal" });
   await fromSandbox(second.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[1].runToken);
   assert.deepEqual(pushed.map((p) => p.endpoint), ["https://fcm.googleapis.com/neu"]);
+});
+
+test("Kostenschutz: Pause nach Fehlversuchen, Monatslimit pro Projekt auch für Updates, Spanne aus bisherigen Nachrichten", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Budget" });
+  const failed = (id: string, cost = 0) => db.put("run", id, { id, owner: "user_1", repoId: project.id, agentId: "a", builder: true, status: "error", checks: [], checkResults: [], rounds: 1, costUsd: cost, createdAt: new Date().toISOString(), finishedAt: new Date().toISOString(), pkg: "x", version: "auftrag", trigger: "manual" });
+  for (const id of ["f1", "f2", "f3"]) await failed(id, 0.1);
+  const stopped = await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Nochmal" });
+  assert.equal(stopped.status, 409);
+  assert.match((stopped.body as any).error, /gescheitert/);
+  const view = await ok("GET", `/api/builder/projects/${project.id}`);
+  assert.equal(view.limits.failStreak, 3);
+  assert.deepEqual(view.limits.estimate, { low: 0.1, high: 0.1 });
+  assert.equal(view.limits.perMessageUsd, 2);
+
+  const retried = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Nochmal", retry: true });
+  await ok("POST", `/api/runs/${retried.id}/cancel`);
+
+  // Upgrade-Kosten zählen mit: das Monatslimit (3 $) ist erreicht
+  await db.put("run", "teuer", { id: "teuer", owner: "user_1", repoId: project.id, agentId: "a", status: "green", checks: [], checkResults: [], rounds: 1, costUsd: 3, createdAt: new Date().toISOString(), pkg: "next", version: "next", trigger: "schedule" });
+  const capped = await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mehr", retry: true });
+  assert.equal(capped.status, 429);
+  assert.match((capped.body as any).error, /Monatslimit/);
+  const [job] = await ok("GET", "/api/jobs");
+  assert.deepEqual(await ok("POST", `/api/jobs/${job.id}/run`), [], "auch der Update-Job pausiert");
 });

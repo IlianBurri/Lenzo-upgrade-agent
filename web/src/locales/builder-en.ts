@@ -115,4 +115,9 @@ export const builderEn: Record<string, string> = {
   "Mitteilungen sind im Browser blockiert. Erlaube sie in den Einstellungen.": "Notifications are blocked in your browser. Allow them in its settings.",
   "Nachrichten eingeschaltet": "Notifications on",
   "Nachrichten ausgeschaltet": "Notifications off",
+  "Lenzo ist hier mehrmals hintereinander gescheitert. Trotzdem weitermachen? Das kostet erneut.": "Lenzo has failed here several times in a row. Continue anyway? This will cost again.",
+  "{spent} von {cap} diesen Monat": "{spent} of {cap} this month",
+  "etwa {low}–{high}": "about {low}–{high}",
+  "höchstens {max}": "at most {max}",
+  "Lenzo ist hier mehrmals hintereinander gescheitert und macht Pause, damit nicht weiter Geld verloren geht. Beschreib den Auftrag am besten anders oder einfacher.": "Lenzo has failed here several times in a row and is pausing so no more money is lost. Try describing the task differently or more simply.",
 };
