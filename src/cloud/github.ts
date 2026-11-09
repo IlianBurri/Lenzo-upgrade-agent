@@ -28,7 +28,9 @@ export interface GithubApi {
   proposeWorkflow(token: string, fullName: string, content: string): Promise<string>;
   /** Offener Einrichtungs-PR von Lenzo (Branch relvo/einrichten-…), falls es einen gibt */
   setupPullRequest(token: string, fullName: string): Promise<{ number: number; url: string } | null>;
-  mergePullRequest(token: string, fullName: string, number: number): Promise<void>;
+  mergePullRequest(token: string, fullName: string, number: number, title?: string): Promise<void>;
+  /** head in base mergen (Stand nachziehen). Ist base schon aktuell, passiert nichts. */
+  mergeBranch(token: string, fullName: string, base: string, head: string): Promise<void>;
   /** Nur die Namen der Actions-Secrets, Werte gibt GitHub nie heraus */
   secretNames(token: string, fullName: string): Promise<string[]>;
   /** Legt ein Actions-Secret an oder ersetzt es. encrypt bekommt den öffentlichen Schlüssel des Repos. */
@@ -195,10 +197,17 @@ export const github: GithubApi = {
     return pr ? { number: pr.number, url: pr.html_url } : null;
   },
 
-  async mergePullRequest(token, fullName, number) {
+  async mergePullRequest(token, fullName, number, title = "ci: Lenzo-Workflow einrichten") {
     await gh(token, `/repos/${fullName}/pulls/${number}/merge`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ merge_method: "squash", commit_title: "ci: Lenzo-Workflow einrichten" }),
+      body: JSON.stringify({ merge_method: "squash", commit_title: title }),
+    });
+  },
+
+  async mergeBranch(token, fullName, base, head) {
+    await gh(token, `/repos/${fullName}/merges`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base, head, commit_message: `Stand von ${head} übernehmen` }),
     });
   },
 

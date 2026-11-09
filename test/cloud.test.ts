@@ -36,6 +36,7 @@ let secretsForbidden: boolean;
 let proposeFails = false;
 let branches: string[] = [];
 let forwarded: string[] = [];
+let synced: string[] = [];
 let sites: string[] = [];
 let deployed: string[] = [];
 let created: { name: string; private: boolean; files: Record<string, string> }[] = [];
@@ -68,7 +69,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = [];
   app = createApp({
     db,
     github: {
@@ -87,6 +88,7 @@ beforeEach(() => {
       secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
       // Ersatz für GitHub: Schlüsselpaar erzeugen, verschlüsseln lassen, gleich wieder entschlüsseln
       hasFile: async (_t, fullName, path) => path === "AGENTS.md" && fullName === "me/vorhanden",
+      mergeBranch: async (_t, fullName, base, head) => { synced.push(`${fullName}:${head}->${base}`); },
       createBranch: async (_t, fullName, branch) => { branches.push(`${fullName}:${branch}`); },
       fastForward: async (_t, fullName, target, source) => { forwarded.push(`${fullName}:${source}->${target}`); return "abc123"; },
       createRepo: async (_t, r) => {
@@ -115,7 +117,8 @@ beforeEach(() => {
       createProject: async (name, fullName) => { sites.push(fullName); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
       deploys: async () => [
         { url: "https://vorschau.vercel.app", state: "ready", branch: "relvo/vorschau", createdAt: "2026-11-08T12:00:00Z" },
-        { url: "https://live.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-08T11:00:00Z" },
+        { url: "https://live.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-08T11:00:00Z", sha: "neu" },
+        { url: "https://alt.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-07T11:00:00Z", sha: "alt" },
       ],
     },
     builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
@@ -919,4 +922,56 @@ test("Builder: bestehendes Repo mit Vorschau, Änderungen als Pull Request statt
   assert.equal(forwarded.length, 0, "nie direkt auf main");
   await ok("POST", `/api/builder/projects/${project.id}/publish`);
   assert.equal(prs.length, 1, "ein Pull Request, der mitwächst");
+});
+
+test("Builder-Upgrades: wöchentlicher Job, Patch geht von selbst live, grössere als Karte, Zurück auf die vorherige Version", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Café Sonne" });
+  const [job] = await ok("GET", "/api/jobs");
+  assert.equal(job.repoId, project.id);
+  assert.deepEqual(job.schedule, { kind: "weekly", day: 1, time: "06:00" });
+  await ok("POST", `/api/builder/projects/${project.id}/publish`);
+  deployed = [];
+
+  const finishUpgrade = async (pkg: string, from: string, to: string) => {
+    const [agent] = await ok("GET", "/api/agents");
+    const run = await ok("POST", "/api/runs", { repoId: project.id, agentId: agent.id, pkg, version: "next" });
+    await fromSandbox(run.id, "finish", { result: { ...greenResult, from, to, branch: `upgrade/${pkg}-${to}` } }, starts.at(-1).runToken);
+    return run;
+  };
+
+  // Patch, alles grün: gemergt, Vorschau nachgezogen, Live-Seite neu
+  const patch = await finishUpgrade("zod", "3.0.0", "3.0.1");
+  assert.deepEqual(merged, [1]);
+  assert.deepEqual(synced, ["me/cafe-sonne:main->relvo/vorschau"]);
+  assert.deepEqual(deployed, ["me/cafe-sonne:main::live"]);
+  let view = await ok("GET", `/api/builder/projects/${project.id}`);
+  assert.equal(view.applied[0].id, patch.id);
+  assert.equal(view.applied[0].applied, "auto");
+  assert.equal(view.upgrades.length, 0);
+
+  // Grösseres Update: Karte, nichts passiert von selbst
+  const minor = await finishUpgrade("next", "15.0.0", "15.1.0");
+  assert.equal(merged.length, 1);
+  view = await ok("GET", `/api/builder/projects/${project.id}`);
+  assert.equal(view.upgrades[0].id, minor.id);
+
+  // Später: eine Woche weg
+  await ok("POST", `/api/builder/projects/${project.id}/upgrades/${minor.id}/later`);
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).upgrades.length, 0);
+
+  // Übernehmen
+  await ok("POST", `/api/builder/projects/${project.id}/upgrades/${minor.id}/apply`);
+  assert.equal(merged.length, 2);
+  assert.equal((await call("POST", `/api/builder/projects/${project.id}/upgrades/${minor.id}/apply`)).status, 409, "nicht doppelt");
+
+  // Schalter aus: auch Patches werden zur Karte
+  await ok("PUT", `/api/builder/projects/${project.id}/auto-patches`, { on: false });
+  await finishUpgrade("react", "19.0.0", "19.0.1");
+  assert.equal(merged.length, 2);
+
+  // Zurück: der vorherige Live-Stand wird neu gebaut
+  view = await ok("GET", `/api/builder/projects/${project.id}`);
+  assert.equal(view.canRollback, true);
+  await ok("POST", `/api/builder/projects/${project.id}/rollback`);
+  assert.equal(deployed.at(-1), "me/cafe-sonne:main:alt:live");
 });
