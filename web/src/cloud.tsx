@@ -28,7 +28,7 @@ const appearance = (dark: boolean) => ({
     cardBox: { borderRadius: "24px", boxShadow: "0 14px 38px rgba(37, 60, 89, 0.16), 0 0 0 1px rgba(11, 18, 32, 0.06)" },
     headerTitle: { fontWeight: 600, letterSpacing: "-0.42px", fontSize: "21px" },
     formButtonPrimary: {
-      background: dark ? "#f5f5f7" : "#0b1220", color: dark ? "#0b1220" : "#ffffff",
+      background: dark ? "#d9a866" : "#8a5a14", color: dark ? "#0a0b0f" : "#ffffff",
       borderRadius: "999px", boxShadow: "none", textTransform: "none", fontWeight: 600,
     },
     socialButtonsBlockButton: { borderRadius: "999px" },

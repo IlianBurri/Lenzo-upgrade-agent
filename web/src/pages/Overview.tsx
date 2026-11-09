@@ -159,7 +159,7 @@ export function Overview() {
       <div className="card">
         <div className="card-head"><h2>{t("Letzte Läufe")}</h2><div className="actions"><a href="#/runs" className="small">{t("Alle Läufe")}</a></div></div>
         {runs.length === 0
-          ? <Empty title={t("Noch keine Läufe")} action={
+          ? <Empty lens title={t("Noch keine Läufe")} action={
               <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" />{" "}{t("Ersten Lauf starten")}</button>
             }>
               {repos.length === 0 ? t("Füge zuerst unter «Repos» ein Projekt hinzu.") : t("Starte ein Upgrade von Hand oder lege einen Job mit Zeitplan an.")}

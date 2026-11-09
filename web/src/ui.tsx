@@ -3,6 +3,7 @@ import { locale, t } from "./i18n";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
+import { Mascot } from "./landing/art";
 import { STATUS_TEXT, type LogLine, type Run } from "./api";
 
 // ------------------------------------------------------------ Text
@@ -193,8 +194,44 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
-  return <div className="empty"><h3>{title}</h3><div>{children}</div>{action}</div>;
+export function Empty({ title, children, action, lens }: { title: string; children?: ReactNode; action?: ReactNode; lens?: boolean }) {
+  return <div className="empty">{lens && <span className="empty__lens" aria-hidden="true"><Mascot /></span>}<h3>{title}</h3><div>{children}</div>{action}</div>;
+}
+
+/** Platzhalter in der Form des Inhalts, solange die Daten unterwegs sind */
+export function Skeletons({ rows = 4, head, label }: { rows?: number; head?: boolean; label?: string }) {
+  return (
+    <div className="skel" role="status" aria-label={label ?? t("Lenzo lädt …")}>
+      {head && <span className="skeleton" style={{ width: "30%", height: 26 }} />}
+      <div className="card skel__rows">
+        {Array.from({ length: rows }, (_, i) => (
+          <div className="skel__row" key={i}>
+            <span className="skeleton" style={{ width: `${44 - i * 5}%` }} /><span className="skeleton" style={{ width: "12%" }} /><span className="skeleton" style={{ width: "9%" }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Aufklappliste für seltene Aktionen. Schliesst bei Klick daneben, bei Escape und nach der Auswahl. */
+export function Menu({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: Event) => {
+      const outside = e.type === "keydown" ? (e as KeyboardEvent).key === "Escape" : !ref.current?.contains(e.target as Node);
+      if (outside) ref.current?.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, []);
+  return (
+    <details className="menu" ref={ref}>
+      <summary className="btn sm ghost">{label}</summary>
+      <div className="menu__list card" onClick={() => ref.current?.removeAttribute("open")}>{children}</div>
+    </details>
+  );
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {

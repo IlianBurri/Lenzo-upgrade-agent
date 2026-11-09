@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
-import { Loader } from "../Loader";
-import { Empty, Segmented, Switch, useAction } from "../ui";
+import { Empty, Segmented, Skeletons, Switch, useAction } from "../ui";
 
 interface SkillInfo { id: string; label: string; description: string; source: string }
 interface SkillsView { skills: SkillInfo[]; defaults: string[]; projects: { id: string; name: string; skills: Record<string, "on" | "off"> }[] }
@@ -26,7 +25,7 @@ export function Skills() {
   };
 
   if (error) return <div className="card"><Empty title={t("Skills sind nicht verfügbar")}>{error}</Empty></div>;
-  if (!view) return <Loader inline label={t("Lade Skills …")} />;
+  if (!view) return <Skeletons head label={t("Lade Skills …")} />;
   return (
     <>
       <div className="page-head">

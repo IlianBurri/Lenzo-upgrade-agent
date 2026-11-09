@@ -177,4 +177,5 @@ export const builderEn: Record<string, string> = {
   "Lenzo baut dein Projekt": "Lenzo is building your project",
   "Das dauert etwa eine halbe Minute.": "This takes about half a minute.",
   "Standard": "Default",
+  "Mehr": "More",
 };

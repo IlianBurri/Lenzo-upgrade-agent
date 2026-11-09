@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, duration, go, isActive, money, tokens, totalTokens, when, useData, type LogLine, type Run, type RunFull, CLOUD } from "../api";
-import { DiffView, Empty, Icon, LogView, Markdown, StatusBadge, useAction } from "../ui";
+import { DiffView, Empty, Icon, LogView, Markdown, Skeletons, StatusBadge, useAction } from "../ui";
 import { NewRunDialog } from "./NewRun";
 
 type Tab = "log" | "report" | "diff" | "notes";
@@ -90,8 +90,8 @@ export function RunDetail({ id, tab: linkedTab }: { id: string; tab?: string }) 
     }
   }, [active, run, full, id]);
 
-  if (notFound) return <Empty title={t("Lauf nicht gefunden")} action={<a className="btn" href="#/runs">{t("Zu den Läufen")}</a>} />;
-  if (!run) return <div className="row muted"><span className="spinner" />{" "}{t("Lade …")}</div>;
+  if (notFound) return <Empty lens title={t("Lauf nicht gefunden")} action={<a className="btn" href="#/runs">{t("Zu den Läufen")}</a>} />;
+  if (!run) return <Skeletons head rows={6} label={t("Lade …")} />;
 
   const repo = repos.find((r) => r.id === run.repoId);
   const agent = agents.find((a) => a.id === run.agentId);

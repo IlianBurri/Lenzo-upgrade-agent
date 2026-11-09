@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, CLOUD, money, tokens, useData } from "../api";
 import { isoDay, lastDays, Legend, Meter, StackedDays, type Series } from "../charts";
 import { locale, t } from "../i18n";
-import { Segmented, useAction } from "../ui";
+import { Segmented, useAction, Skeletons } from "../ui";
 
 interface Tok { input: number; output: number; cacheRead: number; cacheWrite: number }
 interface Window { utilization: number; resetsAt: string; status: string }
@@ -71,7 +71,7 @@ export function Usage() {
   }), [data, range, count]);
 
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="row muted"><span className="spinner" /> {t("Lese Nutzungsdaten …")}</div>;
+  if (!data) return <Skeletons head label={t("Lese Nutzungsdaten …")} />;
 
   const periodTotal = (d: Record<string, Tok>, n: number) => lastDays(n).reduce((s, date) => s + count(d[isoDay(date)]), 0);
   const rows = [

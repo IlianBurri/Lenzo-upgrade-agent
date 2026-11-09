@@ -6,7 +6,7 @@ import "@fontsource/instrument-serif/400-italic.css";
 import "./tokens.css";
 import "./styles.css";
 import { CLOUD, DataContext, isActive, useAppData, useRoute } from "./api";
-import { Empty, Icon, ToastProvider } from "./ui";
+import { Empty, Icon, Skeletons, ToastProvider } from "./ui";
 import { Overview } from "./pages/Overview";
 import { Runs } from "./pages/Runs";
 import { RunDetail } from "./pages/RunDetail";
@@ -96,8 +96,11 @@ function App() {
   // Einmal nach dem Laden, und noch einmal, sobald das erste Repo da ist. Nicht bei jedem
   // Seitenwechsel, sonst ginge der Dialog auf der Repos-Seite immer wieder auf.
   const draftShownAt = useRef<number | null>(null);
+  // Builder vorerst nur für den Admin (docs/chat-builder-plan.md)
+  const me = useMe();
+  const showBuilder = CLOUD && !!me?.admin;
   useEffect(() => {
-    if (!CLOUD || !data.loaded) return;
+    if (!CLOUD || !data.loaded || !me || me.admin) return;
     const draft = readDraft();
     const repos = data.repos.length;
     const first = draftShownAt.current === null;
@@ -106,12 +109,9 @@ function App() {
       draftShownAt.current = repos;
       setNewTask(draft ?? "");
     }
-  }, [data.loaded, data.repos.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data.loaded, data.repos.length, me]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = section ?? "";
   const runPkg = section === "runs" && id ? data.runs.find((r) => r.id === id)?.pkg ?? id : null;
-  // Builder vorerst nur für den Admin (docs/chat-builder-plan.md)
-  const me = useMe();
-  const showBuilder = CLOUD && !!me?.admin;
 
   let page;
   if (section === "runs" && id) page = <RunDetail id={id} tab={sub} />;
@@ -130,7 +130,7 @@ function App() {
       action={<a className="btn primary" href="#/">{t("Zur Übersicht")}</a>}>{t("Vielleicht ist der Link alt. Links in der Navigation findest du alle Bereiche.")}</Empty></div>
   );
   // Startseite: für den Admin «Was willst du bauen?», sonst die Übersicht der Upgrades
-  else if (CLOUD && !me) page = <Loader inline />;
+  else if (CLOUD && !me) page = <Skeletons head />;
   else page = showBuilder ? <BuilderList /> : <Overview />;
 
   // Ohne Builder ist die Startseite die Upgrade-Übersicht
@@ -171,7 +171,7 @@ function App() {
           {!flush && (
             <header className="topbar">
               {/* Nur auf dem Handy: dort sitzt das Logo in der Kopfzeile, die Leiste ist unten */}
-              <a className="topbar-logo" href={CLOUD ? "/" : "#/"} aria-label={CLOUD ? t("Zur Startseite") : t("Übersicht")}><LogoMark size={24} /><span>Lenzo</span></a>
+              <a className="topbar-logo" href={CLOUD ? "/" : "#/"}><LogoMark size={24} /><span>Lenzo</span></a>
               <span className="topbar-title">
                 {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span>{runPkg}</> : group === "build" ? "" : t(TITLES[current] ?? "Übersicht")}
               </span>
@@ -179,8 +179,8 @@ function App() {
                 {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
                 {data.settings.schedulerPaused && <a href="#/settings" className="paused-note small">{t("Zeitplan pausiert")}</a>}
                 {CLOUD && <CreditsBadge />}
-                {group === "upgrades" && CLOUD && <button className="btn" onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
-                {group === "upgrades" && <button className="btn primary" onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>}
+                {group === "upgrades" && CLOUD && <button className="btn" aria-label={t("Neuer Auftrag")} onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
+                {group === "upgrades" && <button className="btn primary" aria-label={t("Neuer Lauf")} onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>}
                 {CLOUD && <span className="topbar-user"><Suspense fallback={null}><CloudUser /></Suspense></span>}
               </div>
             </header>
@@ -192,7 +192,7 @@ function App() {
               <strong>{t("Das hat nicht geklappt")}</strong><span>{data.loadError}</span>
               <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => void data.reload()}>{t("Erneut versuchen")}</button>
             </div>
-          ) : <Loader inline label={t("Lade deine Projekte …")} />}</main>
+          ) : <Skeletons head label={t("Lade deine Projekte …")} />}</main>
         </div>
       </div>
       {newRun && <NewRunDialog onClose={() => setNewRun(false)} />}

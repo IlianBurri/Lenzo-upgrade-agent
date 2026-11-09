@@ -136,7 +136,7 @@ export function Jobs() {
       </div>
 
       {jobs.length === 0 && (
-        <div className="card"><Empty title={t("Noch keine Jobs")} action={canCreate
+        <div className="card"><Empty lens title={t("Noch keine Jobs")} action={canCreate
           ? <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Job anlegen")}</button>
           : <a className="btn primary" href="#/repos">{t("Zuerst ein Repo hinzufügen")}</a>}>
           {t("Ein Job sagt: welches Repo, welche Pakete, welcher Agent und wie oft.")}
