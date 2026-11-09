@@ -51,6 +51,7 @@ export async function runOpencodeAgent(t: AgentTask, prompt: string): Promise<Ag
   });
   const reader = opencodeReader(t.log);
   let buffer = "";
+  let overBudget = false;
 
   const code = await new Promise<number>((resolve, reject) => {
     const child = spawn("npx", args, { cwd: t.cwd, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -61,6 +62,12 @@ export async function runOpencodeAgent(t: AgentTask, prompt: string): Promise<Ag
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
       lines.forEach(reader.line);
+      // OpenCode kennt selbst kein Budget: Sobald die gemeldeten Kosten es erreichen, wird der Agent gestoppt
+      if (!overBudget && reader.result().costUsd >= t.maxBudgetUsd) {
+        overBudget = true;
+        t.log({ kind: "warn", text: `Budget von ${t.maxBudgetUsd.toFixed(2)} erreicht, Agent gestoppt.` });
+        stop();
+      }
     });
     let stderr = "";
     child.stderr.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString("utf8")).slice(-2000); });
@@ -74,6 +81,7 @@ export async function runOpencodeAgent(t: AgentTask, prompt: string): Promise<Ag
   });
   if (t.signal?.aborted) throw new Error("Abgebrochen");
   const out = reader.result();
+  if (overBudget && !out.summary) out.summary = "(Agent abgebrochen: Budget aufgebraucht)";
   if (code !== 0 && !out.summary) out.summary = `(OpenCode abgebrochen, Exit-Code ${code})`;
   return out;
 }

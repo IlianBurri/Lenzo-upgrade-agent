@@ -74,6 +74,8 @@ export interface BuilderInfo {
   prUrl?: string;
   /** Wächter: Die Live-Seite antwortet nicht. Pro Ausfall versucht Lenzo genau eine Reparatur. */
   outage?: { since: string; status: number; runId?: string };
+  /** Das Projekt hat den OpenRouter-Schlüssel im Repo und im Workflow, kann also mit dem Lenzo-Agent laufen */
+  openrouter?: boolean;
   /** Dateien, die der Agent nie ändern darf (Glob-Muster) */
   protectedPaths?: string[];
   /** Kleine Updates (Patch) grün automatisch übernehmen. Fehlt = an. */

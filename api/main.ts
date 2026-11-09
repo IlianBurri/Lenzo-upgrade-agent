@@ -32,6 +32,7 @@ function getApp() {
     // Builder: nur mit Vercel-Token. Der Agent in deinen eigenen Projekten nutzt dein Claude-Abo, sonst den API-Schlüssel.
     hosting: process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID ? vercelHosting(process.env.VERCEL_TOKEN, process.env.VERCEL_TEAM_ID) : undefined,
     push: process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? webPush(process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY, "mailto:lenzoupgrade.ai@gmail.com") : undefined,
+    openrouterKey: process.env.OPENROUTER_API_KEY || undefined,
     appDb: process.env.LENZO_APPS_DATABASE_URL && process.env.LENZO_APPS_SUPABASE_URL && process.env.LENZO_APPS_SUPABASE_ANON_KEY
       ? supabaseAppDb(process.env.LENZO_APPS_DATABASE_URL, process.env.LENZO_APPS_SUPABASE_URL, process.env.LENZO_APPS_SUPABASE_ANON_KEY) : undefined,
     builderSecret: process.env.CLAUDE_CODE_OAUTH_TOKEN ? { name: "CLAUDE_CODE_OAUTH_TOKEN", value: process.env.CLAUDE_CODE_OAUTH_TOKEN }

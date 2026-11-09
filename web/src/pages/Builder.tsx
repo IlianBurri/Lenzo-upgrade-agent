@@ -487,9 +487,10 @@ export function BuilderProject({ id }: { id: string }) {
             placeholder={working ? t("Lenzo arbeitet. Du kannst trotzdem schreiben, es kommt danach dran.") : t("Was soll Lenzo ändern oder bauen?")}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            {dev && agents.length > 1 && (
+            {dev && (
               <select className="builder-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label={t("Agent")}>
-                {agents.map((a, i) => <option key={a.id} value={i === 0 ? "" : a.id}>{a.name}</option>)}
+                <option value="">{t("Standard")}</option>
+                {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
             )}
             <span className="faint small builder-cost">

@@ -42,7 +42,7 @@ function AgentDialog({ agent, onClose }: { agent?: AgentProfile; onClose: () => 
           onChange={(provider, model) => setD((x) => ({ ...x, provider, model }))} />
         <Field label={t("Beschreibung")}><input value={d.description} onChange={(e) => set("description", e.target.value)} placeholder={t("Wofür dieser Agent gedacht ist")} /></Field>
         <div className="form-row">
-          <Field label={t("Budget pro Lauf ($)")} hint={d.provider === "codex" || d.provider === "opencode" ? t("Dieser Agent hält das Budget nicht selbst ein, es dient nur als Richtwert") : t("Danach bricht der Agent ab")}>
+          <Field label={t("Budget pro Lauf ($)")} hint={d.provider === "codex" ? t("Dieser Agent hält das Budget nicht selbst ein, es dient nur als Richtwert") : t("Danach bricht der Agent ab")}>
             <input type="number" min={0.05} max={50} step={0.25} value={d.budgetUsd} onChange={(e) => set("budgetUsd", Number(e.target.value))} />
           </Field>
           <Field label={t("Runden")} hint={t("Wie oft er nachbessern darf")}>
