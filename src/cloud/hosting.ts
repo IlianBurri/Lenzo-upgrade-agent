@@ -5,7 +5,7 @@
 // später eine andere Vorschau (Docker, WebContainers, Cloud-Sandbox) einstecken lässt.
 
 export type DeployState = "building" | "ready" | "error";
-export interface Deploy { url: string; state: DeployState; branch: string; createdAt: string }
+export interface Deploy { url: string; state: DeployState; branch: string; createdAt: string; sha?: string }
 
 export interface HostingApi {
   /** Projekt für ein GitHub-Repo anlegen, ohne Login-Schutz für Vorschauen. Gibt Projekt-ID und feste Adresse zurück. */
@@ -48,11 +48,11 @@ export function vercelHosting(token: string, teamId: string): HostingApi {
       });
     },
     async deploys(projectId) {
-      const { deployments } = await vc<{ deployments: { url: string; state?: string; readyState?: string; created: number; meta?: { githubCommitRef?: string } }[] }>(
+      const { deployments } = await vc<{ deployments: { url: string; state?: string; readyState?: string; created: number; meta?: { githubCommitRef?: string; githubCommitSha?: string } }[] }>(
         `/v6/deployments?projectId=${encodeURIComponent(projectId)}&limit=20`);
       return deployments.map((d) => ({
         url: `https://${d.url}`, state: STATE[d.state ?? d.readyState ?? ""] ?? "building",
-        branch: d.meta?.githubCommitRef ?? "", createdAt: new Date(d.created).toISOString(),
+        branch: d.meta?.githubCommitRef ?? "", sha: d.meta?.githubCommitSha, createdAt: new Date(d.created).toISOString(),
       }));
     },
   };

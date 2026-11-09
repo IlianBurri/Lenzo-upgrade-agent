@@ -72,6 +72,8 @@ export interface BuilderInfo {
   kind: "website" | "existing";
   /** Nur bei existing: der Pull Request vom Vorschau-Branch, sobald es einen gibt */
   prUrl?: string;
+  /** Kleine Updates (Patch) grün automatisch übernehmen. Fehlt = an. */
+  autoPatches?: boolean;
   /** Vercel-Projekt, das bei jedem Push baut */
   hostingId: string;
   productionUrl: string;
@@ -112,6 +114,10 @@ export interface Run {
   diffStat?: string;
   /** Grün, aber ohne Checks: nichts wurde wirklich geprüft */
   unchecked?: boolean;
+  /** Builder: Upgrade übernommen, von selbst (Patch) oder per Knopf */
+  applied?: "auto" | "manual";
+  /** Builder: «Später» gedrückt, die Karte kommt danach wieder */
+  deferredUntil?: string;
   /** Freier Auftrag statt Upgrade; dann steht in pkg der Titel und in task der ganze Text */
   kind?: "upgrade" | "task";
   task?: string;

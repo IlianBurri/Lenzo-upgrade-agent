@@ -89,4 +89,11 @@ export const builderEn: Record<string, string> = {
   "Pull Request": "Pull request", "Pull Request ansehen": "View pull request", "Als Pull Request": "As pull request",
   "Pull Request erstellt. Prüfe und merge ihn auf GitHub.": "Pull request created. Review and merge it on GitHub.",
   "Deine Änderungen als Pull Request auf GitHub, du entscheidest dort über das Mergen": "Your changes as a pull request on GitHub, you decide there whether to merge",
+  "Update bereit: {pkg} {from} → {to}. Alle Prüfungen sind bestanden.": "Update ready: {pkg} {from} → {to}. All checks passed.",
+  "Update übernommen": "Update applied", "Kommt in einer Woche wieder": "Comes back in a week",
+  "Übernehmen": "Apply", "Später": "Later", "Zurück": "Roll back",
+  "Die vorherige Live-Version wieder online stellen? Dein Code bleibt erhalten.": "Put the previous live version back online? Your code stays as it is.",
+  "Die vorherige Version ist in etwa einer Minute online.": "The previous version will be online in about a minute.",
+  "{pkg} automatisch auf {to} aktualisiert": "{pkg} automatically updated to {to}", "{pkg} auf {to} aktualisiert": "{pkg} updated to {to}",
+  "Kleine Updates automatisch übernehmen": "Apply small updates automatically",
 };

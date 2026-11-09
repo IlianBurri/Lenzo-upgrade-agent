@@ -9,7 +9,7 @@ import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
-import type { HostingApi } from "./hosting.js";
+import type { Deploy, HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
@@ -130,6 +130,13 @@ const EXISTING_INSTRUCTIONS = [
   "Die Person im Chat programmiert vielleicht nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich geändert hat.",
 ].join("\n");
 /** Vercel-Framework pro Projektart: die Vorlage ist Next.js, bestehende Repos erkennt Vercel selbst */
+/** Letzter Live-Stand, der sich vom aktuellen unterscheidet */
+const previousLive = (deploys: Deploy[]) => {
+  const live = deploys.filter((d) => d.branch === "main" && d.state === "ready" && d.sha);
+  return live.find((d) => d.sha !== live[0].sha);
+};
+/** Upgrade fertig und grün, Pull Request offen: wartet auf «Übernehmen» */
+const pendingUpgrade = (r: Run) => r.status === "green" && !!r.prUrl && !r.applied && r.kind !== "task" && !r.builder;
 const framework = (site: { kind: string }) => site.kind === "website" ? "nextjs" : null;
 /** Einträge pro Stunde und IP im öffentlichen Wartelisten-Formular */
 const WAITLIST_PER_HOUR = 5;
@@ -441,7 +448,9 @@ export function createApp(deps: Deps) {
     const repo = need(await db.get<Repo>("repo", job.repoId), "Repo dieses Jobs");
     const specs = job.packages.length ? job.packages
       : (await github.outdated(token, fullName(repo))).map((p) => p.name).slice(0, job.maxPackages);
-    const busy = new Set((await db.all<Run>("run")).filter((r) => r.repoId === repo.id && isActive(r)).map((r) => r.pkg));
+    // Builder: Ein offenes Upgrade (Karte im Chat) nicht jede Woche neu anfangen, sein Pull Request existiert schon.
+    // shortcut: auf GitHub von Hand gemergte Pull Requests merkt Lenzo nicht, die Karte bleibt bis «Übernehmen» scheitert.
+    const busy = new Set((await db.all<Run>("run")).filter((r) => r.repoId === repo.id && (isActive(r) || (repo.builder && pendingUpgrade(r)))).map((r) => r.pkg));
     const runs: Run[] = [];
     let room = await runsLeftToday(await ownerOf(job));
     let limited = false;
@@ -539,9 +548,28 @@ export function createApp(deps: Deps) {
         });
       }
     }
+    // Builder-Website: Kleine Updates gehen von selbst live, wenn alle Checks grün sind. Scheitert es, bleibt die Karte im Chat.
+    if (!run.builder && run.kind !== "task" && patch.prUrl && patch.status !== "error" && status === "green" && !unchecked) {
+      const repo = await db.get<Repo>("repo", run.repoId);
+      if (repo?.builder?.kind === "website" && repo.builder.autoPatches !== false && semver.valid(r.from) && semver.valid(r.to) && semver.diff(r.from, r.to) === "patch") {
+        await applyUpgrade(repo, patch.prUrl, await tokenFor(run), run.pkg, r.to).then(() => { patch.applied = "auto"; }, (err) => console.error(err));
+      }
+    }
     await stopSandbox(run);
     await finishRun(run, patch);
     return { ok: true };
+  };
+
+  /** Upgrade-Pull-Request mergen, Vorschau-Branch nachziehen und die Live-Seite neu bauen (falls schon veröffentlicht) */
+  const applyUpgrade = async (repo: Repo, prUrl: string, token: string, pkg: string, to: string | undefined) => {
+    const site = need(repo.builder, "Projekt");
+    const number = Number(prUrl.match(/\/pull\/(\d+)/)?.[1]);
+    if (!number) throw new HttpError(409, "Zu diesem Update gibt es keinen Pull Request.");
+    const name = fullName(repo);
+    await github.mergePullRequest(token, name, number, `chore(deps): ${pkg}${to ? ` auf ${to}` : ""}`);
+    // Sonst liesse sich die Vorschau später nicht mehr veröffentlichen (main wäre voraus)
+    await github.mergeBranch(token, name, BUILDER_BRANCH, "main").catch((err) => console.error(err));
+    if (site.publishedAt) await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, name, "main", undefined, true, framework(site));
   };
 
   /** Eine Chat-Nachricht im Builder: Kostenbremse, Tageslimit, Lauf auf dem Vorschau-Branch mit den aktiven Skills */
@@ -748,6 +776,14 @@ export function createApp(deps: Deps) {
         builder: { kind: "website", hostingId: site.id, productionUrl: site.productionUrl },
       };
       await db.put("repo", repo.id, repo);
+      // Jede Woche nach Updates schauen, Montag früh
+      const [agent] = await agents(identity);
+      const schedule = { kind: "weekly", day: 1, time: "06:00" } as const;
+      const job: Job = {
+        id: newId(), owner: identity.userId, createdAt: now(), name: `Updates ${name}`, repoId: repo.id, agentId: agent.id,
+        packages: [], step: "next", maxPackages: 3, schedule, enabled: true, nextRunAt: nextRun(schedule)?.toISOString(),
+      };
+      await db.put("job", job.id, job);
       const firstRun = message ? await builderChat(identity, repo, message, false) : undefined;
       return { ...repo, firstRun };
     }],
@@ -779,8 +815,12 @@ export function createApp(deps: Deps) {
         .filter((r) => r.repoId === repo.id && r.builder && !(r.status === "cancelled" && !r.startedAt))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       await sweep(runs);
+      const upgradeRuns = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id && !r.builder && r.kind !== "task").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       return {
         project: repo, runs, costUsd: runs.reduce((s, r) => s + r.costUsd, 0),
+        upgrades: upgradeRuns.filter((r) => pendingUpgrade(r) && !(r.deferredUntil && r.deferredUntil > now())),
+        applied: upgradeRuns.filter((r) => r.applied),
+        canRollback: site.kind === "website" && !!previousLive(deploys),
         preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,
         published: site.kind === "website" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
       };
@@ -798,6 +838,40 @@ export function createApp(deps: Deps) {
       if (run.repoId !== repo.id || run.status !== "queued") throw new HttpError(409, "Diese Nachricht wartet nicht mehr.");
       await jumpQueue(run, repo.id, identity.userId);
       return need(await db.get<Run>("run", run.id), "Lauf");
+    }],
+    // Update aus der Karte im Chat übernehmen oder eine Woche liegen lassen
+    ["POST", "/api/builder/projects/:id/upgrades/:runId/:action", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const run = await own<Run>("run", params.runId, identity, "Update");
+      if (run.repoId !== repo.id || !pendingUpgrade(run)) throw new HttpError(409, "Dieses Update wartet nicht mehr.");
+      if (params.action === "later") {
+        run.deferredUntil = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
+      } else if (params.action === "apply") {
+        await applyUpgrade(repo, run.prUrl!, await deps.githubToken(identity.userId), run.pkg, run.to);
+        run.applied = "manual";
+      } else throw new HttpError(404, "Unbekannte Aktion.");
+      await saveRun(run);
+      return run;
+    }],
+    ["PUT", "/api/builder/projects/:id/auto-patches", async ({ params, identity, body: b }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const next = { ...repo, builder: { ...need(repo.builder, "Projekt"), autoPatches: b.on === true } };
+      await db.put("repo", repo.id, next);
+      return next;
+    }],
+    // Zurück: den vorherigen Live-Stand neu als Live-Seite bauen. Absichtlich kein Vercel-Rollback: danach kämen
+    // neue Veröffentlichungen nicht mehr von selbst live. Der Code bleibt, die nächste Veröffentlichung bringt ihn zurück.
+    ["POST", "/api/builder/projects/:id/rollback", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const site = need(repo.builder, "Projekt");
+      const hosting = need(deps.hosting, "Vercel-Anbindung");
+      const target = site.kind === "website" ? previousLive(await hosting.deploys(site.hostingId)) : undefined;
+      if (!target) throw new HttpError(409, "Es gibt noch keine ältere Live-Version.");
+      await hosting.deploy(site.hostingId, fullName(repo), "main", target.sha, true, framework(site));
+      return { ok: true };
     }],
     ["POST", "/api/builder/projects/:id/publish", async ({ params, identity }) => {
       builderOnly(identity);

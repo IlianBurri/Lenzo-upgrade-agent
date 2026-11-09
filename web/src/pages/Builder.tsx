@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { api, duration, go, isActive, money, useData, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
-import { Empty, Icon, Segmented, useAction } from "../ui";
+import { Empty, Icon, Segmented, Switch, useAction } from "../ui";
 import { Loader } from "../Loader";
 
 interface Deploy { url: string; state: "building" | "ready" | "error"; branch: string; createdAt: string }
 interface Project extends Repo { costUsd?: number }
-interface ProjectView { project: Project; runs: Run[]; costUsd: number; preview: Deploy | null; published: Deploy | null }
+interface ProjectView { project: Project; runs: Run[]; upgrades: Run[]; applied: Run[]; canRollback: boolean; costUsd: number; preview: Deploy | null; published: Deploy | null }
 
 const DEVICES = { desktop: "100%", tablet: "768px", phone: "390px" } as const;
 /** Vorschläge unter dem Eingabefeld: ein Klick füllt einen Satz ein, den man noch anpassen kann */
@@ -180,6 +180,24 @@ function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onCh
   );
 }
 
+/** Grösseres Update: Lenzo hat es geprüft, du entscheidest */
+function UpgradeCard({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
+  const { busy, run: act } = useAction();
+  const decide = async (action: "apply" | "later", done: string) => {
+    if (await act(() => api.post(`/api/builder/projects/${projectId}/upgrades/${run.id}/${action}`), done)) onChange();
+  };
+  return (
+    <div className="bubble bubble--agent builder-upgrade">
+      <span>{t("Update bereit: {pkg} {from} → {to}. Alle Prüfungen sind bestanden.", { pkg: run.pkg, from: run.from ?? "", to: run.to ?? "" })}</span>
+      <div className="row">
+        <button className="btn sm primary" disabled={busy} onClick={() => void decide("apply", t("Update übernommen"))}>{t("Übernehmen")}</button>
+        <button className="btn sm ghost" disabled={busy} onClick={() => void decide("later", t("Kommt in einer Woche wieder"))}>{t("Später")}</button>
+        {run.prUrl && <a className="faint small right" href={run.prUrl} target="_blank" rel="noreferrer">{t("Details")}</a>}
+      </div>
+    </div>
+  );
+}
+
 export function BuilderProject({ id }: { id: string }) {
   const [view, setView] = useState<ProjectView | null>(null);
   const [error, setError] = useState("");
@@ -215,9 +233,19 @@ export function BuilderProject({ id }: { id: string }) {
     if (await run(() => api.post(`/api/builder/projects/${id}/publish`), done)) await load();
   };
 
+  const rollback = async () => {
+    if (!confirm(t("Die vorherige Live-Version wieder online stellen? Dein Code bleibt erhalten."))) return;
+    await run(() => api.post(`/api/builder/projects/${id}/rollback`), t("Die vorherige Version ist in etwa einer Minute online."));
+  };
+  const setAutoPatches = async (on: boolean) => {
+    if (await run(() => api.put(`/api/builder/projects/${id}/auto-patches`, { on }))) await load();
+  };
+
   if (error) return <div className="card"><Empty title={t("Projekt nicht gefunden")} action={<a className="btn" href="#/">{t("Zu den Projekten")}</a>}>{error}</Empty></div>;
   if (!view) return <Loader inline label={t("Öffne das Projekt …")} />;
-  const { project, runs, preview } = view;
+  const { project, runs, preview, upgrades, applied, canRollback } = view;
+  // Übernommene Updates erscheinen als kleine Zeile an ihrem Platz im Verlauf
+  const timeline = [...runs, ...applied].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const live = project.builder?.productionUrl;
 
   return (
@@ -231,15 +259,28 @@ export function BuilderProject({ id }: { id: string }) {
         </div>
         <div className="builder-chat__log">
           {runs.length === 0 && <p className="muted">{t("Beschreib deine Website: Wofür ist sie, was soll draufstehen, wie soll sie wirken? Zum Beispiel: Eine Landingpage für ein Café mit Öffnungszeiten und Karte.")}</p>}
-          {runs.map((r, i) => (
+          {timeline.map((r) => r.builder ? (
             <div key={r.id} className="builder-turn">
               <div className="bubble bubble--me">{r.task}</div>
               <Reply run={r} projectId={id} onChange={() => void load()} />
-              {r.commit && <span className="faint small builder-version">{t("Version {n}", { n: i + 1 })}</span>}
+              {r.commit && <span className="faint small builder-version">{t("Version {n}", { n: runs.indexOf(r) + 1 })}</span>}
             </div>
+          ) : (
+            <p key={r.id} className="faint small builder-event">
+              <Icon name="check" size={13} /> {r.applied === "auto"
+                ? t("{pkg} automatisch auf {to} aktualisiert", { pkg: r.pkg, to: r.to ?? "" })
+                : t("{pkg} auf {to} aktualisiert", { pkg: r.pkg, to: r.to ?? "" })}
+            </p>
           ))}
+          {upgrades.map((r) => <UpgradeCard key={r.id} run={r} projectId={id} onChange={() => void load()} />)}
           <div ref={end} />
         </div>
+        {project.builder?.kind === "website" && (
+          <div className="builder-auto small muted">
+            {t("Kleine Updates automatisch übernehmen")}
+            <span className="right"><Switch checked={project.builder.autoPatches !== false} onChange={(v) => void setAutoPatches(v)} label={t("Kleine Updates automatisch übernehmen")} /></span>
+          </div>
+        )}
         <form className="builder-chat__input" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} maxLength={4000} aria-label={t("Nachricht an Lenzo")}
             placeholder={working ? t("Lenzo arbeitet. Du kannst trotzdem schreiben, es kommt danach dran.") : t("Was soll Lenzo ändern oder bauen?")}
@@ -264,6 +305,7 @@ export function BuilderProject({ id }: { id: string }) {
             {/* quickstart=1 öffnet einen laufenden Codespace wieder, statt einen neuen anzulegen */}
             <a className="btn sm ghost" href={`https://codespaces.new/${project.path}/tree/relvo/vorschau?quickstart=1`} target="_blank" rel="noreferrer"
               title={t("Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat")}>{t("Im Codespace öffnen")}</a>
+            {canRollback && <button className="btn sm ghost" disabled={busy} onClick={() => void rollback()}>{t("Zurück")}</button>}
             {live && project.builder?.publishedAt && <a className="btn sm" href={live} target="_blank" rel="noreferrer">{t("Live ansehen")}</a>}
             {existing && project.builder?.prUrl
               ? <a className="btn sm primary" href={project.builder.prUrl} target="_blank" rel="noreferrer">{t("Pull Request ansehen")}</a>

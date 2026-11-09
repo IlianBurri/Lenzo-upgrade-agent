@@ -59,7 +59,7 @@ Deutsch und Englisch.
 **P4: Upgrades im Builder**
 - Builder-Projekte automatisch als Upgrade-Job registrieren.
 - Patch-Updates automatisch übernehmen (Schalter), grössere mit «Übernehmen» / «Später».
-- Rollback per Klick (Revert-Commit und neuer Deploy). Upgrade-Ereignisse im Chat-Verlauf.
+- Zurück per Klick (vorheriger Live-Stand wird neu gebaut, der Code bleibt). Upgrade-Ereignisse im Chat-Verlauf. Erledigt.
 
 **P5: Web-Apps mit Login und Datenbank**
 - Vorlage Next.js + Supabase, eigenes Schema pro App im gemeinsamen Projekt.
