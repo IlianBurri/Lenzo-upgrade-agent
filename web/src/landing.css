@@ -1,118 +1,65 @@
 /* Startseite. Marke und Farben nur hier in den Variablen tauschen. */
 .lp {
-  --page: #f5f5f7;
-  --surface: #ffffff;
-  --ink: #1c1f26;
-  --ink-strong: #0b1220;
-  --ink-secondary: #595b67;
-  --muted-link: #5c6678;
-  --border: rgba(32, 36, 42, .12);
-  --hairline: rgba(32, 36, 42, .09);
-  --dots: rgba(32, 36, 42, .07);
-  --accent: linear-gradient(180deg, #3c74da, #2b63ca);
-  --accent-solid: #2b63ca;
-  --accent-ink: #2157ba;
-  --green: #1f9d5c;
-  --amber: #b26b00;
-  --amber-bg: rgba(229, 160, 13, .14);
-  --sky-1: #619eeb;
-  --sky-2: #89bbf1;
-  --sky-3: #b8dbf7;
-  --glass: rgba(255, 255, 255, .5);
-  --glass-border: rgba(255, 255, 255, .6);
-  --bar-bg: rgba(255, 255, 255, .44);
-  --dark: #0b0e14;
-  --dark-2: #161618;
-  --dark-ink: #f5f5f7;
-  --dark-muted: #a1a1aa;
-  --dark-line: rgba(255, 255, 255, .1);
-  --cta-bg: #0b1220;
-  --cta-ink: #ffffff;
-  --mesh-1: rgba(110, 160, 255, .55);
-  --mesh-2: rgba(120, 200, 255, .45);
-  --mesh-3: rgba(120, 220, 210, .35);
-  --mesh-4: rgba(170, 215, 255, .4);
-  --mesh-opacity: .6;
-  /* Farbverlauf der Kicker, beide Enden mit mindestens 4.5:1 Kontrast */
-  --kicker-a: #2a62c9;
-  --kicker-b: #0a7090;
-  --graph-node: #3c74da;
-  --graph-line: #3c74da;
-  --graph-line-alpha: .55;
-  --graph-pulse: #1fa9d1;
-  --hero-ink: #0b1220;
-  --hero-sub: #2c3443;
-  --hero-hint: #3d4757;
+  /* Nur noch Namen für den bestehenden Code, die Werte stehen in tokens.css */
+  --page: var(--bg);
+  --ink: var(--text);
+  --ink-strong: var(--text-strong);
+  --ink-secondary: var(--text-muted);
+  --muted-link: var(--text-muted);
+  --border: var(--hairline-strong);
+  --dots: transparent;
+  --accent-solid: var(--accent);
+  --accent-ink: var(--accent);
+  --amber-bg: var(--amber-tint);
+  --glass: var(--surface-glass);
+  --glass-border: var(--hairline);
+  --bar-bg: var(--surface-glass);
+  --dark: #0a0b0f;
+  --dark-2: #12141a;
+  --dark-ink: #eef0f5;
+  --dark-muted: #8b90a0;
+  --dark-line: rgba(255, 255, 255, .07);
+  --cta-bg: var(--accent);
+  --cta-ink: var(--on-accent);
+  --kicker-a: var(--accent);
+  --kicker-b: var(--accent);
+  --hero-ink: var(--text-strong);
+  --hero-sub: var(--text);
+  --hero-hint: var(--text-muted);
+  /* Bis Phase b: Der alte Hintergrund wird neutralisiert, Himmel und Netz verschwinden dort ganz */
+  --sky-1: var(--bg);
+  --sky-2: var(--bg);
+  --sky-3: var(--bg);
+  --mesh-1: transparent;
+  --mesh-2: transparent;
+  --mesh-3: transparent;
+  --mesh-4: transparent;
+  --mesh-opacity: 0;
+  --graph-node: var(--accent);
+  --graph-line: var(--accent);
+  --graph-line-alpha: .3;
+  --graph-pulse: var(--accent);
 
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-
-  --r-pill: 999px;
-  --r-card: 20px;
-  --r-lg: 24px;
-  --r-sm: 10px;
-
-  --shadow-card: inset 0 0 0 1px rgba(25, 30, 40, .05), 0 1px 3px rgba(25, 30, 40, .03), 0 6px 16px -10px rgba(25, 30, 40, .1);
-  --shadow-card-hover: inset 0 0 0 1px rgba(25, 30, 40, .06), 0 2px 6px rgba(25, 30, 40, .05), 0 14px 28px -12px rgba(25, 30, 40, .18);
-  --shadow-float: 0 14px 38px rgba(37, 60, 89, .16);
-  --shadow-secondary: 0 0 0 1px rgba(11, 18, 32, .1), 0 1px 2px rgba(11, 18, 32, .06);
-
-  /* Bewegung: schnell los, lang und weich auslaufen. Federn nur für kleine Erfolgsmomente, Verschwinden kurz. */
-  --ease: cubic-bezier(.16, 1, .3, 1);
-  --ease-spring: cubic-bezier(.34, 1.5, .64, 1);
-  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
+  --r-card: var(--r-3);
+  --r-lg: var(--r-4);
+  --r-sm: var(--r-2);
+  --shadow-card: var(--shadow-2);
+  --shadow-card-hover: var(--shadow-3);
+  --shadow-float: var(--shadow-3);
+  --shadow-secondary: var(--shadow-1);
+  --ease: var(--ease-out);
+  --ease-spring: var(--spring);
+  --ease-exit: var(--ease-in);
   --gutter: 20px;
   --max: 1120px;
 
-  color-scheme: light;
   min-height: 100%;
   background-color: var(--page);
   color: var(--ink);
   font: 16px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
-}
-
-/* Dunkel: data-theme setzt index.html vor dem ersten Bild (gespeicherte Wahl oder System) */
-:root[data-theme="dark"] .lp {
-    --page: #161618;
-    --surface: #2c2c2e;
-    --ink: #f5f5f7;
-    --ink-strong: #ffffff;
-    --ink-secondary: #a1a1aa;
-    --muted-link: #a1a7b3;
-    --border: rgba(255, 255, 255, .12);
-    --hairline: rgba(255, 255, 255, .1);
-    --dots: rgba(255, 255, 255, .05);
-    --accent-ink: #7aa5f0;
-    --green: #3ccf84;
-    --amber: #f0b44c;
-    --sky-1: #0c1630;
-    --sky-2: #1a2d52;
-    --sky-3: #161618;
-    --mesh-1: rgba(60, 116, 218, .5);
-    --mesh-2: rgba(40, 140, 220, .4);
-    --mesh-3: rgba(40, 160, 160, .25);
-    --mesh-4: rgba(30, 90, 170, .25);
-    --mesh-opacity: .5;
-    --kicker-a: #7aa5f0;
-    --kicker-b: #4fd2f0;
-    --graph-node: #8fb4f5;
-    --graph-line: #7aa5f0;
-    --graph-line-alpha: .45;
-    --graph-pulse: #4fd2f0;
-    --hero-ink: #ffffff;
-    --hero-sub: #c9ced8;
-    --hero-hint: #a1a7b3;
-    --glass: rgba(44, 44, 46, .55);
-    --glass-border: rgba(255, 255, 255, .1);
-    --bar-bg: rgba(22, 22, 24, .55);
-    --cta-bg: #f5f5f7;
-    --cta-ink: #0b1220;
-    --shadow-card: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 3px rgba(0, 0, 0, .3);
-    --shadow-card-hover: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 14px 28px -12px rgba(0, 0, 0, .6);
-    --shadow-float: 0 14px 38px rgba(0, 0, 0, .45);
-    --shadow-secondary: 0 0 0 1px rgba(255, 255, 255, .14);
-    color-scheme: dark;
 }
 
 @media (min-width: 768px) { .lp { --gutter: 32px; } }
