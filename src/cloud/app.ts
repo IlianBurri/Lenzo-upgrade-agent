@@ -9,6 +9,8 @@ import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
+import { appTemplate } from "./app-template.js";
+import type { AppDbApi } from "./appdb.js";
 import type { Deploy, HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
@@ -81,6 +83,8 @@ export interface Deps {
   hosting?: HostingApi;
   /** Schlüssel für den Agent in eigenen Builder-Projekten des Admins, wird dort als Secret angelegt */
   builderSecret?: { name: string; value: string };
+  /** Datenbank für Apps mit Login; ohne sie gibt es nur Websites */
+  appDb?: AppDbApi;
   /** Höchstens so viele Dollar KI-Kosten pro Tag im Builder (geschätzt, falls über das Abo) */
   builderDailyUsd?: number;
   /** KI mit Credits (Gratis-Anbieter); ohne sie antworten die /api/ai-Routen mit 503 */
@@ -137,7 +141,7 @@ const previousLive = (deploys: Deploy[]) => {
 };
 /** Upgrade fertig und grün, Pull Request offen: wartet auf «Übernehmen» */
 const pendingUpgrade = (r: Run) => r.status === "green" && !!r.prUrl && !r.applied && r.kind !== "task" && !r.builder;
-const framework = (site: { kind: string }) => site.kind === "website" ? "nextjs" : null;
+const framework = (site: { kind: string }) => site.kind === "existing" ? null : "nextjs";
 /** Einträge pro Stunde und IP im öffentlichen Wartelisten-Formular */
 const WAITLIST_PER_HOUR = 5;
 const SETTINGS = "ui";
@@ -551,7 +555,7 @@ export function createApp(deps: Deps) {
     // Builder-Website: Kleine Updates gehen von selbst live, wenn alle Checks grün sind. Scheitert es, bleibt die Karte im Chat.
     if (!run.builder && run.kind !== "task" && patch.prUrl && patch.status !== "error" && status === "green" && !unchecked) {
       const repo = await db.get<Repo>("repo", run.repoId);
-      if (repo?.builder?.kind === "website" && repo.builder.autoPatches !== false && semver.valid(r.from) && semver.valid(r.to) && semver.diff(r.from, r.to) === "patch") {
+      if (repo?.builder && repo.builder.kind !== "existing" && repo.builder.autoPatches !== false && semver.valid(r.from) && semver.valid(r.to) && semver.diff(r.from, r.to) === "patch") {
         await applyUpgrade(repo, patch.prUrl, await tokenFor(run), run.pkg, r.to).then(() => { patch.applied = "auto"; }, (err) => console.error(err));
       }
     }
@@ -731,6 +735,9 @@ export function createApp(deps: Deps) {
     ["POST", "/api/builder/projects", async ({ body: b, identity }) => {
       builderOnly(identity);
       const hosting = need(deps.hosting, "Vercel-Anbindung");
+      const kind = b.kind === "app" ? "app" : "website";
+      if (kind === "app" && !deps.appDb) throw new HttpError(409, "Für Apps mit Login fehlt noch die Datenbank. Die Einrichtung steht in docs/apps-supabase.md.");
+      const makeTemplate = kind === "app" ? appTemplate : TEMPLATES.website;
       // Mit erster Nachricht (Startseite «Was willst du bauen?»): Name aus dem Satz, falls keiner angegeben
       const message = str(b.message, "Nachricht", { required: false, max: MAX_TASK_CHARS });
       const auto = !b.name;
@@ -741,7 +748,7 @@ export function createApp(deps: Deps) {
       let name = base, fullName = "";
       for (let attempt = 1; !fullName; attempt++) {
         try {
-          fullName = await github.createRepo(token, { name, private: true, files: TEMPLATES.website(name).files });
+          fullName = await github.createRepo(token, { name, private: true, files: makeTemplate(name).files });
         } catch (err) {
           if (!/antwortet 422/.test((err as Error).message)) throw err;
           // Repo gibt es schon. Stammt es aus unserer Vorlage und ist noch nicht eingetragen (früherer Versuch
@@ -753,7 +760,7 @@ export function createApp(deps: Deps) {
           name = `${base}-${attempt + 1}`;
         }
       }
-      const template = TEMPLATES.website(name);
+      const template = makeTemplate(name);
       // Workflow gleich übernehmen: das Repo gehört dir und ist neu, ein Review des Vorschlags braucht es nicht
       try {
         if (!(await github.facts(token, fullName)).workflow) {
@@ -771,9 +778,10 @@ export function createApp(deps: Deps) {
       await github.createBranch(token, fullName, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
       if (deps.builderSecret) await github.putSecret(token, fullName, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
       const site = await hosting.createProject(name, fullName, "nextjs");
+      if (kind === "app") await hosting.setEnv(site.id, await deps.appDb!.create(name));
       const repo: Repo = {
         id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),
-        builder: { kind: "website", hostingId: site.id, productionUrl: site.productionUrl },
+        builder: { kind, hostingId: site.id, productionUrl: site.productionUrl },
       };
       await db.put("repo", repo.id, repo);
       // Jede Woche nach Updates schauen, Montag früh
@@ -820,9 +828,9 @@ export function createApp(deps: Deps) {
         project: repo, runs, costUsd: runs.reduce((s, r) => s + r.costUsd, 0),
         upgrades: upgradeRuns.filter((r) => pendingUpgrade(r) && !(r.deferredUntil && r.deferredUntil > now())),
         applied: upgradeRuns.filter((r) => r.applied),
-        canRollback: site.kind === "website" && !!previousLive(deploys),
+        canRollback: site.kind !== "existing" && !!previousLive(deploys),
         preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,
-        published: site.kind === "website" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
+        published: site.kind !== "existing" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
       };
     }],
     ["POST", "/api/builder/projects/:id/chat", async ({ params, body: b, identity }) => {
@@ -868,7 +876,7 @@ export function createApp(deps: Deps) {
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
       const hosting = need(deps.hosting, "Vercel-Anbindung");
-      const target = site.kind === "website" ? previousLive(await hosting.deploys(site.hostingId)) : undefined;
+      const target = site.kind !== "existing" ? previousLive(await hosting.deploys(site.hostingId)) : undefined;
       if (!target) throw new HttpError(409, "Es gibt noch keine ältere Live-Version.");
       await hosting.deploy(site.hostingId, fullName(repo), "main", target.sha, true, framework(site));
       return { ok: true };
