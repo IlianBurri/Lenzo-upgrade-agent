@@ -12,7 +12,6 @@
   --bg: #0a0b0f;
   --surface: #12141a;
   --surface-2: #181b23;
-  --surface-glass: rgba(255, 255, 255, .04);
   --hairline: rgba(255, 255, 255, .07);
   --hairline-strong: rgba(255, 255, 255, .14);
   --hover: rgba(255, 255, 255, .06);
@@ -20,8 +19,9 @@
   --text-strong: #ffffff;
   --text-muted: #8b90a0;
   --text-faint: #7a7f8f;
-  --accent: #7c8cff;
-  --accent-tint: rgba(124, 140, 255, .14);
+  --accent: #d9a866;
+  --accent-ink: #d9a866;
+  --accent-tint: rgba(217, 168, 102, .14);
   --on-accent: #0a0b0f;
   --green: #3ddc97;
   --green-tint: rgba(61, 220, 151, .13);
@@ -33,10 +33,10 @@
 
   --r-1: 6px; --r-2: 12px; --r-3: 20px; --r-4: 28px; --r-pill: 999px;
 
-  /* Haarlinie, Kontaktschatten, weiter getönter Umgebungsschatten (dunkel: Akzent-Glow) */
+  /* Tiefe aus Haarlinien und Flächenstufen, Schatten bleiben neutral */
   --shadow-1: inset 0 0 0 1px var(--hairline);
-  --shadow-2: inset 0 0 0 1px var(--hairline), 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -16px rgba(124, 140, 255, .18);
-  --shadow-3: inset 0 0 0 1px var(--hairline-strong), 0 2px 6px rgba(0, 0, 0, .5), 0 28px 64px -24px rgba(124, 140, 255, .28);
+  --shadow-2: inset 0 0 0 1px var(--hairline), 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-3: inset 0 0 0 1px var(--hairline-strong), 0 12px 32px -16px rgba(0, 0, 0, .6);
 
   --font-sans: "Geist Variable", "Geist Fallback", system-ui, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
@@ -46,24 +46,13 @@
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-inout: cubic-bezier(.65, 0, .35, 1);
   --ease-in: cubic-bezier(.5, 0, .75, 0);
-  --spring: var(--ease-out);
-
-  --grain-opacity: .035;
   color-scheme: dark;
-}
-
-/* Feder mit hoher Dämpfung (Dämpfungsgrad .75), knapp 3 % Überschwingen */
-@supports (animation-timing-function: linear(0, 1)) {
-  :root {
-    --spring: linear(0, 0.0832, 0.2619, 0.4619, 0.6429, 0.7872, 0.8915, 0.9601, 1.0006, 1.0209, 1.0279, 1.0273, 1.0229, 1.0173, 1.0119, 1.0074, 1.004, 1.0017, 1.0003, 0.9996, 0.9992, 0.9992, 0.9993, 0.9994, 1);
-  }
 }
 
 :root[data-theme="light"] {
   --bg: #f7f6f3;
   --surface: #ffffff;
   --surface-2: #f1f0ec;
-  --surface-glass: rgba(255, 255, 255, .6);
   --hairline: rgba(20, 20, 30, .08);
   --hairline-strong: rgba(20, 20, 30, .16);
   --hover: rgba(20, 20, 30, .05);
@@ -71,8 +60,9 @@
   --text-strong: #0d0e13;
   --text-muted: #62656f;
   --text-faint: #6b6e78;
-  --accent: #4b55e6;
-  --accent-tint: rgba(75, 85, 230, .1);
+  --accent: #8a5a14;
+  --accent-ink: #8a5a14;
+  --accent-tint: rgba(138, 90, 20, .1);
   --on-accent: #ffffff;
   --green: #0b7a53;
   --green-tint: rgba(11, 122, 83, .1);
@@ -80,16 +70,9 @@
   --amber-tint: rgba(154, 91, 0, .1);
   --red: #c23535;
   --red-tint: rgba(194, 53, 53, .09);
-  --shadow-2: inset 0 0 0 1px var(--hairline), 0 1px 2px rgba(22, 23, 29, .06), 0 14px 32px -18px rgba(75, 85, 230, .16);
-  --shadow-3: inset 0 0 0 1px var(--hairline-strong), 0 2px 6px rgba(22, 23, 29, .08), 0 28px 64px -24px rgba(75, 85, 230, .24);
-  --grain-opacity: .025;
+  --shadow-2: inset 0 0 0 1px var(--hairline), 0 1px 2px rgba(22, 23, 29, .05);
+  --shadow-3: inset 0 0 0 1px var(--hairline-strong), 0 12px 32px -18px rgba(22, 23, 29, .18);
   color-scheme: light;
-}
-
-/* Feines Korn über allem, unsichtbar für die Maus */
-body::before {
-  content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none; opacity: var(--grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* Theme-Wechsel: Das neue Bild öffnet sich wie eine Blende, gesteuert aus theme.ts */

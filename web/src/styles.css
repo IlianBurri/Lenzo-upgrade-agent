@@ -7,7 +7,6 @@
   --border: var(--hairline);
   --border-strong: var(--hairline-strong);
   --accent-strong: var(--accent);
-  --accent-ink: var(--accent);
   --accent-bg: var(--accent-tint);
   --green-bg: var(--green-tint);
   --red-bg: var(--red-tint);
@@ -35,7 +34,7 @@
   --radius: var(--r-3);
   --radius-sm: var(--r-2);
   --ease: var(--ease-out);
-  --ease-spring: var(--spring);
+  --ease-spring: var(--ease-out);
   --ease-exit: var(--ease-in);
   --mono: var(--font-mono);
   --sans: var(--font-sans);

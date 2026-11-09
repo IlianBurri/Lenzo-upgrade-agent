@@ -23,3 +23,13 @@ export function Lens({ energy, typing }: { energy: { current: number }; typing: 
     </div>
   );
 }
+
+/** Die ruhige Linse ohne WebGL, für das Finale der Seite */
+export function LensStill() {
+  return (
+    <div className="lz-lens lz-finale-lens" data-reveal aria-hidden="true">
+      <div className="lz-lens__still" />
+      <div className="lz-lens__kistl"><Mascot /></div>
+    </div>
+  );
+}

@@ -119,3 +119,13 @@ Gemeinsame Bibliothek auf Basis von `ui.tsx`: Button, Input, Card, Badge mit Liv
 2. **Beispiele-Galerie:** Empfehlung: echte Screenshots. Café und Coiffeur gibt es schon, Fotografin und Verein würden in Lenzo gebaut (zwei Läufe).
 3. **Nav-Punkt «Preise»:** Der Auftrag hat keine Preis-Sektion. Empfehlung: Link auf die Transparenz-Sektion, bis es echte Preise gibt.
 4. **Sprachen:** Die Landing ist DE und EN. Das Dashboard hat auch FR und IT. Empfehlung: neue Landing-Texte DE und EN, FR/IT unverändert.
+
+## 12. Entscheid nach dem unslop-Audit: Mittelweg
+
+Geprüft mit [unslop](https://github.com/heydamir/unslop) von Damir Sokolovsky (CC BY 4.0). Die Linse ist das eine leuchtende Element, alles andere bleibt ruhig. Dieser Abschnitt geht den Abschnitten 3 bis 6 vor.
+
+- **Richtung:** Charakter genau, geduldig, ein wenig verspielt. Welt: eine Optikwerkstatt mit geschliffenem Glas, Messing und Prüfstand. Kennzeichen: die Fokus-Marke für alles, was geprüft ist.
+- **Akzent:** Messing statt Indigo, `#d9a866` dunkel (9.1:1) und `#8a5a14` hell (5.5:1).
+- **Bleibt:** Linse, Kistl, Spektrum nur am Linsenrand und beim «ist online»-Moment, ein Serif-Wort in der Hero-Headline.
+- **Entfällt:** Korn, Glas, farbige Schatten und Akzent-Glow, Spektrum-Kante und Magnet an den Buttons, Feder-Überschwingen, Dauerwippen von Kistl, Bento-Kacheln (ersetzt durch unterschiedlich grosse Reihen).
+- **Headline:** «Ein Satz genügt. Lenzo baut deine *Website*», sagt, was das Produkt tut.

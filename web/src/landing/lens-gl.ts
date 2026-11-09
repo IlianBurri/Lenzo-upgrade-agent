@@ -88,7 +88,7 @@ function program(gl: WebGLRenderingContext, vs: string, fs: string) {
   return prog;
 }
 
-const ACCENT = { dark: [.486, .549, 1], light: [.294, .333, .902] };
+const ACCENT = { dark: [.851, .659, .4], light: [.541, .353, .078] };
 
 /** Startet die Linse. Gibt eine Stopp-Funktion zurück, oder null, wenn WebGL fehlt. */
 export function startLens(canvas: HTMLCanvasElement, energy: { current: number }, onReady: () => void): (() => void) | null {
