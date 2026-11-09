@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salon Fünf, Seewil</title>
+  <meta name="description" content="Drei Stühle, präzise Schnitte, klare Preise. Salon Fünf in Seewil. Beispielseite.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#EDEAE4">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23E5FF3D'/%3E%3Ctext x='16' y='25' font-family='Arial' font-weight='700' font-size='24' text-anchor='middle'%3E5%3C/text%3E%3C/svg%3E">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/big-shoulders.woff2">
+  <link rel="preload" as="image" href="img/bob.webp">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt</a>
+
+  <header class="top">
+    <a class="mark" href="#top">Salon<b>5</b></a>
+    <nav aria-label="Hauptnavigation">
+      <a href="#preise">Preise</a>
+      <a href="#salon">Salon</a>
+      <a class="nav-cta" href="#termin">Termin</a>
+    </nav>
+  </header>
+
+  <main id="inhalt">
+    <section class="hero" id="top">
+      <h1>Salon<br>Fünf</h1>
+      <figure class="hero__img"><img src="img/bob.webp" width="1536" height="1024" alt="Frau mit präzisem platinblondem Bob im Profil vor heller Wand"></figure>
+      <div class="hero__tag">
+        <p>Schnitt zuerst.<br>Alles andere danach.</p>
+        <a href="#termin">Termin buchen</a>
+      </div>
+    </section>
+
+    <section class="manifest">
+      <p>Drei Stühle. Eine Stunde pro Kopf. Wir schneiden, was zu deinem Haar passt, nicht was gerade auf dem Handy läuft.</p>
+    </section>
+
+    <section class="work" aria-label="Arbeiten">
+      <figure class="w1"><img src="img/kupfer.webp" width="1024" height="1280" loading="lazy" alt="Frau mit langem, kupferbraunem Haar in Bewegung"></figure>
+      <figure class="w2"><img src="img/nacken.webp" width="1024" height="1280" loading="lazy" alt="Mann von hinten mit kurzem, sauber ausrasiertem Schnitt"></figure>
+      <figure class="w3"><img src="img/schere.webp" width="1536" height="1024" loading="lazy" alt="Schere und Kamm auf hellem Stein, daneben geschnittenes Haar"></figure>
+    </section>
+
+    <section class="preise" id="preise" aria-labelledby="preise-titel">
+      <h2 id="preise-titel">Preise</h2>
+      <table>
+        <caption class="sr">Preisliste in Franken</caption>
+        <thead><tr><th scope="col">Leistung</th><th scope="col">Dauer</th><th scope="col">CHF</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Schnitt lang</th><td>60 Min.</td><td>98</td></tr>
+          <tr><th scope="row">Schnitt kurz</th><td>45 Min.</td><td>74</td></tr>
+          <tr><th scope="row">Nacken nachziehen</th><td>15 Min.</td><td>28</td></tr>
+          <tr><th scope="row">Kinder bis 12</th><td>30 Min.</td><td>38</td></tr>
+          <tr><th scope="row">Farbe Ansatz</th><td>75 Min.</td><td>112</td></tr>
+          <tr><th scope="row">Farbe komplett</th><td>120 Min.</td><td>168</td></tr>
+          <tr><th scope="row">Strähnen</th><td>150 Min.</td><td>214</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Beratung ist immer dabei. Der Preis steht vor dem ersten Schnitt fest.</p>
+    </section>
+
+    <section class="salon" id="salon" aria-labelledby="salon-titel">
+      <figure><img src="img/raum.webp" width="1024" height="1280" loading="lazy" alt="Heller, reduzierter Salon mit zwei schwarzen Stühlen und hohen Spiegeln"></figure>
+      <div class="salon__text">
+        <h2 id="salon-titel">Fünfgasse 5</h2>
+        <address>6999 Seewil</address>
+        <dl>
+          <div><dt>Di bis Fr</dt><dd>9.00 bis 19.00</dd></div>
+          <div><dt>Samstag</dt><dd>8.00 bis 15.00</dd></div>
+          <div><dt>So, Mo</dt><dd>geschlossen</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="termin" id="termin" aria-labelledby="termin-titel">
+      <h2 id="termin-titel">Termin</h2>
+      <form data-book novalidate>
+        <ol class="steps" aria-hidden="true"><li class="is-on">1 Leistung</li><li>2 Zeit</li><li>3 Name</li></ol>
+
+        <fieldset data-step>
+          <legend class="sr">Leistung wählen</legend>
+          <label class="pick"><input type="radio" name="leistung" value="Schnitt lang" required><span>Schnitt lang</span><small>60 Min., 98</small></label>
+          <label class="pick"><input type="radio" name="leistung" value="Schnitt kurz"><span>Schnitt kurz</span><small>45 Min., 74</small></label>
+          <label class="pick"><input type="radio" name="leistung" value="Farbe Ansatz"><span>Farbe Ansatz</span><small>75 Min., 112</small></label>
+          <label class="pick"><input type="radio" name="leistung" value="Strähnen"><span>Strähnen</span><small>150 Min., 214</small></label>
+        </fieldset>
+
+        <fieldset data-step hidden>
+          <legend class="sr">Tag und Zeit wählen</legend>
+          <label class="field">Tag<input type="date" name="tag" required></label>
+          <div class="times">
+            <label class="pick"><input type="radio" name="zeit" value="9.00" required><span>9.00</span></label>
+            <label class="pick"><input type="radio" name="zeit" value="11.00"><span>11.00</span></label>
+            <label class="pick"><input type="radio" name="zeit" value="14.00"><span>14.00</span></label>
+            <label class="pick"><input type="radio" name="zeit" value="16.30"><span>16.30</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset data-step hidden>
+          <legend class="sr">Kontakt</legend>
+          <label class="field">Name<input name="name" autocomplete="name" required></label>
+          <label class="field">Telefon<input name="telefon" type="tel" autocomplete="tel" required></label>
+        </fieldset>
+
+        <div class="actions">
+          <button type="button" class="back" data-back hidden>Zurück</button>
+          <button type="submit" data-next>Weiter</button>
+        </div>
+        <p class="msg" data-msg role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="foot__big" aria-hidden="true">5</p>
+    <p class="foot__note">Beispielseite, gestaltet für die Lenzo-Galerie. Salon, Adresse und Preise sind erfunden, Bilder KI-generiert.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

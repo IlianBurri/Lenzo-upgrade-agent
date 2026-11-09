@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turnverein Seewil</title>
+  <meta name="description" content="Turnen für alle Altersgruppen in Seewil. Trainings, Anlässe und Probetraining. Beispielseite.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0F3D2E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F3D2E'/%3E%3Cpath d='M8 9h16M16 9v15' stroke='%23FF5A1F' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/barlow-condensed-700.woff2">
+  <link rel="preload" as="image" href="img/lauf.webp">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt</a>
+
+  <header class="top">
+    <a class="mark" href="#top"><span>TV</span> Seewil</a>
+    <nav aria-label="Hauptnavigation">
+      <a href="#training">Training</a>
+      <a href="#anlaesse">Anlässe</a>
+      <a class="nav-cta" href="#probe">Probetraining</a>
+    </nav>
+  </header>
+
+  <main id="inhalt">
+    <section class="hero" id="top">
+      <img src="img/lauf.webp" width="1536" height="1024" alt="Gruppe in grünen Shirts rennt lachend über eine Wiese vor einem Dorf und Bergen">
+      <div class="hero__text">
+        <h1>Komm<br>turnen.</h1>
+        <p>Vom ersten Purzelbaum bis zur Seniorenriege. Jede Woche, in der Halle und draussen.</p>
+        <a class="btn" href="#probe">Einmal gratis mitmachen</a>
+      </div>
+    </section>
+
+    <section class="training" id="training" aria-labelledby="training-titel">
+      <div class="section-head">
+        <h2 id="training-titel">Wer trainiert wann</h2>
+        <div class="chips" role="group" aria-label="Riege wählen" data-filter>
+          <button aria-pressed="true" data-group="alle">Alle</button>
+          <button aria-pressed="false" data-group="kinder">Kinder</button>
+          <button aria-pressed="false" data-group="jugend">Jugend</button>
+          <button aria-pressed="false" data-group="erwachsene">Erwachsene</button>
+          <button aria-pressed="false" data-group="senioren">Senioren</button>
+        </div>
+      </div>
+      <ul class="plan" data-plan>
+        <li data-g="kinder"><b>Mo</b><strong>Kinderturnen</strong><span>5 bis 7 Jahre</span><span>17.00 bis 18.00</span><span>Halle Dorf</span></li>
+        <li data-g="kinder"><b>Mi</b><strong>Geräteturnen Kinder</strong><span>8 bis 11 Jahre</span><span>17.30 bis 19.00</span><span>Halle Dorf</span></li>
+        <li data-g="jugend"><b>Di</b><strong>Jugendriege</strong><span>12 bis 16 Jahre</span><span>18.00 bis 19.30</span><span>Halle Bühl</span></li>
+        <li data-g="jugend"><b>Fr</b><strong>Leichtathletik Jugend</strong><span>12 bis 16 Jahre</span><span>18.00 bis 19.30</span><span>Sportplatz</span></li>
+        <li data-g="erwachsene"><b>Di</b><strong>Aktivriege</strong><span>ab 16 Jahren</span><span>20.00 bis 21.45</span><span>Halle Bühl</span></li>
+        <li data-g="erwachsene"><b>Do</b><strong>Fit am Abend</strong><span>ab 18 Jahren</span><span>19.30 bis 20.45</span><span>Halle Dorf</span></li>
+        <li data-g="senioren"><b>Mi</b><strong>Seniorenriege</strong><span>ab 60 Jahren</span><span>9.00 bis 10.15</span><span>Halle Dorf</span></li>
+      </ul>
+    </section>
+
+    <section class="band" aria-label="Aus dem Training">
+      <img src="img/magnesia.webp" width="1024" height="1280" loading="lazy" alt="Hände mit Magnesia an den Ringen">
+      <blockquote><p>Bei uns zählt nicht, wie hoch du springst. Sondern dass du nächste Woche wiederkommst.</p></blockquote>
+      <img src="img/senioren.webp" width="1024" height="1280" loading="lazy" alt="Leiterin hilft Seniorinnen und Senioren beim Dehnen auf Matten in der Turnhalle">
+    </section>
+
+    <section class="anlaesse" id="anlaesse" aria-labelledby="anlaesse-titel">
+      <h2 id="anlaesse-titel">Anlässe</h2>
+      <ol>
+        <li><time datetime="2027-01-22">22.01.</time><strong>Generalversammlung</strong><span>Restaurant Linde, 19.30</span></li>
+        <li><time datetime="2027-03-13">13.03.</time><strong>Turnershow</strong><span>Mehrzweckhalle, 19.00</span></li>
+        <li><time datetime="2027-05-29">29.05.</time><strong>Dorflauf</strong><span>Start beim Sportplatz, 10.00</span></li>
+        <li><time datetime="2027-06-19">19.06.</time><strong>Kantonales Turnfest</strong><span>Abfahrt um 7.00</span></li>
+      </ol>
+    </section>
+
+    <section class="probe" id="probe" aria-labelledby="probe-titel">
+      <div>
+        <h2 id="probe-titel">Einmal gratis mitmachen</h2>
+        <p>Bring Turnschuhe mit, den Rest zeigen wir dir. Wenn es passt, gelten diese Jahresbeiträge:</p>
+        <table>
+          <caption class="sr">Jahresbeiträge in Franken</caption>
+          <tbody>
+            <tr><th scope="row">Kinder und Jugend</th><td>80</td></tr>
+            <tr><th scope="row">Erwachsene</th><td>140</td></tr>
+            <tr><th scope="row">Senioren</th><td>90</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <form data-form novalidate>
+        <label>Name<input name="name" autocomplete="name" required></label>
+        <label>E-Mail<input name="email" type="email" autocomplete="email" required></label>
+        <label>Riege
+          <select name="riege" required>
+            <option value="">Bitte wählen</option><option>Kinderturnen</option><option>Geräteturnen Kinder</option><option>Jugendriege</option><option>Aktivriege</option><option>Fit am Abend</option><option>Seniorenriege</option>
+          </select>
+        </label>
+        <div class="form-foot"><button class="btn" type="submit">Anmelden</button><p data-msg role="status"></p></div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="foot__name" aria-hidden="true">TV Seewil</p>
+    <p>Beispielseite, gestaltet für die Lenzo-Galerie. Verein, Ort und Termine sind erfunden, Bilder KI-generiert.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
