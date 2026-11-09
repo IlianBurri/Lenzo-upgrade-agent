@@ -35,8 +35,10 @@ function Count({ to, decimals = 0, prefix = "" }: { to: number; decimals?: numbe
 // ------------------------------------------------------------------ Beispiele
 
 const EXAMPLES = [
-  { id: "cafe", title: "Café Sonne", kind: "Café", url: "cafe-sonne-speisekarte.vercel.app" },
-  { id: "coiffeur", title: "Coiffeur Beispiel", kind: "Coiffeur", url: "coiffeursalon-preisen-terminen.vercel.app" },
+  { id: "cafe", title: "Café Sonne", kind: "Café", url: "cafe-sonne-seewil.vercel.app" },
+  { id: "salon", title: "Salon Fünf", kind: "Coiffeur", url: "salon-fuenf-seewil.vercel.app" },
+  { id: "atelier", title: "Atelier Hochlicht", kind: "Fotografie", url: "atelier-hochlicht.vercel.app" },
+  { id: "verein", title: "Turnverein Seewil", kind: "Verein", url: "turnverein-seewil.vercel.app" },
 ];
 
 export function Gallery() {
@@ -46,8 +48,8 @@ export function Gallery() {
   return (
     <section className="lz-lit lz-gallery" id="beispiele" aria-labelledby="lz-gallery">
       <div className="lp-wrap lz-head" data-reveal>
-        <h2 id="lz-gallery">{t("Gebaut aus einem Satz")}</h2>
-        <p>{t("Diese Websites hat Lenzo gebaut. Jede mit eigener Handschrift, jede passt aufs Handy.")}</p>
+        <h2 id="lz-gallery">{t("So kann deine Website aussehen")}</h2>
+        <p>{t("Vier Beispiele, jedes mit eigener Handschrift. Betriebe und Bilder sind erfunden.")}</p>
       </div>
       <div
         className="lz-gallery__rail" ref={rail} tabIndex={0} role="group" aria-label={t("Beispiele")}
@@ -64,7 +66,7 @@ export function Gallery() {
             <div className="lz-example__phone">
               <img src={`/examples/${x.id}-phone.webp`} alt={t("Website {name} auf dem Handy", { name: x.title })} width={390} height={800} loading="lazy" draggable={false} />
             </div>
-            <figcaption><FocusMark /><strong>{x.title}</strong><span>{t(x.kind)}</span></figcaption>
+            <figcaption><FocusMark /><a href={`https://${x.url}`} target="_blank" rel="noreferrer"><strong>{x.title}</strong></a><span>{t(x.kind)}</span></figcaption>
           </figure>
         ))}
       </div>

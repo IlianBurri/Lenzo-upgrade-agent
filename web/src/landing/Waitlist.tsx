@@ -61,7 +61,7 @@ export function Waitlist({ lang }: { lang: "de" | "en" }) {
           <label className="lp-wait__trap" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
           {error && <p className="lp-wait__error lp-wait__wide" role="alert">{error}</p>}
           <div className="lp-wait__foot lp-wait__wide">
-            <button className="lp-btn lz-cta" disabled={state === "busy"}>{state === "busy" ? t.sending : t.send}</button>
+            <button className="lp-btn lz-cta" disabled={state === "busy"} data-loading={state === "busy" ? "" : undefined}>{state === "busy" ? t.sending : t.send}</button>
             <small>{t.privacy} <a href="/datenschutz">{t.privacyLink}</a></small>
           </div>
         </form>

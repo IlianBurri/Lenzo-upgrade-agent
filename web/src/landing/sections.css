@@ -25,6 +25,7 @@
 .lz-example__phone { position: absolute; right: 0; bottom: 36px; width: 24%; border-radius: 20px; overflow: hidden; border: 4px solid var(--surface-2); box-shadow: var(--shadow-3); }
 .lz-example figcaption { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .lz-example figcaption strong { font-weight: 500; }
+.lz-example figcaption a { color: var(--text-strong); text-underline-offset: 3px; }
 .lz-example figcaption span { color: var(--text-muted); font-size: 14px; }
 
 /* So läuft es: Ein Lichtstrahl wandert von Schritt zu Schritt */

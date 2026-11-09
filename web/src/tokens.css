@@ -84,3 +84,11 @@
 html, body, #root { min-height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Ladeanimation auf dem gedrückten Knopf: Breite bleibt, Inhalt weicht dem Ring */
+:is(.btn, .send-btn, .icon-btn, .lp-btn, .lp-prompt__send)[data-loading] { position: relative; color: transparent !important; pointer-events: none; opacity: 1 !important; }
+:is(.btn, .send-btn, .icon-btn, .lp-btn, .lp-prompt__send)[data-loading] > * { visibility: hidden; }
+:is(.btn, .send-btn, .icon-btn, .lp-btn, .lp-prompt__send)[data-loading]::after { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--load, var(--text)); border-top-color: transparent; animation: btn-load .7s linear infinite; }
+:is(.btn.primary, .send-btn, .lz-cta, .lp-btn--dark)[data-loading] { --load: var(--on-accent); }
+.btn.danger[data-loading] { --load: var(--red); }
+@keyframes btn-load { to { rotate: 360deg; } }

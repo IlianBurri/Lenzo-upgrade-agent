@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, CLOUD } from "./api";
 import { t } from "./i18n";
-import { useToast } from "./ui";
+import { useToast, showLoading } from "./ui";
 import { connectGithub } from "./me";
 
 export interface GithubStatus { configured: boolean; connected: boolean; login: string | null; scopes: string | null; envToken: boolean }
@@ -67,7 +67,7 @@ export function GitHubConnect() {
       ) : CLOUD ? (
         <div className="row">
           <span className="muted">{t("Dein Konto ist noch nicht mit GitHub verbunden. Lenzo braucht den Zugang, um Repos zu lesen und Pull Requests zu öffnen.")}</span>
-          <button className="btn primary right" onClick={() => void connectGithub()}>{t("GitHub verbinden")}</button>
+          <button className="btn primary right" onClick={(e) => void showLoading(e.currentTarget, connectGithub())}>{t("GitHub verbinden")}</button>
         </div>
       ) : !status.configured ? (
         <>

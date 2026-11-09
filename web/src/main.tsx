@@ -6,7 +6,7 @@ import "@fontsource/instrument-serif/400-italic.css";
 import "./tokens.css";
 import "./styles.css";
 import { CLOUD, DataContext, isActive, useAppData, useRoute } from "./api";
-import { Empty, Icon, Skeletons, ToastProvider } from "./ui";
+import { Empty, Icon, showLoading, Skeletons, ToastProvider } from "./ui";
 import { Overview } from "./pages/Overview";
 import { Runs } from "./pages/Runs";
 import { RunDetail } from "./pages/RunDetail";
@@ -190,7 +190,7 @@ function App() {
             {data.loaded ? page : data.loadError ? (
             <div className="error-box stack" role="alert" style={{ gap: 8 }}>
               <strong>{t("Das hat nicht geklappt")}</strong><span>{data.loadError}</span>
-              <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => void data.reload()}>{t("Erneut versuchen")}</button>
+              <button className="btn" style={{ alignSelf: "flex-start" }} onClick={(e) => void showLoading(e.currentTarget, data.reload())}>{t("Erneut versuchen")}</button>
             </div>
           ) : <Skeletons head label={t("Lade deine Projekte …")} />}</main>
         </div>

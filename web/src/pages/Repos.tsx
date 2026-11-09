@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { api, CLOUD, useData, type Outdated, type RepoInfo } from "../api";
-import { Dialog, Empty, Field, Icon, Segmented, Skeletons, useAction } from "../ui";
+import { Dialog, Empty, Field, Icon, Segmented, Skeletons, useAction, showLoading } from "../ui";
 import { SetupDialog } from "./Setup";
 import { connectGithub, useMe } from "../me";
 import { useGithubStatus } from "../GitHubConnect";
@@ -229,7 +229,7 @@ export function Repos() {
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card-body row">
             <span>{t("Verbinde zuerst GitHub, damit Lenzo deine Repos sieht und Pull Requests öffnen kann.")}</span>
-            <button className="btn primary right" onClick={() => void connectGithub()}>{t("GitHub verbinden")}</button>
+            <button className="btn primary right" onClick={(e) => void showLoading(e.currentTarget, connectGithub())}>{t("GitHub verbinden")}</button>
           </div>
         </div>
       )}
