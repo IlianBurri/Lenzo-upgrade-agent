@@ -166,4 +166,7 @@ export const builderEn: Record<string, string> = {
   "HTML wird ungeprüft eingefügt": "HTML is inserted unchecked",
   "SQL wird aus Text zusammengesetzt": "SQL is built from text",
   "Datenbank-Zugriff ohne Prüfung der Anmeldung": "Database access without checking the login",
+  "Startet die Live-Vorschau": "Starting the live preview",
+  "Live, während Lenzo arbeitet": "Live while Lenzo works",
+  "Live-Ansicht von {name}": "Live view of {name}",
 };

@@ -52,6 +52,8 @@ export interface WorkerConfig {
   guardDeletions?: boolean;
   /** Builder: fertige Seite im Browser prüfen */
   proof?: "next" | "static";
+  /** Builder: Seite während der Arbeit über einen Tunnel zeigen */
+  live?: boolean;
 }
 
 export interface StartInput { cloneUrl: string; githubToken: string; config: WorkerConfig; callbackUrl: string; runToken: string }

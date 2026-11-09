@@ -14,7 +14,7 @@ type Log = (e: { kind: "step" | "warn"; text: string }) => void;
 const SITE_PORT = 4173, CHROME_PORT = 9333, MAX_LINKS = 5, TOTAL_MS = 90_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitFor(url: string, ms: number) {
+export async function waitFor(url: string, ms: number) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     try { await fetch(url); return; } catch { await sleep(300); }

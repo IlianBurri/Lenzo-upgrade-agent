@@ -1215,3 +1215,24 @@ test("Projektgedächtnis: liegt als Datei auf dem Vorschau-Branch, der Agent bek
   assert.match(starts[0].config.instructions, /PROJEKT\.md/);
   assert.equal((await call("PUT", `/api/builder/projects/${project.id}/memory`, { text: "x" })).status, 409, "nicht während Lenzo arbeitet");
 });
+
+test("Live mitschauen: nur Website, nur echte Tunnel-Adressen, Link verschwindet am Ende", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Live" });
+  assert.match(created[0].files["next.config.mjs"], /LENZO_LIVE/);
+  assert.match(created[0].files[".gitignore"], /\.next-live/);
+  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
+  assert.equal(starts[0].config.live, true);
+  const token = starts[0].runToken;
+  assert.equal((await call("POST", `/api/internal/runs/${run.id}/live`, { url: "https://boese.example.com" }, `Bearer ${token}`)).status, 400);
+  assert.equal((await call("POST", `/api/internal/runs/${run.id}/live`, { url: "https://a-b.trycloudflare.com" }, "Bearer falsch")).status, 401);
+  assert.equal((await fromSandbox(run.id, "live", { url: "https://a-b.trycloudflare.com" }, token)).status, 200);
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).runs[0].liveUrl, "https://a-b.trycloudflare.com");
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).runs[0].status, "running", "der Link beendet den Lauf nicht");
+
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, token);
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).runs[0].liveUrl, undefined);
+
+  const app = await ok("POST", "/api/builder/projects", { name: "Login", kind: "app" });
+  await ok("POST", `/api/builder/projects/${app.id}/chat`, { message: "Los" });
+  assert.equal(starts.at(-1).config.live, undefined);
+});

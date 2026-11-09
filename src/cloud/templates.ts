@@ -38,7 +38,9 @@ export const TEMPLATES: Record<string, (name: string) => RepoTemplate> = {
     checks: ["npm run build"],
     files: {
       "README.md": readme(name, "Website mit Next.js und Tailwind. Gebaut im Chat mit Lenzo."),
-      ".gitignore": GITIGNORE + ".next/\n",
+      ".gitignore": GITIGNORE + ".next/\n.next-live/\n",
+      // Live mitschauen (src/live.ts): eigener Ordner, damit sich der Dev-Server und die Checks nicht in die Quere kommen
+      "next.config.mjs": 'export default {\n  distDir: process.env.LENZO_LIVE ? ".next-live" : ".next",\n  allowedDevOrigins: ["*.trycloudflare.com"],\n};\n',
       "package.json": JSON.stringify({
         name, version: "0.1.0", private: true,
         scripts: { dev: "next dev", build: "next build", start: "next start" },
