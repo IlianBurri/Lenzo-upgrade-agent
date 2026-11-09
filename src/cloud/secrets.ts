@@ -10,6 +10,7 @@ export const AGENT_SECRETS = {
   ANTHROPIC_API_KEY: { label: "Anthropic API-Key (Claude)", prefix: "sk-ant-" },
   OPENAI_API_KEY: { label: "OpenAI API-Key (Codex)", prefix: "sk-" },
   CLAUDE_CODE_OAUTH_TOKEN: { label: "Claude-Abo-Token", prefix: "sk-ant-" },
+  OPENROUTER_API_KEY: { label: "OpenRouter API-Key (viele Modelle, über OpenCode)", prefix: "sk-or-" },
 } as const;
 
 export type AgentSecret = keyof typeof AGENT_SECRETS;

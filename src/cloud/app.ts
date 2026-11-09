@@ -90,6 +90,8 @@ export interface Deps {
   probe?: (url: string) => Promise<number>;
   /** Nachrichten aufs Handy; ohne VAPID-Schlüssel gibt es keine */
   push?: PushApi;
+  /** OpenRouter-Schlüssel: Neue Builder-Projekte bekommen ihn als Secret und arbeiten mit dem günstigen Lenzo-Agent */
+  openrouterKey?: string;
   /** Datenbank für Apps mit Login; ohne sie gibt es nur Websites */
   appDb?: AppDbApi;
   /** Höchstens so viele Dollar KI-Kosten pro Tag im Builder (geschätzt, falls über das Abo) */
@@ -139,6 +141,8 @@ const BUILDER_INSTRUCTIONS = [
 ].join("\n");
 const MEMORY_RULE = "Lies zuerst PROJEKT.md, falls es die Datei gibt: Dort stehen Zweck, Zielgruppe, Stil und Regeln, an die du dich halten musst. Aktualisiere sie am Ende in wenigen Stichworten (neue Entscheide, höchstens 40 Zeilen). Regeln, die die Person dort geschrieben hat, entfernst du nie.";
 const MEMORY_FILE = "PROJEKT.md";
+/** Modell des Lenzo-Agents im Builder: günstig, kann Werkzeuge benutzen, über OpenCode und OpenRouter */
+const LENZO_MODEL = "openrouter/deepseek/deepseek-v4.1-flash-1017";
 const MOBILE_INSTRUCTIONS = [
   "Du baust eine Handy-App mit Expo und React Native (JavaScript). Halte dich an AGENTS.md im Repo.",
   "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich in der App geändert hat.",
@@ -668,6 +672,28 @@ export function createApp(deps: Deps) {
   const claimFirstDeploy = (hosting: HostingApi, siteId: string, name: string, kind: BuilderInfo["kind"]) =>
     hosting.deploy(siteId, name, "main", undefined, true, framework({ kind })).catch((err) => console.error(err));
 
+  /** Reihenfolge: in den Einstellungen gewählter Agent, sonst Lenzo (wenn das Projekt dafür eingerichtet ist), sonst der erste */
+  const builderAgent = async (identity: Identity, repo: Repo) => {
+    const list = await agents(identity);
+    const defaultId = (await settings(identity.userId)).defaultAgentId;
+    const chosen = list.find((a) => a.id === defaultId);
+    if (chosen) return chosen;
+    if (!repo.builder?.openrouter) return list[0];
+    const existing = list.find((a) => a.provider === "opencode" && a.model === LENZO_MODEL);
+    if (existing) return existing;
+    const lenzo: AgentProfile = {
+      id: newId(), owner: identity.userId, name: "Lenzo", description: "Günstiges Modell für den Builder", provider: "opencode", model: LENZO_MODEL,
+      budgetUsd: 1, rounds: 3, maxTurns: 60, allowedTools: DEFAULT_TOOLS, instructions: "", createdAt: now(),
+    };
+    await db.put("agent", lenzo.id, lenzo);
+    return lenzo;
+  };
+  /** Zugänge für den Agent ins neue Builder-Repo legen */
+  const putBuilderSecrets = async (token: string, name: string) => {
+    if (deps.builderSecret) await github.putSecret(token, name, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
+    if (deps.openrouterKey) await github.putSecret(token, name, "OPENROUTER_API_KEY", (key) => sealSecret(deps.openrouterKey!, key));
+  };
+
   const monthlyCap = () => deps.projectMonthlyUsd ?? 25;
   const monthSpent = (runs: Run[], repoId: string) => {
     const month = now().slice(0, 7);
@@ -676,7 +702,7 @@ export function createApp(deps: Deps) {
 
   const builderChat = async (identity: Identity, repo: Repo, task: string, { force = false, agentId, retry = false, repair = false }: { force?: boolean; agentId?: string; retry?: boolean; repair?: boolean } = {}) => {
     // Dev-Modus: anderer Agent für diese Nachricht
-    const agent = agentId ? await own<AgentProfile>("agent", agentId, identity, "Agent") : (await agents(identity))[0];
+    const agent = agentId ? await own<AgentProfile>("agent", agentId, identity, "Agent") : await builderAgent(identity, repo);
     const day = now().slice(0, 10);
     const spent = (await mine<Run>("run", identity)).filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
     const cap = deps.builderDailyUsd ?? 10;
@@ -735,7 +761,11 @@ export function createApp(deps: Deps) {
       claude: { available: deps.env.apiKey || deps.env.oauthToken, auth: deps.env.apiKey ? "api-key" : "oauth-token", models: CLAUDE_MODELS },
       codex: { available: deps.env.openaiKey, auth: deps.env.openaiKey ? "api-key" : "none", models: [] },
       // OpenCode nutzt den Schlüssel im Repo (ANTHROPIC_API_KEY oder OPENAI_API_KEY), nicht den Claude-Abo-Token
-      opencode: { available: true, auth: "repo-secret", models: CLAUDE_MODELS.map((m) => ({ value: `anthropic/${m.value}`, label: `${m.label} (Anthropic)` })) },
+      opencode: { available: true, auth: "repo-secret", models: [
+        { value: LENZO_MODEL, label: "DeepSeek Flash (OpenRouter, sehr günstig)" },
+        { value: "openrouter/deepseek/deepseek-v4-pro", label: "DeepSeek Pro (OpenRouter)" },
+        ...CLAUDE_MODELS.map((m) => ({ value: `anthropic/${m.value}`, label: `${m.label} (Anthropic)` })),
+      ] },
     })],
 
     // Wer sich z. B. mit Google angemeldet hat, muss GitHub erst verbinden
@@ -878,13 +908,13 @@ export function createApp(deps: Deps) {
       }
       // Branch gibt es schon (Wiederholung): kein Fehler
       await github.createBranch(token, fullName, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
-      if (deps.builderSecret) await github.putSecret(token, fullName, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
+      await putBuilderSecrets(token, fullName);
       const site = await hosting.createProject(name, fullName, framework({ kind }));
       if (kind === "app") await hosting.setEnv(site.id, await deps.appDb!.create(name));
       await claimFirstDeploy(hosting, site.id, fullName, kind);
       const repo: Repo = {
         id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),
-        builder: { kind, hostingId: site.id, productionUrl: site.productionUrl },
+        builder: { kind, hostingId: site.id, productionUrl: site.productionUrl, openrouter: !!deps.openrouterKey || undefined },
       };
       await db.put("repo", repo.id, repo);
       // Jede Woche nach Updates schauen, Montag früh
@@ -909,7 +939,7 @@ export function createApp(deps: Deps) {
       const name = fullName(repo);
       if (!(await github.facts(token, name)).workflow) throw new HttpError(409, "Richte das Repo zuerst unter Upgrades → Repos ein, dann kann Lenzo darin arbeiten.");
       await github.createBranch(token, name, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
-      if (deps.builderSecret) await github.putSecret(token, name, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
+      await putBuilderSecrets(token, name);
       // Eigener Name, damit ein Vercel-Projekt, das du schon für dieses Repo hast, nicht kollidiert
       const site = await hosting.createProject(`${slugName(repo.name)}-lenzo`, name, null);
       await claimFirstDeploy(hosting, site.id, name, "existing");
@@ -934,7 +964,7 @@ export function createApp(deps: Deps) {
         applied: upgradeRuns.filter((r) => r.applied),
         canRollback: site.kind !== "existing" && !!previousLive(deploys),
         limits: {
-          perMessageUsd: (await agents(identity))[0].budgetUsd, monthlyUsd: monthlyCap(), monthSpentUsd: monthSpent([...runs, ...upgradeRuns], repo.id),
+          perMessageUsd: (await builderAgent(identity, repo)).budgetUsd, monthlyUsd: monthlyCap(), monthSpentUsd: monthSpent([...runs, ...upgradeRuns], repo.id),
           failStreak: failStreak(runs), failStreakStop: FAIL_STREAK_STOP, estimate: costEstimate(runs),
         },
         preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,

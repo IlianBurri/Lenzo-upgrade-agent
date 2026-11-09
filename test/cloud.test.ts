@@ -1,5 +1,6 @@
 // Die Cloud-API ohne echte Konten: Sandbox, GitHub und Anmeldung sind ersetzt,
 // geprüft wird der Ablauf eines Laufs und wer was darf.
+import { workflowYaml } from "../src/cloud/actions.js";
 import { appDatabaseUrl, appRole } from "../src/cloud/appdb.js";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -42,6 +43,7 @@ let frameworks: (string | null)[] = [];
 let removed: string[] = [];
 let restored: string[] = [];
 let probeStatus = 200;
+let openrouterKey: string | undefined;
 let files = new Map<string, string>();
 let pushed: { endpoint: string; message: any }[] = [];
 let envs: Record<string, Record<string, string>> = {};
@@ -77,7 +79,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = []; restored = []; probeStatus = 200; files = new Map();
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = []; restored = []; probeStatus = 200; files = new Map(); openrouterKey = undefined;
   app = createApp({
     db,
     github: {
@@ -135,6 +137,7 @@ beforeEach(() => {
       ],
     },
     push: { publicKey: "pub", send: async (s, payload) => { pushed.push({ endpoint: s.endpoint, message: JSON.parse(payload) }); return s.endpoint.includes("alt") ? "gone" : "ok"; } },
+    get openrouterKey() { return openrouterKey; },
     probe: async () => probeStatus,
     appDb: { create: async (name) => ({ DATABASE_URL: `postgres://${name}`, NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }) },
     builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
@@ -1235,4 +1238,33 @@ test("Live mitschauen: nur Website, nur echte Tunnel-Adressen, Link verschwindet
   const app = await ok("POST", "/api/builder/projects", { name: "Login", kind: "app" });
   await ok("POST", `/api/builder/projects/${app.id}/chat`, { message: "Los" });
   assert.equal(starts.at(-1).config.live, undefined);
+});
+
+test("OpenRouter: neue Projekte laufen mit dem Lenzo-Agent, alte und gewählte bleiben, was sie sind", async () => {
+  const before = await ok("POST", "/api/builder/projects", { name: "Vorher" });
+  openrouterKey = "sk-or-test";
+  const after = await ok("POST", "/api/builder/projects", { name: "Nachher" });
+  assert.equal(secrets.get("OPENROUTER_API_KEY"), "sk-or-test");
+  assert.equal(before.builder.openrouter, undefined);
+  assert.equal(after.builder.openrouter, true);
+  assert.match(workflowYaml("https://x").toString(), /OPENROUTER_API_KEY: \$\{\{ secrets\.OPENROUTER_API_KEY \}\}/);
+
+  const first = await ok("POST", `/api/builder/projects/${after.id}/chat`, { message: "Los" });
+  assert.equal(starts[0].config.provider, "opencode");
+  assert.match(starts[0].config.model, /^openrouter\/deepseek\//);
+  await ok("POST", `/api/runs/${first.id}/cancel`);
+  const agentsNow = await ok("GET", "/api/agents");
+  assert.equal(agentsNow.filter((a: any) => a.name === "Lenzo").length, 1);
+
+  // Projekt von vorher hat Schlüssel und Workflow nicht: bleibt beim bisherigen Agent
+  const old = await ok("POST", `/api/builder/projects/${before.id}/chat`, { message: "Los" });
+  assert.equal(starts[1].config.provider, "claude");
+  await ok("POST", `/api/runs/${old.id}/cancel`);
+
+  // Eine Wahl in den Einstellungen geht vor
+  const claude = agentsNow.find((a: any) => a.name !== "Lenzo");
+  await ok("PUT", "/api/settings", { defaultAgentId: claude.id });
+  await ok("POST", `/api/builder/projects/${after.id}/chat`, { message: "Los" });
+  assert.equal(starts[2].config.provider, "claude");
+  assert.equal((await ok("GET", "/api/agents")).filter((a: any) => a.name === "Lenzo").length, 1, "nicht doppelt angelegt");
 });
