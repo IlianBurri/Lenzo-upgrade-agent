@@ -50,6 +50,8 @@ export interface WorkerConfig {
   protectedPaths?: string[];
   /** Builder: anhalten, wenn ungewöhnlich viel gelöscht würde */
   guardDeletions?: boolean;
+  /** Builder: fertige Seite im Browser prüfen */
+  proof?: "next" | "static";
 }
 
 export interface StartInput { cloneUrl: string; githubToken: string; config: WorkerConfig; callbackUrl: string; runToken: string }

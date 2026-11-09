@@ -11,6 +11,7 @@ import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js"
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
 import { appTemplate, mobileTemplate } from "./app-template.js";
 import type { AppDbApi } from "./appdb.js";
+import { cleanProof } from "../proof.js";
 import { validSubscription, type PushApi, type PushSubscription } from "./push.js";
 import type { Deploy, HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
@@ -410,6 +411,8 @@ export function createApp(deps: Deps) {
       : agent.instructions,
     protectedPaths: run.builder ? repo.builder?.protectedPaths : undefined,
     guardDeletions: run.builder ? true : undefined,
+    // App mit Login: Beim Bauen fehlen die Zugangsdaten, sie läuft erst in der Vorschau richtig
+    proof: run.builder ? ({ website: "next", mobile: "static" } as const)[repo.builder?.kind as "website" | "mobile"] : undefined,
   });
 
   const newRunToken = async (runId: string) => {
@@ -565,7 +568,15 @@ export function createApp(deps: Deps) {
     // Upgrades auf upgrade/…, Aufträge auf relvo/…, sonst wird nichts gepusht
     const branch = typeof r.branch === "string" && /^(upgrade|relvo)\/[\w.@-]+$/.test(r.branch) ? r.branch : undefined;
     const report = typeof r.report === "string" ? r.report : undefined;
-    const detail: RunDetail = { report, diff: r.diff, changelog: r.changelog };
+    const detail: RunDetail = { report, diff: r.diff, changelog: r.changelog, proof: run.builder ? cleanProof(r.proof) : undefined };
+    // Screenshots brauchen Platz in der Datenbank: Nur die letzten Nachrichten pro Projekt behalten sie
+    if (detail.proof) {
+      const older = (await db.all<Run>("run")).filter((x) => x.repoId === run.repoId && x.builder && x.id !== run.id).sort(newestFirst).slice(4, 14);
+      for (const old of older) {
+        const saved = await db.get<RunDetail>("detail", old.id);
+        if (saved?.proof) await db.put("detail", old.id, { ...saved, proof: undefined });
+      }
+    }
     await db.put("detail", id, detail);
     const checks: string[] = Array.isArray(r.checks) ? r.checks : [];
     // Selbst bestimmt statt aus der Sandbox übernommen: grün ohne einen Check ist nicht geprüft

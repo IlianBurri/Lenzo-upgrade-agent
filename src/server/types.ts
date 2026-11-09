@@ -141,6 +141,8 @@ export interface Run {
 
 /** Was nur in der Detailansicht gebraucht wird (gross, wird separat geladen) */
 export interface RunDetail {
+  /** Builder: Prüfung der fertigen Seite im Browser */
+  proof?: { shots: { label: "desktop" | "phone"; jpeg: string }[]; pages: number; problems: string[] };
   report?: string;
   diff?: string;
   changelog?: string;

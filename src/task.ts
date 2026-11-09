@@ -6,6 +6,7 @@ import path from "node:path";
 import { addUsage, emptyUsage, runAgent, type ClaudeLimits, type Provider } from "./agent.js";
 import { consoleLogger, type Logger } from "./log.js";
 import { detectChecks, detectPackageManager, installCommand, installEnv } from "./project.js";
+import { captureProof, type ProofMode } from "./proof.js";
 import { git, run, runChecks, type CheckResult } from "./shell.js";
 import { CancelledError, LOCKFILES, MAX_DIFF, uniqueBranch, type UpgradeResult } from "./upgrade.js";
 
@@ -27,6 +28,8 @@ export interface TaskOptions {
   protectedPaths?: string[];
   /** Anhalten, wenn ungewöhnlich viel gelöscht würde */
   guardDeletions?: boolean;
+  /** Nach einem grünen Lauf die Seite im Browser prüfen */
+  proof?: ProofMode;
   maxTurns?: number;
   model?: string;
   provider?: Provider;
@@ -199,7 +202,8 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
     text: unchecked ? "Fertig, aber ungeprüft: Es gab keine Checks. Bitte selbst testen."
       : ok ? "Fertig – keine neuen Fehler in den Checks." : "Nicht alle Checks bestanden – bitte Report ansehen.",
   });
-  log({ kind: "info", text: `Kosten: ca. $${totalCost.toFixed(2)}` });
+  log({ kind: "info", text: `Kosten: ca. ${totalCost.toFixed(2)}` });
+  if (ok && o.proof) result.proof = await captureProof(root, o.proof, log);
   return result;
 }
 
