@@ -1,6 +1,5 @@
 // Eigene Grafiken der Startseite: Wortmarke, Maskottchen und kleine Symbole.
 import type { ReactNode, SVGProps } from "react";
-import { GraphBackground } from "./graph";
 
 /** Bildmarke ohne Hintergrund: ein Kreislauf (Runde für Runde nachbessern), der als Pfeil nach oben
  *  endet, innen der KI-Funke. Die Linie nimmt die Textfarbe an, nur der Funke trägt die Markenfarbe. */
@@ -24,9 +23,10 @@ export function ThemeButton({ resolved, onToggle, className = "lp-theme" }: { re
   const label = resolved === "dark" ? "Helles Design" : "Dunkles Design";
   return (
     <button type="button" className={className} onClick={(e) => onToggle(e)} aria-label={label} title={label}>
-      {resolved === "dark"
-        ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-        : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>}
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d={resolved === "dark" ? "M12 3.5a8.5 8.5 0 0 1 0 17z" : "M12 3.5a8.5 8.5 0 0 0 0 17z"} fill="currentColor" stroke="none" />
+      </svg>
     </button>
   );
 }
@@ -75,7 +75,7 @@ export function Mascot() {
 /** Weiche, langsam fliessende Farbflächen als Hintergrund (nur transform, kein Filter: bleibt flüssig) */
 /** Hintergrund: weiche Farbflächen als Grundton, darüber der Abhängigkeitsgraph (graph.tsx) */
 export function Mesh() {
-  return <div className="lp-mesh" aria-hidden="true"><i /><i /><i /><i /><GraphBackground /></div>;
+  return <div className="lp-mesh" aria-hidden="true"><i /><i /><i /><i /></div>;
 }
 
 type IconProps = SVGProps<SVGSVGElement>;
