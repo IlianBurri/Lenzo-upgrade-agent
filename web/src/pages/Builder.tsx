@@ -108,6 +108,7 @@ function stepText(line: string): string {
   if (/^Installation/.test(line)) return t("Installiert die Bausteine der Website");
   if (/^Checks vor/.test(line)) return t("Schaut sich die Website an");
   if (/^Prüft die Seite im Browser/.test(line)) return t("Testet die fertige Seite im Browser");
+  if (/^Startet die Live-Vorschau/.test(line)) return t("Startet die Live-Vorschau");
   if (/^Checks|bestanden|fehlgeschlagen|npm run build/.test(line)) return t("Prüft, ob die Website fehlerfrei baut");
   if (/^Branch|^Auftrag/.test(line)) return t("Bereitet alles vor");
   if (/Commit|Report/.test(line)) return t("Speichert die Änderung");
@@ -415,6 +416,8 @@ export function BuilderProject({ id }: { id: string }) {
   if (error) return <div className="card"><Empty title={t("Projekt nicht gefunden")} action={<a className="btn" href="#/">{t("Zu den Projekten")}</a>}>{error}</Empty></div>;
   if (!view) return <Loader inline label={t("Öffne das Projekt …")} />;
   const { project, runs, preview, upgrades, applied, canRollback } = view;
+  // Solange Lenzo arbeitet und der Lauf einen Live-Link hat, zeigt das Fenster die entstehende Seite
+  const liveUrl = runs.find((r) => isActive(r) && r.liveUrl)?.liveUrl;
   // Übernommene Updates erscheinen als kleine Zeile an ihrem Platz im Verlauf
   const timeline = [...runs, ...applied].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const live = project.builder?.productionUrl;
@@ -497,7 +500,7 @@ export function BuilderProject({ id }: { id: string }) {
         <div className="card-head builder-preview__bar">
           <Segmented value={device} onChange={setDevice} options={[["desktop", t("Desktop")], ["tablet", t("Tablet")], ["phone", t("Handy")]]} />
           <span className="small muted builder-url">
-            {preview?.state === "ready" ? preview.url.replace(/^https?:\/\//, "") : !preview ? t("Noch keine Vorschau") : preview.state === "building" ? <><span className="spinner" /> {t("Vorschau wird gebaut …")}</>
+            {liveUrl ? <><span className="builder-livedot" /> {t("Live, während Lenzo arbeitet")}</> : preview?.state === "ready" ? preview.url.replace(/^https?:\/\//, "") : !preview ? t("Noch keine Vorschau") : preview.state === "building" ? <><span className="spinner" /> {t("Vorschau wird gebaut …")}</>
               : preview.state === "error" ? t("Die Vorschau konnte nicht gebaut werden") : t("Vorschau bereit")}
           </span>
           <div className="row right">
@@ -516,7 +519,9 @@ export function BuilderProject({ id }: { id: string }) {
           </div>
         </div>
         <div className="builder-preview__stage">
-          {preview?.state === "ready"
+          {liveUrl
+            ? <iframe src={liveUrl} title={t("Live-Ansicht von {name}", { name: project.name })} style={{ width: DEVICES[device] }} />
+            : preview?.state === "ready"
             ? <iframe key={frameKey} src={preview.url} title={t("Vorschau von {name}", { name: project.name })} style={{ width: DEVICES[device] }} />
             : <Empty title={runs.length ? t("Die Vorschau erscheint, sobald Vercel fertig gebaut hat") : mobile ? t("Hier erscheint deine App") : t("Hier erscheint deine Website")} />}
           {mobile && preview?.state === "ready" && (

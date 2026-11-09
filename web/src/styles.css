@@ -720,3 +720,5 @@ a.credits:hover { color: var(--text); }
 .builder-findings li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--amber-bg); }
 .builder-findings li.is-blocker { background: var(--red-bg); }
 .builder-findings strong { font-weight: 500; }
+.builder-livedot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 4px; animation: pulse-live 1.4s ease-in-out infinite; }
+@keyframes pulse-live { 50% { opacity: .35; } }

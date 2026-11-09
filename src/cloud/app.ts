@@ -359,6 +359,7 @@ export function createApp(deps: Deps) {
   const finishRun = async (run: Run, patch: Partial<Run>) => {
     const finishedAt = now();
     Object.assign(run, patch, {
+      liveUrl: undefined,
       finishedAt, durationMs: run.startedAt ? Date.parse(finishedAt) - Date.parse(run.startedAt) : 0,
     });
     await saveRun(run);
@@ -421,6 +422,8 @@ export function createApp(deps: Deps) {
     protectedPaths: run.builder ? repo.builder?.protectedPaths : undefined,
     guardDeletions: run.builder ? true : undefined,
     // App mit Login: Beim Bauen fehlen die Zugangsdaten, sie läuft erst in der Vorschau richtig
+    // Mit Login: Ohne Zugangsdaten läuft die App erst in der Vorschau. Handy-App: Expo braucht einen eigenen Weg.
+    live: run.builder && repo.builder?.kind === "website" ? true : undefined,
     proof: run.builder ? ({ website: "next", mobile: "static" } as const)[repo.builder?.kind as "website" | "mobile"] : undefined,
   });
 
@@ -560,6 +563,14 @@ export function createApp(deps: Deps) {
   const internalLog = async (id: string, body: any) => {
     const lines: LogLine[] = (Array.isArray(body?.lines) ? body.lines : []).filter((l: any) => typeof l?.text === "string").slice(0, 500);
     await db.appendLog(id, lines);
+    return { ok: true };
+  };
+
+  /** Live-Link des Laufs. Wird im Dashboard eingebettet, darum nur echte Tunnel-Adressen und nur für laufende Builder-Nachrichten. */
+  const internalLive = async (id: string, body: any) => {
+    const run = need(await db.get<Run>("run", id), "Lauf");
+    if (typeof body?.url !== "string" || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(body.url)) throw new HttpError(400, "Ungültige Adresse.");
+    if (run.builder && isActive(run)) await saveRun({ ...run, liveUrl: body.url });
     return { ok: true };
   };
 
@@ -1479,11 +1490,11 @@ export function createApp(deps: Deps) {
       if (req.path === "/api/actions/claim" && req.method === "POST") return { status: 200, body: await claim(req.authorization, req.body) };
 
       // Die Sandbox hat kein Clerk-Konto, sondern ein Token, das nur für ihren Lauf gilt
-      const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish|changelog)$/);
+      const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish|changelog|live)$/);
       if (internal && req.method === "POST") {
         const [, id, action] = internal;
         if (!await runnerAllowed(id, req.authorization)) throw new HttpError(401, "Nicht erlaubt.");
-        const handler = action === "log" ? internalLog : action === "changelog" ? internalChangelog : internalFinish;
+        const handler = action === "log" ? internalLog : action === "changelog" ? internalChangelog : action === "live" ? internalLive : internalFinish;
         return { status: 200, body: await handler(id, req.body) };
       }
 

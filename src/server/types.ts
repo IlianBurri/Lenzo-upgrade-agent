@@ -118,6 +118,8 @@ export interface Run {
   diffStat?: string;
   /** Grün, aber ohne Checks: nichts wurde wirklich geprüft */
   unchecked?: boolean;
+  /** Builder: vorübergehender Link zur Seite, solange der Lauf arbeitet */
+  liveUrl?: string;
   /** Builder: vom Wächter gestartete Reparatur */
   repair?: boolean;
   /** Builder: Sicherheits-Check dieses Stands */

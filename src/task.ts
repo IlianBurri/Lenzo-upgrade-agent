@@ -6,6 +6,7 @@ import path from "node:path";
 import { addUsage, emptyUsage, runAgent, type ClaudeLimits, type Provider } from "./agent.js";
 import { consoleLogger, type Logger } from "./log.js";
 import { detectChecks, detectPackageManager, installCommand, installEnv } from "./project.js";
+import { startLive } from "./live.js";
 import { captureProof, type ProofMode } from "./proof.js";
 import { scanProject } from "./security.js";
 import { git, run, runChecks, type CheckResult } from "./shell.js";
@@ -29,6 +30,8 @@ export interface TaskOptions {
   protectedPaths?: string[];
   /** Anhalten, wenn ungewöhnlich viel gelöscht würde */
   guardDeletions?: boolean;
+  /** Während der Arbeit die Seite über einen Tunnel zeigen; bekommt die Adresse */
+  onLive?: (url: string) => void | Promise<void>;
   /** Nach einem grünen Lauf die Seite im Browser prüfen */
   proof?: ProofMode;
   maxTurns?: number;
@@ -136,6 +139,9 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
   const maxRounds = o.rounds ?? 3;
   const budget = o.budgetUsd ?? 2;
 
+  const live = o.onLive ? await startLive(root, log) : undefined;
+  if (live) await Promise.resolve(o.onLive!(live.url)).catch((err) => log({ kind: "warn", text: `Live-Link nicht gemeldet: ${(err as Error).message}` }));
+  try {
   for (let round = 1; round <= maxRounds; round++) {
     stopIfCancelled();
     // Runde 1 ist der Auftrag selbst, weitere Runden nur zum Reparieren neuer Fehler
@@ -161,6 +167,9 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
     log({ kind: "step", text: `Checks nach Runde ${round}` });
     results = await runChecks(checks, root, log, o.signal); // selbst prüfen, nicht dem Agent glauben
     failures = results.filter((r) => !r.ok && !brokenBefore.has(r.command));
+  }
+  } finally {
+    live?.stop();
   }
   stopIfCancelled();
 
