@@ -705,3 +705,5 @@ a.credits:hover { color: var(--text); }
 .builder-agent { width: auto; margin-right: auto; }
 .builder-cost { margin-right: auto; white-space: nowrap; }
 .builder-agent + .builder-cost { margin-right: 0; }
+.link-btn { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.builder-auto input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; height: 30px; }

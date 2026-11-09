@@ -408,6 +408,8 @@ export function createApp(deps: Deps) {
     instructions: run.builder
       ? [agent.instructions, repo.builder?.kind === "existing" ? EXISTING_INSTRUCTIONS : repo.builder?.kind === "mobile" ? MOBILE_INSTRUCTIONS : BUILDER_INSTRUCTIONS, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
       : agent.instructions,
+    protectedPaths: run.builder ? repo.builder?.protectedPaths : undefined,
+    guardDeletions: run.builder ? true : undefined,
   });
 
   const newRunToken = async (runId: string) => {
@@ -941,6 +943,27 @@ export function createApp(deps: Deps) {
       if (run.repoId !== repo.id || run.status !== "queued") throw new HttpError(409, "Diese Nachricht wartet nicht mehr.");
       await jumpQueue(run, repo.id, identity.userId);
       return need(await db.get<Run>("run", run.id), "Lauf");
+    }],
+    // Stand einer früheren Nachricht wiederherstellen, als neuer Commit auf dem Vorschau-Branch
+    ["POST", "/api/builder/projects/:id/restore/:runId", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const site = need(repo.builder, "Projekt");
+      const run = await own<Run>("run", params.runId, identity, "Version");
+      if (run.repoId !== repo.id || !run.builder || !run.commit) throw new HttpError(409, "Zu dieser Nachricht gibt es keine Version.");
+      if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Warte, bis er fertig ist.");
+      const sha = await github.restoreVersion(await deps.githubToken(identity.userId), fullName(repo), BUILDER_BRANCH, run.commit, `Lenzo: Stand von «${run.pkg}» wiederhergestellt`);
+      await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, fullName(repo), BUILDER_BRANCH, sha, false, framework(site));
+      return { ok: true };
+    }],
+    ["PUT", "/api/builder/projects/:id/protected", async ({ params, identity, body: b }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      const paths = strList(b.paths, "Dateien");
+      if (paths.length > 30 || paths.some((p) => p.length > 200 || !/^[\w.*@[\]-][\w./*@[\]-]*$/.test(p) || p.includes(".."))) throw new HttpError(400, "Bitte Pfade im Projekt angeben, zum Beispiel app/impressum/page.jsx oder lib/*.");
+      const next = { ...repo, builder: { ...need(repo.builder, "Projekt"), protectedPaths: paths } };
+      await db.put("repo", repo.id, next);
+      return next;
     }],
     // Update aus der Karte im Chat übernehmen oder eine Woche liegen lassen
     ["POST", "/api/builder/projects/:id/upgrades/:runId/:action", async ({ params, identity }) => {

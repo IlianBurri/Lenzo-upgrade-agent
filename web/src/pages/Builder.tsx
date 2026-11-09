@@ -242,6 +242,19 @@ function DeleteDialog({ project, onClose }: { project: Project; onClose: () => v
   );
 }
 
+/** Rückfrage im Stil der Seite statt des Browser-Dialogs */
+interface Ask { title: string; text: string; yes: string; action: () => void }
+function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
+  return (
+    <Dialog title={ask.title} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
+      <button className="btn primary" onClick={() => { onClose(); ask.action(); }}>{ask.yes}</button>
+    </>}>
+      <p className="muted" style={{ margin: 0 }}>{ask.text}</p>
+    </Dialog>
+  );
+}
+
 /** Grösseres Update: Lenzo hat es geprüft, du entscheidest */
 function UpgradeCard({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
   const { busy, run: act } = useAction();
@@ -271,6 +284,8 @@ export function BuilderProject({ id }: { id: string }) {
   const dev = !!settings.devMode;
   const [agentId, setAgentId] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [protectedText, setProtectedText] = useState("");
   const { busy, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
 
@@ -280,6 +295,7 @@ export function BuilderProject({ id }: { id: string }) {
   const existing = view?.project.builder?.kind === "existing";
   const building = view?.preview?.state === "building";
   useEffect(() => { void load(); }, [id]);
+  useEffect(() => { setProtectedText((view?.project.builder?.protectedPaths ?? []).join(" ")); }, [view?.project.builder?.protectedPaths?.join(" ")]);
   // Handy-App: gleich in Handy-Grösse zeigen
   const mobile = view?.project.builder?.kind === "mobile";
   useEffect(() => { if (mobile) setDevice("phone"); }, [mobile]);
@@ -295,8 +311,13 @@ export function BuilderProject({ id }: { id: string }) {
   // force: laufende Arbeit abbrechen und mit beidem weitermachen
   const send = async (force = false) => {
     if (!message.trim()) return;
-    const retry = !!view && view.limits.failStreak >= view.limits.failStreakStop;
-    if (retry && !confirm(t("Lenzo ist hier mehrmals hintereinander gescheitert. Trotzdem weitermachen? Das kostet erneut."))) return;
+    if (view && view.limits.failStreak >= view.limits.failStreakStop) {
+      setAsk({ title: t("Trotzdem weitermachen?"), text: t("Lenzo ist hier mehrmals hintereinander gescheitert. Ein neuer Versuch kostet erneut."), yes: t("Weitermachen"), action: () => void post(force, true) });
+      return;
+    }
+    await post(force, false);
+  };
+  const post = async (force: boolean, retry: boolean) => {
     if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force, retry, ...(dev && agentId ? { agentId } : {}) }))) { setMessage(""); await load(); }
   };
   const publish = async () => {
@@ -304,9 +325,17 @@ export function BuilderProject({ id }: { id: string }) {
     if (await run(() => api.post(`/api/builder/projects/${id}/publish`), done)) await load();
   };
 
-  const rollback = async () => {
-    if (!confirm(t("Die vorherige Live-Version wieder online stellen? Dein Code bleibt erhalten."))) return;
-    await run(() => api.post(`/api/builder/projects/${id}/rollback`), t("Die vorherige Version ist in etwa einer Minute online."));
+  const rollback = () => setAsk({
+    title: t("Vorherige Version online stellen?"), text: t("Die vorherige Live-Version geht wieder online. Dein Code bleibt erhalten."), yes: t("Zurückstellen"),
+    action: () => void run(() => api.post(`/api/builder/projects/${id}/rollback`), t("Die vorherige Version ist in etwa einer Minute online.")),
+  });
+  const restore = (runId: string, n: number) => setAsk({
+    title: t("Version {n} wiederherstellen?", { n }), text: t("Die Vorschau bekommt wieder den Stand von Version {n}. Spätere Versionen bleiben erhalten, nichts geht verloren.", { n }), yes: t("Wiederherstellen"),
+    action: () => void run(() => api.post(`/api/builder/projects/${id}/restore/${runId}`), t("Wiederhergestellt. Die Vorschau wird gebaut.")).then(() => load()),
+  });
+  const saveProtected = async () => {
+    const paths = protectedText.split(/[\s,]+/).filter(Boolean);
+    if (await run(() => api.put(`/api/builder/projects/${id}/protected`, { paths }), t("Gespeichert"))) await load();
   };
   const setAutoPatches = async (on: boolean) => {
     if (await run(() => api.put(`/api/builder/projects/${id}/auto-patches`, { on }))) await load();
@@ -322,6 +351,7 @@ export function BuilderProject({ id }: { id: string }) {
   return (
     <div className="builder" data-pane={pane}>
       {deleting && <DeleteDialog project={project} onClose={() => setDeleting(false)} />}
+      {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       <div className="builder-switch"><Segmented value={pane} onChange={setPane} options={[["chat", t("Chat")], ["preview", t("Vorschau")]]} /></div>
       <section className="builder-chat card" aria-label={t("Chat")}>
         <div className="card-head">
@@ -337,7 +367,12 @@ export function BuilderProject({ id }: { id: string }) {
               <div className="bubble bubble--me">{r.task}</div>
               <Reply run={r} projectId={id} onChange={() => void load()} />
               {dev && !isActive(r) && <DevInfo run={r} path={project.path} />}
-              {r.commit && <span className="faint small builder-version">{t("Version {n}", { n: runs.indexOf(r) + 1 })}</span>}
+              {r.commit && (
+                <span className="faint small builder-version">
+                  {t("Version {n}", { n: runs.indexOf(r) + 1 })}
+                  {!working && r !== runs[runs.length - 1] && <> · <button className="link-btn" onClick={() => restore(r.id, runs.indexOf(r) + 1)}>{t("Wiederherstellen")}</button></>}
+                </span>
+              )}
             </div>
           ) : (
             <p key={r.id} className="faint small builder-event">
@@ -354,6 +389,12 @@ export function BuilderProject({ id }: { id: string }) {
           <div className="builder-auto small muted">
             {t("Kleine Updates automatisch übernehmen")}
             <span className="right"><Switch checked={project.builder?.autoPatches !== false} onChange={(v) => void setAutoPatches(v)} label={t("Kleine Updates automatisch übernehmen")} /></span>
+          </div>
+        )}
+        {dev && (
+          <div className="builder-auto small muted">
+            <input value={protectedText} onChange={(e) => setProtectedText(e.target.value)} onBlur={() => { if (protectedText !== (project.builder?.protectedPaths ?? []).join(" ")) void saveProtected(); }}
+              placeholder={t("Geschützte Dateien, z. B. lib/auth.js app/impressum/*")} aria-label={t("Geschützte Dateien")} />
           </div>
         )}
         <form className="builder-chat__input" onSubmit={(e) => { e.preventDefault(); void send(); }}>
@@ -391,7 +432,7 @@ export function BuilderProject({ id }: { id: string }) {
             {/* quickstart=1 öffnet einen laufenden Codespace wieder, statt einen neuen anzulegen */}
             <a className="btn sm ghost" href={`https://codespaces.new/${project.path}/tree/relvo/vorschau?quickstart=1`} target="_blank" rel="noreferrer"
               title={t("Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat")}>{t("Im Codespace öffnen")}</a>
-            {canRollback && <button className="btn sm ghost" disabled={busy} onClick={() => void rollback()}>{t("Zurück")}</button>}
+            {canRollback && <button className="btn sm ghost" disabled={busy} onClick={rollback}>{t("Zurück")}</button>}
             {live && project.builder?.publishedAt && <a className="btn sm" href={live} target="_blank" rel="noreferrer">{t("Live ansehen")}</a>}
             {existing && project.builder?.prUrl
               ? <a className="btn sm primary" href={project.builder.prUrl} target="_blank" rel="noreferrer">{t("Pull Request ansehen")}</a>

@@ -72,6 +72,8 @@ export interface BuilderInfo {
   kind: "website" | "app" | "mobile" | "existing";
   /** Nur bei existing: der Pull Request vom Vorschau-Branch, sobald es einen gibt */
   prUrl?: string;
+  /** Dateien, die der Agent nie ändern darf (Glob-Muster) */
+  protectedPaths?: string[];
   /** Kleine Updates (Patch) grün automatisch übernehmen. Fehlt = an. */
   autoPatches?: boolean;
   /** Vercel-Projekt, das bei jedem Push baut */
