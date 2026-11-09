@@ -54,7 +54,7 @@ Deutsch und Englisch.
 - Kostensumme pro Projekt, Tageslimit.
 
 **P3: Bestehende Repos mit Vorschau**
-- Vorschau-Deploy pro Branch, Änderungen weiter als Pull Request.
+- Vorschau-Deploy pro Branch, Änderungen weiter als Pull Request. Erledigt: «Bestehendes Repo im Builder öffnen» auf der Startseite, eigenes Vercel-Projekt «<name>-lenzo» nur für die Vorschau.
 
 **P4: Upgrades im Builder**
 - Builder-Projekte automatisch als Upgrade-Job registrieren.
