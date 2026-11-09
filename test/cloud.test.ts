@@ -39,6 +39,7 @@ let branches: string[] = [];
 let forwarded: string[] = [];
 let synced: string[] = [];
 let frameworks: (string | null)[] = [];
+let removed: string[] = [];
 let envs: Record<string, Record<string, string>> = {};
 let sites: string[] = [];
 let deployed: string[] = [];
@@ -72,7 +73,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = [];
   app = createApp({
     db,
     github: {
@@ -118,6 +119,7 @@ beforeEach(() => {
     hosting: {
       deploy: async (_id, fullName, ref, sha, production) => { deployed.push(`${fullName}:${ref}:${sha ?? ""}:${production ? "live" : "vorschau"}`); },
       setEnv: async (id, vars) => { envs[id] = vars; },
+      removeProject: async (id) => { removed.push(id); },
       createProject: async (name, fullName, fw) => { sites.push(fullName); frameworks.push(fw); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
       deploys: async () => [
         { url: "https://vorschau.vercel.app", state: "ready", branch: "relvo/vorschau", createdAt: "2026-11-08T12:00:00Z" },
@@ -1017,4 +1019,32 @@ test("Builder: Handy-App mit Expo, Web-Export als Vorschau, eigene Regeln für d
   assert.deepEqual(project.checks, ["npx expo export -p web"]);
   assert.match(starts[0].config.instructions, /Handy-App mit Expo/);
   assert.doesNotMatch(starts[0].config.instructions, /Next\.js/);
+});
+
+test("Builder: Projekt löschen entfernt Job und Vercel-Projekt, ein bestehendes Repo bleibt in den Upgrades", async () => {
+  const site = await ok("POST", "/api/builder/projects", { name: "Weg damit" });
+  const run = await ok("POST", `/api/builder/projects/${site.id}/chat`, { message: "Hallo" });
+  assert.equal((await call("DELETE", `/api/builder/projects/${site.id}`)).status, 409, "nicht, solange Lenzo arbeitet");
+  await ok("POST", `/api/runs/${run.id}/cancel`);
+  await ok("DELETE", `/api/builder/projects/${site.id}`);
+  assert.deepEqual(removed, [site.builder.hostingId]);
+  assert.equal((await ok("GET", "/api/jobs")).length, 0);
+  assert.equal((await ok("GET", "/api/builder/projects")).length, 0);
+
+  const { repo } = await setup();
+  hasWorkflow = true;
+  const existing = await ok("POST", "/api/builder/projects/import", { repoId: repo.id });
+  await ok("DELETE", `/api/builder/projects/${existing.id}`);
+  const still = (await ok("GET", "/api/repos")).find((r: any) => r.id === repo.id);
+  assert.ok(still && !still.builder, "bleibt als normales Repo");
+});
+
+test("Dev-Modus: Einstellung pro Konto, Nachricht mit anderem Agent, fremder Agent wird abgelehnt", async () => {
+  assert.equal((await ok("PUT", "/api/settings", { devMode: true })).devMode, true);
+  const project = await ok("POST", "/api/builder/projects", { name: "Dev" });
+  const other = await ok("POST", "/api/agents", { name: "Zweiter", model: "claude-x", budgetUsd: 1, rounds: 1, maxTurns: 5, allowedTools: ["Read"], instructions: "" });
+  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Test", agentId: other.id });
+  assert.equal(run.agentId, other.id);
+  assert.equal(starts[0].config.model, "claude-x");
+  assert.equal((await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Test", agentId: "gibt-es-nicht" })).status, 404);
 });

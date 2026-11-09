@@ -13,6 +13,8 @@ export interface HostingApi {
   createProject(name: string, fullName: string, framework: string | null): Promise<{ id: string; productionUrl: string }>;
   /** Deploy eines Branches auslösen; production für die Live-Seite, sonst Vorschau */
   deploy(projectId: string, fullName: string, ref: string, sha: string | undefined, production: boolean, framework: string | null): Promise<void>;
+  /** Projekt entfernen, die Seite geht damit offline */
+  removeProject(projectId: string): Promise<void>;
   /** Umgebungsvariablen für Live, Vorschau und Entwicklung setzen (ersetzt vorhandene) */
   setEnv(projectId: string, vars: Record<string, string>): Promise<void>;
   /** Neueste Deploys des Projekts, neueste zuerst */
@@ -26,7 +28,7 @@ export function vercelHosting(token: string, teamId: string): HostingApi {
     const url = `https://api.vercel.com${path}${path.includes("?") ? "&" : "?"}teamId=${encodeURIComponent(teamId)}`;
     const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init?.headers } });
     if (!res.ok) throw new Error(`Vercel antwortet ${res.status} auf ${path}: ${(await res.text()).slice(0, 200)}`);
-    return await res.json() as T;
+    return (res.status === 204 ? undefined : await res.json()) as T;
   };
   return {
     async createProject(name, fullName, framework) {
@@ -48,6 +50,9 @@ export function vercelHosting(token: string, teamId: string): HostingApi {
           ...(framework ? { projectSettings: { framework } } : {}),
         }),
       });
+    },
+    async removeProject(projectId) {
+      await vc(`/v9/projects/${projectId}`, { method: "DELETE" });
     },
     async setEnv(projectId, vars) {
       await vc(`/v10/projects/${projectId}/env?upsert=true`, {

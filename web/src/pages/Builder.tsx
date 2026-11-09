@@ -160,6 +160,21 @@ function Queued({ run, projectId, onChange }: { run: Run; projectId: string; onC
   );
 }
 
+/** Dev-Modus: was technisch passiert ist */
+function DevInfo({ run, path }: { run: Run; path?: string }) {
+  return (
+    <div className="builder-dev">
+      {run.commit && path ? <a href={`https://github.com/${path}/commit/${run.commit}`} target="_blank" rel="noreferrer">{run.commit.slice(0, 7)}</a> : null}
+      <span>{money(run.costUsd)}</span>
+      <span>{t("{n} Runden", { n: run.rounds })}</span>
+      {run.model && <span>{run.model}</span>}
+      {run.diffStat && <span>{run.diffStat.trim().split("\n").pop()}</span>}
+      <a href={`#/runs/${run.id}/diff`}>{t("Diff")}</a>
+      <a href={`#/runs/${run.id}/log`}>{t("Log")}</a>
+    </div>
+  );
+}
+
 /** Erster Absatz des Reports als Antwort im Chat, ohne Überschriften und Markdown-Zeichen */
 function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
   const [text, setText] = useState("");
@@ -224,6 +239,9 @@ export function BuilderProject({ id }: { id: string }) {
   const [device, setDevice] = useState<keyof typeof DEVICES>("desktop");
   const [frameKey, setFrameKey] = useState(0);
   const [pane, setPane] = useState<"chat" | "preview">("chat");
+  const { settings, agents } = useData();
+  const dev = !!settings.devMode;
+  const [agentId, setAgentId] = useState("");
   const { busy, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
 
@@ -248,13 +266,20 @@ export function BuilderProject({ id }: { id: string }) {
   // force: laufende Arbeit abbrechen und mit beidem weitermachen
   const send = async (force = false) => {
     if (!message.trim()) return;
-    if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force }))) { setMessage(""); await load(); }
+    if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force, ...(dev && agentId ? { agentId } : {}) }))) { setMessage(""); await load(); }
   };
   const publish = async () => {
     const done = existing ? t("Pull Request erstellt. Prüfe und merge ihn auf GitHub.") : t("Veröffentlicht. Die Seite ist in etwa einer Minute online.");
     if (await run(() => api.post(`/api/builder/projects/${id}/publish`), done)) await load();
   };
 
+  const remove = async () => {
+    const text = view?.project.builder?.kind === "existing"
+      ? t("«{name}» aus dem Builder entfernen? Das Repo bleibt in den Upgrades, nur die Vorschau verschwindet.", { name: view.project.name })
+      : t("«{name}» löschen? Die Website geht offline und der Update-Job wird entfernt. Das Repo auf GitHub und gespeicherte Daten bleiben.", { name: view?.project.name ?? "" });
+    if (!confirm(text)) return;
+    if (await run(() => api.del(`/api/builder/projects/${id}`), t("Projekt entfernt"))) go("/");
+  };
   const rollback = async () => {
     if (!confirm(t("Die vorherige Live-Version wieder online stellen? Dein Code bleibt erhalten."))) return;
     await run(() => api.post(`/api/builder/projects/${id}/rollback`), t("Die vorherige Version ist in etwa einer Minute online."));
@@ -278,6 +303,7 @@ export function BuilderProject({ id }: { id: string }) {
           <a href="#/" className="back" aria-label={t("Zu den Projekten")}><Icon name="left" size={14} /></a>
           <h2>{project.name}</h2>
           <span className="faint small right">{t("KI-Kosten: {cost}", { cost: money(view.costUsd) })}</span>
+          <button className="icon-btn" disabled={busy} onClick={() => void remove()} aria-label={t("Projekt löschen")} title={t("Projekt löschen")}><Icon name="trash" size={14} /></button>
         </div>
         <div className="builder-chat__log">
           {runs.length === 0 && <p className="muted">{t("Beschreib deine Website: Wofür ist sie, was soll draufstehen, wie soll sie wirken? Zum Beispiel: Eine Landingpage für ein Café mit Öffnungszeiten und Karte.")}</p>}
@@ -285,6 +311,7 @@ export function BuilderProject({ id }: { id: string }) {
             <div key={r.id} className="builder-turn">
               <div className="bubble bubble--me">{r.task}</div>
               <Reply run={r} projectId={id} onChange={() => void load()} />
+              {dev && !isActive(r) && <DevInfo run={r} path={project.path} />}
               {r.commit && <span className="faint small builder-version">{t("Version {n}", { n: runs.indexOf(r) + 1 })}</span>}
             </div>
           ) : (
@@ -308,6 +335,11 @@ export function BuilderProject({ id }: { id: string }) {
             placeholder={working ? t("Lenzo arbeitet. Du kannst trotzdem schreiben, es kommt danach dran.") : t("Was soll Lenzo ändern oder bauen?")}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
           <div className="row" style={{ justifyContent: "flex-end" }}>
+            {dev && agents.length > 1 && (
+              <select className="builder-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label={t("Agent")}>
+                {agents.map((a, i) => <option key={a.id} value={i === 0 ? "" : a.id}>{a.name}</option>)}
+              </select>
+            )}
             {working && <button type="button" className="btn" disabled={busy || !message.trim()} onClick={() => void send(true)}
               title={t("Bricht die laufende Arbeit ab und macht mit beidem weiter")}>{t("Jetzt senden")}</button>}
             <button className="btn primary" disabled={busy || !message.trim()}>{working ? t("In die Reihe") : t("Senden")}</button>
@@ -324,6 +356,8 @@ export function BuilderProject({ id }: { id: string }) {
           </span>
           <div className="row right">
             {preview && <a className="btn sm ghost" href={preview.url} target="_blank" rel="noreferrer">{t("In neuem Tab")}</a>}
+            {dev && <a className="btn sm ghost" href={`https://github.com/${project.path}/tree/relvo/vorschau`} target="_blank" rel="noreferrer">{t("Code")}</a>}
+            {dev && <a className="btn sm ghost" href={`https://github.com/${project.path}/edit/relvo/vorschau/AGENTS.md`} target="_blank" rel="noreferrer">AGENTS.md</a>}
             {/* quickstart=1 öffnet einen laufenden Codespace wieder, statt einen neuen anzulegen */}
             <a className="btn sm ghost" href={`https://codespaces.new/${project.path}/tree/relvo/vorschau?quickstart=1`} target="_blank" rel="noreferrer"
               title={t("Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat")}>{t("Im Codespace öffnen")}</a>

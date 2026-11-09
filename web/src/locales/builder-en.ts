@@ -99,4 +99,12 @@ export const builderEn: Record<string, string> = {
   "App mit Login": "App with login",
   "Handy-App": "Mobile app", "QR-Code zur Vorschau": "QR code for the preview",
   "Mit dem Handy scannen": "Scan with your phone", "Hier erscheint deine App": "Your app will appear here",
+  "Dev-Modus": "Developer mode",
+  "Zeigt im Builder Code-Änderungen, Logs und Kosten pro Nachricht und lässt dich den Agent wählen.": "Shows code changes, logs and cost per message in the builder and lets you pick the agent.",
+  "{n} Runden": "{n} rounds",
+  "«{name}» aus dem Builder entfernen? Das Repo bleibt in den Upgrades, nur die Vorschau verschwindet.": "Remove “{name}” from the builder? The repo stays in Upgrades, only the preview goes away.",
+  "«{name}» löschen? Die Website geht offline und der Update-Job wird entfernt. Das Repo auf GitHub und gespeicherte Daten bleiben.": "Delete “{name}”? The website goes offline and its update job is removed. The GitHub repo and stored data stay.",
+  "Projekt entfernt": "Project removed",
+  "Projekt löschen": "Delete project",
+  "Code": "Code",
 };

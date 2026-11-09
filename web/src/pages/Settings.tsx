@@ -162,6 +162,9 @@ export function SettingsPage() {
               {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
           </Row>
+          <Row title={t("Dev-Modus")} hint={t("Zeigt im Builder Code-Änderungen, Logs und Kosten pro Nachricht und lässt dich den Agent wählen.")}>
+            <Switch checked={!!settings.devMode} onChange={(devMode) => save({ devMode })} label={t("Dev-Modus")} />
+          </Row>
           <Row title={t("Dichte")} hint={t("Kompakt zeigt mehr Zeilen in Tabellen und Listen.")}>
             <Segmented value={settings.density} onChange={(density) => save({ density })}
               options={[["comfortable", t("Normal")], ["compact", t("Kompakt")]]} />
