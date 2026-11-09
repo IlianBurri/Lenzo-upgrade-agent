@@ -57,13 +57,17 @@ export function StatusBadge({ status, unchecked }: { status: Run["status"]; unch
   if (status === "green" && unchecked) {
     return <span className="badge amber" title={t("Es gab keine Checks, nichts wurde automatisch geprüft.")}>{t("Ungeprüft")}</span>;
   }
-  return <span className={`badge ${STATUS_CLASS[status]}`}>{t(STATUS_TEXT[status])}</span>;
+  return <span className={`badge ${STATUS_CLASS[status]} ${status === "running" ? "badge--live" : ""}`}>{t(STATUS_TEXT[status])}</span>;
 }
 
 export function Versions({ run }: { run: Run }) {
   if (!run.from) return <span className="ver">{run.version}</span>;
   return <span className="ver nowrap">{run.from} → {run.to}</span>;
 }
+
+/** Platzhalter, solange Daten laden */
+export const Skeleton = ({ width, height = 14 }: { width?: number | string; height?: number | string }) =>
+  <span className="skeleton" style={{ width: width ?? "100%", height }} aria-hidden="true" />;
 
 // ------------------------------------------------------------ Dialog
 export function Dialog({ title, onClose, children, footer, wide }: {

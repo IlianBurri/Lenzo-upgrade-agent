@@ -1,5 +1,9 @@
 import { Component, lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@fontsource/instrument-serif/400-italic.css";
+import "./tokens.css";
 import "./styles.css";
 import { CLOUD, DataContext, isActive, useAppData, useRoute } from "./api";
 import { Empty, Icon, ToastProvider } from "./ui";
@@ -15,7 +19,7 @@ import { NewTaskDialog } from "./pages/NewTask";
 import { Landing } from "./Landing";
 import { Legal, type LegalPage } from "./legal/Legal";
 import { CreditsBadge } from "./ai";
-import { rememberTheme } from "./theme";
+import { rememberTheme, revealTheme } from "./theme";
 import { LogoMark } from "./landing/art";
 import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
@@ -153,7 +157,7 @@ function App() {
             </a>
           ))}
           <div className="rail-foot">
-            <button className="rail-item" onClick={() => data.saveSettings({ theme: dark ? "light" : "dark" })} data-label={t("Hell oder dunkel")} aria-label={t("Hell oder dunkel")}>
+            <button className="rail-item" onClick={(e) => revealTheme(dark ? "light" : "dark", () => data.saveSettings({ theme: dark ? "light" : "dark" }), e)} data-label={t("Hell oder dunkel")} aria-label={t("Hell oder dunkel")}>
               <Icon name={dark ? "sun" : "moon"} size={18} />
             </button>
             {CLOUD && <Suspense fallback={null}><CloudUser /></Suspense>}
