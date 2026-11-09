@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { api, duration, go, isActive, money, useData, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
-import { Empty, Icon, Segmented, Switch, useAction } from "../ui";
+import { Dialog, Empty, Icon, Segmented, Switch, useAction } from "../ui";
 import { Loader } from "../Loader";
 
 interface Deploy { url: string; state: "building" | "ready" | "error"; branch: string; createdAt: string }
@@ -214,6 +214,34 @@ function Qr({ text }: { text: string }) {
   );
 }
 
+/** Löschen nur mit eingetipptem Namen, damit es nicht aus Versehen passiert */
+function DeleteDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+  const [typed, setTyped] = useState("");
+  const { busy, run } = useAction();
+  const existing = project.builder?.kind === "existing";
+  const remove = async () => {
+    if (await run(() => api.del(`/api/builder/projects/${project.id}`), t("Projekt entfernt"))) go("/");
+  };
+  return (
+    <Dialog title={existing ? t("Aus dem Builder entfernen?") : t("Projekt löschen?")} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>{t("Nein, behalten")}</button>
+      <button className="btn danger" disabled={busy || typed !== project.name} onClick={() => void remove()}>
+        {busy ? <span className="spinner" /> : null} {existing ? t("Ja, entfernen") : t("Ja, löschen")}
+      </button>
+    </>}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); if (typed === project.name && !busy) void remove(); }}>
+        <p className="muted" style={{ margin: 0 }}>{existing
+          ? t("Das Repo bleibt in den Upgrades, nur die Vorschau verschwindet.")
+          : t("Die Website geht offline und der Update-Job wird entfernt. Das Repo auf GitHub und gespeicherte Daten bleiben.")}</p>
+        <div className="field">
+          <label htmlFor="delete-name">{t("Tippe zur Bestätigung den Namen ein:")} <code>{project.name}</code></label>
+          <input id="delete-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoComplete="off" spellCheck={false} />
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 /** Grösseres Update: Lenzo hat es geprüft, du entscheidest */
 function UpgradeCard({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
   const { busy, run: act } = useAction();
@@ -242,6 +270,7 @@ export function BuilderProject({ id }: { id: string }) {
   const { settings, agents } = useData();
   const dev = !!settings.devMode;
   const [agentId, setAgentId] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const { busy, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
 
@@ -275,13 +304,6 @@ export function BuilderProject({ id }: { id: string }) {
     if (await run(() => api.post(`/api/builder/projects/${id}/publish`), done)) await load();
   };
 
-  const remove = async () => {
-    const text = view?.project.builder?.kind === "existing"
-      ? t("«{name}» aus dem Builder entfernen? Das Repo bleibt in den Upgrades, nur die Vorschau verschwindet.", { name: view.project.name })
-      : t("«{name}» löschen? Die Website geht offline und der Update-Job wird entfernt. Das Repo auf GitHub und gespeicherte Daten bleiben.", { name: view?.project.name ?? "" });
-    if (!confirm(text)) return;
-    if (await run(() => api.del(`/api/builder/projects/${id}`), t("Projekt entfernt"))) go("/");
-  };
   const rollback = async () => {
     if (!confirm(t("Die vorherige Live-Version wieder online stellen? Dein Code bleibt erhalten."))) return;
     await run(() => api.post(`/api/builder/projects/${id}/rollback`), t("Die vorherige Version ist in etwa einer Minute online."));
@@ -299,13 +321,14 @@ export function BuilderProject({ id }: { id: string }) {
 
   return (
     <div className="builder" data-pane={pane}>
+      {deleting && <DeleteDialog project={project} onClose={() => setDeleting(false)} />}
       <div className="builder-switch"><Segmented value={pane} onChange={setPane} options={[["chat", t("Chat")], ["preview", t("Vorschau")]]} /></div>
       <section className="builder-chat card" aria-label={t("Chat")}>
         <div className="card-head">
           <a href="#/" className="back" aria-label={t("Zu den Projekten")}><Icon name="left" size={14} /></a>
           <h2>{project.name}</h2>
           <span className="faint small right">{t("{spent} von {cap} diesen Monat", { spent: money(view.limits.monthSpentUsd), cap: money(view.limits.monthlyUsd) })}</span>
-          <button className="icon-btn" disabled={busy} onClick={() => void remove()} aria-label={t("Projekt löschen")} title={t("Projekt löschen")}><Icon name="trash" size={14} /></button>
+          <button className="icon-btn" onClick={() => setDeleting(true)} aria-label={t("Projekt löschen")} title={t("Projekt löschen")}><Icon name="trash" size={14} /></button>
         </div>
         <div className="builder-chat__log">
           {runs.length === 0 && <p className="muted">{t("Beschreib deine Website: Wofür ist sie, was soll draufstehen, wie soll sie wirken? Zum Beispiel: Eine Landingpage für ein Café mit Öffnungszeiten und Karte.")}</p>}
