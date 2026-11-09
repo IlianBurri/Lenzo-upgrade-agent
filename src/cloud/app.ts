@@ -8,7 +8,7 @@ import { fetchChangelog, registryInfo } from "../changelog.js";
 import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
-import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
+import type { AgentProfile, BuilderInfo, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
 import { appTemplate, mobileTemplate } from "./app-template.js";
 import type { AppDbApi } from "./appdb.js";
 import { cleanProof } from "../proof.js";
@@ -652,6 +652,11 @@ export function createApp(deps: Deps) {
   };
 
   /** Eine Chat-Nachricht im Builder: Kostenbremse, Tageslimit, Lauf auf dem Vorschau-Branch mit den aktiven Skills */
+  // Vercel macht den ersten Deploy eines neuen Projekts immer zur Live-Seite, egal was man angibt. Darum zuerst
+  // den Standard-Branch bauen, sonst stünde der erste Entwurf vor dem Veröffentlichen öffentlich unter der festen Adresse.
+  const claimFirstDeploy = (hosting: HostingApi, siteId: string, name: string, kind: BuilderInfo["kind"]) =>
+    hosting.deploy(siteId, name, "main", undefined, true, framework({ kind })).catch((err) => console.error(err));
+
   const monthlyCap = () => deps.projectMonthlyUsd ?? 25;
   const monthSpent = (runs: Run[], repoId: string) => {
     const month = now().slice(0, 7);
@@ -865,6 +870,7 @@ export function createApp(deps: Deps) {
       if (deps.builderSecret) await github.putSecret(token, fullName, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
       const site = await hosting.createProject(name, fullName, framework({ kind }));
       if (kind === "app") await hosting.setEnv(site.id, await deps.appDb!.create(name));
+      await claimFirstDeploy(hosting, site.id, fullName, kind);
       const repo: Repo = {
         id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),
         builder: { kind, hostingId: site.id, productionUrl: site.productionUrl },
@@ -895,6 +901,7 @@ export function createApp(deps: Deps) {
       if (deps.builderSecret) await github.putSecret(token, name, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
       // Eigener Name, damit ein Vercel-Projekt, das du schon für dieses Repo hast, nicht kollidiert
       const site = await hosting.createProject(`${slugName(repo.name)}-lenzo`, name, null);
+      await claimFirstDeploy(hosting, site.id, name, "existing");
       const next: Repo = { ...repo, builder: { kind: "existing", hostingId: site.id, productionUrl: site.productionUrl } };
       await db.put("repo", repo.id, next);
       return next;

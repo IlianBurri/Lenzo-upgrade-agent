@@ -786,6 +786,8 @@ test("Builder: Projekt anlegen, im Chat bauen ohne Pull Request, veröffentliche
   assert.equal(secrets.get("CLAUDE_CODE_OAUTH_TOKEN"), "abo-token", "dein Abo als Secret im eigenen Projekt");
   assert.deepEqual(sites, ["me/cafe-sonne"]);
   assert.equal(project.builder.productionUrl, "https://cafe-sonne.vercel.app");
+  assert.deepEqual(deployed, ["me/cafe-sonne:main::live"], "der erste Deploy gehört dem Standard-Branch, nie dem Entwurf");
+  deployed = [];
 
   const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mach mir eine Landingpage für ein Café mit Öffnungszeiten" });
   assert.equal(run.builder, true);
@@ -924,6 +926,8 @@ test("Builder: bestehendes Repo mit Vorschau, Änderungen als Pull Request statt
   assert.equal(project.builder.kind, "existing");
   assert.deepEqual(branches, ["me/game:relvo/vorschau"]);
   assert.deepEqual(sites, ["me/game"]);
+  assert.deepEqual(deployed, ["me/game:main::live"]);
+  deployed = [];
   assert.equal((await call("POST", "/api/builder/projects/import", { repoId: repo.id })).status, 409, "nicht doppelt");
 
   const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mach den Startbildschirm dunkel" });
