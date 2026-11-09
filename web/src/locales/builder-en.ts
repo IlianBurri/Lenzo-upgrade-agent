@@ -97,4 +97,6 @@ export const builderEn: Record<string, string> = {
   "{pkg} automatisch auf {to} aktualisiert": "{pkg} automatically updated to {to}", "{pkg} auf {to} aktualisiert": "{pkg} updated to {to}",
   "Kleine Updates automatisch übernehmen": "Apply small updates automatically",
   "App mit Login": "App with login",
+  "Handy-App": "Mobile app", "QR-Code zur Vorschau": "QR code for the preview",
+  "Mit dem Handy scannen": "Scan with your phone", "Hier erscheint deine App": "Your app will appear here",
 };

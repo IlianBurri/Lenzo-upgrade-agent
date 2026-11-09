@@ -196,3 +196,63 @@ export function appTemplate(name: string): RepoTemplate {
     },
   };
 }
+
+const MOBILE_APP = `import { StatusBar } from "expo-status-bar";
+import { StyleSheet, Text, View } from "react-native";
+
+export default function App() {
+  return (
+    <View style={styles.page}>
+      <Text style={styles.title}>Deine App</Text>
+      <Text style={styles.text}>Beschreib Lenzo im Chat, was sie können soll.</Text>
+      <StatusBar style="auto" />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "#fff" },
+  title: { fontSize: 32, fontWeight: "700" },
+  text: { fontSize: 17, color: "#475569", marginTop: 8, textAlign: "center" },
+});
+`;
+
+const MOBILE_AGENTS = `# Regeln für dieses Projekt
+
+- Handy-App mit Expo und React Native, JavaScript (.js), kein TypeScript. Einstieg ist \`App.js\`.
+- Nur React-Native-Bausteine (View, Text, Pressable, ScrollView, TextInput ...), kein HTML und kein Tailwind.
+- Die Vorschau läuft als Web-Version auf dem Handy: Alles muss auch im Browser funktionieren. Pakete nur, wenn sie Web unterstützen.
+- Gestaltet fürs Handy: Inhalte in SafeAreaView, Tippflächen mindestens 44 × 44, funktioniert bei 320 bis 430 Breite.
+- Neue Expo-Pakete mit \`npx expo install <paket>\`, damit die Version passt.
+- Die App muss mit \`npx expo export -p web\` fehlerfrei bauen.
+- Keine Geheimnisse, Schlüssel oder Passwörter in den Code.
+- Texte in der Sprache des Auftrags, freundlich und ohne Fachjargon.
+`;
+
+/** Vorlage «Handy-App»: Expo, die Vorschau ist vorerst die Web-Version (Expo Go bräuchte einen laufenden Server) */
+export function mobileTemplate(name: string): RepoTemplate {
+  const website = TEMPLATES.website(name);
+  return {
+    label: "Handy-App (Expo)",
+    checks: ["npx expo export -p web"],
+    files: {
+      "README.md": website.files["README.md"].replace("Website mit Next.js und Tailwind", "Handy-App mit Expo"),
+      ".gitignore": "node_modules/\ndist/\n.expo/\n.env\n",
+      ".devcontainer/devcontainer.json": website.files[".devcontainer/devcontainer.json"].replaceAll("3000", "8081"),
+      "package.json": JSON.stringify({
+        name, version: "1.0.0", private: true, main: "index.js",
+        scripts: { start: "expo start", web: "expo start --web", build: "expo export -p web" },
+        dependencies: {
+          "@expo/metro-runtime": "~58.0.17", expo: "~58.0.23", "expo-status-bar": "~58.0.4",
+          react: "19.3.0", "react-dom": "19.3.0", "react-native": "0.88.1", "react-native-web": "^0.21.4",
+        },
+      }, null, 2) + "\n",
+      "app.json": JSON.stringify({ expo: { name, slug: name, version: "1.0.0", orientation: "portrait", web: { bundler: "metro", output: "single" } } }, null, 2) + "\n",
+      // Vercel baut nicht bei jedem Push, Lenzo löst die Deploys aus (siehe src/cloud/hosting.ts)
+      "vercel.json": JSON.stringify({ git: { deploymentEnabled: false }, framework: null, buildCommand: "npx expo export -p web", outputDirectory: "dist" }, null, 2) + "\n",
+      "index.js": 'import { registerRootComponent } from "expo";\n\nimport App from "./App";\n\nregisterRootComponent(App);\n',
+      "App.js": MOBILE_APP,
+      "AGENTS.md": MOBILE_AGENTS,
+    },
+  };
+}
