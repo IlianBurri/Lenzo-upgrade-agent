@@ -40,6 +40,7 @@ let forwarded: string[] = [];
 let synced: string[] = [];
 let frameworks: (string | null)[] = [];
 let removed: string[] = [];
+let pushed: { endpoint: string; message: any }[] = [];
 let envs: Record<string, Record<string, string>> = {};
 let sites: string[] = [];
 let deployed: string[] = [];
@@ -73,7 +74,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = [];
   app = createApp({
     db,
     github: {
@@ -127,6 +128,7 @@ beforeEach(() => {
         { url: "https://alt.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-07T11:00:00Z", sha: "alt" },
       ],
     },
+    push: { publicKey: "pub", send: async (s, payload) => { pushed.push({ endpoint: s.endpoint, message: JSON.parse(payload) }); return s.endpoint.includes("alt") ? "gone" : "ok"; } },
     appDb: { create: async (name) => ({ DATABASE_URL: `postgres://${name}`, NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }) },
     builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
     builderDailyUsd: 1,
@@ -1047,4 +1049,26 @@ test("Dev-Modus: Einstellung pro Konto, Nachricht mit anderem Agent, fremder Age
   assert.equal(run.agentId, other.id);
   assert.equal(starts[0].config.model, "claude-x");
   assert.equal((await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Test", agentId: "gibt-es-nicht" })).status, 404);
+});
+
+test("Handy-Nachrichten: nur bekannte Push-Dienste, Meldung bei fertigem Lauf, abgemeldete Geräte verschwinden", async () => {
+  const keys = { p256dh: "a", auth: "b" };
+  assert.equal((await call("POST", "/api/push/subscribe", { subscription: { endpoint: "https://169.254.169.254/x", keys } })).status, 400, "keine beliebigen Adressen");
+  assert.equal((await call("POST", "/api/push/subscribe", { subscription: { endpoint: "http://fcm.googleapis.com/x", keys } })).status, 400);
+  await ok("POST", "/api/push/subscribe", { subscription: { endpoint: "https://fcm.googleapis.com/neu", keys } });
+  await ok("POST", "/api/push/subscribe", { subscription: { endpoint: "https://fcm.googleapis.com/alt", keys } });
+  assert.equal((await ok("GET", "/api/push/key")).key, "pub");
+
+  const project = await ok("POST", "/api/builder/projects", { name: "Meldung" });
+  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
+  assert.equal(pushed.length, 2);
+  assert.match(pushed[0].message.body, /Fertig/);
+  assert.equal(pushed[0].message.url, `/app#/builder/${project.id}`);
+
+  // Das abgemeldete Gerät bekommt nichts mehr
+  pushed = [];
+  const second = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Noch mal" });
+  await fromSandbox(second.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[1].runToken);
+  assert.deepEqual(pushed.map((p) => p.endpoint), ["https://fcm.googleapis.com/neu"]);
 });

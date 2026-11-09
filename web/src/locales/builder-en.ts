@@ -107,4 +107,12 @@ export const builderEn: Record<string, string> = {
   "Projekt entfernt": "Project removed",
   "Projekt löschen": "Delete project",
   "Code": "Code",
+  "Nachrichten aufs Handy": "Phone notifications",
+  "Meldet sich, wenn Lenzo fertig ist oder dich braucht. Gilt für dieses Gerät.": "Tells you when Lenzo is done or needs you. Applies to this device.",
+  "Nur mit Builder-Zugang": "Builder access only",
+  "Auf dem Server noch nicht eingerichtet": "Not set up on the server yet",
+  "Auf dem iPhone zuerst «Zum Home-Bildschirm» und von dort öffnen": "On iPhone, first add to the Home Screen and open it from there",
+  "Mitteilungen sind im Browser blockiert. Erlaube sie in den Einstellungen.": "Notifications are blocked in your browser. Allow them in its settings.",
+  "Nachrichten eingeschaltet": "Notifications on",
+  "Nachrichten ausgeschaltet": "Notifications off",
 };

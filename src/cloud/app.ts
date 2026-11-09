@@ -11,6 +11,7 @@ import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js"
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
 import { appTemplate, mobileTemplate } from "./app-template.js";
 import type { AppDbApi } from "./appdb.js";
+import { validSubscription, type PushApi, type PushSubscription } from "./push.js";
 import type { Deploy, HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
@@ -83,6 +84,8 @@ export interface Deps {
   hosting?: HostingApi;
   /** Schlüssel für den Agent in eigenen Builder-Projekten des Admins, wird dort als Secret angelegt */
   builderSecret?: { name: string; value: string };
+  /** Nachrichten aufs Handy; ohne VAPID-Schlüssel gibt es keine */
+  push?: PushApi;
   /** Datenbank für Apps mit Login; ohne sie gibt es nur Websites */
   appDb?: AppDbApi;
   /** Höchstens so viele Dollar KI-Kosten pro Tag im Builder (geschätzt, falls über das Abo) */
@@ -339,7 +342,31 @@ export function createApp(deps: Deps) {
     });
     await saveRun(run);
     await db.del("runtoken", run.id);
+    await notifyRun(run).catch((err) => console.error(err));
     await dispatch();
+  };
+
+  /** Nachricht an alle Geräte des Kontos */
+  const notify = async (owner: string, message: { title: string; body: string; url: string }) => {
+    if (!deps.push) return;
+    for (const device of (await db.all<{ id: string; owner: string; subscription: PushSubscription }>("push")).filter((d) => d.owner === owner)) {
+      if (await deps.push.send(device.subscription, JSON.stringify(message)) === "gone") await db.del("push", device.id);
+    }
+  };
+
+  /** Builder: melden, wenn eine Nachricht fertig ist oder ein Update eine Entscheidung braucht */
+  const notifyRun = async (run: Run) => {
+    if (!run.owner || run.status === "cancelled") return;
+    const repo = await db.get<Repo>("repo", run.repoId);
+    if (!repo?.builder) return;
+    const en = (await settings(run.owner)).language === "en";
+    const url = `/app#/builder/${repo.id}`;
+    if (run.builder) {
+      const failed = run.status === "error";
+      await notify(run.owner, { url, title: repo.name, body: failed ? (en ? "That didn't work. Have a look." : "Das hat nicht geklappt. Schau es dir an.") : (en ? "Done. The preview is being built." : "Fertig. Die Vorschau wird gebaut.") });
+    } else if (pendingUpgrade(run)) {
+      await notify(run.owner, { url, title: repo.name, body: en ? `Update ready: ${run.pkg} ${run.to ?? ""}` : `Update bereit: ${run.pkg} ${run.to ?? ""}` });
+    }
   };
 
   /** Ein Lauf, der sich nie gemeldet hat, ist nach seinem Zeitlimit tot */
@@ -839,6 +866,21 @@ export function createApp(deps: Deps) {
         preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,
         published: site.kind !== "existing" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
       };
+    }],
+    ["GET", "/api/push/key", ({ identity }) => { builderOnly(identity); return { key: deps.push?.publicKey ?? null }; }],
+    ["POST", "/api/push/subscribe", async ({ body: b, identity }) => {
+      builderOnly(identity);
+      if (!validSubscription(b.subscription)) throw new HttpError(400, "Dieses Gerät kann keine Nachrichten empfangen.");
+      const id = sha256(b.subscription.endpoint).toString("hex");
+      await db.put("push", id, { id, owner: identity.userId, subscription: b.subscription });
+      return { ok: true };
+    }],
+    ["POST", "/api/push/unsubscribe", async ({ body: b, identity }) => {
+      builderOnly(identity);
+      const id = sha256(str(b.endpoint, "Adresse", { max: 1000 })).toString("hex");
+      const device = await db.get<{ owner: string }>("push", id);
+      if (device?.owner === identity.userId) await db.del("push", id);
+      return { ok: true };
     }],
     // Entfernt das Projekt aus Lenzo samt Update-Job und Vercel-Projekt. Das GitHub-Repo und die Daten einer App bleiben.
     // Ein bestehendes Repo bleibt in den Upgrades, nur die Vorschau verschwindet.
