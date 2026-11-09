@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { restoreProtected, suspiciousDeletions } from "../src/task.js";
+import { scanProject } from "../src/security.js";
 
 function repo(files: Record<string, string>) {
   const root = mkdtempSync(path.join(tmpdir(), "guard-"));
@@ -45,5 +46,26 @@ test("Löschstopp: viel weg ohne Gegenwert fällt auf, normales Umschreiben nich
     // Umschreiben: ähnlich viel kommt dazu
     writeFileSync(path.join(root, "a.js"), big.replaceAll("zeile", "neu"));
     assert.equal(suspiciousDeletions(root), 0);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("Sicherheits-Check im Lauf: findet Geheimnisse ohne sie zu nennen, lässt sauberen Code in Ruhe", () => {
+  const key = "sk-" + "a".repeat(40);
+  const root = repo({
+    "lib/key.js": `export const k = "${key}";`, ".env": "X=1", ".env.example": "X=", "app/a.jsx": "<div dangerouslySetInnerHTML={{ __html: t }} />",
+    "app/save.js": '"use server";\nexport async function s() { const sql = await db(); }',
+    "app/ok.js": '"use server";\nexport async function s() { await currentUser(); const sql = await db(); }',
+    "lib/db.js": "ready = sql.unsafe(SCHEMA);", "README.md": key,
+  });
+  try {
+    const found = scanProject(root);
+    const has = (file: string, level: string) => found.some((f) => f.file === file && f.level === level);
+    assert.ok(has("lib/key.js", "blocker"));
+    assert.ok(has(".env", "blocker"));
+    assert.ok(!has(".env.example", "blocker"));
+    assert.ok(has("app/a.jsx", "warning"));
+    assert.ok(has("app/save.js", "warning"));
+    assert.ok(!found.some((f) => f.file === "app/ok.js" || f.file === "lib/db.js" || f.file === "README.md"));
+    assert.ok(!JSON.stringify(found).includes(key), "der Schlüssel taucht nicht im Ergebnis auf");
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

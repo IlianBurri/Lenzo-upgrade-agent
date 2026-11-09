@@ -45,6 +45,8 @@ export type UpgradeStatus = "green" | "red" | "noop" | "dry-run";
 export interface UpgradeResult {
   /** Builder: Prüfung der fertigen Seite im Browser */
   proof?: import("./proof.js").Proof;
+  /** Builder: Sicherheits-Check des fertigen Stands */
+  security?: import("./security.js").Finding[];
   status: UpgradeStatus;
   pkg: string;
   from: string;

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { api, duration, go, isActive, money, useData, when, type LogLine, type Repo, type Run } from "../api";
 import { t } from "../i18n";
-import { Dialog, Empty, Icon, Segmented, Switch, useAction } from "../ui";
+import { useToast, Dialog, Empty, Icon, Segmented, Switch, useAction } from "../ui";
 import { Loader } from "../Loader";
 
 interface Deploy { url: string; state: "building" | "ready" | "error"; branch: string; createdAt: string }
@@ -198,7 +198,7 @@ function ProofView({ proof }: { proof: RunProof }) {
 }
 
 /** Erster Absatz des Reports als Antwort im Chat, ohne Überschriften und Markdown-Zeichen */
-function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onChange: () => void }) {
+function Reply({ run, projectId, onChange, onPublish }: { run: Run; projectId: string; onChange: () => void; onPublish?: () => void }) {
   const [text, setText] = useState("");
   const [proof, setProof] = useState<RunProof | null>(null);
   useEffect(() => {
@@ -218,6 +218,7 @@ function Reply({ run, projectId, onChange }: { run: Run; projectId: string; onCh
     <div className="bubble bubble--agent">
       {text || (run.status === "green" ? t("Fertig. Die Vorschau wird aktualisiert.") : t("Fertig, aber nicht alles hat geklappt. Schau dir die Vorschau an."))}
       {proof && <ProofView proof={proof} />}
+      {run.repair && run.status === "green" && onPublish && <button className="btn sm primary" style={{ justifySelf: "start" }} onClick={onPublish}>{t("Korrektur live stellen")}</button>}
       <a className="faint small" href={`#/runs/${run.id}`}>{t("Details")}</a>
     </div>
   );
@@ -267,6 +268,45 @@ function DeleteDialog({ project, onClose }: { project: Project; onClose: () => v
   );
 }
 
+/** Was Lenzo über das Projekt weiss, zum Lesen und Ändern */
+function MemoryDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const { busy, run } = useAction();
+  useEffect(() => { api.get<{ text: string }>(`/api/builder/projects/${projectId}/memory`).then((r) => setText(r.text), () => setText("")); }, [projectId]);
+  const save = async () => { if (await run(() => api.put(`/api/builder/projects/${projectId}/memory`, { text }), t("Gespeichert"))) onClose(); };
+  return (
+    <Dialog wide title={t("Was Lenzo über dein Projekt weiss")} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
+      <button className="btn primary" disabled={busy || text === null} onClick={() => void save()}>{t("Speichern")}</button>
+    </>}>
+      {text === null ? <Loader inline /> : (
+        <div className="form">
+          <p className="muted" style={{ margin: 0 }}>{t("Lenzo liest das bei jeder Nachricht. Schreib hier Regeln hinein, an die er sich immer halten soll, zum Beispiel: Die Preise nie ändern.")}</p>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={12} maxLength={8000} aria-label={t("Was Lenzo über dein Projekt weiss")} />
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+interface Finding { level: "blocker" | "warning"; file: string; text: string }
+
+/** Ergebnis des Sicherheits-Checks vor dem Veröffentlichen */
+function ReviewDialog({ review, onClose, onAck, onFix }: { review: { blockers: Finding[]; warnings: Finding[] }; onClose: () => void; onAck: () => void; onFix: (text: string) => void }) {
+  const blocked = review.blockers.length > 0;
+  const all = [...review.blockers, ...review.warnings];
+  return (
+    <Dialog title={blocked ? t("Veröffentlichen ist gestoppt") : t("Bitte kurz anschauen")} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
+      {!blocked && <button className="btn" onClick={onAck}>{t("Trotzdem veröffentlichen")}</button>}
+      <button className="btn primary" onClick={() => onFix(t("Behebe bitte diese Punkte aus dem Sicherheits-Check:") + "\n" + all.map((f) => `- ${f.file}: ${f.text}`).join("\n"))}>{t("Lenzo beheben lassen")}</button>
+    </>}>
+      <p className="muted" style={{ marginTop: 0 }}>{blocked ? t("Der Sicherheits-Check hat etwas gefunden, das nicht online gehen darf.") : t("Der Sicherheits-Check hat etwas gefunden, das du prüfen solltest.")}</p>
+      <ul className="builder-findings">{all.map((f) => <li key={f.file + f.text} className={f.level === "blocker" ? "is-blocker" : ""}><strong>{t(f.text)}</strong><code>{f.file}</code></li>)}</ul>
+    </Dialog>
+  );
+}
+
 /** Rückfrage im Stil der Seite statt des Browser-Dialogs */
 interface Ask { title: string; text: string; yes: string; action: () => void }
 function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
@@ -310,6 +350,9 @@ export function BuilderProject({ id }: { id: string }) {
   const [agentId, setAgentId] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
+  const [memory, setMemory] = useState(false);
+  const toast = useToast();
+  const [review, setReview] = useState<{ blockers: Finding[]; warnings: Finding[] } | null>(null);
   const [protectedText, setProtectedText] = useState("");
   const { busy, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
@@ -345,9 +388,12 @@ export function BuilderProject({ id }: { id: string }) {
   const post = async (force: boolean, retry: boolean) => {
     if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force, retry, ...(dev && agentId ? { agentId } : {}) }))) { setMessage(""); await load(); }
   };
-  const publish = async () => {
-    const done = existing ? t("Pull Request erstellt. Prüfe und merge ihn auf GitHub.") : t("Veröffentlicht. Die Seite ist in etwa einer Minute online.");
-    if (await run(() => api.post(`/api/builder/projects/${id}/publish`), done)) await load();
+  const publish = async (ack = false) => {
+    const result = await run(() => api.post<{ review?: { blockers: Finding[]; warnings: Finding[] } }>(`/api/builder/projects/${id}/publish`, { ack }));
+    if (!result) return;
+    if (result.review) { setReview(result.review); return; }
+    toast(existing ? t("Pull Request erstellt. Prüfe und merge ihn auf GitHub.") : t("Veröffentlicht. Die Seite ist in etwa einer Minute online."));
+    await load();
   };
 
   const rollback = () => setAsk({
@@ -377,12 +423,15 @@ export function BuilderProject({ id }: { id: string }) {
     <div className="builder" data-pane={pane}>
       {deleting && <DeleteDialog project={project} onClose={() => setDeleting(false)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+      {memory && <MemoryDialog projectId={id} onClose={() => setMemory(false)} />}
+      {review && <ReviewDialog review={review} onClose={() => setReview(null)} onAck={() => { setReview(null); void publish(true); }} onFix={(text) => { setMessage(text); setReview(null); setPane("chat"); }} />}
       <div className="builder-switch"><Segmented value={pane} onChange={setPane} options={[["chat", t("Chat")], ["preview", t("Vorschau")]]} /></div>
       <section className="builder-chat card" aria-label={t("Chat")}>
         <div className="card-head">
           <a href="#/" className="back" aria-label={t("Zu den Projekten")}><Icon name="left" size={14} /></a>
           <h2>{project.name}</h2>
           <span className="faint small right">{t("{spent} von {cap} diesen Monat", { spent: money(view.limits.monthSpentUsd), cap: money(view.limits.monthlyUsd) })}</span>
+          <button className="icon-btn" onClick={() => setMemory(true)} aria-label={t("Was Lenzo über dein Projekt weiss")} title={t("Was Lenzo über dein Projekt weiss")}><Icon name="edit" size={14} /></button>
           <button className="icon-btn" onClick={() => setDeleting(true)} aria-label={t("Projekt löschen")} title={t("Projekt löschen")}><Icon name="trash" size={14} /></button>
         </div>
         <div className="builder-chat__log">
@@ -390,7 +439,7 @@ export function BuilderProject({ id }: { id: string }) {
           {timeline.map((r) => r.builder ? (
             <div key={r.id} className="builder-turn">
               <div className="bubble bubble--me">{r.task}</div>
-              <Reply run={r} projectId={id} onChange={() => void load()} />
+              <Reply run={r} projectId={id} onChange={() => void load()} onPublish={project.builder?.outage ? () => void publish() : undefined} />
               {dev && !isActive(r) && <DevInfo run={r} path={project.path} />}
               {r.commit && (
                 <span className="faint small builder-version">
@@ -406,6 +455,7 @@ export function BuilderProject({ id }: { id: string }) {
                 : t("{pkg} auf {to} aktualisiert", { pkg: r.pkg, to: r.to ?? "" })}
             </p>
           ))}
+          {project.builder?.outage && <div className="bubble bubble--agent bubble--error">{t("Deine Live-Seite antwortet nicht richtig (seit {when}).", { when: when(project.builder.outage.since) })}</div>}
           {view.limits.failStreak >= view.limits.failStreakStop && <div className="bubble bubble--agent bubble--error">{t("Lenzo ist hier mehrmals hintereinander gescheitert und macht Pause, damit nicht weiter Geld verloren geht. Beschreib den Auftrag am besten anders oder einfacher.")}</div>}
           {upgrades.map((r) => <UpgradeCard key={r.id} run={r} projectId={id} onChange={() => void load()} />)}
           <div ref={end} />
@@ -461,7 +511,7 @@ export function BuilderProject({ id }: { id: string }) {
             {live && project.builder?.publishedAt && <a className="btn sm" href={live} target="_blank" rel="noreferrer">{t("Live ansehen")}</a>}
             {existing && project.builder?.prUrl
               ? <a className="btn sm primary" href={project.builder.prUrl} target="_blank" rel="noreferrer">{t("Pull Request ansehen")}</a>
-              : <button className="btn sm primary" disabled={busy || working || runs.length === 0} onClick={publish}
+              : <button className="btn sm primary" disabled={busy || working || runs.length === 0} onClick={() => void publish()}
                 title={existing ? t("Deine Änderungen als Pull Request auf GitHub, du entscheidest dort über das Mergen") : undefined}>{existing ? t("Als Pull Request") : t("Veröffentlichen")}</button>}
           </div>
         </div>

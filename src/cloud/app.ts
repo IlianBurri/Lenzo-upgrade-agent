@@ -12,6 +12,7 @@ import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from 
 import { appTemplate, mobileTemplate } from "./app-template.js";
 import type { AppDbApi } from "./appdb.js";
 import { cleanProof } from "../proof.js";
+import { cleanFindings } from "../security.js";
 import { validSubscription, type PushApi, type PushSubscription } from "./push.js";
 import type { Deploy, HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
@@ -85,6 +86,8 @@ export interface Deps {
   hosting?: HostingApi;
   /** Schlüssel für den Agent in eigenen Builder-Projekten des Admins, wird dort als Secret angelegt */
   builderSecret?: { name: string; value: string };
+  /** Status einer Adresse, 0 wenn sie nicht antwortet. Für Tests ersetzbar. */
+  probe?: (url: string) => Promise<number>;
   /** Nachrichten aufs Handy; ohne VAPID-Schlüssel gibt es keine */
   push?: PushApi;
   /** Datenbank für Apps mit Login; ohne sie gibt es nur Websites */
@@ -134,6 +137,8 @@ const BUILDER_INSTRUCTIONS = [
   "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich auf der Seite geändert hat.",
   "Die Seite muss mit npm run build fehlerfrei bauen.",
 ].join("\n");
+const MEMORY_RULE = "Lies zuerst PROJEKT.md, falls es die Datei gibt: Dort stehen Zweck, Zielgruppe, Stil und Regeln, an die du dich halten musst. Aktualisiere sie am Ende in wenigen Stichworten (neue Entscheide, höchstens 40 Zeilen). Regeln, die die Person dort geschrieben hat, entfernst du nie.";
+const MEMORY_FILE = "PROJEKT.md";
 const MOBILE_INSTRUCTIONS = [
   "Du baust eine Handy-App mit Expo und React Native (JavaScript). Halte dich an AGENTS.md im Repo.",
   "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich in der App geändert hat.",
@@ -379,6 +384,10 @@ export function createApp(deps: Deps) {
     const url = `/app#/builder/${repo.id}`;
     if (run.builder) {
       const failed = run.status === "error";
+      if (run.repair && run.status === "green") {
+        await notify(run.owner, { url, title: repo.name, body: en ? "Fix is ready. Tap to check it and put it live." : "Die Korrektur ist bereit. Tippe, um sie zu prüfen und live zu stellen." });
+        return;
+      }
       await notify(run.owner, { url, title: repo.name, body: failed ? (en ? "That didn't work. Have a look." : "Das hat nicht geklappt. Schau es dir an.") : (en ? "Done. The preview is being built." : "Fertig. Die Vorschau wird gebaut.") });
     } else if (pendingUpgrade(run)) {
       await notify(run.owner, { url, title: repo.name, body: en ? `Update ready: ${run.pkg} ${run.to ?? ""}` : `Update bereit: ${run.pkg} ${run.to ?? ""}` });
@@ -407,7 +416,7 @@ export function createApp(deps: Deps) {
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
     provider: agent.provider ?? "claude", allowedTools: agent.allowedTools,
     instructions: run.builder
-      ? [agent.instructions, repo.builder?.kind === "existing" ? EXISTING_INSTRUCTIONS : repo.builder?.kind === "mobile" ? MOBILE_INSTRUCTIONS : BUILDER_INSTRUCTIONS, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
+      ? [agent.instructions, repo.builder?.kind === "existing" ? EXISTING_INSTRUCTIONS : repo.builder?.kind === "mobile" ? MOBILE_INSTRUCTIONS : BUILDER_INSTRUCTIONS, MEMORY_RULE, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
       : agent.instructions,
     protectedPaths: run.builder ? repo.builder?.protectedPaths : undefined,
     guardDeletions: run.builder ? true : undefined,
@@ -494,7 +503,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl" | "builder" | "skills">) => {
+  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl" | "builder" | "skills" | "repair">) => {
     const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
     await saveRun(run);
     return run;
@@ -585,6 +594,7 @@ export function createApp(deps: Deps) {
       status, unchecked, from: r.from, to: r.to, packageManager: r.packageManager, branch, commit: r.commit,
       checks, checkResults: r.checkResults ?? [], rounds: Number(r.rounds) || 0,
       costUsd: Number(r.costUsd) || 0, tokens: r.tokens, diffStat: r.diffStat,
+      security: run.builder ? cleanFindings(r.security) : undefined,
     };
     if (branch && r.commit) {
       try {
@@ -648,7 +658,7 @@ export function createApp(deps: Deps) {
     return runs.filter((r) => r.repoId === repoId && r.createdAt.startsWith(month)).reduce((s, r) => s + r.costUsd, 0);
   };
 
-  const builderChat = async (identity: Identity, repo: Repo, task: string, force: boolean, agentId?: string, retry = false) => {
+  const builderChat = async (identity: Identity, repo: Repo, task: string, { force = false, agentId, retry = false, repair = false }: { force?: boolean; agentId?: string; retry?: boolean; repair?: boolean } = {}) => {
     // Dev-Modus: anderer Agent für diese Nachricht
     const agent = agentId ? await own<AgentProfile>("agent", agentId, identity, "Agent") : (await agents(identity))[0];
     const day = now().slice(0, 10);
@@ -661,7 +671,7 @@ export function createApp(deps: Deps) {
     await needRunQuota(identity.userId);
     const run = await enqueue({
       owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
-      version: "auftrag", branch: BUILDER_BRANCH, builder: true,
+      version: "auftrag", branch: BUILDER_BRANCH, builder: true, repair: repair || undefined,
       skills: activeSkills(await skillDefaults(identity.userId), repo.builder?.skills),
     });
     // Läuft schon etwas, wartet die Nachricht (ein Lauf pro Repo, siehe dispatch). Mit force geht sie dazwischen.
@@ -868,7 +878,7 @@ export function createApp(deps: Deps) {
         packages: [], step: "next", maxPackages: 3, schedule, enabled: true, nextRunAt: nextRun(schedule)?.toISOString(),
       };
       await db.put("job", job.id, job);
-      const firstRun = message ? await builderChat(identity, repo, message, false) : undefined;
+      const firstRun = message ? await builderChat(identity, repo, message) : undefined;
       return { ...repo, firstRun };
     }],
     // Ein Repo, das schon in Lenzo eingerichtet ist, im Builder öffnen: eigener Vorschau-Branch und eigenes Vercel-Projekt
@@ -945,7 +955,7 @@ export function createApp(deps: Deps) {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       need(repo.builder, "Projekt");
-      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), b.force === true, b.agentId ? str(b.agentId, "Agent") : undefined, b.retry === true);
+      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), { force: b.force === true, agentId: b.agentId ? str(b.agentId, "Agent") : undefined, retry: b.retry === true });
     }],
     ["POST", "/api/builder/projects/:id/runs/:runId/now", async ({ params, identity }) => {
       builderOnly(identity);
@@ -954,6 +964,19 @@ export function createApp(deps: Deps) {
       if (run.repoId !== repo.id || run.status !== "queued") throw new HttpError(409, "Diese Nachricht wartet nicht mehr.");
       await jumpQueue(run, repo.id, identity.userId);
       return need(await db.get<Run>("run", run.id), "Lauf");
+    }],
+    // Was Lenzo über das Projekt weiss: eine Datei im Repo, die der Agent pflegt und du ändern kannst
+    ["GET", "/api/builder/projects/:id/memory", async ({ params, identity }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      return { text: await github.readFile(await deps.githubToken(identity.userId), fullName(repo), BUILDER_BRANCH, MEMORY_FILE) ?? "" };
+    }],
+    ["PUT", "/api/builder/projects/:id/memory", async ({ params, identity, body: b }) => {
+      builderOnly(identity);
+      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
+      if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Speichere, wenn er fertig ist.");
+      await github.writeFile(await deps.githubToken(identity.userId), fullName(repo), BUILDER_BRANCH, MEMORY_FILE, str(b.text, "Text", { required: false, max: 8000 }), "Lenzo: Projektgedächtnis geändert");
+      return { ok: true };
     }],
     // Stand einer früheren Nachricht wiederherstellen, als neuer Commit auf dem Vorschau-Branch
     ["POST", "/api/builder/projects/:id/restore/:runId", async ({ params, identity }) => {
@@ -1010,10 +1033,15 @@ export function createApp(deps: Deps) {
       await hosting.deploy(site.hostingId, fullName(repo), "main", target.sha, true, framework(site));
       return { ok: true };
     }],
-    ["POST", "/api/builder/projects/:id/publish", async ({ params, identity }) => {
+    ["POST", "/api/builder/projects/:id/publish", async ({ params, identity, body: b }) => {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
+      // Sicherheits-Check des letzten Stands. shortcut: nach «Wiederherstellen» gilt das Ergebnis der letzten Nachricht, bis die nächste läuft.
+      const last = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id && r.builder && r.commit).sort(newestFirst)[0];
+      const blockers = last?.security?.filter((f) => f.level === "blocker") ?? [];
+      const warnings = last?.security?.filter((f) => f.level === "warning") ?? [];
+      if (blockers.length || (warnings.length && b.ack !== true)) return { review: { blockers, warnings } };
       // Bestehendes Repo: nie direkt live, sondern ein Pull Request, den du auf GitHub prüfst und mergst.
       // Weitere Nachrichten landen von selbst darin, er zeigt immer den neuesten Stand des Vorschau-Branches.
       if (site.kind === "existing") {
@@ -1033,7 +1061,7 @@ export function createApp(deps: Deps) {
         if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, "Veröffentlichen ging nicht, weil sich die veröffentlichte Version inzwischen geändert hat.");
         throw err;
       }
-      const next = { ...repo, builder: { ...site, publishedAt: now() } };
+      const next = { ...repo, builder: { ...site, publishedAt: now(), outage: undefined } };
       await db.put("repo", repo.id, next);
       return next;
     }],
@@ -1321,8 +1349,42 @@ export function createApp(deps: Deps) {
       await tokenFor(job).then((token) => triggerJob(next, "schedule", token)).catch((err) =>
         db.put("job", job.id, { ...next, lastNote: `Fehler: ${friendlyError(err) ?? (err as Error).message}` }));
     }
+    await watchSites();
     await dispatch();
     return { due: due.length };
+  };
+
+  /** Wächter: Antwortet eine veröffentlichte Seite nicht, einmal pro Ausfall reparieren lassen und Bescheid geben. Live geht nichts ohne dich. */
+  const watchSites = async () => {
+    const probe = deps.probe ?? (async (url: string) => {
+      try { return (await fetch(url, { signal: AbortSignal.timeout(10_000) })).status; } catch { return 0; }
+    });
+    for (const repo of await db.all<Repo>("repo")) {
+      const site = repo.builder;
+      if (!site?.publishedAt || site.kind === "existing" || !repo.owner) continue;
+      if (!await isAdmin(repo.owner) && !await db.get("member", repo.owner)) continue;
+      const status = await probe(site.productionUrl);
+      const healthy = status > 0 && status < 500 && status !== 404;
+      if (healthy) {
+        if (site.outage) await db.put("repo", repo.id, { ...repo, builder: { ...site, outage: undefined } });
+        continue;
+      }
+      if (site.outage) continue;
+      const outage = { since: now(), status };
+      const down: Repo = { ...repo, builder: { ...site, outage } };
+      await db.put("repo", repo.id, down);
+      const en = (await settings(repo.owner)).language === "en";
+      const url = `/app#/builder/${repo.id}`;
+      try {
+        const run = await builderChat({ userId: repo.owner, login: "", admin: true }, down,
+          `Die veröffentlichte Seite ${site.productionUrl} antwortet nicht richtig (Status ${status || "keine Antwort"}). Finde die Ursache im Code und behebe sie mit einer möglichst kleinen Änderung.`, { retry: true, repair: true });
+        await db.put("repo", repo.id, { ...down, builder: { ...down.builder!, outage: { ...outage, runId: run.id } } });
+        await notify(repo.owner, { url, title: repo.name, body: en ? "Your site is down. Lenzo is preparing a fix." : "Deine Seite antwortet nicht. Lenzo bereitet eine Korrektur vor." });
+      } catch (err) {
+        console.error(err);
+        await notify(repo.owner, { url, title: repo.name, body: en ? "Your site is down and Lenzo could not start a fix." : "Deine Seite antwortet nicht, und Lenzo konnte keine Korrektur starten." }).catch((e) => console.error(e));
+      }
+    }
   };
 
   /**

@@ -7,6 +7,7 @@ import { addUsage, emptyUsage, runAgent, type ClaudeLimits, type Provider } from
 import { consoleLogger, type Logger } from "./log.js";
 import { detectChecks, detectPackageManager, installCommand, installEnv } from "./project.js";
 import { captureProof, type ProofMode } from "./proof.js";
+import { scanProject } from "./security.js";
 import { git, run, runChecks, type CheckResult } from "./shell.js";
 import { CancelledError, LOCKFILES, MAX_DIFF, uniqueBranch, type UpgradeResult } from "./upgrade.js";
 
@@ -203,6 +204,7 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
       : ok ? "Fertig – keine neuen Fehler in den Checks." : "Nicht alle Checks bestanden – bitte Report ansehen.",
   });
   log({ kind: "info", text: `Kosten: ca. ${totalCost.toFixed(2)}` });
+  if (o.guardDeletions) result.security = scanProject(root);
   if (ok && o.proof) result.proof = await captureProof(root, o.proof, log);
   return result;
 }
