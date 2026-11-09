@@ -1,6 +1,6 @@
 // Startseite: Auftrag ins Feld schreiben, absenden, anmelden, starten.
 // Alle Farben und Masse stehen als Variablen oben in landing.css.
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
 import { Icons, Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
 import { Waitlist } from "./landing/Waitlist";
@@ -20,9 +20,12 @@ const EXAMPLES = [
 const SIGN_IN = "/app";
 // Clerk nur laden, wenn jemand angemeldet ist: dann Profilbild mit Menü statt «Kostenlos starten»
 const LandingAccount = lazy(() => import("./cloud").then((m) => ({ default: m.LandingAccount })));
+const LandingAuthProbe = lazy(() => import("./cloud").then((m) => ({ default: m.LandingAuthProbe })));
 
 /** Clerk setzt __client_uat auf dieser Domain: 0 = abgemeldet, sonst Zeitpunkt der Anmeldung */
 const signedIn = () => { try { return /(?:^|;\s*)__client_uat(?:_[\w-]+)?=[1-9]\d*/.test(document.cookie); } catch { return false; } };
+/** Spuren einer Anmeldung, die das Cookie noch nicht zeigt. Wer nie angemeldet war, lädt Clerk auf der Startseite gar nicht. */
+const maybeSignedIn = () => { try { return /(?:^|;\s*)__(?:clerk_db_jwt|client_uat|session)/.test(document.cookie) || /__clerk/.test(location.search + location.hash); } catch { return false; } };
 
 function useReducedMotion() {
   const query = "(prefers-reduced-motion: reduce)";
@@ -91,8 +94,9 @@ const NAV: { label: string; href?: string; items?: { label: string; hint: string
 ];
 
 function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typeof useLocalTheme> }) {
-  const isIn = signedIn();
+  const [isIn, setIn] = useState(signedIn);
   const account = t(isIn ? "Zum Dashboard" : "Anmelden");
+  const markSignedIn = useCallback(() => setIn(true), []);
   const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
@@ -139,6 +143,7 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
           </ul>
           <div className="lp-nav__mobile-cta">
             <a className="lp-btn lp-btn--secondary" href={SIGN_IN}>{account}</a>
+            {!isIn && maybeSignedIn() && <Suspense fallback={null}><LandingAuthProbe onSignedIn={markSignedIn} /></Suspense>}
             {!isIn && <button className="lp-btn lp-btn--dark" onClick={() => { go(); onStart(); }}>{t("Kostenlos starten")}</button>}
           </div>
         </nav>
