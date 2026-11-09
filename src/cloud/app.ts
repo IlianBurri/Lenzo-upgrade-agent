@@ -124,6 +124,13 @@ const BUILDER_INSTRUCTIONS = [
   "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich auf der Seite geändert hat.",
   "Die Seite muss mit npm run build fehlerfrei bauen.",
 ].join("\n");
+const EXISTING_INSTRUCTIONS = [
+  "Du änderst ein bestehendes Projekt. Lies zuerst README und AGENTS.md (falls vorhanden) und halte dich an Aufbau, Stil und Werkzeuge, die schon da sind.",
+  "Kleine, gezielte Änderungen statt Umbauten. Keine neuen Pakete ohne Grund.",
+  "Die Person im Chat programmiert vielleicht nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich geändert hat.",
+].join("\n");
+/** Vercel-Framework pro Projektart: die Vorlage ist Next.js, bestehende Repos erkennt Vercel selbst */
+const framework = (site: { kind: string }) => site.kind === "website" ? "nextjs" : null;
 /** Einträge pro Stunde und IP im öffentlichen Wartelisten-Formular */
 const WAITLIST_PER_HOUR = 5;
 const SETTINGS = "ui";
@@ -341,7 +348,7 @@ export function createApp(deps: Deps) {
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
     provider: agent.provider ?? "claude", allowedTools: agent.allowedTools,
     instructions: run.builder
-      ? [agent.instructions, BUILDER_INSTRUCTIONS, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
+      ? [agent.instructions, repo.builder?.kind === "existing" ? EXISTING_INSTRUCTIONS : BUILDER_INSTRUCTIONS, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
       : agent.instructions,
   });
 
@@ -526,7 +533,7 @@ export function createApp(deps: Deps) {
     if (run.builder && branch && r.commit && patch.status !== "error" && deps.hosting) {
       const repo = await db.get<Repo>("repo", run.repoId);
       if (repo?.builder) {
-        await deps.hosting.deploy(repo.builder.hostingId, fullName(repo), branch, String(r.commit), false).catch((err) => {
+        await deps.hosting.deploy(repo.builder.hostingId, fullName(repo), branch, String(r.commit), false, framework(repo.builder)).catch((err) => {
           console.error(err);
           patch.error = `Die Änderung ist gespeichert, aber die Vorschau konnte nicht gestartet werden. ${friendlyError(err) ?? ""}`.trim();
         });
@@ -735,7 +742,7 @@ export function createApp(deps: Deps) {
       // Branch gibt es schon (Wiederholung): kein Fehler
       await github.createBranch(token, fullName, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
       if (deps.builderSecret) await github.putSecret(token, fullName, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
-      const site = await hosting.createProject(name, fullName);
+      const site = await hosting.createProject(name, fullName, "nextjs");
       const repo: Repo = {
         id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),
         builder: { kind: "website", hostingId: site.id, productionUrl: site.productionUrl },
@@ -743,6 +750,24 @@ export function createApp(deps: Deps) {
       await db.put("repo", repo.id, repo);
       const firstRun = message ? await builderChat(identity, repo, message, false) : undefined;
       return { ...repo, firstRun };
+    }],
+    // Ein Repo, das schon in Lenzo eingerichtet ist, im Builder öffnen: eigener Vorschau-Branch und eigenes Vercel-Projekt
+    // nur für die Vorschau (dein bisheriges Hosting bleibt unberührt)
+    ["POST", "/api/builder/projects/import", async ({ body: b, identity }) => {
+      builderOnly(identity);
+      const hosting = need(deps.hosting, "Vercel-Anbindung");
+      const repo = await own<Repo>("repo", str(b.repoId, "Repo"), identity, "Repo");
+      if (repo.builder) throw new HttpError(409, "Dieses Repo ist schon im Builder.");
+      const token = await deps.githubToken(identity.userId);
+      const name = fullName(repo);
+      if (!(await github.facts(token, name)).workflow) throw new HttpError(409, "Richte das Repo zuerst unter Upgrades → Repos ein, dann kann Lenzo darin arbeiten.");
+      await github.createBranch(token, name, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
+      if (deps.builderSecret) await github.putSecret(token, name, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
+      // Eigener Name, damit ein Vercel-Projekt, das du schon für dieses Repo hast, nicht kollidiert
+      const site = await hosting.createProject(`${slugName(repo.name)}-lenzo`, name, null);
+      const next: Repo = { ...repo, builder: { kind: "existing", hostingId: site.id, productionUrl: site.productionUrl } };
+      await db.put("repo", repo.id, next);
+      return next;
     }],
     ["GET", "/api/builder/projects/:id", async ({ params, identity }) => {
       builderOnly(identity);
@@ -757,7 +782,7 @@ export function createApp(deps: Deps) {
       return {
         project: repo, runs, costUsd: runs.reduce((s, r) => s + r.costUsd, 0),
         preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,
-        published: deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null,
+        published: site.kind === "website" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
       };
     }],
     ["POST", "/api/builder/projects/:id/chat", async ({ params, body: b, identity }) => {
@@ -778,9 +803,21 @@ export function createApp(deps: Deps) {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
+      // Bestehendes Repo: nie direkt live, sondern ein Pull Request, den du auf GitHub prüfst und mergst.
+      // Weitere Nachrichten landen von selbst darin, er zeigt immer den neuesten Stand des Vorschau-Branches.
+      if (site.kind === "existing") {
+        if (site.prUrl) return repo;
+        const prUrl = await github.pullRequest(await deps.githubToken(identity.userId), {
+          fullName: fullName(repo), head: BUILDER_BRANCH, draft: false, title: "Lenzo: Änderungen aus dem Builder",
+          body: "Diese Änderungen sind im Chat mit Lenzo entstanden. Die Vorschau zeigt den Stand dieses Branches.",
+        });
+        const next = { ...repo, builder: { ...site, prUrl } };
+        await db.put("repo", repo.id, next);
+        return next;
+      }
       try {
         const sha = await github.fastForward(await deps.githubToken(identity.userId), fullName(repo), "main", BUILDER_BRANCH);
-        await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, fullName(repo), "main", sha, true);
+        await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, fullName(repo), "main", sha, true, framework(site));
       } catch (err) {
         if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, "Veröffentlichen ging nicht, weil sich die veröffentlichte Version inzwischen geändert hat.");
         throw err;

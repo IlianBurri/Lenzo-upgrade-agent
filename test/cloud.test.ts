@@ -894,3 +894,29 @@ test("Startseite: Projekt aus einem Satz, Name aus dem Satz, erste Nachricht sta
   assert.equal(taken.status, 409);
   assert.ok(!sites.includes("me/fremd"), "fremdes Repo nicht übernommen");
 });
+
+test("Builder: bestehendes Repo mit Vorschau, Änderungen als Pull Request statt live", async () => {
+  const { repo } = await setup();
+  // Ohne Workflow geht es nicht: zuerst einrichten
+  assert.equal((await call("POST", "/api/builder/projects/import", { repoId: repo.id })).status, 409);
+  hasWorkflow = true;
+  const project = await ok("POST", "/api/builder/projects/import", { repoId: repo.id });
+  assert.equal(project.builder.kind, "existing");
+  assert.deepEqual(branches, ["me/game:relvo/vorschau"]);
+  assert.deepEqual(sites, ["me/game"]);
+  assert.equal((await call("POST", "/api/builder/projects/import", { repoId: repo.id })).status, 409, "nicht doppelt");
+
+  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mach den Startbildschirm dunkel" });
+  assert.match(starts[0].config.instructions, /bestehendes Projekt/);
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
+  assert.equal(prs.length, 0, "pro Nachricht kein Pull Request");
+  assert.deepEqual(deployed, ["me/game:relvo/vorschau:abc:vorschau"]);
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).published, null);
+
+  const published = await ok("POST", `/api/builder/projects/${project.id}/publish`);
+  assert.equal(published.builder.prUrl, "https://github.com/me/game/pull/1");
+  assert.equal(prs[0].head, "relvo/vorschau");
+  assert.equal(forwarded.length, 0, "nie direkt auf main");
+  await ok("POST", `/api/builder/projects/${project.id}/publish`);
+  assert.equal(prs.length, 1, "ein Pull Request, der mitwächst");
+});

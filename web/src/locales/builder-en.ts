@@ -84,4 +84,9 @@ export const builderEn: Record<string, string> = {
   "Ein Portfolio mit meinen Projekten, einem kurzen Lebenslauf und Kontakt": "A portfolio with my projects, a short CV and contact details",
   "Eine Website für mein Restaurant mit Speisekarte, Öffnungszeiten und Reservierung": "A website for my restaurant with menu, opening hours and reservations",
   "Ein kleiner Online-Shop mit Produktseiten und Warenkorb": "A small online shop with product pages and a cart",
+  "Im Builder geöffnet": "Opened in the builder", "Bestehendes Repo": "Existing repo",
+  "Bestehendes Repo im Builder öffnen …": "Open an existing repo in the builder …", "Öffnen": "Open",
+  "Pull Request": "Pull request", "Pull Request ansehen": "View pull request", "Als Pull Request": "As pull request",
+  "Pull Request erstellt. Prüfe und merge ihn auf GitHub.": "Pull request created. Review and merge it on GitHub.",
+  "Deine Änderungen als Pull Request auf GitHub, du entscheidest dort über das Mergen": "Your changes as a pull request on GitHub, you decide there whether to merge",
 };

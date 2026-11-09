@@ -9,9 +9,10 @@ export interface Deploy { url: string; state: DeployState; branch: string; creat
 
 export interface HostingApi {
   /** Projekt für ein GitHub-Repo anlegen, ohne Login-Schutz für Vorschauen. Gibt Projekt-ID und feste Adresse zurück. */
-  createProject(name: string, fullName: string): Promise<{ id: string; productionUrl: string }>;
+  /** framework null: Vercel erkennt es selbst (bestehende Repos) */
+  createProject(name: string, fullName: string, framework: string | null): Promise<{ id: string; productionUrl: string }>;
   /** Deploy eines Branches auslösen; production für die Live-Seite, sonst Vorschau */
-  deploy(projectId: string, fullName: string, ref: string, sha: string | undefined, production: boolean): Promise<void>;
+  deploy(projectId: string, fullName: string, ref: string, sha: string | undefined, production: boolean, framework: string | null): Promise<void>;
   /** Neueste Deploys des Projekts, neueste zuerst */
   deploys(projectId: string): Promise<Deploy[]>;
 }
@@ -26,23 +27,23 @@ export function vercelHosting(token: string, teamId: string): HostingApi {
     return await res.json() as T;
   };
   return {
-    async createProject(name, fullName) {
+    async createProject(name, fullName, framework) {
       const project = await vc<{ id: string; name: string }>("/v11/projects", {
-        method: "POST", body: JSON.stringify({ name, framework: "nextjs", gitRepository: { type: "github", repo: fullName } }),
+        method: "POST", body: JSON.stringify({ name, framework, gitRepository: { type: "github", repo: fullName } }),
       });
       // Vorschauen sollen im Lenzo-Fenster ohne Vercel-Anmeldung laden
       await vc(`/v9/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ ssoProtection: null }) });
       const domains = await vc<{ domains: { name: string }[] }>(`/v9/projects/${project.id}/domains`).catch(() => ({ domains: [] }));
       return { id: project.id, productionUrl: `https://${domains.domains[0]?.name ?? `${project.name}.vercel.app`}` };
     },
-    async deploy(projectId, fullName, ref, sha, production) {
+    async deploy(projectId, fullName, ref, sha, production, framework) {
       const [org, repo] = fullName.split("/");
       await vc("/v13/deployments?forceNew=1&skipAutoDetectionConfirmation=1", {
         method: "POST",
         body: JSON.stringify({
           name: repo, project: projectId, ...(production ? { target: "production" } : {}),
           gitSource: { type: "github", org, repo, ref, ...(sha ? { sha } : {}) },
-          projectSettings: { framework: "nextjs" },
+          ...(framework ? { projectSettings: { framework } } : {}),
         }),
       });
     },

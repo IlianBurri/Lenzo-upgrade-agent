@@ -26,7 +26,14 @@ export function BuilderList() {
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
   const { busy, run } = useAction();
-  const { runs } = useData();
+  const { runs, repos } = useData();
+  const [importId, setImportId] = useState("");
+  // Repos aus den Upgrades, die noch nicht im Builder sind
+  const importable = repos.filter((r) => !r.builder);
+  const importRepo = async () => {
+    const p = await run(() => api.post<Project>("/api/builder/projects/import", { repoId: importId }), t("Im Builder geöffnet"));
+    if (p) go(`/builder/${p.id}`);
+  };
   useEffect(() => { api.get<Project[]>("/api/builder/projects").then(setProjects, (e) => setError(e.message)); }, []);
 
   const create = async () => {
@@ -59,6 +66,15 @@ export function BuilderList() {
         )}
       </form>
       <h2 className="builder-list-head">{t("Deine Projekte")}</h2>
+      {importable.length > 0 && (
+        <form className="builder-import row" onSubmit={(e) => { e.preventDefault(); if (importId) void importRepo(); }}>
+          <select value={importId} onChange={(e) => setImportId(e.target.value)} aria-label={t("Bestehendes Repo")}>
+            <option value="">{t("Bestehendes Repo im Builder öffnen …")}</option>
+            {importable.map((r) => <option key={r.id} value={r.id}>{r.path ?? r.name}</option>)}
+          </select>
+          <button className="btn" disabled={busy || !importId}>{t("Öffnen")}</button>
+        </form>
+      )}
       {!projects ? <Loader inline label={t("Lade deine Projekte …")} />
         : projects.length === 0 ? <div className="card"><Empty title={t("Noch kein Projekt")}>{t("Beschreib oben, was du willst, und leg los.")}</Empty></div>
           : (
@@ -68,8 +84,8 @@ export function BuilderList() {
                 return (
                   <a key={p.id} className="builder-row" href={`#/builder/${p.id}`}>
                     <strong>{p.name}</strong>
-                    <span className={`builder-status ${working ? "is-working" : p.builder?.publishedAt ? "is-live" : ""}`}>
-                      {working ? t("arbeitet") : p.builder?.publishedAt ? t("Live") : t("Entwurf")}
+                    <span className={`builder-status ${working ? "is-working" : p.builder?.publishedAt || p.builder?.prUrl ? "is-live" : ""}`}>
+                      {working ? t("arbeitet") : p.builder?.prUrl ? t("Pull Request") : p.builder?.publishedAt ? t("Live") : t("Entwurf")}
                     </span>
                     <span className="faint small hide-sm">{money(p.costUsd ?? 0)}</span>
                     <span className="faint small">{p.builder?.publishedAt ? when(p.builder.publishedAt) : when(p.createdAt)}</span>
@@ -176,6 +192,8 @@ export function BuilderProject({ id }: { id: string }) {
 
   const load = () => api.get<ProjectView>(`/api/builder/projects/${id}`).then((v) => { setView(v); setError(""); }, (e) => setError(e.message));
   const working = !!view?.runs.some(isActive);
+  // Bestehendes Repo: Änderungen gehen als Pull Request, nie direkt live
+  const existing = view?.project.builder?.kind === "existing";
   const building = view?.preview?.state === "building";
   useEffect(() => { void load(); }, [id]);
   // Solange Lenzo arbeitet oder Vercel baut, öfter nachfragen
@@ -193,7 +211,8 @@ export function BuilderProject({ id }: { id: string }) {
     if (await run(() => api.post(`/api/builder/projects/${id}/chat`, { message: message.trim(), force }))) { setMessage(""); await load(); }
   };
   const publish = async () => {
-    if (await run(() => api.post(`/api/builder/projects/${id}/publish`), t("Veröffentlicht. Die Seite ist in etwa einer Minute online."))) await load();
+    const done = existing ? t("Pull Request erstellt. Prüfe und merge ihn auf GitHub.") : t("Veröffentlicht. Die Seite ist in etwa einer Minute online.");
+    if (await run(() => api.post(`/api/builder/projects/${id}/publish`), done)) await load();
   };
 
   if (error) return <div className="card"><Empty title={t("Projekt nicht gefunden")} action={<a className="btn" href="#/">{t("Zu den Projekten")}</a>}>{error}</Empty></div>;
@@ -246,7 +265,10 @@ export function BuilderProject({ id }: { id: string }) {
             <a className="btn sm ghost" href={`https://codespaces.new/${project.path}/tree/relvo/vorschau?quickstart=1`} target="_blank" rel="noreferrer"
               title={t("Eigener Computer mit Desktop bei GitHub, gratis etwa 60 Stunden im Monat")}>{t("Im Codespace öffnen")}</a>
             {live && project.builder?.publishedAt && <a className="btn sm" href={live} target="_blank" rel="noreferrer">{t("Live ansehen")}</a>}
-            <button className="btn sm primary" disabled={busy || working || runs.length === 0} onClick={publish}>{t("Veröffentlichen")}</button>
+            {existing && project.builder?.prUrl
+              ? <a className="btn sm primary" href={project.builder.prUrl} target="_blank" rel="noreferrer">{t("Pull Request ansehen")}</a>
+              : <button className="btn sm primary" disabled={busy || working || runs.length === 0} onClick={publish}
+                title={existing ? t("Deine Änderungen als Pull Request auf GitHub, du entscheidest dort über das Mergen") : undefined}>{existing ? t("Als Pull Request") : t("Veröffentlichen")}</button>}
           </div>
         </div>
         <div className="builder-preview__stage">

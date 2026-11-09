@@ -692,3 +692,5 @@ a.credits:hover { color: var(--text); }
   .builder-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
   .builder-new { margin-top: 2vh; }
 }
+.builder-import { max-width: 720px; margin: 0 auto 12px; }
+.builder-import select { flex: 1; min-width: 0; }
