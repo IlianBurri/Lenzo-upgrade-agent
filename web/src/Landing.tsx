@@ -2,7 +2,8 @@
 // Alle Farben und Masse stehen als Variablen oben in landing.css.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
-import { Icons, Mascot, Mesh, ThemeButton, Wordmark } from "./landing/art";
+import { Icons, ThemeButton, Wordmark } from "./landing/art";
+import { Lens } from "./landing/Lens";
 import { Waitlist } from "./landing/Waitlist";
 import { Walkthrough } from "./landing/Walkthrough";
 import { useLocalTheme } from "./theme";
@@ -11,11 +12,15 @@ import { getLang, t } from "./i18n";
 import "./landing.css";
 
 const EXAMPLES = [
-  "Aktualisiere three auf die neueste Version und passe den Code an",
-  "Behebe den Fehler beim Login, wenn das Passwort Sonderzeichen enthält",
-  "Schreib Tests für die Preisberechnung",
-  "Ersetze moment.js durch date-fns",
+  "…eine Website für mein Café in Luzern",
+  "…ein Portfolio für meine Fotos",
+  "…eine Seite für unseren Turnverein",
 ];
+const CHIPS = [
+  ["Café", "Eine Website für mein Café in Luzern mit Speisekarte und Öffnungszeiten"],
+  ["Fotografin", "Ein Portfolio für meine Fotos mit Galerie und Kontaktformular"],
+  ["Verein", "Eine Seite für unseren Turnverein mit Terminen und Anmeldung"],
+] as const;
 
 const SIGN_IN = "/app";
 // Clerk nur laden, wenn jemand angemeldet ist: dann Profilbild mit Menü statt «Kostenlos starten»
@@ -81,70 +86,71 @@ function useTypewriter(active: boolean, reduced: boolean) {
 
 // ------------------------------------------------------------------ Kopfzeile
 
-const NAV: { label: string; href?: string; items?: { label: string; hint: string; href: string }[] }[] = [
-  { label: "Produkt", items: [
-    { label: "Library-Upgrades", hint: "Version anheben, Code anpassen", href: "#ablauf" },
-    { label: "Freie Aufträge", hint: "Fehler beheben, Tests schreiben", href: "#funktionen" },
-    { label: "Zeitpläne", hint: "Upgrades regelmässig prüfen", href: "#werkzeuge" },
-  ] },
-  { label: "Lösungen", href: "#funktionen" },
-  { label: "So geht's", href: "#so-gehts" },
-  { label: "Preise", href: "#zahlen" },
-  { label: "Sicherheit", href: "#fragen" },
-];
+const NAV = [
+  ["Builder", "#live"],
+  ["Für Entwickler", "#entwickler"],
+  ["Beispiele", "#beispiele"],
+  ["Preise", "#transparenz"],
+  ["FAQ", "#fragen"],
+] as const;
+
+/** Primär-CTA zieht ein paar Pixel zur Maus. Schreibt direkt in den Style, damit React nicht bei jeder Bewegung rendert. */
+function useMagnet<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches) return;
+    const move = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const clamp = (v: number) => Math.max(-6, Math.min(6, v));
+      el.style.translate = `${clamp((e.clientX - r.left - r.width / 2) * .18)}px ${clamp((e.clientY - r.top - r.height / 2) * .28)}px`;
+    };
+    const leave = () => { el.style.translate = ""; };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); };
+  }, []);
+  return ref;
+}
 
 function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typeof useLocalTheme> }) {
   const [isIn, setIn] = useState(signedIn);
-  const account = t(isIn ? "Zum Dashboard" : "Anmelden");
+  const account = t(isIn ? "Zum Dashboard" : "Einloggen");
+  const cta = useMagnet<HTMLButtonElement>();
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const markSignedIn = useCallback(() => setIn(true), []);
-  const [open, setOpen] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const bar = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !bar.current?.contains(e.target as Node)) { setOpen(null); setMenu(false); }
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !bar.current?.contains(e.target as Node)) setMenu(false);
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, []);
 
-  const go = () => { setOpen(null); setMenu(false); };
+  const go = () => setMenu(false);
 
   return (
-    <header className="lp-bar" ref={bar}>
+    <header className={`lp-bar ${compact ? "is-compact" : ""}`} ref={bar}>
       <div className="lp-wrap lp-bar__inner">
         <a href="/" className="lp-bar__brand" aria-label={t("Lenzo, Startseite")}><Wordmark /></a>
         <nav className={`lp-nav ${menu ? "is-open" : ""}`} aria-label={t("Hauptnavigation")}>
           <ul>
-            {NAV.map((n) => (
-              <li key={n.label} className="lp-nav__item">
-                {n.items ? (
-                  <>
-                    <button className="lp-pill" aria-expanded={open === n.label} onClick={() => setOpen(open === n.label ? null : n.label)}>
-                      {t(n.label)}<Icons.chevron width={16} height={16} className="lp-nav__chev" />
-                    </button>
-                    {open === n.label && (
-                      <ul className="lp-drop">
-                        {n.items.map((i) => (
-                          <li key={i.label}>
-                            <a href={i.href} onClick={go} {...(i.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>
-                              <strong>{t(i.label)}</strong><span>{t(i.hint)}</span>
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </>
-                ) : <a className="lp-pill" href={n.href} onClick={go}>{t(n.label)}</a>}
-              </li>
-            ))}
+            {NAV.map(([label, href]) => <li key={label} className="lp-nav__item"><a className="lp-pill" href={href} onClick={go}>{t(label)}</a></li>)}
           </ul>
           <div className="lp-nav__mobile-cta">
             <a className="lp-btn lp-btn--secondary" href={SIGN_IN}>{account}</a>
             {!isIn && maybeSignedIn() && <Suspense fallback={null}><LandingAuthProbe onSignedIn={markSignedIn} /></Suspense>}
-            {!isIn && <button className="lp-btn lp-btn--dark" onClick={() => { go(); onStart(); }}>{t("Kostenlos starten")}</button>}
+            {!isIn && <button className="lp-btn lz-cta" onClick={() => { go(); onStart(); }}>{t("Projekt starten")}</button>}
           </div>
         </nav>
         <div className="lp-bar__actions">
@@ -152,7 +158,7 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
           <a className="lp-bar__signin" href={SIGN_IN}>{account}</a>
           {isIn
             ? <Suspense fallback={<span className="lp-avatar-slot" />}><span className="lp-avatar-slot"><LandingAccount dark={theme.resolved === "dark"} /></span></Suspense>
-            : <button className="lp-btn lp-btn--dark" onClick={onStart}>{t("Kostenlos starten")}</button>}
+            : <button ref={cta} className="lp-btn lz-cta" onClick={onStart}>{t("Projekt starten")}</button>}
         </div>
         <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} className="lp-theme lp-theme--mobile" />
         <button className="lp-burger" aria-label={t(menu ? "Menü schliessen" : "Menü öffnen")} aria-expanded={menu} onClick={() => setMenu(!menu)}>
@@ -168,7 +174,19 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
 function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
   const reduced = useReducedMotion();
   const [text, setText] = useState("");
+  const [typing, setTyping] = useState(false);
   const placeholder = useTypewriter(!text, reduced);
+  const energy = useRef({ current: 0 }).current;
+  const idle = useRef(0);
+
+  // Jeder Tastendruck schiebt Licht in die Linse, Kistl schaut kurz auf
+  const write = (value: string) => {
+    setText(value);
+    energy.current = 1;
+    setTyping(true);
+    clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => setTyping(false), 700);
+  };
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -180,31 +198,32 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
 
   return (
     <section className="lp-hero" aria-labelledby="lp-title">
-      <Mesh />
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
-          <h1 id="lp-title">{t("Sag Lenzo, was dein Repo braucht.")}</h1>
-          <p className="lp-hero__sub">{t("Lenzo hebt Libraries an, behebt Fehler und schreibt Tests. In einem eigenen Branch, geprüft mit deinen Checks, fertig als Pull Request.")}</p>
+          <h1 id="lp-title">{t("Sag es. Lenzo bringt es in")} <em>{t("Fokus")}</em>.</h1>
+          <p className="lp-hero__sub">{t("Beschreib in einem Satz, was du brauchst. Lenzo baut die Website, prüft sie und zeigt dir die Vorschau.")}</p>
           <form className="lp-prompt" onSubmit={submit}>
-            <Mascot />
-            <label htmlFor="auftrag" className="visually-hidden">{t("Auftrag an Lenzo")}</label>
+            <label htmlFor="auftrag" className="visually-hidden">{t("Was soll Lenzo bauen?")}</label>
             <textarea
               id="auftrag" ref={field} value={text} rows={3} maxLength={MAX_TASK_CHARS}
               placeholder={placeholder}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => write(e.target.value)}
               // Enter sendet ab, Umschalt+Enter macht eine neue Zeile
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
             />
             <div className="lp-prompt__foot">
               <span>{t("Enter zum Senden")}</span>
-              <button type="submit" className="lp-prompt__send" aria-label={t("Auftrag absenden")} disabled={!text.trim()}>
+              <button type="submit" className="lp-prompt__send lz-cta" aria-label={t("Absenden")} disabled={!text.trim()}>
                 <Icons.arrowUp width={20} height={20} strokeWidth={2.2} />
               </button>
             </div>
           </form>
-          <p className="lp-hero__hint">{t("Nach dem Absenden meldest du dich mit GitHub an und wählst das Repo.")}</p>
+          <div className="lp-hero__chips">
+            {CHIPS.map(([label, value]) => <button key={label} type="button" className="lp-chip-btn" onClick={() => { write(t(value)); field.current?.focus(); }}>{t(label)}</button>)}
+          </div>
+          <p className="lp-hero__hint">{t("Nach dem Absenden meldest du dich an. Lenzo baut, du siehst die Vorschau auf Desktop und Handy.")}</p>
         </div>
-        <ProductShot />
+        <Lens energy={energy} typing={typing} />
       </div>
     </section>
   );
@@ -547,6 +566,7 @@ export function Landing() {
       <TopBar onStart={start} theme={theme} />
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
+        <section className="lp-wrap lp-sec"><ProductShot /></section>
         <Proof />
         <Story />
         <Walkthrough />
