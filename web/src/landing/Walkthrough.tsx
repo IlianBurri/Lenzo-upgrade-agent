@@ -25,7 +25,8 @@ const PROGRESS = ["Bereitet alles vor", "Installiert die Bausteine der Website",
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function useReduced() {
-  const [reduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => setReduced(matchMedia("(prefers-reduced-motion: reduce)").matches), []);
   return reduced;
 }
 

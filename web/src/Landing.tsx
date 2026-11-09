@@ -35,10 +35,11 @@ const maybeSignedIn = () => { try { return /(?:^|;\s*)__(?:clerk_db_jwt|client_u
 
 function useReducedMotion() {
   const query = "(prefers-reduced-motion: reduce)";
-  const [reduced, setReduced] = useState(() => window.matchMedia(query).matches);
+  const [reduced, setReduced] = useState(false);
   useEffect(() => {
     const m = window.matchMedia(query);
     const on = () => setReduced(m.matches);
+    on();
     m.addEventListener("change", on);
     return () => m.removeEventListener("change", on);
   }, []);
@@ -96,7 +97,10 @@ const NAV = [
 ] as const;
 
 function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typeof useLocalTheme> }) {
-  const [isIn, setIn] = useState(signedIn);
+  // Erst nach dem ersten Rendern prüfen: Das vorgerenderte HTML kennt niemanden
+  const [isIn, setIn] = useState(false);
+  const [probe, setProbe] = useState(false);
+  useEffect(() => { setIn(signedIn()); setProbe(maybeSignedIn()); }, []);
   const account = t(isIn ? "Zum Dashboard" : "Einloggen");
   const [compact, setCompact] = useState(false);
   useEffect(() => {
@@ -130,7 +134,7 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
           </ul>
           <div className="lp-nav__mobile-cta">
             <a className="lp-btn lp-btn--secondary" href={SIGN_IN}>{account}</a>
-            {!isIn && maybeSignedIn() && <Suspense fallback={null}><LandingAuthProbe onSignedIn={markSignedIn} /></Suspense>}
+            {!isIn && probe && <Suspense fallback={null}><LandingAuthProbe onSignedIn={markSignedIn} /></Suspense>}
             {!isIn && <button className="lp-btn lz-cta" onClick={() => { go(); onStart(); }}>{t("Projekt starten")}</button>}
           </div>
         </nav>

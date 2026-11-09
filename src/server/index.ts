@@ -430,7 +430,7 @@ function serveStatic(url: string, res: http.ServerResponse) {
   const file = path.join(WEB_DIST, path.normalize(url).replace(/^(\.\.[/\\])+/, ""));
   const target = file.startsWith(WEB_DIST) && existsSync(file) && statSync(file).isFile()
     ? file
-    : path.join(WEB_DIST, "index.html"); // Single-Page-App: alles andere → index.html
+    : path.join(WEB_DIST, "app.html"); // Lokal gibt es keine Startseite, alles andere → Dashboard
   if (!existsSync(target)) {
     res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Oberfläche noch nicht gebaut. Im Projektordner: npm run build");
