@@ -178,6 +178,10 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
     const task = text.trim();
     if (!task) { field.current?.focus(); return; }
     saveDraft(task);
+    const send = field.current?.form?.querySelector(".lp-prompt__send");
+    send?.setAttribute("data-loading", "");
+    // Zurück-Taste holt die Seite aus dem Speicher, dann darf der Knopf nicht weiterdrehen
+    window.addEventListener("pageshow", () => send?.removeAttribute("data-loading"), { once: true });
     window.location.href = "/app#/auftrag";
   };
 

@@ -114,13 +114,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 /** Führt eine Server-Aktion aus und zeigt Fehler als Toast */
+// Der zuletzt gedrückte Knopf: Dort erscheint die Ladeanimation (Stile in tokens.css)
+let pressed: { el: HTMLElement; at: number } | null = null;
+document.addEventListener("click", (e) => {
+  const el = (e.target as Element).closest?.<HTMLElement>("button");
+  pressed = el ? { el, at: Date.now() } : null;
+}, true);
+
+function loadingTarget() {
+  if (pressed && Date.now() - pressed.at < 400) return pressed.el;
+  // Enter in einem Feld: der Senden-Knopf des Formulars
+  return document.activeElement?.closest("form")?.querySelector<HTMLElement>("button:not([type=button])") ?? null;
+}
+
+/** Zeigt die Ladeanimation auf dem Knopf, bis die Arbeit fertig ist */
+export async function showLoading<T>(el: HTMLElement | null, work: Promise<T>): Promise<T> {
+  el?.setAttribute("data-loading", "");
+  el?.setAttribute("aria-busy", "true");
+  try { return await work; } finally { el?.removeAttribute("data-loading"); el?.removeAttribute("aria-busy"); }
+}
+
 export function useAction() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const run = async <T,>(fn: () => Promise<T>, success?: string): Promise<T | undefined> => {
     setBusy(true);
+    const target = loadingTarget();
     try {
-      const r = await fn();
+      const r = await showLoading(target, fn());
       if (success) toast(success);
       return r;
     } catch (err) {

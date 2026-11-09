@@ -88,7 +88,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       {error && <p className="lp-onb__error" role="alert">{error}</p>}
       <div className="lp-onb__foot">
         <button type="button" className="lp-btn lp-btn--secondary" disabled={busy} onClick={() => void save(true)}>{t("Überspringen")}</button>
-        <button className="lp-btn lp-btn--dark" disabled={busy}>{busy ? t("Speichere …") : t("Weiter")}</button>
+        <button className="lp-btn lp-btn--dark" disabled={busy} data-loading={busy ? "" : undefined}>{busy ? t("Speichere …") : t("Weiter")}</button>
       </div>
     </form>
   );
