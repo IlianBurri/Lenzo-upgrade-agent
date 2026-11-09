@@ -1,7 +1,7 @@
 // Ein freier Auftrag («Fix den Login-Bug») statt eines Paket-Upgrades. Gleicher Rahmen
 // wie runUpgrade: eigener Branch, Checks vorher und nachher, Agent in Runden, Report,
 // Commit. Gemergt wird nie hier, sondern vom Menschen im Pull Request.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { addUsage, emptyUsage, runAgent, type ClaudeLimits, type Provider } from "./agent.js";
 import { consoleLogger, type Logger } from "./log.js";
@@ -10,6 +10,9 @@ import { git, run, runChecks, type CheckResult } from "./shell.js";
 import { CancelledError, LOCKFILES, MAX_DIFF, uniqueBranch, type UpgradeResult } from "./upgrade.js";
 
 export const MAX_TASK_CHARS = 4000;
+
+/** Ab so vielen gelöschten Zeilen (und dreimal mehr als dazukommen) hält der Builder an */
+const DELETE_LIMIT = 400;
 
 export interface TaskOptions {
   repo: string;
@@ -20,6 +23,10 @@ export interface TaskOptions {
   branch?: string;
   rounds?: number;
   budgetUsd?: number;
+  /** Diese Dateien darf der Agent nicht ändern (Glob-Muster) */
+  protectedPaths?: string[];
+  /** Anhalten, wenn ungewöhnlich viel gelöscht würde */
+  guardDeletions?: boolean;
   maxTurns?: number;
   model?: string;
   provider?: Provider;
@@ -45,6 +52,33 @@ export function taskSlug(task: string): string {
 }
 
 /** Ergebnis in derselben Form wie ein Upgrade, damit Server und Oberfläche es gleich behandeln */
+/** Geschützte Dateien auf den letzten Stand zurücksetzen. Im Code erzwungen, nicht nur dem Agent gesagt. */
+export function restoreProtected(root: string, patterns: string[], log: (e: { kind: "warn"; text: string }) => void) {
+  git(["reset", "-q"], root);
+  const touched = git(["-c", "core.quotepath=off", "ls-files", "-m", "-d", "-o", "--exclude-standard", "--", ...patterns.map((p) => `:(glob)${p}`)], root).split("\n").filter(Boolean);
+  for (const file of new Set(touched)) {
+    try {
+      git(["cat-file", "-e", `HEAD:${file}`], root);
+      git(["checkout", "HEAD", "--", file], root);
+    } catch {
+      rmSync(path.join(root, file), { force: true });
+    }
+    log({ kind: "warn", text: `Geschützte Datei nicht geändert: ${file}` });
+  }
+}
+
+/** Ungewöhnlich viele gelöschte Zeilen ohne Gegenwert? Gibt die Anzahl zurück, sonst 0. */
+export function suspiciousDeletions(root: string, limit = DELETE_LIMIT): number {
+  git(["add", "-A"], root);
+  let added = 0, deleted = 0;
+  for (const line of git(["diff", "--cached", "--numstat", "HEAD", "--", ".", ...LOCKFILES.map((f) => `:(exclude,glob)**/${f}`)], root).split("\n").filter(Boolean)) {
+    const [a, d] = line.split("\t");
+    added += Number(a) || 0;
+    deleted += Number(d) || 0;
+  }
+  return deleted > limit && deleted > added * 3 ? deleted : 0;
+}
+
 export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
   const log = o.log ?? consoleLogger;
   const stopIfCancelled = () => { if (o.signal?.aborted) throw new CancelledError(); };
@@ -118,6 +152,7 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
     totalCost += outcome.costUsd;
     tokens = addUsage(tokens, outcome.tokens);
     stopIfCancelled();
+    if (o.protectedPaths?.length) restoreProtected(root, o.protectedPaths, log);
 
     log({ kind: "step", text: `Checks nach Runde ${round}` });
     results = await runChecks(checks, root, log, o.signal); // selbst prüfen, nicht dem Agent glauben
@@ -130,6 +165,17 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
   if (!changed) {
     log({ kind: "step", text: "Der Agent hat nichts geändert. Siehe Zusammenfassung." });
     return { ...done, status: "noop", report: buildTaskReport(task, results, brokenBefore, summaries, totalCost) };
+  }
+
+  // Wer ausdrücklich ums Löschen bittet, wird nicht gestoppt. shortcut: nur nach Stichworten, reicht für den Builder.
+  if (o.guardDeletions && !/lösch|entfern|neu machen|ersetz|delete|remove|replace|rewrite/i.test(task)) {
+    const deleted = suspiciousDeletions(root);
+    if (deleted) {
+      git(["reset", "-q", "--hard", "HEAD"], root);
+      git(["clean", "-fdq"], root);
+      log({ kind: "warn", text: `Gestoppt: ${deleted} Zeilen wären gelöscht worden.` });
+      return { ...done, status: "red", report: `Lenzo hat angehalten und nichts gespeichert: Diese Änderung hätte ${deleted} Zeilen gelöscht, das wirkte wie ein Versehen. Wenn das gewollt ist, schreib ausdrücklich, was entfernt werden soll.` };
+    }
   }
 
   const ok = failures.length === 0;

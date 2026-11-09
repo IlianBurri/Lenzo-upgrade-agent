@@ -46,6 +46,10 @@ export interface WorkerConfig {
   provider: "claude" | "codex" | "opencode";
   allowedTools: string[];
   instructions: string;
+  /** Builder: Dateien, die der Agent nicht ändern darf */
+  protectedPaths?: string[];
+  /** Builder: anhalten, wenn ungewöhnlich viel gelöscht würde */
+  guardDeletions?: boolean;
 }
 
 export interface StartInput { cloneUrl: string; githubToken: string; config: WorkerConfig; callbackUrl: string; runToken: string }

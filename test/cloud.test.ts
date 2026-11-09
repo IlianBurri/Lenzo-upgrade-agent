@@ -40,6 +40,7 @@ let forwarded: string[] = [];
 let synced: string[] = [];
 let frameworks: (string | null)[] = [];
 let removed: string[] = [];
+let restored: string[] = [];
 let pushed: { endpoint: string; message: any }[] = [];
 let envs: Record<string, Record<string, string>> = {};
 let sites: string[] = [];
@@ -74,7 +75,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = []; restored = [];
   app = createApp({
     db,
     github: {
@@ -93,6 +94,7 @@ beforeEach(() => {
       secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
       // Ersatz für GitHub: Schlüsselpaar erzeugen, verschlüsseln lassen, gleich wieder entschlüsseln
       hasFile: async (_t, fullName, path) => path === "AGENTS.md" && fullName === "me/vorhanden",
+      restoreVersion: async (_t, fullName, branch, sha) => { restored.push(`${fullName}:${branch}:${sha}`); return "wieder1"; },
       mergeBranch: async (_t, fullName, base, head) => { synced.push(`${fullName}:${head}->${base}`); },
       createBranch: async (_t, fullName, branch) => { branches.push(`${fullName}:${branch}`); },
       fastForward: async (_t, fullName, target, source) => { forwarded.push(`${fullName}:${source}->${target}`); return "abc123"; },
@@ -1096,4 +1098,20 @@ test("Kostenschutz: Pause nach Fehlversuchen, Monatslimit pro Projekt auch für 
   assert.match((capped.body as any).error, /Monatslimit/);
   const [job] = await ok("GET", "/api/jobs");
   assert.deepEqual(await ok("POST", `/api/jobs/${job.id}/run`), [], "auch der Update-Job pausiert");
+});
+
+test("Versionen und Schutz: alte Version als neuer Commit, geschützte Pfade gehen an den Agent, unsichere Pfade nicht", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Schutz" });
+  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/protected`, { paths: ["../geheim"] })).status, 400);
+  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/protected`, { paths: ["/etc/passwd"] })).status, 400);
+  await ok("PUT", `/api/builder/projects/${project.id}/protected`, { paths: ["lib/auth.js", "app/impressum/*"] });
+  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
+  assert.deepEqual(starts[0].config.protectedPaths, ["lib/auth.js", "app/impressum/*"]);
+  assert.equal(starts[0].config.guardDeletions, true);
+  assert.equal((await call("POST", `/api/builder/projects/${project.id}/restore/${run.id}`)).status, 409, "nicht während Lenzo arbeitet");
+  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
+  deployed = [];
+  await ok("POST", `/api/builder/projects/${project.id}/restore/${run.id}`);
+  assert.deepEqual(restored, ["me/schutz:relvo/vorschau:abc"]);
+  assert.deepEqual(deployed, ["me/schutz:relvo/vorschau:wieder1:vorschau"]);
 });

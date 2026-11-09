@@ -29,6 +29,8 @@ export interface GithubApi {
   /** Offener Einrichtungs-PR von Lenzo (Branch relvo/einrichten-…), falls es einen gibt */
   setupPullRequest(token: string, fullName: string): Promise<{ number: number; url: string } | null>;
   mergePullRequest(token: string, fullName: string, number: number, title?: string): Promise<void>;
+  /** Neuer Commit auf branch mit dem Dateistand von sha. Nichts geht verloren, die Geschichte läuft weiter. Gibt den Commit zurück. */
+  restoreVersion(token: string, fullName: string, branch: string, sha: string, message: string): Promise<string>;
   /** head in base mergen (Stand nachziehen). Ist base schon aktuell, passiert nichts. */
   mergeBranch(token: string, fullName: string, base: string, head: string): Promise<void>;
   /** Nur die Namen der Actions-Secrets, Werte gibt GitHub nie heraus */
@@ -202,6 +204,19 @@ export const github: GithubApi = {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ merge_method: "squash", commit_title: title }),
     });
+  },
+
+  async restoreVersion(token, fullName, branch, sha, message) {
+    const old = await gh<{ tree: { sha: string } }>(token, `/repos/${fullName}/git/commits/${sha}`);
+    const head = await gh<{ object: { sha: string } }>(token, `/repos/${fullName}/git/ref/heads/${branch}`);
+    const created = await gh<{ sha: string }>(token, `/repos/${fullName}/git/commits`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, tree: old.tree.sha, parents: [head.object.sha] }),
+    });
+    await gh(token, `/repos/${fullName}/git/refs/heads/${branch}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sha: created.sha }),
+    });
+    return created.sha;
   },
 
   async mergeBranch(token, fullName, base, head) {
