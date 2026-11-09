@@ -716,3 +716,7 @@ a.credits:hover { color: var(--text); }
 .builder-proof__shots button { padding: 0; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; background: none; cursor: zoom-in; }
 .builder-proof__shots img { display: block; height: 96px; width: auto; }
 .builder-proof__big { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
+.builder-findings { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.builder-findings li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--amber-bg); }
+.builder-findings li.is-blocker { background: var(--red-bg); }
+.builder-findings strong { font-weight: 500; }

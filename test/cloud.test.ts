@@ -41,6 +41,8 @@ let synced: string[] = [];
 let frameworks: (string | null)[] = [];
 let removed: string[] = [];
 let restored: string[] = [];
+let probeStatus = 200;
+let files = new Map<string, string>();
 let pushed: { endpoint: string; message: any }[] = [];
 let envs: Record<string, Record<string, string>> = {};
 let sites: string[] = [];
@@ -75,7 +77,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = []; restored = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = []; restored = []; probeStatus = 200; files = new Map();
   app = createApp({
     db,
     github: {
@@ -94,6 +96,8 @@ beforeEach(() => {
       secretNames: async () => { if (secretsForbidden) throw new Error("GitHub antwortet 403"); return [...secrets.keys(), "ANDERES_SECRET"]; },
       // Ersatz für GitHub: Schlüsselpaar erzeugen, verschlüsseln lassen, gleich wieder entschlüsseln
       hasFile: async (_t, fullName, path) => path === "AGENTS.md" && fullName === "me/vorhanden",
+      readFile: async (_t, fullName, branch, path) => files.get(`${fullName}:${branch}:${path}`) ?? null,
+      writeFile: async (_t, fullName, branch, path, content) => { files.set(`${fullName}:${branch}:${path}`, content); },
       restoreVersion: async (_t, fullName, branch, sha) => { restored.push(`${fullName}:${branch}:${sha}`); return "wieder1"; },
       mergeBranch: async (_t, fullName, base, head) => { synced.push(`${fullName}:${head}->${base}`); },
       createBranch: async (_t, fullName, branch) => { branches.push(`${fullName}:${branch}`); },
@@ -131,6 +135,7 @@ beforeEach(() => {
       ],
     },
     push: { publicKey: "pub", send: async (s, payload) => { pushed.push({ endpoint: s.endpoint, message: JSON.parse(payload) }); return s.endpoint.includes("alt") ? "gone" : "ok"; } },
+    probe: async () => probeStatus,
     appDb: { create: async (name) => ({ DATABASE_URL: `postgres://${name}`, NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }) },
     builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
     builderDailyUsd: 1,
@@ -1141,4 +1146,68 @@ test("Funktioniert-Beweis: Modus je Projektart, Screenshots werden geprüft, alt
   const app = await ok("POST", "/api/builder/projects", { name: "Mit Login", kind: "app" });
   await ok("POST", `/api/builder/projects/${app.id}/chat`, { message: "Los", retry: true });
   assert.equal(starts.at(-1).config.proof, undefined, "App mit Login läuft erst in der Vorschau");
+});
+
+test("Wächter: Ausfall startet genau eine Reparatur in der Vorschau, live geht nichts von selbst, Erholung räumt auf", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Wache" });
+  const cron = () => call("GET", "/api/cron", undefined, "Bearer cron-secret");
+  // Nicht veröffentlicht: wird nicht überwacht
+  probeStatus = 500;
+  await cron();
+  assert.equal(starts.length, 0);
+
+  await ok("POST", `/api/builder/projects/${project.id}/publish`);
+  await ok("POST", "/api/push/subscribe", { subscription: { endpoint: "https://fcm.googleapis.com/neu", keys: { p256dh: "a", auth: "b" } } });
+  deployed = []; forwarded = [];
+  await cron();
+  assert.equal(starts.length, 1);
+  assert.match(starts[0].config.task, /antwortet nicht richtig/);
+  assert.equal(starts[0].config.branch, "relvo/vorschau");
+  assert.match(pushed[0].message.body, /antwortet nicht/);
+
+  await cron();
+  assert.equal(starts.length, 1, "pro Ausfall nur ein Versuch");
+
+  const runId = (await ok("GET", `/api/builder/projects/${project.id}`)).project.builder.outage.runId;
+  pushed = [];
+  await fromSandbox(runId, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
+  assert.match(pushed[0].message.body, /Korrektur ist bereit/);
+  assert.deepEqual(forwarded, [], "nichts geht von selbst live");
+  assert.ok(!deployed.some((d) => d.endsWith(":live")));
+
+  probeStatus = 200;
+  await cron();
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).project.builder.outage, undefined);
+});
+
+test("Sicherheits-Check: Geheimnisse stoppen das Veröffentlichen, Warnungen brauchen eine Bestätigung", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Check" });
+  const finish = async (i: number, security: unknown) => {
+    const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
+    await fromSandbox(run.id, "finish", { result: { ...greenResult, costUsd: 0, branch: "relvo/vorschau", from: "", to: "", security } }, starts[i].runToken);
+    await new Promise((r) => setTimeout(r, 3));
+  };
+  await finish(0, [{ level: "blocker", file: ".env", text: "Datei mit Zugangsdaten liegt im Repo" }]);
+  let res = await ok("POST", `/api/builder/projects/${project.id}/publish`, { ack: true });
+  assert.equal(res.review.blockers.length, 1, "auch mit Bestätigung nicht");
+  assert.equal(forwarded.length, 0);
+
+  await finish(1, [{ level: "warning", file: "a.js", text: "HTML wird ungeprüft eingefügt" }]);
+  res = await ok("POST", `/api/builder/projects/${project.id}/publish`, {});
+  assert.equal(res.review.warnings.length, 1);
+  assert.equal(forwarded.length, 0);
+  res = await ok("POST", `/api/builder/projects/${project.id}/publish`, { ack: true });
+  assert.ok(res.builder.publishedAt);
+  assert.equal(forwarded.length, 1);
+});
+
+test("Projektgedächtnis: liegt als Datei auf dem Vorschau-Branch, der Agent bekommt die Regel", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Merken" });
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}/memory`)).text, "");
+  await ok("PUT", `/api/builder/projects/${project.id}/memory`, { text: "Die Preise nie ändern" });
+  assert.equal(files.get("me/merken:relvo/vorschau:PROJEKT.md"), "Die Preise nie ändern");
+  assert.equal((await ok("GET", `/api/builder/projects/${project.id}/memory`)).text, "Die Preise nie ändern");
+  await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
+  assert.match(starts[0].config.instructions, /PROJEKT\.md/);
+  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/memory`, { text: "x" })).status, 409, "nicht während Lenzo arbeitet");
 });

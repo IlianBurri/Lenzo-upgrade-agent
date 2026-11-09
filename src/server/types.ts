@@ -72,6 +72,8 @@ export interface BuilderInfo {
   kind: "website" | "app" | "mobile" | "existing";
   /** Nur bei existing: der Pull Request vom Vorschau-Branch, sobald es einen gibt */
   prUrl?: string;
+  /** Wächter: Die Live-Seite antwortet nicht. Pro Ausfall versucht Lenzo genau eine Reparatur. */
+  outage?: { since: string; status: number; runId?: string };
   /** Dateien, die der Agent nie ändern darf (Glob-Muster) */
   protectedPaths?: string[];
   /** Kleine Updates (Patch) grün automatisch übernehmen. Fehlt = an. */
@@ -116,6 +118,10 @@ export interface Run {
   diffStat?: string;
   /** Grün, aber ohne Checks: nichts wurde wirklich geprüft */
   unchecked?: boolean;
+  /** Builder: vom Wächter gestartete Reparatur */
+  repair?: boolean;
+  /** Builder: Sicherheits-Check dieses Stands */
+  security?: { level: "blocker" | "warning"; file: string; text: string }[];
   /** Builder: Upgrade übernommen, von selbst (Patch) oder per Knopf */
   applied?: "auto" | "manual";
   /** Builder: «Später» gedrückt, die Karte kommt danach wieder */

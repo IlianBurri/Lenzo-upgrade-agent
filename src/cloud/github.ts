@@ -29,6 +29,10 @@ export interface GithubApi {
   /** Offener Einrichtungs-PR von Lenzo (Branch relvo/einrichten-…), falls es einen gibt */
   setupPullRequest(token: string, fullName: string): Promise<{ number: number; url: string } | null>;
   mergePullRequest(token: string, fullName: string, number: number, title?: string): Promise<void>;
+  /** Textdatei auf einem Branch lesen, null wenn es sie nicht gibt */
+  readFile(token: string, fullName: string, branch: string, path: string): Promise<string | null>;
+  /** Textdatei auf einem Branch anlegen oder ersetzen */
+  writeFile(token: string, fullName: string, branch: string, path: string, content: string, message: string): Promise<void>;
   /** Neuer Commit auf branch mit dem Dateistand von sha. Nichts geht verloren, die Geschichte läuft weiter. Gibt den Commit zurück. */
   restoreVersion(token: string, fullName: string, branch: string, sha: string, message: string): Promise<string>;
   /** head in base mergen (Stand nachziehen). Ist base schon aktuell, passiert nichts. */
@@ -203,6 +207,19 @@ export const github: GithubApi = {
     await gh(token, `/repos/${fullName}/pulls/${number}/merge`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ merge_method: "squash", commit_title: title }),
+    });
+  },
+
+  async readFile(token, fullName, branch, path) {
+    const file = await ghOptional<{ content: string }>(token, `/repos/${fullName}/contents/${path}?ref=${encodeURIComponent(branch)}`);
+    return file ? Buffer.from(file.content, "base64").toString("utf8") : null;
+  },
+
+  async writeFile(token, fullName, branch, path, content, message) {
+    const existing = await ghOptional<{ sha: string }>(token, `/repos/${fullName}/contents/${path}?ref=${encodeURIComponent(branch)}`);
+    await gh(token, `/repos/${fullName}/contents/${path}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, branch, content: Buffer.from(content, "utf8").toString("base64"), ...(existing ? { sha: existing.sha } : {}) }),
     });
   },
 
