@@ -28,6 +28,7 @@ export function BuilderList() {
   const { busy, run } = useAction();
   const { runs, repos } = useData();
   const [importId, setImportId] = useState("");
+  const [kind, setKind] = useState<"website" | "app">("website");
   // Repos aus den Upgrades, die noch nicht im Builder sind
   const importable = repos.filter((r) => !r.builder);
   const importRepo = async () => {
@@ -38,7 +39,7 @@ export function BuilderList() {
 
   const create = async () => {
     if (!message.trim() || busy) return;
-    const p = await run(() => api.post<Project>("/api/builder/projects", { message: message.trim(), ...(name.trim() ? { name: name.trim() } : {}) }), t("Projekt angelegt"));
+    const p = await run(() => api.post<Project>("/api/builder/projects", { message: message.trim(), kind, ...(name.trim() ? { name: name.trim() } : {}) }), t("Projekt angelegt"));
     if (p) go(`/builder/${p.id}`);
   };
 
@@ -47,6 +48,7 @@ export function BuilderList() {
     <>
       <form className="builder-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <h1>{t("Was willst du bauen?")}</h1>
+        <div className="builder-kind"><Segmented value={kind} onChange={setKind} options={[["website", t("Website")], ["app", t("App mit Login")]]} /></div>
         <div className="card builder-new__box">
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={3} maxLength={4000} autoFocus
             aria-label={t("Was willst du bauen?")} placeholder={t("Zum Beispiel: Eine Website für mein Café Sonne mit Speisekarte, Öffnungszeiten und Reservierung")}
@@ -275,10 +277,10 @@ export function BuilderProject({ id }: { id: string }) {
           {upgrades.map((r) => <UpgradeCard key={r.id} run={r} projectId={id} onChange={() => void load()} />)}
           <div ref={end} />
         </div>
-        {project.builder?.kind === "website" && (
+        {project.builder?.kind !== "existing" && (
           <div className="builder-auto small muted">
             {t("Kleine Updates automatisch übernehmen")}
-            <span className="right"><Switch checked={project.builder.autoPatches !== false} onChange={(v) => void setAutoPatches(v)} label={t("Kleine Updates automatisch übernehmen")} /></span>
+            <span className="right"><Switch checked={project.builder?.autoPatches !== false} onChange={(v) => void setAutoPatches(v)} label={t("Kleine Updates automatisch übernehmen")} /></span>
           </div>
         )}
         <form className="builder-chat__input" onSubmit={(e) => { e.preventDefault(); void send(); }}>

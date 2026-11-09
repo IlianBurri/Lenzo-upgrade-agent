@@ -68,8 +68,8 @@ export type RunStatus = "queued" | "running" | "green" | "red" | "noop" | "error
 
 /** Builder-Projekt: eine Website, die im Chat entsteht. Vorschau auf relvo/vorschau, veröffentlicht auf main. */
 export interface BuilderInfo {
-  /** website: aus der Vorlage, Veröffentlichen geht live. existing: ein Repo, das es schon gab, Änderungen als Pull Request. */
-  kind: "website" | "existing";
+  /** website, app (mit Login und Datenbank): aus der Vorlage, Veröffentlichen geht live. existing: ein Repo, das es schon gab, Änderungen als Pull Request. */
+  kind: "website" | "app" | "existing";
   /** Nur bei existing: der Pull Request vom Vorschau-Branch, sobald es einen gibt */
   prUrl?: string;
   /** Kleine Updates (Patch) grün automatisch übernehmen. Fehlt = an. */

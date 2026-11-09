@@ -62,7 +62,7 @@ Deutsch und Englisch.
 - Zurück per Klick (vorheriger Live-Stand wird neu gebaut, der Code bleibt). Upgrade-Ereignisse im Chat-Verlauf. Erledigt.
 
 **P5: Web-Apps mit Login und Datenbank**
-- Vorlage Next.js + Supabase, eigenes Schema pro App im gemeinsamen Projekt.
+- Vorlage Next.js + Supabase, eigenes Schema pro App im gemeinsamen Projekt. Gebaut, Einrichtung in [apps-supabase.md](apps-supabase.md).
 
 **P6: Mobile**
 - Vorlage Expo, Web-Version über Vercel mit QR-Code.

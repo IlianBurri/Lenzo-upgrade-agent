@@ -1,5 +1,6 @@
 // Die Cloud-API ohne echte Konten: Sandbox, GitHub und Anmeldung sind ersetzt,
 // geprüft wird der Ablauf eines Laufs und wer was darf.
+import { appDatabaseUrl, appRole } from "../src/cloud/appdb.js";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { createApp, friendlyError, type ApiRequest } from "../src/cloud/app.js";
@@ -37,6 +38,7 @@ let proposeFails = false;
 let branches: string[] = [];
 let forwarded: string[] = [];
 let synced: string[] = [];
+let envs: Record<string, Record<string, string>> = {};
 let sites: string[] = [];
 let deployed: string[] = [];
 let created: { name: string; private: boolean; files: Record<string, string> }[] = [];
@@ -69,7 +71,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = [];
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {};
   app = createApp({
     db,
     github: {
@@ -114,6 +116,7 @@ beforeEach(() => {
     ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
     hosting: {
       deploy: async (_id, fullName, ref, sha, production) => { deployed.push(`${fullName}:${ref}:${sha ?? ""}:${production ? "live" : "vorschau"}`); },
+      setEnv: async (id, vars) => { envs[id] = vars; },
       createProject: async (name, fullName) => { sites.push(fullName); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
       deploys: async () => [
         { url: "https://vorschau.vercel.app", state: "ready", branch: "relvo/vorschau", createdAt: "2026-11-08T12:00:00Z" },
@@ -121,6 +124,7 @@ beforeEach(() => {
         { url: "https://alt.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-07T11:00:00Z", sha: "alt" },
       ],
     },
+    appDb: { create: async (name) => ({ DATABASE_URL: `postgres://${name}`, NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }) },
     builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
     builderDailyUsd: 1,
     publicUrl: "https://relvo.example",
@@ -974,4 +978,30 @@ test("Builder-Upgrades: wöchentlicher Job, Patch geht von selbst live, grösser
   assert.equal(view.canRollback, true);
   await ok("POST", `/api/builder/projects/${project.id}/rollback`);
   assert.equal(deployed.at(-1), "me/cafe-sonne:main:alt:live");
+});
+
+test("Builder: App mit Login bekommt Vorlage, eigene Datenbank-Zugangsdaten und bleibt wie eine Website veröffentlichbar", async () => {
+  const project = await ok("POST", "/api/builder/projects", { name: "Kundenportal", kind: "app" });
+  assert.equal(project.builder.kind, "app");
+  const files = created[0].files;
+  assert.ok(files["lib/db.js"] && files["middleware.js"] && files["app/login/page.jsx"]);
+  assert.match(files["package.json"], /@supabase\/ssr/);
+  assert.match(files["AGENTS.md"], /user_id/);
+  assert.equal(envs[project.builder.hostingId].DATABASE_URL, "postgres://kundenportal");
+  // Ohne Angabe bleibt es eine Website, ohne Datenbank
+  const site = await ok("POST", "/api/builder/projects", { name: "Nur Website" });
+  assert.equal(site.builder.kind, "website");
+  assert.equal(envs[site.builder.hostingId], undefined);
+  assert.ok(!created[1].files["lib/db.js"]);
+  await ok("POST", `/api/builder/projects/${project.id}/publish`);
+  assert.equal(deployed.at(-1), "me/kundenportal:main:abc123:live");
+});
+
+test("App-Datenbank: Rollenname ist sicher für SQL, Adresse passt zum Supabase-Pooler", () => {
+  assert.equal(appRole("cafe-sonne-2"), "app_cafe_sonne_2");
+  assert.throws(() => appRole("x'; drop role postgres; --"));
+  const url = new URL(appDatabaseUrl("postgres://postgres.abc:geheim@pooler.supabase.com:6543/postgres", "app_x", "pw"));
+  assert.equal(url.username, "app_x.abc");
+  assert.equal(url.password, "pw");
+  assert.equal(url.port, "6543");
 });

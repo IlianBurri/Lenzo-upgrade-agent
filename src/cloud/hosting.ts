@@ -13,6 +13,8 @@ export interface HostingApi {
   createProject(name: string, fullName: string, framework: string | null): Promise<{ id: string; productionUrl: string }>;
   /** Deploy eines Branches auslösen; production für die Live-Seite, sonst Vorschau */
   deploy(projectId: string, fullName: string, ref: string, sha: string | undefined, production: boolean, framework: string | null): Promise<void>;
+  /** Umgebungsvariablen für Live, Vorschau und Entwicklung setzen (ersetzt vorhandene) */
+  setEnv(projectId: string, vars: Record<string, string>): Promise<void>;
   /** Neueste Deploys des Projekts, neueste zuerst */
   deploys(projectId: string): Promise<Deploy[]>;
 }
@@ -45,6 +47,12 @@ export function vercelHosting(token: string, teamId: string): HostingApi {
           gitSource: { type: "github", org, repo, ref, ...(sha ? { sha } : {}) },
           ...(framework ? { projectSettings: { framework } } : {}),
         }),
+      });
+    },
+    async setEnv(projectId, vars) {
+      await vc(`/v10/projects/${projectId}/env?upsert=true`, {
+        method: "POST",
+        body: JSON.stringify(Object.entries(vars).map(([key, value]) => ({ key, value, type: "encrypted", target: ["production", "preview", "development"] }))),
       });
     },
     async deploys(projectId) {

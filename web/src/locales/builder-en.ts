@@ -96,4 +96,5 @@ export const builderEn: Record<string, string> = {
   "Die vorherige Version ist in etwa einer Minute online.": "The previous version will be online in about a minute.",
   "{pkg} automatisch auf {to} aktualisiert": "{pkg} automatically updated to {to}", "{pkg} auf {to} aktualisiert": "{pkg} updated to {to}",
   "Kleine Updates automatisch übernehmen": "Apply small updates automatically",
+  "App mit Login": "App with login",
 };

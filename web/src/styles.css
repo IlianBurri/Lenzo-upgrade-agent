@@ -696,3 +696,4 @@ a.credits:hover { color: var(--text); }
 .builder-import select { flex: 1; min-width: 0; }
 .builder-event { margin: 0; display: flex; align-items: center; gap: 6px; justify-content: center; }
 .builder-auto { display: flex; align-items: center; gap: 8px; padding: 8px 16px 0; }
+.builder-kind { display: flex; justify-content: center; }
