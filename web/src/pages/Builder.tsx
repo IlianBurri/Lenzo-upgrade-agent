@@ -206,7 +206,9 @@ function Reply({ run, projectId, onChange, onPublish }: { run: Run; projectId: s
     if (isActive(run) || run.status === "error") return;
     api.get<{ report?: string; proof?: RunProof }>(`/api/runs/${run.id}`).then((r) => {
       setProof(r.proof ?? null);
-      const para = (r.report ?? "").split(/\n\s*\n/).map((s) => s.trim()).find((s) => s && !s.startsWith("#"));
+      // Nur was der Agent geschrieben hat, nicht der zitierte Auftrag und die Checks oben im Report
+      const answer = (r.report ?? "").split("## Was der Agent gemacht hat").pop()!.split("\n---")[0].replace(/^#+ .*$/gm, "");
+      const para = answer.split(/\n\s*\n/).map((s) => s.trim()).find(Boolean);
       setText((para ?? "").replace(/[*_`>#]/g, "").slice(0, 600));
     }, () => undefined);
   }, [run.id, run.status]);
