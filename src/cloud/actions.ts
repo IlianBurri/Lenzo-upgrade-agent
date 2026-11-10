@@ -23,7 +23,7 @@ export function workflowYaml(relvoUrl: string): string {
 # Lenzo startet diesen Workflow für jeden Lauf. Der Agent arbeitet hier, in deinen
 # Actions-Minuten und mit deinem KI-Schlüssel. Hinterlege einen davon als Secret
 # (Settings → Secrets and variables → Actions):
-#   ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN oder OPENAI_API_KEY
+#   ANTHROPIC_API_KEY oder OPENAI_API_KEY
 name: Lenzo
 
 on:
@@ -54,7 +54,6 @@ jobs:
           relvo-url: ${relvoUrl}
         env:
           ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}
-          CLAUDE_CODE_OAUTH_TOKEN: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}
           OPENROUTER_API_KEY: \${{ secrets.OPENROUTER_API_KEY }}
 `;

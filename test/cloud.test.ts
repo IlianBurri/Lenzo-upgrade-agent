@@ -1,6 +1,7 @@
 // Die Cloud-API ohne echte Konten: Sandbox, GitHub und Anmeldung sind ersetzt,
 // geprüft wird der Ablauf eines Laufs und wer was darf.
 import { workflowYaml } from "../src/cloud/actions.js";
+import type { HostingApi, HostingAccounts } from "../src/cloud/hosting.js";
 import { appDatabaseUrl, appRole } from "../src/cloud/appdb.js";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -10,6 +11,14 @@ import { memoryDb, type Db } from "../src/cloud/db.js";
 import { fullNameFromUrl } from "../src/cloud/github.js";
 import { taskSlug, taskTitle } from "../src/task.js";
 import { MEMBER_LIMITS } from "../src/cloud/limits.js";
+
+/** Ein Konto, das für alle dieselbe Vercel-Anbindung hat */
+const accounts = (hosting: HostingApi): HostingAccounts => ({
+  get: async () => hosting,
+  status: async () => ({ vercel: { login: "me", connectedAt: "2026-11-10T00:00:00Z" } }),
+  connectVercel: async () => ({ login: "me" }),
+  disconnectVercel: async () => undefined,
+});
 import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.js";
 import type { PullRequestInput } from "../src/cloud/github.js";
 import { memoryCreditStore } from "../src/ai/credits.js";
@@ -125,7 +134,7 @@ beforeEach(() => {
     githubToken: async (userId) => userId === "user_1" ? "gh-token" : `gh-${userId}`,
     identify: async (a) => a === MEMBER ? { userId: "user_2", email: "anna@example.com" } : null,
     ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
-    hosting: {
+    hostings: accounts({
       deploy: async (_id, fullName, ref, sha, production) => { deployed.push(`${fullName}:${ref}:${sha ?? ""}:${production ? "live" : "vorschau"}`); },
       setEnv: async (id, vars) => { envs[id] = vars; },
       removeProject: async (id) => { removed.push(id); },
@@ -135,17 +144,16 @@ beforeEach(() => {
         { url: "https://live.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-08T11:00:00Z", sha: "neu" },
         { url: "https://alt.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-07T11:00:00Z", sha: "alt" },
       ],
-    },
+    }),
     push: { publicKey: "pub", send: async (s, payload) => { pushed.push({ endpoint: s.endpoint, message: JSON.parse(payload) }); return s.endpoint.includes("alt") ? "gone" : "ok"; } },
     get openrouterKey() { return openrouterKey; },
     probe: async () => probeStatus,
     appDb: { create: async (name) => ({ DATABASE_URL: `postgres://${name}`, NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }) },
-    builderSecret: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "abo-token" },
     builderDailyUsd: 1,
     projectMonthlyUsd: 3,
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
-    env: { apiKey: true, oauthToken: false, openaiKey: false },
+    env: { apiKey: true, openaiKey: false },
     changelog: async (pkg, from, to, token) => `Notes ${pkg} ${from}..${to} mit ${token}`,
     // Ersatz für die Signaturprüfung von GitHub: ein Nachweis pro Repo
     verifyActions: async (t) => t === "oidc-game" ? { repository: "Me/Game", runId: "777" } : t === "oidc-other" ? { repository: "me/other", runId: "1" } : null,
@@ -333,7 +341,7 @@ test("Cron nur mit Geheimnis, löst fällige Jobs aus", async () => {
 test("ohne CRON_SECRET läuft der Cron gar nicht", async () => {
   const open = createApp({
     db, github: {} as never, sandbox: {} as never, verify: async () => null, githubToken: async () => "",
-    publicUrl: "https://x", env: { apiKey: false, oauthToken: false, openaiKey: false },
+    publicUrl: "https://x", env: { apiKey: false, openaiKey: false },
   });
   assert.equal((await open({ method: "GET", path: "/api/cron", query: new URLSearchParams(), authorization: "Bearer undefined", body: {} })).status, 401);
 });
@@ -462,7 +470,7 @@ test("Titel und Branch-Name kommen aus der ersten Zeile des Auftrags", () => {
 test("ein fremdes Konto kommt samt Auftrag auf die Warteliste, nur der Besitzer sieht sie", async () => {
   const waitApp = createApp({
     db, github: {} as never, sandbox: {} as never, githubToken: async () => "", publicUrl: "https://x",
-    env: { apiKey: false, oauthToken: false, openaiKey: false },
+    env: { apiKey: false, openaiKey: false },
     verify: async (a) => a === OWNER ? { userId: "user_1", login: "me" } : null,
     identify: async (a) => a === "Bearer fremd" ? { userId: "user_2", email: "anna@example.com" } : null,
   });
@@ -786,7 +794,7 @@ test("Builder: Projekt anlegen, im Chat bauen ohne Pull Request, veröffentliche
   assert.equal(created[0].private, true);
   assert.equal(proposed[0].fullName, "me/cafe-sonne");
   assert.deepEqual(branches, ["me/cafe-sonne:relvo/vorschau"]);
-  assert.equal(secrets.get("CLAUDE_CODE_OAUTH_TOKEN"), "abo-token", "dein Abo als Secret im eigenen Projekt");
+  assert.equal(secrets.get("CLAUDE_CODE_OAUTH_TOKEN"), undefined, "kein Abo-Token mehr in Kundenprojekten");
   assert.deepEqual(sites, ["me/cafe-sonne"]);
   assert.equal(project.builder.productionUrl, "https://cafe-sonne.vercel.app");
   assert.deepEqual(deployed, ["me/cafe-sonne:main::live"], "der erste Deploy gehört dem Standard-Branch, nie dem Entwurf");
