@@ -22,25 +22,34 @@ export function Lines() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
+    // Zwei Ebenen: die vordere zieht schneller und ist kräftiger, die hintere langsamer und blasser.
+    // So entsteht Tiefe, ohne Verlauf und ohne Fläche.
+    const LAYERS = [
+      { lines: 14, alpha: 0.18, speed: 1, amp: 1 },
+      { lines: 7, alpha: 0.09, speed: 0.45, amp: 1.6 },
+    ];
     const draw = () => {
       const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
+      const rgb = dark ? "127, 196, 200" : "47, 111, 115";
       ctx.clearRect(0, 0, w, h);
       ctx.lineWidth = 1;
-      ctx.strokeStyle = dark ? "rgba(127, 196, 200, 0.18)" : "rgba(47, 111, 115, 0.18)";
-      for (let i = 0; i < LINES; i++) {
-        // Jede Linie hat eigene Höhe, Stärke und Tempo, so wirkt die Bewegung ruhig und nicht gleichförmig
-        const base = (i / (LINES - 1)) * h * 1.2 - h * 0.1;
-        const amp = h * (0.05 + (i % 4) * 0.02);
-        const speed = 0.00005 + (i % 3) * 0.00002;
-        const phase = i * 0.7;
-        ctx.beginPath();
-        for (let x = -12; x <= w + 12; x += 12) {
-          const y = base
-            + Math.sin(x / (w * 0.35) + t * speed + phase) * amp
-            + Math.sin(x / (w * 0.13) - t * speed * 1.7) * amp * 0.25;
-          if (x <= -12) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      for (const layer of LAYERS) {
+        ctx.strokeStyle = `rgba(${rgb}, ${layer.alpha})`;
+        for (let i = 0; i < layer.lines; i++) {
+          // Jede Linie hat eigene Höhe, Stärke und Tempo, so wirkt die Bewegung ruhig und nicht gleichförmig
+          const base = (i / (layer.lines - 1)) * h * 1.2 - h * 0.1;
+          const amp = h * (0.05 + (i % 4) * 0.02) * layer.amp;
+          const speed = (0.00005 + (i % 3) * 0.00002) * layer.speed;
+          const phase = i * 0.7 + layer.lines;
+          ctx.beginPath();
+          for (let x = -12; x <= w + 12; x += 12) {
+            const y = base
+              + Math.sin(x / (w * 0.35) + t * speed + phase) * amp
+              + Math.sin(x / (w * 0.13) - t * speed * 1.7) * amp * 0.25;
+            if (x <= -12) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
         }
-        ctx.stroke();
       }
     };
 

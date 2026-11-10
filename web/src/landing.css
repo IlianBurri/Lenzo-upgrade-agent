@@ -688,3 +688,6 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 .lp-walk.is-paused .lp-walk__fill.is-active { animation-play-state: paused; }
 @keyframes lp-walk-fill { from { width: 0; } to { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .lp-walk__fill.is-active { animation: none; width: 100%; } }
+
+/* Senden-Taste im Prompt: heller Rand wie Glas, federt nach dem Drücken zurück */
+.lp-prompt__send { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 14px -8px rgba(0, 0, 0, .35); transition: transform .5s cubic-bezier(.34, 1.4, .64, 1), box-shadow .2s var(--ease-out); }
