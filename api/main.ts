@@ -17,7 +17,8 @@ import { webPush } from "../src/cloud/push.js";
 process.env.TZ = "Europe/Zurich";
 
 let app: ReturnType<typeof createApp> | undefined;
-const OLD_URL = "https://relvo-upgrade-agent.vercel.app";
+// Alle früheren Adressen: Workflows, die dort eingerichtet wurden, melden sich weiter dorthin
+const OLD_URLS = ["https://relvo-upgrade-agent.vercel.app", "https://lenzo-ai.vercel.app"];
 
 function getApp() {
   if (app) return app;
@@ -39,7 +40,7 @@ function getApp() {
     builderDailyUsd: Number(process.env.BUILDER_DAILY_USD) || undefined,
     projectMonthlyUsd: Number(process.env.BUILDER_PROJECT_MONTHLY_USD) || undefined,
     // Hiess früher Relvo: bestehende Workflows zeigen noch auf diese Adresse
-    oldUrls: [OLD_URL].filter((u) => u !== publicUrl),
+    oldUrls: OLD_URLS.filter((u) => u !== publicUrl),
     env: {
       apiKey: !!process.env.ANTHROPIC_API_KEY,
       openaiKey: !!process.env.OPENAI_API_KEY,
