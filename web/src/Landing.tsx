@@ -2,8 +2,8 @@
 // Alle Farben und Masse stehen als Variablen oben in landing.css.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
-import { Icons, ThemeButton, Wordmark } from "./landing/art";
-import { Lens } from "./landing/Lens";
+import { Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
+import { Clouds } from "./landing/Clouds";
 import { Developers, Faq, Footer, Gallery, HowItWorks, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
 import { Walkthrough } from "./landing/Walkthrough";
@@ -187,6 +187,7 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
 
   return (
     <section className="lp-hero" aria-labelledby="lp-title">
+      <Clouds energy={energy} />
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
           <h1 id="lp-title">{t("Ein Satz genügt. Lenzo baut deine")} <em>{t("Website")}</em></h1>
@@ -212,7 +213,7 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
           </div>
           <p className="lp-hero__hint">{t("Nach dem Absenden meldest du dich an. Lenzo baut, du siehst die Vorschau auf Desktop und Handy.")}</p>
         </div>
-        <Lens energy={energy} typing={typing} />
+        <div className="lp-hero__kistl" aria-hidden="true"><Mascot /></div>
       </div>
     </section>
   );
