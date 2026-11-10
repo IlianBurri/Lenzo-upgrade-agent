@@ -4,9 +4,9 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
 import { Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
 import { Lines } from "./landing/Lines";
-import { Developers, Faq, Footer, Gallery, HowItWorks, Takes, Transparency } from "./landing/Sections";
+import { Developers, Faq, Footer, Gallery, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
-import { Walkthrough } from "./landing/Walkthrough";
+import { Showcase } from "./landing/Showcase";
 import { useLocalTheme } from "./theme";
 import { getLang, t } from "./i18n";
 import "./landing.css";
@@ -235,13 +235,17 @@ export function Landing() {
       <TopBar onStart={start} theme={theme} />
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
-        <Walkthrough />
-        <Gallery />
-        <HowItWorks />
+        <Showcase />
         <Takes />
+        <Gallery />
         <Developers />
         <Transparency />
         <Faq />
+        <section className="lz-cta-band" data-reveal aria-labelledby="lz-cta">
+          <h2 id="lz-cta">{t("Sag einfach, was du willst")}</h2>
+          <p>{t("Ein Satz genügt. Lenzo baut die Website, prüft sie und zeigt dir die Vorschau.")}</p>
+          <button className="lp-btn lz-cta" onClick={start}>{t("Projekt starten")}</button>
+        </section>
         <Waitlist lang={getLang() === "en" ? "en" : "de"} />
       </main>
       <Footer />
