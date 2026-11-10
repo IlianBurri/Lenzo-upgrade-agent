@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "../i18n";
 import { FocusMark, Icons, Wordmark } from "./art";
 import { TOOL_LOGOS } from "./tools";
+import { PixelArc } from "./PixelArc";
+import { PreviewLink } from "./PreviewLink";
 
 const SIGN_IN = "/app";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -66,7 +68,7 @@ export function Gallery() {
             <div className="lz-example__phone">
               <img src={`/examples/${x.id}-phone.webp`} alt={t("Website {name} auf dem Handy", { name: x.title })} width={390} height={800} loading="lazy" draggable={false} />
             </div>
-            <figcaption><FocusMark /><a href={`https://${x.url}`} target="_blank" rel="noreferrer"><strong>{x.title}</strong></a><span>{t(x.kind)}</span><span className="lz-demo">{t("Demo")}</span></figcaption>
+            <figcaption><FocusMark /><PreviewLink href={`https://${x.url}`} image={`/examples/${x.id}-desktop.webp`}><strong>{x.title}</strong></PreviewLink><span>{t(x.kind)}</span><span className="lz-demo">{t("Demo")}</span></figcaption>
           </figure>
         ))}
       </div>
@@ -201,6 +203,7 @@ function RunCard() {
 export function Developers() {
   return (
     <section className="lz-dev" id="entwickler" aria-labelledby="lz-dev">
+      <PixelArc />
       <div className="lp-wrap lz-dev__grid">
         <div data-reveal>
           <span className="lz-eyebrow">{t("Für Entwickler")}</span>

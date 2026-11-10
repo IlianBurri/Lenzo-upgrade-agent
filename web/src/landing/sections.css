@@ -157,3 +157,15 @@
   .lz-faq__body { transition: none; }
   .lz-finale-lens { filter: none; }
 }
+
+/* Pixel-Bogen im Entwickler-Abschnitt: liegt hinter dem Inhalt und bleibt ruhig */
+.lz-dev { position: relative; overflow: hidden; isolation: isolate; }
+.lz-dev > * { position: relative; z-index: 1; }
+.lz-pixels { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+/* Link mit Vorschau: Bild der Seite schwebt mit dem Zeiger mit */
+.lz-plink { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.lz-plink__card { position: fixed; z-index: 60; width: 240px; aspect-ratio: 16 / 10; transform: translate(16px, 12px); pointer-events: none; border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow-card); animation: lz-plink-in .25s var(--ease-out) both; }
+.lz-plink__card img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+@keyframes lz-plink-in { from { opacity: 0; scale: .96; } }
+@media (prefers-reduced-motion: reduce) { .lz-plink__card { animation: none; } }

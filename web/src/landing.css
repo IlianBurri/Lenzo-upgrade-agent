@@ -691,3 +691,12 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 
 /* Senden-Taste im Prompt: heller Rand wie Glas, federt nach dem Drücken zurück */
 .lp-prompt__send { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 14px -8px rgba(0, 0, 0, .35); transition: transform .5s cubic-bezier(.34, 1.4, .64, 1), box-shadow .2s var(--ease-out); }
+
+/* Anmelde-Knopf in der Kopfzeile: beim Überfahren füllt ein Kreis die Pille, der Pfeil bleibt sichtbar */
+.lz-reveal { position: relative; display: inline-flex; align-items: center; height: 40px; padding: 0 44px 0 18px; border-radius: 999px; overflow: hidden; isolation: isolate; background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--hairline-strong); text-decoration: none; font-weight: 500; font-size: 14px; }
+.lz-reveal__badge { position: absolute; right: 4px; top: 4px; bottom: 4px; width: 32px; border-radius: 999px; background: var(--accent); z-index: 0; transition: width .6s var(--ease-out); }
+.lz-reveal__label { position: relative; z-index: 1; transition: color .4s var(--ease-out); }
+.lz-reveal__icon { position: absolute; right: 4px; top: 4px; width: 32px; height: 32px; display: grid; place-items: center; z-index: 1; color: var(--text); transition: color .4s var(--ease-out); }
+.lz-reveal:hover .lz-reveal__badge, .lz-reveal:focus-visible .lz-reveal__badge { width: calc(100% - 8px); }
+.lz-reveal:hover .lz-reveal__label, .lz-reveal:hover .lz-reveal__icon, .lz-reveal:focus-visible .lz-reveal__label, .lz-reveal:focus-visible .lz-reveal__icon { color: var(--on-accent); }
+@media (prefers-reduced-motion: reduce) { .lz-reveal__badge, .lz-reveal__label, .lz-reveal__icon { transition: none; } }

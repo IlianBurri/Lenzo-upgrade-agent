@@ -140,7 +140,7 @@ function TopBar({ onStart, theme }: { onStart: () => void; theme: ReturnType<typ
         </nav>
         <div className="lp-bar__actions">
           <ThemeButton resolved={theme.resolved} onToggle={theme.toggle} />
-          <a className="lp-bar__signin" href={SIGN_IN}>{account}</a>
+          <a className="lp-bar__signin lz-reveal" href={SIGN_IN}><span className="lz-reveal__badge" aria-hidden="true" /><span className="lz-reveal__label">{account}</span><span className="lz-reveal__icon" aria-hidden="true">→</span></a>
           {isIn
             ? <Suspense fallback={<span className="lp-avatar-slot" />}><span className="lp-avatar-slot"><LandingAccount dark={theme.resolved === "dark"} /></span></Suspense>
             : <button className="lp-btn lz-cta" onClick={onStart}>{t("Projekt starten")}</button>}
