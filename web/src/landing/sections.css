@@ -27,6 +27,7 @@
 .lz-example figcaption strong { font-weight: 500; }
 .lz-example figcaption a { color: var(--text-strong); text-underline-offset: 3px; }
 .lz-example figcaption span { color: var(--text-muted); font-size: 14px; }
+.lz-example figcaption .lz-demo { margin-left: auto; padding: 2px 8px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12px; letter-spacing: .02em; }
 
 /* So läuft es: Ein Lichtstrahl wandert von Schritt zu Schritt */
 .lz-how { --beam: 0; }
