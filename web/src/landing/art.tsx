@@ -44,13 +44,13 @@ export function Mascot() {
           <stop offset="1" stopColor="#e3ecfb" />
         </linearGradient>
         <linearGradient id="lp-lid" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3c74da" />
-          <stop offset="1" stopColor="#2b63ca" />
+          <stop offset="0" stopColor="#e4b979" />
+          <stop offset="1" stopColor="#b8792b" />
         </linearGradient>
       </defs>
       <ellipse className="lp-mascot__shadow" cx="48" cy="88" rx="24" ry="4" fill="rgba(37,60,89,.18)" />
       <g className="lp-mascot__body">
-        <path className="lp-mascot__sprout" d="M48 30V12M42 18l6-6 6 6" fill="none" stroke="#2b63ca" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <path className="lp-mascot__sprout" d="M48 30V12M42 18l6-6 6 6" fill="none" stroke="#d9a866" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
         <rect x="18" y="38" width="60" height="44" rx="14" fill="url(#lp-box)" stroke="rgba(37,60,89,.14)" />
         <rect x="14" y="28" width="68" height="16" rx="8" fill="url(#lp-lid)" />
         <rect x="44" y="28" width="8" height="16" fill="rgba(255,255,255,.28)" />
