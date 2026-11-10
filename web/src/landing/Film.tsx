@@ -45,6 +45,7 @@ export function Film() {
         <h2 id="lz-film">{t("So baust du mit Lenzo")}</h2>
       </div>
       <div className="lz-film__frame" data-reveal>
+        <div className="lz-film__bar"><i /><i /><i /><span>{t("Beispiel · Lenzo Builder")}</span></div>
         <video
           ref={video}
           className="lz-film__video"
@@ -56,6 +57,16 @@ export function Film() {
           onError={() => setMissing(true)}
         />
       </div>
+      <svg className="lz-float lz-float--cube" viewBox="0 0 120 120" aria-hidden="true">
+        <defs><linearGradient id="lz-cube-l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7fc4c8" /><stop offset="1" stopColor="#2f6f73" /></linearGradient></defs>
+        <polygon points="60,8 108,34 60,60 12,34" fill="#cfeef0" />
+        <polygon points="12,34 60,60 60,112 12,86" fill="url(#lz-cube-l)" />
+        <polygon points="108,34 60,60 60,112 108,86" fill="#16171d" />
+      </svg>
+      <svg className="lz-float lz-float--torus" viewBox="0 0 140 140" aria-hidden="true">
+        <defs><linearGradient id="lz-torus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#9bd6da" /><stop offset="1" stopColor="#16171d" /></linearGradient></defs>
+        <ellipse cx="70" cy="70" rx="48" ry="28" fill="none" stroke="url(#lz-torus)" strokeWidth="26" />
+      </svg>
       <ol className="lz-film__steps">
         {STEPS.map((s, i) => (
           <li key={s.title} className={i === active ? "is-active" : i < active ? "is-done" : ""} onClick={() => jump(i)}>

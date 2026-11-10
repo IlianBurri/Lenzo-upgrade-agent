@@ -6,7 +6,6 @@ import { Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
 import { Lines } from "./landing/Lines";
 import { Developers, Faq, Footer, Gallery, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
-import { Showcase } from "./landing/Showcase";
 import { Film } from "./landing/Film";
 import { DotWaves } from "./landing/DotWaves";
 import { useLocalTheme } from "./theme";
@@ -237,7 +236,6 @@ export function Landing() {
       <TopBar onStart={start} theme={theme} />
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
-        <Showcase />
         <Film />
         <Takes />
         <Gallery />

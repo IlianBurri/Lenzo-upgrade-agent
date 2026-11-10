@@ -170,46 +170,6 @@
 @keyframes lz-plink-in { from { opacity: 0; scale: .96; } }
 @media (prefers-reduced-motion: reduce) { .lz-plink__card { animation: none; } }
 
-/* Produkt-Abschnitt: großes App-Fenster und schwebende Glas-Formen */
-.lz-show { position: relative; padding: 120px 0 80px; }
-.lz-show__stage { position: relative; width: min(1140px, 92vw); margin: 56px auto 0; }
-.lz-show__win { border-radius: 18px; overflow: hidden; background: #ffffff; box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .08); }
-.lz-show__bar { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; background: #0d0e12; }
-.lz-show__bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3d46; }
-.lz-show__bar span { margin-left: auto; width: 240px; height: 28px; border-radius: 999px; background: #1c1e26; color: #8b90a0; font-size: 13px; line-height: 28px; padding-left: 14px; }
-.lz-show__body { display: grid; grid-template-columns: 220px 1fr; min-height: 560px; }
-.lz-show__side { background: #16171d; padding: 22px 14px; display: grid; align-content: start; gap: 6px; }
-.lz-show__proj { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: #c9ccd6; font-size: 14px; }
-.lz-show__proj.is-on { background: #242731; color: #ffffff; }
-.lz-show__dot { width: 8px; height: 8px; border-radius: 50%; background: #7fc4c8; }
-.lz-show__main { padding: 28px 32px; display: grid; gap: 22px; align-content: start; color: #16171d; }
-.lz-show__head { display: flex; align-items: center; justify-content: space-between; font-size: 22px; letter-spacing: -.02em; }
-.lz-show__pill { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: #e7f3f3; color: #2f6f73; font-weight: 500; }
-.lz-show__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.lz-show__steps li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: #5d6070; }
-.lz-show__steps li.is-done { color: #16171d; }
-.lz-show__check { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px #cfd3dc; color: #ffffff; font-size: 12px; }
-.lz-show__steps li.is-done .lz-show__check { background: #2f6f73; box-shadow: none; }
-.lz-show__preview { border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #e6e8ee; aspect-ratio: 16 / 10; }
-.lz-show__preview img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-.lz-float { position: absolute; pointer-events: none; z-index: 2; animation: lz-float 9s ease-in-out infinite alternate; }
-.lz-float--cube { width: 150px; right: -40px; top: 22%; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, .25)); }
-.lz-float--torus { width: 170px; left: -50px; bottom: 6%; animation-duration: 11s; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, .25)); }
-@keyframes lz-float { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(0, -18px, 0) rotate(6deg); } }
-@media (max-width: 760px) { .lz-show__body { grid-template-columns: 1fr; } .lz-show__side { display: none; } .lz-float { display: none; } }
-@media (prefers-reduced-motion: reduce) { .lz-float { animation: none; } }
-
-.lz-show { overflow-x: clip; }
-
-/* Anpassung an die Referenz: Feature-Raster, Abschluss-Aufruf */
-.lz-takes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.lz-take--large { grid-column: auto; }
-.lz-cta-band { text-align: center; padding: 120px 0 96px; display: grid; justify-items: center; gap: 18px; }
-.lz-cta-band h2 { font-size: clamp(2rem, 3vw + 1rem, 3.5rem); letter-spacing: -.03em; margin: 0; }
-.lz-cta-band p { color: var(--text-muted); margin: 0 0 8px; max-width: 46ch; }
-@media (max-width: 1000px) { .lz-takes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .lz-takes { grid-template-columns: minmax(0, 1fr); } }
-
 /* Video-Abschnitt: echtes Builder-Video, Schritte darunter mit Fortschritt */
 .lz-film { padding: 96px 0 120px; }
 .lz-film__frame { width: min(1140px, 92vw); margin: 48px auto 36px; border-radius: 18px; overflow: hidden; background: #0d0e12; box-shadow: var(--shadow-card); aspect-ratio: 16 / 10; }
@@ -228,3 +188,24 @@
 .lz-cta-band { position: relative; overflow: hidden; isolation: isolate; }
 .lz-cta-band > * { position: relative; z-index: 1; }
 .lz-dots { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 75%); mask-image: radial-gradient(ellipse at center, #000 35%, transparent 75%); }
+
+/* Video im App-Fenster: Leiste oben, schwebende Formen am Rand */
+.lz-film__frame { position: relative; background: #0d0e12; }
+.lz-film__bar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; background: #0d0e12; }
+.lz-film__bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3d46; }
+.lz-film__bar span { margin-left: auto; font-size: 13px; color: #8b90a0; }
+.lz-film__frame .lz-film__video { aspect-ratio: 16 / 10; }
+.lz-film { position: relative; overflow-x: clip; }
+.lz-float { position: absolute; pointer-events: none; z-index: 2; animation: lz-float 9s ease-in-out infinite alternate; }
+.lz-float--cube { width: 150px; right: calc(50% - 600px); top: 260px; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, .25)); }
+.lz-float--torus { width: 170px; left: calc(50% - 640px); top: 520px; animation-duration: 11s; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, .25)); }
+@keyframes lz-float { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(0, -18px, 0) rotate(6deg); } }
+@media (max-width: 1200px) { .lz-float { display: none; } }
+@media (prefers-reduced-motion: reduce) { .lz-float { animation: none; } }
+/* Feature-Reihe: vier gleich hohe Karten, Überschrift mittig */
+#funktionen .lz-head { text-align: center; }
+.lz-takes { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
+.lz-take { min-height: 260px; display: flex; flex-direction: column; justify-content: space-between; }
+.lz-take--large { grid-column: auto; }
+@media (max-width: 1000px) { .lz-takes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .lz-takes { grid-template-columns: minmax(0, 1fr); } }
