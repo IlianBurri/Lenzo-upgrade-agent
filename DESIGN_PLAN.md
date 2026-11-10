@@ -127,5 +127,6 @@ Geprüft mit [unslop](https://github.com/heydamir/unslop) von Damir Sokolovsky (
 - **Richtung:** Charakter genau, geduldig, ein wenig verspielt. Welt: eine Optikwerkstatt mit geschliffenem Glas, Messing und Prüfstand. Kennzeichen: die Fokus-Marke für alles, was geprüft ist.
 - **Akzent:** Messing statt Indigo, `#d9a866` dunkel (9.1:1) und `#8a5a14` hell (5.5:1).
 - **Bleibt:** Linse, Kistl, Spektrum nur am Linsenrand und beim «ist online»-Moment, ein Serif-Wort in der Hero-Headline.
-- **Entfällt:** Korn, Glas, farbige Schatten und Akzent-Glow, Spektrum-Kante und Magnet an den Buttons, Feder-Überschwingen, Dauerwippen von Kistl, Bento-Kacheln (ersetzt durch unterschiedlich grosse Reihen).
+- **Glas:** Entscheid vom 10. November 2026: dezentes Liquid Glass bleibt bei Navigation und Prompt, Produktfenster bekommen es nicht. Ohne Glas-Effekt bleiben Korn, farbige Schatten und Akzent-Glow.
+- **Entfällt:** Korn, farbige Schatten und Akzent-Glow, Spektrum-Kante und Magnet an den Buttons, Feder-Überschwingen, Dauerwippen von Kistl, Bento-Kacheln (ersetzt durch unterschiedlich grosse Reihen).
 - **Headline:** «Ein Satz genügt. Lenzo baut deine *Website*», sagt, was das Produkt tut.
