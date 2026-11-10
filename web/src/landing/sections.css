@@ -209,3 +209,22 @@
 .lz-cta-band p { color: var(--text-muted); margin: 0 0 8px; max-width: 46ch; }
 @media (max-width: 1000px) { .lz-takes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .lz-takes { grid-template-columns: minmax(0, 1fr); } }
+
+/* Video-Abschnitt: echtes Builder-Video, Schritte darunter mit Fortschritt */
+.lz-film { padding: 96px 0 120px; }
+.lz-film__frame { width: min(1140px, 92vw); margin: 48px auto 36px; border-radius: 18px; overflow: hidden; background: #0d0e12; box-shadow: var(--shadow-card); aspect-ratio: 16 / 10; }
+.lz-film__video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lz-film__steps { list-style: none; margin: 0 auto; padding: 0; width: min(1140px, 92vw); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+.lz-film__steps li { cursor: pointer; }
+.lz-film__steps h3 { font-size: 17px; font-weight: 600; margin: 0 0 6px; color: var(--text-muted); transition: color .3s var(--ease-out); }
+.lz-film__steps p { margin: 0; font-size: 14px; color: var(--text-muted); line-height: 1.5; }
+.lz-film__steps li.is-active h3 { color: var(--text); }
+.lz-film__track { height: 2px; margin-top: 14px; border-radius: 2px; background: var(--hairline-strong); overflow: hidden; }
+.lz-film__track span { display: block; height: 100%; background: var(--accent); }
+@media (max-width: 860px) { .lz-film__steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 520px) { .lz-film__steps { grid-template-columns: minmax(0, 1fr); } }
+
+/* Abschluss mit Punktwellen im Hintergrund, der Text liegt darüber */
+.lz-cta-band { position: relative; overflow: hidden; isolation: isolate; }
+.lz-cta-band > * { position: relative; z-index: 1; }
+.lz-dots { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 75%); mask-image: radial-gradient(ellipse at center, #000 35%, transparent 75%); }

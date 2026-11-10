@@ -7,6 +7,8 @@ import { Lines } from "./landing/Lines";
 import { Developers, Faq, Footer, Gallery, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
 import { Showcase } from "./landing/Showcase";
+import { Film } from "./landing/Film";
+import { DotWaves } from "./landing/DotWaves";
 import { useLocalTheme } from "./theme";
 import { getLang, t } from "./i18n";
 import "./landing.css";
@@ -236,12 +238,14 @@ export function Landing() {
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
         <Showcase />
+        <Film />
         <Takes />
         <Gallery />
         <Developers />
         <Transparency />
         <Faq />
         <section className="lz-cta-band" data-reveal aria-labelledby="lz-cta">
+          <DotWaves />
           <h2 id="lz-cta">{t("Sag einfach, was du willst")}</h2>
           <p>{t("Ein Satz genügt. Lenzo baut die Website, prüft sie und zeigt dir die Vorschau.")}</p>
           <button className="lp-btn lz-cta" onClick={start}>{t("Projekt starten")}</button>

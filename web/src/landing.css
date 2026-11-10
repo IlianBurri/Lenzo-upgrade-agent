@@ -700,3 +700,13 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 .lz-reveal:hover .lz-reveal__badge, .lz-reveal:focus-visible .lz-reveal__badge { width: calc(100% - 8px); }
 .lz-reveal:hover .lz-reveal__label, .lz-reveal:hover .lz-reveal__icon, .lz-reveal:focus-visible .lz-reveal__label, .lz-reveal:focus-visible .lz-reveal__icon { color: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .lz-reveal__badge, .lz-reveal__label, .lz-reveal__icon { transition: none; } }
+
+/* Kopfzeile wie Foundable: fest oben, transparent, Textlinks, dunkle Pille als Hauptknopf */
+.lp-bar { top: 0; left: 0; right: 0; width: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; transform: none; }
+.lp-bar.is-compact { transform: none; background: transparent; box-shadow: none; }
+.lp-bar__inner { height: 68px; }
+.lp-bar .lp-pill { background: transparent; box-shadow: none; border: 0; padding: 0 12px; height: auto; color: var(--text); font-weight: 500; }
+.lp-bar .lp-pill:hover { background: transparent; color: var(--accent); }
+.lp-bar__signin.lz-reveal { background: transparent; box-shadow: none; padding: 0 12px; height: auto; color: var(--text); font-weight: 500; font-size: 15px; }
+.lp-bar__signin.lz-reveal .lz-reveal__badge, .lp-bar__signin.lz-reveal .lz-reveal__icon { display: none; }
+.lp-bar .lp-btn { height: 40px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; }
