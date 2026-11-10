@@ -575,7 +575,7 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
   position: relative;
   min-height: min(820px, calc(100svh - 28px));
   padding: clamp(150px, 17vh, 204px) 0 clamp(104px, 12vh, 152px);
-  overflow: visible;
+  overflow-x: clip;
 }
 .lp-hero::before {
   content: "";
@@ -624,7 +624,7 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 .lz-cta:active:not(:disabled) { transform: scale(.97); }
 .lp-prompt__send.lz-cta:disabled { background: var(--accent-tint); color: var(--text-muted) !important; opacity: 1; }
 
-.lz-lens { position: relative; aspect-ratio: 1; width: 100%; max-width: 560px; justify-self: end; }
+.lz-lens { position: relative; aspect-ratio: 1; width: 100%; max-width: 460px; justify-self: end; }
 .lz-lens__gl, .lz-lens__still { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lz-lens__gl { opacity: 0; transition: opacity var(--dur-4) var(--ease-out); }
 .lz-lens.is-live .lz-lens__gl { opacity: 1; }

@@ -66,7 +66,7 @@ export function Gallery() {
             <div className="lz-example__phone">
               <img src={`/examples/${x.id}-phone.webp`} alt={t("Website {name} auf dem Handy", { name: x.title })} width={390} height={800} loading="lazy" draggable={false} />
             </div>
-            <figcaption><FocusMark /><a href={`https://${x.url}`} target="_blank" rel="noreferrer"><strong>{x.title}</strong></a><span>{t(x.kind)}</span></figcaption>
+            <figcaption><FocusMark /><a href={`https://${x.url}`} target="_blank" rel="noreferrer"><strong>{x.title}</strong></a><span>{t(x.kind)}</span><span className="lz-demo">{t("Demo")}</span></figcaption>
           </figure>
         ))}
       </div>
