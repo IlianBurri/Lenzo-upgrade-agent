@@ -14,7 +14,7 @@ import type { AppDbApi } from "./appdb.js";
 import { cleanProof } from "../proof.js";
 import { cleanFindings } from "../security.js";
 import { validSubscription, type PushApi, type PushSubscription } from "./push.js";
-import type { Deploy, HostingApi } from "./hosting.js";
+import type { Deploy, HostingAccounts, HostingApi } from "./hosting.js";
 import type { Db, Kind } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
@@ -77,15 +77,13 @@ export interface Deps {
   /** Frühere Adressen. Workflows, die damals eingerichtet wurden, melden sich noch dort. */
   oldUrls?: string[];
   cronSecret?: string;
-  env: { apiKey: boolean; oauthToken: boolean; openaiKey: boolean };
+  env: { apiKey: boolean; openaiKey: boolean };
   /** Release Notes holen; Standard: npm-Registry und GitHub-Releases mit dem Token des Kontos */
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
   /** OIDC-Token eines Workflows prüfen; Standard: Signatur von GitHub, Zielgruppe publicUrl */
   verifyActions?: (token: string) => Promise<ActionsClaims | null>;
-  /** Vorschau und Veröffentlichen für den Builder (Vercel). Ohne: Builder-Routen antworten mit 503. */
-  hosting?: HostingApi;
-  /** Schlüssel für den Agent in eigenen Builder-Projekten des Admins, wird dort als Secret angelegt */
-  builderSecret?: { name: string; value: string };
+  /** Hosting-Konten der Kunden (Vercel, Tokens verschlüsselt). Ohne: Builder-Routen antworten mit 409. */
+  hostings?: HostingAccounts;
   /** Status einer Adresse, 0 wenn sie nicht antwortet. Für Tests ersetzbar. */
   probe?: (url: string) => Promise<number>;
   /** Nachrichten aufs Handy; ohne VAPID-Schlüssel gibt es keine */
@@ -633,10 +631,11 @@ export function createApp(deps: Deps) {
       }
     }
     // Builder: Vorschau selbst auslösen. Scheitert das, bleibt der Lauf trotzdem gültig, nur ohne neue Vorschau.
-    if (run.builder && branch && r.commit && patch.status !== "error" && deps.hosting) {
+    if (run.builder && branch && r.commit && patch.status !== "error" && deps.hostings) {
       const repo = await db.get<Repo>("repo", run.repoId);
-      if (repo?.builder) {
-        await deps.hosting.deploy(repo.builder.hostingId, fullName(repo), branch, String(r.commit), false, framework(repo.builder)).catch((err) => {
+      const hosting = repo?.builder ? await deps.hostings.get(run.owner ?? "") : undefined;
+      if (repo?.builder && hosting) {
+        await hosting.deploy(repo.builder.hostingId, fullName(repo), branch, String(r.commit), false, framework(repo.builder)).catch((err) => {
           console.error(err);
           patch.error = `Die Änderung ist gespeichert, aber die Vorschau konnte nicht gestartet werden. ${friendlyError(err) ?? ""}`.trim();
         });
@@ -663,7 +662,7 @@ export function createApp(deps: Deps) {
     await github.mergePullRequest(token, name, number, `chore(deps): ${pkg}${to ? ` auf ${to}` : ""}`);
     // Sonst liesse sich die Vorschau später nicht mehr veröffentlichen (main wäre voraus)
     await github.mergeBranch(token, name, BUILDER_BRANCH, "main").catch((err) => console.error(err));
-    if (site.publishedAt) await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, name, "main", undefined, true, framework(site));
+    if (site.publishedAt) await (await hostingOf(repo.owner ?? "")).deploy(site.hostingId, name, "main", undefined, true, framework(site));
   };
 
   /** Eine Chat-Nachricht im Builder: Kostenbremse, Tageslimit, Lauf auf dem Vorschau-Branch mit den aktiven Skills */
@@ -688,9 +687,14 @@ export function createApp(deps: Deps) {
     await db.put("agent", lenzo.id, lenzo);
     return lenzo;
   };
+  /** Vercel-Anbindung des Kontos. Ohne verbundenes Konto ein klarer Hinweis statt eines Fehlers. */
+  const hostingOf = async (userId: string): Promise<HostingApi> => {
+    const hosting = await deps.hostings?.get(userId);
+    if (!hosting) throw new HttpError(409, "Verbinde zuerst dein Vercel-Konto unter Einstellungen, dann kann Lenzo Vorschauen bauen.");
+    return hosting;
+  };
   /** Zugänge für den Agent ins neue Builder-Repo legen */
   const putBuilderSecrets = async (token: string, name: string) => {
-    if (deps.builderSecret) await github.putSecret(token, name, deps.builderSecret.name, (key) => sealSecret(deps.builderSecret!.value, key));
     if (deps.openrouterKey) await github.putSecret(token, name, "OPENROUTER_API_KEY", (key) => sealSecret(deps.openrouterKey!, key));
   };
 
@@ -758,9 +762,9 @@ export function createApp(deps: Deps) {
       auth: deps.env.apiKey ? "api-key" : "claude-login",
     })],
     ["GET", "/api/models", () => ({
-      claude: { available: deps.env.apiKey || deps.env.oauthToken, auth: deps.env.apiKey ? "api-key" : "oauth-token", models: CLAUDE_MODELS },
+      claude: { available: deps.env.apiKey, auth: deps.env.apiKey ? "api-key" : "none", models: CLAUDE_MODELS },
       codex: { available: deps.env.openaiKey, auth: deps.env.openaiKey ? "api-key" : "none", models: [] },
-      // OpenCode nutzt den Schlüssel im Repo (ANTHROPIC_API_KEY oder OPENAI_API_KEY), nicht den Claude-Abo-Token
+      // OpenCode nutzt den Schlüssel im Repo (ANTHROPIC_API_KEY oder OPENAI_API_KEY)
       opencode: { available: true, auth: "repo-secret", models: [
         { value: LENZO_MODEL, label: "DeepSeek Flash (OpenRouter, sehr günstig)" },
         { value: "openrouter/deepseek/deepseek-v4-pro", label: "DeepSeek Pro (OpenRouter)" },
@@ -769,6 +773,21 @@ export function createApp(deps: Deps) {
     })],
 
     // Wer sich z. B. mit Google angemeldet hat, muss GitHub erst verbinden
+    ["GET", "/api/hosting", async ({ identity }) => (await deps.hostings?.status(identity.userId)) ?? {}],
+    ["PUT", "/api/hosting/vercel", async ({ body: b, identity }) => {
+      if (!deps.hostings) throw new HttpError(503, "Hosting ist auf diesem Server nicht eingerichtet.");
+      const token = str(b.token, "Token", { max: 300 });
+      try {
+        return await deps.hostings.connectVercel(identity.userId, token);
+      } catch (err) {
+        if (/antwortet (401|403)/.test((err as Error).message)) throw new HttpError(400, "Vercel hat diesen Token nicht akzeptiert. Prüf, ob du ihn vollständig kopiert hast und ob er noch gilt.");
+        throw new HttpError(502, "Vercel ist gerade nicht erreichbar. Versuch es in ein paar Minuten nochmal.");
+      }
+    }],
+    ["DELETE", "/api/hosting/vercel", async ({ identity }) => {
+      await deps.hostings?.disconnectVercel(identity.userId);
+      return { ok: true };
+    }],
     ["GET", "/api/github", async (c) => ({
       configured: true, connected: await deps.githubToken(c.identity.userId).then(() => true, () => false),
       login: c.identity.login, scopes: null, envToken: false,
@@ -866,7 +885,7 @@ export function createApp(deps: Deps) {
     }],
     ["POST", "/api/builder/projects", async ({ body: b, identity }) => {
       builderOnly(identity);
-      const hosting = need(deps.hosting, "Vercel-Anbindung");
+      const hosting = await hostingOf(identity.userId);
       const kind = b.kind === "app" || b.kind === "mobile" ? b.kind as "app" | "mobile" : "website";
       if (kind === "app" && !deps.appDb) throw new HttpError(409, "Für Apps mit Login fehlt noch die Datenbank. Die Einrichtung steht in docs/apps-supabase.md.");
       const makeTemplate = kind === "app" ? appTemplate : kind === "mobile" ? mobileTemplate : TEMPLATES.website;
@@ -932,7 +951,7 @@ export function createApp(deps: Deps) {
     // nur für die Vorschau (dein bisheriges Hosting bleibt unberührt)
     ["POST", "/api/builder/projects/import", async ({ body: b, identity }) => {
       builderOnly(identity);
-      const hosting = need(deps.hosting, "Vercel-Anbindung");
+      const hosting = await hostingOf(identity.userId);
       const repo = await own<Repo>("repo", str(b.repoId, "Repo"), identity, "Repo");
       if (repo.builder) throw new HttpError(409, "Dieses Repo ist schon im Builder.");
       const token = await deps.githubToken(identity.userId);
@@ -951,7 +970,8 @@ export function createApp(deps: Deps) {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
-      const deploys = deps.hosting ? await deps.hosting.deploys(site.hostingId).catch(() => []) : [];
+      const hosting = await deps.hostings?.get(identity.userId);
+      const deploys = hosting ? await hosting.deploys(site.hostingId).catch(() => []) : [];
       // Zurückgenommene Nachrichten, die nie gestartet sind, gehören nicht in den Verlauf
       const runs = (await mine<Run>("run", identity))
         .filter((r) => r.repoId === repo.id && r.builder && !(r.status === "cancelled" && !r.startedAt))
@@ -993,7 +1013,7 @@ export function createApp(deps: Deps) {
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
       if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Stopp das zuerst.");
-      await deps.hosting?.removeProject(site.hostingId).catch((err) => { if (!/antwortet 404/.test((err as Error).message)) throw err; });
+      await (await deps.hostings?.get(identity.userId))?.removeProject(site.hostingId).catch((err) => { if (!/antwortet 404/.test((err as Error).message)) throw err; });
       for (const job of await mine<Job>("job", identity)) if (job.repoId === repo.id) await db.del("job", job.id);
       if (site.kind === "existing") { const { builder: _removed, ...plain } = repo; await db.put("repo", repo.id, plain); }
       else await db.del("repo", repo.id);
@@ -1035,7 +1055,7 @@ export function createApp(deps: Deps) {
       if (run.repoId !== repo.id || !run.builder || !run.commit) throw new HttpError(409, "Zu dieser Nachricht gibt es keine Version.");
       if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Warte, bis er fertig ist.");
       const sha = await github.restoreVersion(await deps.githubToken(identity.userId), fullName(repo), BUILDER_BRANCH, run.commit, `Lenzo: Stand von «${run.pkg}» wiederhergestellt`);
-      await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, fullName(repo), BUILDER_BRANCH, sha, false, framework(site));
+      await (await hostingOf(identity.userId)).deploy(site.hostingId, fullName(repo), BUILDER_BRANCH, sha, false, framework(site));
       return { ok: true };
     }],
     ["PUT", "/api/builder/projects/:id/protected", async ({ params, identity, body: b }) => {
@@ -1075,7 +1095,7 @@ export function createApp(deps: Deps) {
       builderOnly(identity);
       const repo = await own<Repo>("repo", params.id, identity, "Projekt");
       const site = need(repo.builder, "Projekt");
-      const hosting = need(deps.hosting, "Vercel-Anbindung");
+      const hosting = await hostingOf(identity.userId);
       const target = site.kind !== "existing" ? previousLive(await hosting.deploys(site.hostingId)) : undefined;
       if (!target) throw new HttpError(409, "Es gibt noch keine ältere Live-Version.");
       await hosting.deploy(site.hostingId, fullName(repo), "main", target.sha, true, framework(site));
@@ -1104,7 +1124,7 @@ export function createApp(deps: Deps) {
       }
       try {
         const sha = await github.fastForward(await deps.githubToken(identity.userId), fullName(repo), "main", BUILDER_BRANCH);
-        await need(deps.hosting, "Vercel-Anbindung").deploy(site.hostingId, fullName(repo), "main", sha, true, framework(site));
+        await (await hostingOf(identity.userId)).deploy(site.hostingId, fullName(repo), "main", sha, true, framework(site));
       } catch (err) {
         if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, "Veröffentlichen ging nicht, weil sich die veröffentlichte Version inzwischen geändert hat.");
         throw err;

@@ -82,7 +82,7 @@ function agentEnv(): Record<string, string> {
     GIT_COMMITTER_NAME: "Lenzo", GIT_COMMITTER_EMAIL: "relvo@users.noreply.github.com",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
   };
-  for (const key of ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY"]) {
+  for (const key of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"]) {
     const value = process.env[key];
     if (value) env[key] = value;
   }

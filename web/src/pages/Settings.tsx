@@ -4,6 +4,7 @@ import { Segmented, Switch, useToast } from "../ui";
 import { PushSwitch } from "../Push";
 import { LANGUAGES, t } from "../i18n";
 import { GitHubConnect } from "../GitHubConnect";
+import { HostingConnect } from "../HostingConnect";
 import { useMe } from "../me";
 import { PlanCredits, setPlan, type Credits } from "../ai";
 
@@ -209,6 +210,13 @@ export function SettingsPage() {
           <div className="card-head"><h2 id="s-github">GitHub</h2></div>
           <GitHubConnect />
         </section>
+
+        {CLOUD && (
+          <section className="card" aria-labelledby="s-hosting">
+            <div className="card-head"><h2 id="s-hosting">{t("Hosting")}</h2></div>
+            <HostingConnect />
+          </section>
+        )}
 
         <section className="card" aria-labelledby="s-env">
           <div className="card-head"><h2 id="s-env">{t("Anmeldung und Umgebung")}</h2></div>

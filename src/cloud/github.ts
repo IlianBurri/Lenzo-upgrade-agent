@@ -189,7 +189,7 @@ export const github: GithubApi = {
         "Mit diesem Workflow laufen Lenzo-Upgrades in den GitHub Actions dieses Repos.",
         "",
         "**Vor dem ersten Lauf:** Hinterlege im Lenzo-Dashboard unter «Repos → Einrichten» deinen Schlüssel.",
-        "Lenzo legt ihn verschlüsselt als Secret an (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` oder `OPENAI_API_KEY`)",
+        "Lenzo legt ihn verschlüsselt als Secret an (`ANTHROPIC_API_KEY` oder `OPENAI_API_KEY`)",
         "und speichert ihn selbst nicht. Du kannst ihn auch selbst unter Settings → Secrets and variables → Actions eintragen.",
         "",
         "Der Workflow startet nur, wenn Lenzo ihn auslöst. Er darf Branches pushen, aber nicht mergen.",
