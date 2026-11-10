@@ -22,6 +22,9 @@ const SHOTS: { target: string; zoom: number }[] = [
 ];
 const PROGRESS = ["Bereitet alles vor", "Installiert die Bausteine der Website", "Schreibt Code (Runde 1)", "Prüft, ob die Website fehlerfrei baut"];
 
+// Dauer jeder Szene in Millisekunden: so lange läuft der Fortschrittsbalken, dann kommt die nächste Szene
+const DURATION = [7000, 7000, 8000, 6000];
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function useReduced() {
@@ -82,24 +85,18 @@ export function Walkthrough() {
   const stage = useRef<HTMLDivElement>(null);
   const app = useRef<HTMLDivElement>(null);
   const prompt = t("Mach mir eine Website für mein Café mit Öffnungszeiten und Karte");
+  const root = useRef<HTMLElement>(null);
+  const [offscreen, setOffscreen] = useState(false);
+  const [hovering, setHovering] = useState(false);
+  const next = () => setScene((s) => (s + 1) % STEPS.length);
 
-  // Welcher Schritt ist auf der Blicklinie? (Mitte, auf dem Handy unter dem stehenden Fenster)
+  // Der Film sichtbar machen: nur wenn er auf dem Bildschirm ist, läuft er weiter
   useEffect(() => {
-    const pick = () => {
-      const line = innerHeight * (innerWidth <= 860 ? 0.8 : 0.5);
-      let best = 0, dist = Infinity;
-      steps.current.forEach((el, i) => {
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        const d = Math.abs(r.top + r.height / 2 - line);
-        if (d < dist) { dist = d; best = i; }
-      });
-      setScene(best);
-    };
-    pick();
-    addEventListener("scroll", pick, { passive: true });
-    addEventListener("resize", pick);
-    return () => { removeEventListener("scroll", pick); removeEventListener("resize", pick); };
+    const el = root.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setOffscreen(!e.isIntersecting), { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
   // Grösse des sichtbaren Ausschnitts, für die Kamera
@@ -165,15 +162,23 @@ export function Walkthrough() {
   const ty = clamp(view.h / 2 - s * c.y, view.h - s * APP_H, 0);
 
   return (
-    <section className="lp-wrap lz-section lp-walk" id="live" aria-labelledby="lp-walk">
+    <section ref={root} className={`lp-wrap lz-section lp-walk ${offscreen || hovering ? "is-paused" : ""}`} id="live" aria-labelledby="lp-walk">
       <div className="lz-head" data-reveal><h2 id="lp-walk">{t("Schau zu, wie deine Seite entsteht")}</h2></div>
       <div className="lp-walk__grid">
-        <ol className="lp-walk__steps">
+        <ol className="lp-walk__steps" onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)}>
           {STEPS.map((st, i) => (
-            <li key={st.title} data-step={i} ref={(el) => { steps.current[i] = el; }} className={scene === i ? "is-active" : ""}>
+            <li key={st.title} data-step={i} ref={(el) => { steps.current[i] = el; }} className={scene === i ? "is-active" : scene > i ? "is-done" : ""} onClick={() => setScene(i)}>
               <span className="lp-walk__n" aria-hidden="true">{i + 1}</span>
               <h3>{t(st.title)}</h3>
               <p>{t(st.text)}</p>
+              <div className="lp-walk__track" aria-hidden="true">
+                <span
+                  key={scene === i ? `on-${scene}` : `off-${i}`}
+                  className={`lp-walk__fill ${scene === i ? "is-active" : ""}`}
+                  style={scene === i ? { animationDuration: `${DURATION[i]}ms` } : undefined}
+                  onAnimationEnd={scene === i ? next : undefined}
+                />
+              </div>
             </li>
           ))}
         </ol>
