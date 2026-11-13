@@ -80,37 +80,65 @@ export function Gallery() {
 
 export function Takes() {
   return (
-    <section className="lp-wrap lz-section" id="funktionen" aria-labelledby="lz-takes">
-      <div className="lz-head" data-reveal><h2 id="lz-takes">{t("Was Lenzo dir abnimmt")}</h2></div>
-      <div className="lz-takes">
-        <article className="lz-take lz-take--large" data-reveal>
-          <div><h3>{t("Hosting und Adresse")}</h3><p>{t("Deine Seite läuft, ohne dass du einen Server anfassen musst.")}</p></div>
-          <div className="lz-url"><FocusMark /><code>cafe-sonne-seewil.vercel.app</code><span>{t("ist online")}</span></div>
-        </article>
-        <article className="lz-take" data-reveal>
-          <div className="lz-devices" aria-hidden="true"><i /><i /></div>
-          <h3>{t("Mobil automatisch")}</h3><p>{t("Jede Seite passt aufs Handy.")}</p>
-        </article>
-        <article className="lz-take" data-reveal>
-          <div className="lz-update" aria-hidden="true"><code>15.0.1</code><span>→</span><code>15.0.2</code></div>
-          <h3>{t("Bleibt aktuell")}</h3><p>{t("Lenzo schaut jede Woche nach Updates und prüft sie.")}</p>
-        </article>
-        <article className="lz-take lz-take--large" data-reveal>
-          <div><h3>{t("Kosten pro Lauf")}</h3><p>{t("Du siehst vor und nach jeder Nachricht, was sie kostet.")}</p></div>
-          <div className="lz-cost"><Count to={0.42} decimals={2} prefix="$" /><small>{t("höchstens {max} pro Nachricht, in US-Dollar wie beim KI-Anbieter", { max: "$2.00" })}</small></div>
-        </article>
-        <article className="lz-take" data-reveal>
-          <div className="lz-chat" aria-hidden="true"><span>{t("Mach den Titel grösser")}</span><span className="is-reply">{t("Erledigt")}</span></div>
-          <h3>{t("Änderungen per Chat")}</h3><p>{t("Sag es so, wie du es einer Person sagen würdest.")}</p>
-        </article>
-        <article className="lz-take" data-reveal>
-          <div className="lz-control" aria-hidden="true"><span>{t("Veröffentlichen")}</span><span>{t("Zurück")}</span></div>
-          <h3>{t("Du behältst die Kontrolle")}</h3><p>{t("Nichts Neues geht ohne dich online, und jede Version lässt sich wiederherstellen.")}</p>
-        </article>
-      </div>
-    </section>
+    <>
+      <section className="lp-wrap lz-section lz-ui" id="funktionen" aria-labelledby="lz-takes">
+        <div className="lz-head" data-reveal>
+          <h2 id="lz-takes">{t("Du siehst immer, was passiert")}</h2>
+          <p>{t("Keine Blackbox. Jede Änderung, jede Vorschau und jeder Rappen liegen offen vor dir.")}</p>
+        </div>
+        <div className="lz-ui__grid">
+          <article className="lz-ui__card" data-reveal>
+            <div className="lz-ui__demo lz-ui__chat" aria-hidden="true">
+              <span className="me">{t("Mach den Titel grösser")}</span>
+              <span className="bot"><b>✓</b>{t("Titel vergrössert. Die Vorschau wird gebaut.")}</span>
+            </div>
+            <h3>{t("Änderungen per Chat")}</h3><p>{t("Sag es so, wie du es einer Person sagen würdest.")}</p>
+          </article>
+          <article className="lz-ui__card" data-reveal>
+            <div className="lz-ui__demo lz-ui__devices" aria-hidden="true">
+              <img className="desk" src="/examples/salon-desktop.webp" width={1280} height={800} alt="" loading="lazy" />
+              <img className="phone" src="/examples/salon-phone.webp" width={390} height={800} alt="" loading="lazy" />
+            </div>
+            <h3>{t("Mobil automatisch")}</h3><p>{t("Jede Seite passt aufs Handy.")}</p>
+          </article>
+          <article className="lz-ui__card" data-reveal>
+            <div className="lz-ui__demo lz-ui__cost" aria-hidden="true">
+              <span className="label">{t("Diese Nachricht")}</span>
+              <span className="value">{t("etwa {low}–{high}", { low: "$0.10", high: "$0.40" })}</span>
+              <span className="meter"><i /></span>
+              <span className="cap">{t("höchstens {max} pro Nachricht, in US-Dollar wie beim KI-Anbieter", { max: "$2.00" })}</span>
+            </div>
+            <h3>{t("Kosten vor jeder Nachricht")}</h3><p>{t("Du siehst vor und nach jeder Nachricht, was sie kostet.")}</p>
+          </article>
+          <article className="lz-ui__card" data-reveal>
+            <div className="lz-ui__demo lz-ui__versions" aria-hidden="true">
+              <span className="is-now"><b>{t("Version {n}", { n: 3 })}</b>{t("jetzt")}</span>
+              <span><b>{t("Version {n}", { n: 2 })}</b><em>{t("Wiederherstellen")}</em></span>
+              <span><b>{t("Version {n}", { n: 1 })}</b><em>{t("Wiederherstellen")}</em></span>
+            </div>
+            <h3>{t("Du behältst die Kontrolle")}</h3><p>{t("Nichts Neues geht ohne dich online, und jede Version lässt sich wiederherstellen.")}</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="lp-wrap lz-section lz-done" aria-labelledby="lz-done">
+        <h2 id="lz-done" data-reveal>{t("Das erledigt Lenzo")}</h2>
+        <ul>
+          {DONE.map(([title, text]) => <li key={title} data-reveal><h3>{t(title)}</h3><p>{t(text)}</p></li>)}
+        </ul>
+      </section>
+    </>
   );
 }
+
+const DONE = [
+  ["Hosting und Adresse", "Deine Seite läuft, ohne dass du einen Server anfassen musst."],
+  ["Bleibt aktuell", "Lenzo schaut jede Woche nach Updates und prüft sie."],
+  ["Test im Browser", "Vor jeder Vorschau öffnet Lenzo die Seite selbst und prüft, ob alles lädt."],
+  ["Sicherheitsprüfung", "Vor dem Veröffentlichen prüft Lenzo den Code auf Pakete mit bekannten Lücken und auf versehentlich mitgeschickte Zugangsschlüssel."],
+  ["Dein Code, dein Konto", "Der Code liegt in deinem GitHub-Konto. Du kannst ihn jederzeit mitnehmen."],
+  ["Feste Kostengrenze", "Pro Nachricht und pro Monat gibt es eine Obergrenze. Ist sie erreicht, hält Lenzo an."],
+] as const;
 
 // ------------------------------------------------------------------ Für Entwickler
 

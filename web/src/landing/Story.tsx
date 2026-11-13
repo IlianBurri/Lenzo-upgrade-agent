@@ -15,7 +15,6 @@ const LOG = ["Installiert die Bausteine der Website", "Schreibt Code (Runde 1)",
 
 export function Story() {
   const root = useRef<HTMLElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -34,14 +33,6 @@ export function Story() {
     addEventListener("resize", onScroll);
     return () => { removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); cancelAnimationFrame(frame); };
   }, []);
-
-  // Das Video läuft nur, solange die Bau-Szene zu sehen ist
-  useEffect(() => {
-    const v = video.current;
-    if (!v) return;
-    if (step === 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) void v.play().catch(() => undefined);
-    else v.pause();
-  }, [step]);
 
   return (
     <section ref={root} className="st" id="ablauf" data-step={step} aria-labelledby="st-title">
@@ -69,9 +60,16 @@ export function Story() {
             </div>
 
             <div className="st-scene st-scene--1">
-              <div className="st-window">
+              <div className="st-window st-build">
                 <div className="st-window__bar"><i /><i /><i /><span>{t("Beispiel · Lenzo Builder")}</span></div>
-                <video ref={video} className="st-window__video" src="/film/builder.mp4" poster="/examples/cafe-desktop.webp" muted playsInline loop preload="none" />
+                <div className="st-build__body">
+                  <div className="st-build__chat">
+                    <span className="st-build__me">{t("Eine Website für mein Café Sonne")}</span>
+                    <span className="st-build__kistl"><Mascot />{t("Baut gerade …")}</span>
+                    <i className="st-build__bar"><b /></i>
+                  </div>
+                  <div className="st-build__preview"><img src="/examples/cafe-desktop.webp" width={1280} height={800} alt="" loading="lazy" /></div>
+                </div>
               </div>
               <ul className="st-log">
                 {LOG.map((line) => <li key={line}><b>✓</b>{t(line)}</li>)}

@@ -102,3 +102,74 @@
   .lp-prompt__kistl { width: 56px; top: -50px; right: 24px; }
   .st-publish__url code { font-size: 13px; }
 }
+
+/* Kistl: die alte Prompt-Regel schob das SVG zusätzlich nach oben */
+.lp-prompt__kistl .lp-mascot { position: static; width: 100%; height: auto; }
+
+/* Bau-Szene: Chat links, die Seite baut sich rechts auf */
+.st-build__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr); }
+.st-build__chat { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; border-right: 1px solid var(--hairline); font-size: 13px; }
+.st-build__me { align-self: flex-end; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text-strong); line-height: 1.4; }
+.st-build__kistl { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.st-build__kistl .lp-mascot { width: 28px; height: auto; flex: none; }
+.st-build__kistl .lp-mascot * { animation: none; }
+.st-build__bar { display: block; height: 4px; border-radius: 4px; background: var(--hover); overflow: hidden; }
+.st-build__bar b { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(.15); }
+.st-build__preview { position: relative; overflow: hidden; background: var(--surface-2); }
+.st-build__preview img { width: 100%; height: 100%; object-fit: cover; object-position: left top; display: block; clip-path: inset(0 0 100% 0); }
+.st[data-step="1"] .st-build__preview img { animation: st-reveal 2.8s var(--ease-out) .2s both; }
+.st[data-step="1"] .st-build__bar b { animation: st-progress 2.8s var(--ease-out) .2s both; }
+@keyframes st-reveal { to { clip-path: inset(0 0 0 0); } }
+@keyframes st-progress { to { transform: scaleX(1); } }
+
+/* Karten mit echter Oberfläche */
+.lz-ui .lz-head { text-align: left; max-width: 640px; margin: 0 0 48px; }
+.lz-ui .lz-head h2 { font-size: clamp(2rem, 1.2rem + 2.4vw, 3.25rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 500; }
+.lz-ui .lz-head p { margin-top: 16px; color: var(--text-muted); font-size: 17px; line-height: 1.55; }
+.lz-ui__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.lz-ui__card { display: grid; align-content: start; gap: 10px; padding: 24px; border-radius: var(--r-3); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-1); }
+.lz-ui__card h3 { margin: 14px 0 0; font-size: 20px; font-weight: 500; color: var(--text-strong); }
+.lz-ui__card p { margin: 0; color: var(--text-muted); font-size: 15px; line-height: 1.55; }
+.lz-ui__demo { position: relative; height: 220px; border-radius: var(--r-2); background: var(--bg); box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+.lz-ui__chat { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; font-size: 15px; }
+.lz-ui__chat .me { align-self: flex-end; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text-strong); }
+.lz-ui__chat .bot { display: flex; gap: 8px; color: var(--text); line-height: 1.45; }
+.lz-ui__chat b { color: var(--green); }
+.lz-ui__devices .desk { position: absolute; left: 24px; top: 24px; width: 78%; border-radius: 10px; box-shadow: var(--shadow-2), inset 0 0 0 1px var(--hairline); }
+.lz-ui__devices .phone { position: absolute; right: 24px; bottom: -40px; width: 26%; border-radius: 16px; box-shadow: var(--shadow-3), 0 0 0 4px var(--surface-2); }
+.lz-ui__cost { display: grid; align-content: center; gap: 10px; padding: 28px; }
+.lz-ui__cost .label { font-size: 13px; color: var(--text-muted); }
+.lz-ui__cost .value { font: 500 clamp(28px, 3vw, 40px)/1.1 var(--font-mono); color: var(--text-strong); letter-spacing: -0.02em; }
+.lz-ui__cost .meter { display: block; height: 6px; border-radius: 6px; background: var(--hover); overflow: hidden; }
+.lz-ui__cost .meter i { display: block; width: 20%; height: 100%; background: var(--accent); }
+.lz-ui__cost .cap { font-size: 13px; color: var(--text-muted); }
+.lz-ui__versions { display: grid; align-content: center; gap: 8px; padding: 24px; }
+.lz-ui__versions span { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: var(--r-1); box-shadow: inset 0 0 0 1px var(--hairline); font-size: 14px; color: var(--text-muted); }
+.lz-ui__versions b { font-weight: 500; color: var(--text); }
+.lz-ui__versions em { font-style: normal; color: var(--accent-ink); font-weight: 500; }
+.lz-ui__versions .is-now { background: var(--surface-2); }
+
+/* Liste «Das erledigt Lenzo» */
+.lz-done h2 { font-size: clamp(2rem, 1.2rem + 2.4vw, 3.25rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 500; margin: 0 0 32px; }
+.lz-done ul { list-style: none; margin: 0; padding: 0; }
+.lz-done li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; padding: 24px 0; border-top: 1px solid var(--hairline); }
+.lz-done li:last-child { border-bottom: 1px solid var(--hairline); }
+.lz-done h3 { margin: 0; font-size: clamp(19px, 1.4vw, 22px); font-weight: 500; color: var(--text-strong); }
+.lz-done p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text-muted); max-width: 52ch; }
+
+@media (max-width: 760px) {
+  .lz-ui__grid { grid-template-columns: minmax(0, 1fr); }
+  .lz-ui__demo { height: 190px; }
+  .lz-done li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .st-build__body { grid-template-columns: minmax(0, 1fr); }
+  .st-build__chat { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-build__preview img { clip-path: none; }
+  .st-build__bar b { transform: none; }
+}
+/* Die ältere Regel #funktionen .lz-head zentrierte den Kopf; hier steht er links über dem Raster */
+#funktionen.lz-ui .lz-head { text-align: left; margin-left: 0; }
+#funktionen.lz-ui .lz-head p { max-width: 52ch; }
+.lz-ui__cost .value { white-space: nowrap; }
+@media (max-width: 760px) { .lz-ui__cost .value { font-size: 24px; } }
