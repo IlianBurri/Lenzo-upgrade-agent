@@ -218,4 +218,11 @@ export const landingEn: Record<string, string> = {
   "Handy": "Phone",
   "Bereitet alles vor": "Getting ready",
   "Installiert die Bausteine der Website": "Installing the website's building blocks",
+  "So baust du mit Lenzo": "How you build with Lenzo",
+  "Eine Website für mein Café Sonne mit Speisekarte, Öffnungszeiten und Reservierung": "A website for my Café Sonne with menu, opening hours and reservations",
+  "Alles klar, ich lege los.": "Got it, I'm on it.",
+  "Was soll Lenzo ändern oder bauen?": "What should Lenzo change or build?",
+  "Schreibt Code (Runde 1)": "Writes code (round 1)",
+  "Prüft, ob die Website fehlerfrei baut": "Checks that the website builds cleanly",
+  "Testet die fertige Seite im Browser": "Tests the finished page in the browser",
 };

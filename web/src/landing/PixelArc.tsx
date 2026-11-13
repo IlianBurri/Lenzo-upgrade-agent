@@ -26,7 +26,7 @@ export function PixelArc() {
 
     const draw = () => {
       const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
-      const rgb = dark ? "127, 196, 200" : "47, 111, 115";
+      const rgb = dark ? "217, 168, 102" : "138, 90, 20";
       ctx.clearRect(0, 0, w, h);
       const cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL);
       const size = CELL * DOT;
