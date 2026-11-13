@@ -3,15 +3,15 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
 import { Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
-import { Lines } from "./landing/Lines";
 import { Developers, Faq, Footer, Gallery, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
-import { Film } from "./landing/Film";
+import { Story } from "./landing/Story";
 import { DotWaves } from "./landing/DotWaves";
 import { useLocalTheme } from "./theme";
 import { getLang, t } from "./i18n";
 import "./landing.css";
 import "./landing/sections.css";
+import "./landing/story.css";
 
 const EXAMPLES = [
   "…eine Website für mein Café in Luzern",
@@ -188,13 +188,12 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
 
   return (
     <section className="lp-hero" aria-labelledby="lp-title">
-      <Lines />
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
-          <div className="lp-hero__kistl" aria-hidden="true"><Mascot /></div>
           <h1 id="lp-title">{t("Ein Satz genügt. Lenzo baut deine")} <em>{t("Website")}</em></h1>
           <p className="lp-hero__sub">{t("Beschreib in einem Satz, was du brauchst. Lenzo baut die Website, prüft sie und zeigt dir die Vorschau.")}</p>
-          <form className="lp-prompt" onSubmit={submit}>
+          <form className={`lp-prompt ${typing ? "is-typing" : ""}`} onSubmit={submit}>
+            <div className="lp-prompt__kistl" aria-hidden="true"><Mascot /></div>
             <label htmlFor="auftrag" className="visually-hidden">{t("Was soll Lenzo bauen?")}</label>
             <textarea
               id="auftrag" ref={field} value={text} rows={3} maxLength={MAX_TASK_CHARS}
@@ -236,7 +235,7 @@ export function Landing() {
       <TopBar onStart={start} theme={theme} />
       <main id="lp-main" tabIndex={-1}>
         <Hero field={field} />
-        <Film />
+        <Story />
         <Takes />
         <Gallery />
         <Developers />

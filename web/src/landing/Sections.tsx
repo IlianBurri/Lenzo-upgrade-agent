@@ -76,54 +76,6 @@ export function Gallery() {
   );
 }
 
-// ------------------------------------------------------------------ So läuft es
-
-const STEPS = [
-  ["Sag, was du willst", "Ein Satz im Chat. Du musst nichts einrichten und nichts programmieren."],
-  ["Lenzo baut und prüft", "Du schaust live zu. Am Ende testet Lenzo die Seite selbst im Browser."],
-  ["Du schaust dir die Vorschau an", "Auf Computer und Handy. Was nicht passt, sagst du im Chat."],
-  ["Mit einem Klick online", "Lenzo hält die Seite danach aktuell und meldet sich, wenn etwas nicht stimmt."],
-] as const;
-
-export function HowItWorks() {
-  const section = useRef<HTMLElement>(null);
-  const [active, setActive] = useState(-1);
-  useEffect(() => {
-    const el = section.current;
-    if (!el) return;
-    if (reducedMotion()) { el.style.setProperty("--beam", "1"); setActive(STEPS.length - 1); return; }
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const r = el.getBoundingClientRect();
-      const p = Math.max(0, Math.min(1, (innerHeight * .78 - r.top) / (r.height * .9)));
-      el.style.setProperty("--beam", p.toFixed(3));
-      setActive(p === 0 ? -1 : Math.min(STEPS.length - 1, Math.floor(p * STEPS.length)));
-    };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
-    update();
-    addEventListener("scroll", onScroll, { passive: true });
-    return () => { removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); };
-  }, []);
-  return (
-    <section className="lp-wrap lz-section lz-how" id="ablauf" ref={section} aria-labelledby="lz-how">
-      <div className="lz-head" data-reveal><h2 id="lz-how">{t("Vom Wunsch zur Seite")}</h2></div>
-      <div className="lz-how__track">
-        <span className="lz-how__line" aria-hidden="true"><i /></span>
-        <ol className="lz-how__steps">
-          {STEPS.map(([title, text], i) => (
-            <li key={title} className={i <= active ? "is-on" : ""}>
-              <span className="lz-how__dot" aria-hidden="true" />
-              <h3>{t(title)}</h3>
-              <p>{t(text)}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
 // ------------------------------------------------------------------ Was Lenzo dir abnimmt
 
 export function Takes() {
