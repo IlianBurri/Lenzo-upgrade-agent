@@ -133,7 +133,7 @@ export function Takes() {
       <div className="lz-takes">
         <article className="lz-take lz-take--large" data-reveal>
           <div><h3>{t("Hosting und Adresse")}</h3><p>{t("Deine Seite läuft, ohne dass du einen Server anfassen musst.")}</p></div>
-          <div className="lz-url"><FocusMark /><code>cafe-sonne.vercel.app</code><span>{t("ist online")}</span></div>
+          <div className="lz-url"><FocusMark /><code>cafe-sonne-seewil.vercel.app</code><span>{t("ist online")}</span></div>
         </article>
         <article className="lz-take" data-reveal>
           <div className="lz-devices" aria-hidden="true"><i /><i /></div>
@@ -145,7 +145,7 @@ export function Takes() {
         </article>
         <article className="lz-take lz-take--large" data-reveal>
           <div><h3>{t("Kosten pro Lauf")}</h3><p>{t("Du siehst vor und nach jeder Nachricht, was sie kostet.")}</p></div>
-          <div className="lz-cost"><Count to={0.42} decimals={2} prefix="$" /><small>{t("höchstens {max}", { max: "$2.00" })}</small></div>
+          <div className="lz-cost"><Count to={0.42} decimals={2} prefix="$" /><small>{t("höchstens {max} pro Nachricht, in US-Dollar wie beim KI-Anbieter", { max: "$2.00" })}</small></div>
         </article>
         <article className="lz-take" data-reveal>
           <div className="lz-chat" aria-hidden="true"><span>{t("Mach den Titel grösser")}</span><span className="is-reply">{t("Erledigt")}</span></div>

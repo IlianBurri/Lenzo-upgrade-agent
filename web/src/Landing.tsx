@@ -213,7 +213,7 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
           <div className="lp-hero__chips">
             {CHIPS.map(([label, value]) => <button key={label} type="button" className="lp-chip-btn" onClick={() => { write(t(value)); field.current?.focus(); }}>{t(label)}</button>)}
           </div>
-          <p className="lp-hero__hint">{t("Nach dem Absenden meldest du dich an. Lenzo baut, du siehst die Vorschau auf Desktop und Handy.")}</p>
+          <p className="lp-hero__hint">{t("Lenzo ist gerade nur auf Einladung offen. Nach dem Absenden meldest du dich an, und dein Auftrag kommt auf die Warteliste.")}</p>
         </div>
       </div>
     </section>
