@@ -1,5 +1,5 @@
 // Anmeldung über Clerk. Clerk prüft nur, wer jemand ist. Wer Lenzo benutzen darf,
-// entscheidet RELVO_OWNER_GITHUB: ohne diese Grenze könnte jeder, der sich
+// entscheidet LENZO_OWNER_GITHUB: ohne diese Grenze könnte jeder, der sich
 // registriert, Agents auf deine Kosten starten. Fehlt der Wert, kommt niemand rein.
 import { createClerkClient, verifyToken } from "@clerk/backend";
 
@@ -15,7 +15,8 @@ async function githubLogin(userId: string): Promise<string | undefined> {
 }
 
 export async function verifyOwner(authorization: string | undefined): Promise<Identity | null> {
-  const owner = process.env.RELVO_OWNER_GITHUB?.trim().toLowerCase();
+  // In Vercel heisst die Variable seit der Umbenennung LENZO_OWNER_GITHUB, der alte Name gilt weiter
+  const owner = (process.env.LENZO_OWNER_GITHUB || process.env.RELVO_OWNER_GITHUB)?.trim().toLowerCase();
   const token = authorization?.match(/^Bearer (.+)$/)?.[1];
   if (!owner || !token) return null;
   let userId: string;
