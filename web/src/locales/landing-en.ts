@@ -306,4 +306,22 @@ export const landingEn: Record<string, string> = {
   "Lenzo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du auf die Warteliste.": "Lenzo is invite-only right now. When you sign in, you join the waitlist.",
   "Nichts. Lenzo kennt nur deinen Bauplan. Der Schlüssel für die Verbindung erlaubt deinem Agent nur, diesen Bauplan zu lesen, und du kannst ihn jederzeit widerrufen.": "Nothing. Lenzo only knows your blueprint. The connection key only lets your agent read that blueprint, and you can revoke it at any time.",
   "Bei Library-Upgrades in Repos, die du verbindest, nie direkt. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir.": "For library upgrades in repos you connect, never directly. Every run works on its own branch and ends as a pull request. Only you merge.",
+
+  // Planen und managen
+  "Planen": "Plan",
+  "Managen": "Manage",
+  "Plane wie ein": "Plan like an",
+  ". Manage mit Lenzo.": ". Manage with Lenzo.",
+  "Du entscheidest Problem, Stack, Hosting und Budget mit Begründung, dein eigener Agent baut. Danach hält Lenzo deine Projekte aktuell: Library-Upgrades, freie Aufträge und Zeitpläne, immer als Pull Request.": "You decide problem, stack, hosting and budget with reasons, and your own agent builds it. Then Lenzo keeps your projects up to date: library upgrades, free-form tasks and schedules, always as a pull request.",
+  "Planen, bauen lassen, managen": "Plan, let it build, manage",
+  "Du triffst die Entscheidungen. Dein Agent baut, Lenzo hält es aktuell.": "You make the decisions. Your agent builds, Lenzo keeps it current.",
+  "Planen wie ein AI-Engineer": "Plan like an AI engineer",
+  "Dein Projekt bleibt in Schuss": "Your project stays in shape",
+  "Verbinde deine Repos, auch die, die nach dem Bauplan entstanden sind. Lenzo hebt Libraries samt Breaking Changes an, erledigt freie Aufträge wie Fehler beheben oder Tests schreiben und läuft auf Wunsch jede Woche von selbst. Immer auf einem eigenen Branch, mit deinen Checks, als Pull Request.": "Connect your repos, including the ones built from your blueprint. Lenzo upgrades libraries including breaking changes, handles free-form tasks like fixing bugs or writing tests, and runs every week on its own if you want. Always on its own branch, with your checks, as a pull request.",
+  "Zeitpläne prüfen jede Woche auf neue Versionen. Lenzo passt den Code an und lässt deine Checks laufen.": "Schedules check for new versions every week. Lenzo adapts the code and runs your checks.",
+  "Nichts ohne dein OK": "Nothing without your OK",
+  "Jede Änderung an deinem Repo kommt als Pull Request. Gemergt wird nur von dir.": "Every change to your repo arrives as a pull request. Only you merge.",
+  "Was heisst Projekte managen?": "What does managing projects mean?",
+  "Du verbindest ein GitHub-Repo. Lenzo hebt Libraries auf neue Versionen und passt den Code an, erledigt freie Aufträge wie Fehler beheben oder Tests schreiben und startet das auf Wunsch nach Zeitplan. Jeder Lauf endet als Pull Request.": "You connect a GitHub repo. Lenzo bumps libraries to new versions and adapts the code, handles free-form tasks like fixing bugs or writing tests, and runs on a schedule if you want. Every run ends as a pull request.",
+  "Planen und managen": "Plan and manage",
 };

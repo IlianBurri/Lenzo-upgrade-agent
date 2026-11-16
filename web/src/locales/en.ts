@@ -183,4 +183,6 @@ export const en: Record<string, string> = {
   "Trennen": "Disconnect",
   "Verbunden": "Connected",
   "Warte auf Bestätigung auf GitHub …": "Waiting for confirmation on GitHub …",
+  "Managen": "Manage",
+  "Bauplan": "Blueprint",
 };

@@ -26,8 +26,8 @@ const font = (pattern) => {
 const preload = [font(/\/assets\/geist-latin-wght-normal-[^)"']+\.woff2/), font(/\/assets\/instrument-serif-latin-400-italic-[^)"']+\.woff2/)].join("\n    ");
 
 const META = {
-  de: { title: "Lenzo: Websites aus einem Satz", description: "Beschreib in einem Satz, was du brauchst. Lenzo baut die Website, prüft sie, zeigt dir die Vorschau und hält sie aktuell." },
-  en: { title: "Lenzo: websites from one sentence", description: "Describe what you need in one sentence. Lenzo builds the website, checks it, shows you the preview and keeps it up to date." },
+  de: { title: "Lenzo: Planen wie ein AI-Engineer, Projekte managen", description: "Entscheide Problem, Stack, Hosting und Budget mit Begründung, dein eigener Agent baut danach. Lenzo hält deine Repos aktuell: Library-Upgrades, Aufträge und Zeitpläne als Pull Request." },
+  en: { title: "Lenzo: plan like an AI engineer, manage your projects", description: "Decide problem, stack, hosting and budget with reasons, and your own agent builds from that. Lenzo keeps your repos current: library upgrades, tasks and schedules as pull requests." },
 };
 
 for (const lang of ["de", "en"]) {

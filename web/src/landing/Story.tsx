@@ -43,7 +43,7 @@ export function Story() {
       <div className="st__pin">
         <div className="lp-wrap st__grid">
           <div className="st__copy">
-            <h2 id="st-title">{t("So planst du mit Lenzo")}</h2>
+            <h2 id="st-title">{t("Planen wie ein AI-Engineer")}</h2>
             <ol className="st__steps">
               {STEPS.map(([title, text], i) => (
                 <li key={title} className={i === step ? "is-on" : ""}>

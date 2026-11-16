@@ -90,8 +90,8 @@ function useTypewriter(active: boolean, reduced: boolean) {
 // ------------------------------------------------------------------ Kopfzeile
 
 const NAV = [
-  ["So geht's", "#ablauf"],
-  ["Für Entwickler", "#entwickler"],
+  ["Planen", "#ablauf"],
+  ["Managen", "#entwickler"],
   ["Preise", "#transparenz"],
   ["FAQ", "#fragen"],
 ] as const;
@@ -189,8 +189,8 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
     <section className="lp-hero" aria-labelledby="lp-title">
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
-          <h1 id="lp-title">{t("Plane dein Projekt wie ein")} <em>{t("AI-Engineer")}</em></h1>
-          <p className="lp-hero__sub">{t("Finde ein Problem, für das Leute zahlen würden. Entscheide Stack, Hosting und Budget mit Begründung. Lenzo schreibt daraus den Skill für deinen eigenen Agent, damit du am Ende weisst, was du gebaut hast.")}</p>
+          <h1 id="lp-title">{t("Plane wie ein")} <em>{t("AI-Engineer")}</em>{t(". Manage mit Lenzo.")}</h1>
+          <p className="lp-hero__sub">{t("Du entscheidest Problem, Stack, Hosting und Budget mit Begründung, dein eigener Agent baut. Danach hält Lenzo deine Projekte aktuell: Library-Upgrades, freie Aufträge und Zeitpläne, immer als Pull Request.")}</p>
           <form className={`lp-prompt ${typing ? "is-typing" : ""}`} onSubmit={submit}>
             <div className="lp-prompt__kistl" aria-hidden="true"><Mascot /></div>
             <label htmlFor="auftrag" className="visually-hidden">{t("Welches Problem willst du lösen?")}</label>
@@ -241,8 +241,8 @@ export function Landing() {
         <Faq />
         <section className="lz-cta-band" data-reveal aria-labelledby="lz-cta">
           <DotWaves />
-          <h2 id="lz-cta">{t("Erst verstehen, dann bauen")}</h2>
-          <p>{t("Du triffst die Entscheidungen, dein Agent baut danach.")}</p>
+          <h2 id="lz-cta">{t("Planen, bauen lassen, managen")}</h2>
+          <p>{t("Du triffst die Entscheidungen. Dein Agent baut, Lenzo hält es aktuell.")}</p>
           <button className="lp-btn lz-cta" onClick={start}>{t("Projekt starten")}</button>
         </section>
         <Waitlist lang={getLang() === "en" ? "en" : "de"} />

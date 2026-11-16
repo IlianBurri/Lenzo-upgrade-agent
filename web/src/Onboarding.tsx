@@ -62,7 +62,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   return (
     <form className="lp-auth__card lp-onb" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
       <h1>{t("Willkommen bei Lenzo")}</h1>
-      <p>{t("Ein paar Angaben, damit Lenzo zu dir passt. Alles freiwillig und später änderbar.")}</p>
+      <p>{t("Ein paar Angaben, damit Lenzo beim Planen und Managen zu dir passt. Alles freiwillig und später änderbar.")}</p>
 
       <div className="lp-onb__me">
         <button type="button" className="lp-onb__avatar" onClick={() => picker.current?.click()} aria-label={t("Profilbild wählen")}>

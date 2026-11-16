@@ -122,7 +122,7 @@ function App() {
   const overview = showBuilder ? "upgrades" : "";
   const rail: [string, string, string, string][] = [
     ...(showBuilder ? [["build", "", "Bauplan", "spark"] as [string, string, string, string]] : []),
-    ["upgrades", overview, "Upgrades", "runs"],
+    ["upgrades", overview, "Managen", "runs"],
     ["settings", "settings", "Einstellungen", "settings"],
   ];
   const tabs: [string, string][] | null = group === "upgrades" ? [[overview, "Übersicht"], ["runs", "Läufe"], ["jobs", "Jobs & Zeitplan"], ["repos", "Repos"]]
