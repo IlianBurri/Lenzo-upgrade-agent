@@ -74,10 +74,6 @@ function Datenschutz() {
               Schlüssel deines Repos verschlüsselt und direkt als Secret an GitHub geschickt. Lenzo speichert
               und protokolliert ihn nicht.</>}
               where="GitHub Inc., USA" />
-            <Row what="«Auftrag verbessern»" data={<>Der Text deines Auftrags. Protokolliert werden nur Anbieter,
-              Modell, Anzahl Tokens und Status, nie der Inhalt. Im Gratis-Tier darf Google die Inhalte zur
-              Verbesserung seiner Produkte nutzen.</>}
-              where="Google LLC (Gemini), USA; Groq Inc., USA" />
             <Row what="Läufe" data={<>Der Code deines Repos wird für einen Lauf in deine eigenen GitHub Actions
               geladen und dort vom Agent bearbeitet, den du mit deinem Schlüssel gewählt hast (z. B. Anthropic
               oder OpenAI). Für den Betreiber selbst laufen Läufe auch in einer Vercel Sandbox.</>}
@@ -148,11 +144,10 @@ function Nutzungsbedingungen() {
           «Einrichten».</li>
       </ul>
 
-      <h2>Grenzen und KI-Credits</h2>
+      <h2>Grenzen</h2>
       <p>Für eingeladene Konten gelten Grenzen, zurzeit höchstens 10 Repos, 5 Jobs, 20 Läufe pro Tag und 2 Läufe
-        gleichzeitig. «Auftrag verbessern» verbraucht KI-Credits, die sich jeden Monat erneuern. Grenzen und
-        Credits können sich in der Testphase ändern. Bezahlte Pläne gibt es noch nicht. Kommen sie, siehst du
-        den Preis, bevor etwas kostet.</p>
+        gleichzeitig. Die Grenzen können sich in der Testphase ändern. Bezahlte Pläne gibt es noch nicht. Kommen
+        sie, siehst du den Preis, bevor etwas kostet.</p>
 
       <h2>Verfügbarkeit</h2>
       <p>Lenzo wird ohne Zusage einer bestimmten Verfügbarkeit oder Funktion angeboten. Ausfälle, Fehler und

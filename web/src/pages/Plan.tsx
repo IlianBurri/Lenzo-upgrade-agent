@@ -7,7 +7,6 @@ import { Field, Segmented, Skeletons, useAction, useToast } from "../ui";
 import { choiceValue, MAX_ANSWER_CHARS, slug, stepDone, STEPS, toAgentsMd, toggleChoice, toSkillMd, type Blueprint, type ChoiceGroup, type StepId } from "../../../src/cloud/blueprint";
 import { SKILLS } from "../../../src/cloud/skills";
 
-interface Suggestion { title: string; why: string; tradeoff: string }
 type Format = "skill" | "agents";
 const EXPORT = STEPS.length;
 
@@ -15,16 +14,16 @@ export function Plan() {
   const [bp, setBp] = useState<Blueprint | null>(null);
   const [error, setError] = useState("");
   const [step, setStep] = useState(0);
-  const [options, setOptions] = useState<Partial<Record<StepId, Suggestion[]>>>({});
   const [saved, setSaved] = useState(true);
-  // Fragen an die KI und ihre Antworten, pro Schritt. Nur für diese Sitzung, nicht im Bauplan.
-  const [chat, setChat] = useState<Partial<Record<StepId, { q: string; a: string }[]>>>({});
-  const [question, setQuestion] = useState("");
-  const { busy, run } = useAction();
   const toast = useToast();
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
-  const save = (next: Blueprint) => api.put<Blueprint>("/api/blueprint", next).then(() => setSaved(true));
+  // Zählt Änderungen: nur ein Speichern ohne neuere Änderung darf «Gespeichert» melden
+  const rev = useRef(0);
+  const save = (next: Blueprint) => {
+    const r = rev.current;
+    return api.put<Blueprint>("/api/blueprint", next).then(() => { if (rev.current === r) setSaved(true); });
+  };
 
   useEffect(() => {
     api.get<Blueprint>("/api/blueprint").then((loaded) => {
@@ -38,8 +37,21 @@ export function Plan() {
       } else setBp(loaded);
     }, (e) => setError(e.message));
   }, []);
+  // Der eigene Agent schreibt über MCP mit: beim Zurückkommen neu laden, sonst überschreibt das nächste Speichern seine Einträge
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  useEffect(() => {
+    const reload = () => {
+      const r = rev.current;
+      // Hat der Nutzer inzwischen getippt, gewinnt seine Eingabe
+      if (savedRef.current) api.get<Blueprint>("/api/blueprint").then((b) => { if (rev.current === r && savedRef.current) setBp(b); }, () => undefined);
+    };
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, []);
   // Speichert kurz nach dem Tippen, damit nichts verloren geht und die Vorschläge den Stand kennen
   const update = (next: Blueprint) => {
+    rev.current++;
     setBp(next);
     setSaved(false);
     clearTimeout(timer.current);
@@ -56,21 +68,8 @@ export function Plan() {
   const setAnswer = (id: StepId, text: string) => update({ ...bp, answers: { ...bp.answers, [id]: text } });
   const setPicked = (list: string[]) => update({ ...bp, choices: { ...bp.choices, [current.id]: list } });
   const toggle = (group: ChoiceGroup, option: string) => setPicked(toggleChoice(picked, group, option));
-  const suggest = async () => {
-    await flush();
-    const r = await run(() => api.post<{ options: Suggestion[] }>("/api/blueprint/suggest", { step: current.id }));
-    if (r) setOptions((o) => ({ ...o, [current.id]: r.options }));
-  };
-  const suggestion = (o: Suggestion) => `Vorschlag: ${o.title} (${o.why})`;
-  const pick = (o: Suggestion) => setPicked(picked.includes(suggestion(o)) ? picked.filter((c) => c !== suggestion(o)) : [...picked, suggestion(o)]);
-  const ask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = question.trim();
-    if (!q) return;
-    await flush();
-    const r = await run(() => api.post<{ answer: string }>("/api/blueprint/ask", { step: current.id, question: q }));
-    if (r) { setChat((c) => ({ ...c, [current.id]: [...(c[current.id] ?? []), { q, a: r.answer }] })); setQuestion(""); }
-  };
+  const prompt = t("Hol den Bauplan von Lenzo und besprich mit mir den Schritt «{step}». Schlag mir zwei bis drei passende Optionen vor, mit Vor- und Nachteilen, beantworte meine Fragen und trag meine Wahl mit update_blueprint ein.", { step: t(current.label) });
+  const copyPrompt = () => navigator.clipboard.writeText(prompt).then(() => toast(t("Kopiert. Füg es in deinem Agent ein.")), () => toast(t("Kopieren ging nicht. Markiere den Text und kopiere ihn von Hand."), true));
 
   return (
     <>
@@ -104,39 +103,14 @@ export function Plan() {
                 </fieldset>
               ))}
               <div className="row">
-                <button className="btn" disabled={busy} onClick={() => void suggest()}>{t("KI-Vorschläge")}</button>
-                <span className="faint small">{t("Passend zu deinen bisherigen Entscheidungen, kostet 1 Credit")}</span>
+                <button className="btn" onClick={() => void copyPrompt()}>{t("Mit meinem Agent besprechen")}</button>
+                <span className="faint small">{t("Kopiert eine Anweisung für Claude Code, Codex oder Cursor. Dein Agent schlägt Optionen vor und trägt deine Wahl hier ein. Verbinden unter «Skill».")}</span>
               </div>
-              {options[current.id] && (
-                <div className="plan-options">
-                  {options[current.id]!.map((o) => {
-                    const on = picked.includes(suggestion(o));
-                    return (
-                      <button key={o.title} type="button" className={`plan-option ${on ? "on" : ""}`} aria-pressed={on} onClick={() => pick(o)}>
-                        <strong>{o.title}</strong>
-                        <span className="small">{t("Warum")}: {o.why}</span>
-                        <span className="small muted">{t("Nachteil")}: {o.tradeoff}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
               <details className="plan-note" open={!!bp.answers[current.id]}>
                 <summary className="small">{t("Eigene Ergänzung (optional)")}</summary>
                 <textarea value={bp.answers[current.id] ?? ""} maxLength={MAX_ANSWER_CHARS} rows={2} aria-label={t("Eigene Ergänzung")}
                   placeholder={current.id === "idea" ? t("Deine Idee in einem Satz") : t("Was der Agent sonst noch wissen muss")} onChange={(e) => setAnswer(current.id, e.target.value)} />
               </details>
-              <div className="plan-ask">
-                {(chat[current.id] ?? []).map((m, i) => (
-                  <div key={i} className="plan-qa"><strong className="small">{m.q}</strong><p className="small">{m.a}</p></div>
-                ))}
-                <form className="row" onSubmit={(e) => void ask(e)}>
-                  <input value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} aria-label={t("Frag die KI")}
-                    placeholder={t("Frag die KI, z. B. «Was ist der Unterschied zwischen Supabase und Firebase?»")} style={{ flex: 1, minWidth: 200 }} />
-                  <button className="btn" disabled={busy || !question.trim()}>{t("Fragen")}</button>
-                </form>
-                <span className="faint small">{t("Jede Frage kostet 1 Credit.")}</span>
-              </div>
               <div className="row">
                 {step > 0 && <button className="btn ghost" onClick={() => void go(step - 1)}>{t("Zurück")}</button>}
                 <button className="btn primary right" onClick={() => void go(step + 1)}>{t("Weiter")}</button>
@@ -223,7 +197,7 @@ function Connect() {
   return (
     <div className="stack plan-connect">
       <h3 style={{ margin: 0, fontSize: 15 }}>{t("Agent live verbinden")}</h3>
-      <p className="small muted" style={{ margin: 0 }}>{t("Statt die Datei zu kopieren, holt sich dein Agent den Bauplan direkt bei Lenzo, immer im neusten Stand. Der Schlüssel gibt nur Lesezugriff auf deinen Bauplan.")}</p>
+      <p className="small muted" style={{ margin: 0 }}>{t("Statt die Datei zu kopieren, holt sich dein Agent den Bauplan direkt bei Lenzo, immer im neusten Stand. Der Schlüssel gibt nur Zugriff auf deinen Bauplan: lesen und Entscheide eintragen, die du mit dem Agent besprochen hast.")}</p>
       <div className="row">
         <button className="btn" disabled={busy} onClick={() => void create()}>{state?.exists ? t("Neuen Schlüssel anlegen") : t("Schlüssel anlegen")}</button>
         {state?.exists && <button className="btn ghost" disabled={busy} onClick={() => void revoke()}>{t("Widerrufen")}</button>}

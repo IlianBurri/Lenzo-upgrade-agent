@@ -23,13 +23,6 @@ test("SKILL.md hat gültigen Kopf und markiert offene Schritte", () => {
   assert.equal(slug("!!!"), "mein-projekt");
 });
 
-test("parseSuggestions liest JSON auch mit Text drumherum", async () => {
-  const { parseSuggestions } = await import("../src/ai/service.js");
-  const out = parseSuggestions('Hier: [{"title":"Next.js","why":"schnell","tradeoff":"Lock-in"},{"why":"ohne Titel"},{"title":"A"},{"title":"B"}] fertig');
-  assert.deepEqual(out.map((o) => o.title), ["Next.js", "A", "B"]);
-  assert.deepEqual(parseSuggestions("kein json"), []);
-});
-
 test("Auswahl: single ersetzt, mehrere bleiben, landet im Skill, offen nur ohne Wahl und Text", async () => {
   const { STEPS, toggleChoice, stepDone } = await import("../src/cloud/blueprint.js");
   const [who, pay] = STEPS.find((s) => s.id === "problem")!.groups;

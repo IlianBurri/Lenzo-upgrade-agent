@@ -30,21 +30,6 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
   );
 }
 
-/** Läufe ohne eigenen Schlüssel, bezahlt mit Lenzo-Credits: noch nicht da, Interesse wird gezählt */
-function LenzoModelHint() {
-  const [interested, setInterested] = useState<boolean | null>(null);
-  const { busy, run } = useAction();
-  useEffect(() => { api.get<{ interested: boolean }>("/api/interest").then((r) => setInterested(r.interested), () => undefined); }, []);
-  if (interested === null) return null;
-  return (
-    <div className="note-box row" style={{ marginTop: 12 }}>
-      <span>{t("Kein eigener Schlüssel? Bald kannst du Läufe mit Lenzo-Credits bezahlen, mit einem guten Modell und ohne eigenes Konto beim KI-Anbieter.")}</span>
-      {interested ? <span className="badge green right">{t("Vorgemerkt")}</span>
-        : <button className="btn sm right" disabled={busy} onClick={async () => { if (await run(() => api.post("/api/interest"), t("Danke, du wirst informiert"))) setInterested(true); }}>{t("Interesse melden")}</button>}
-    </div>
-  );
-}
-
 export function SetupDialog({ repo, onClose }: { repo: RepoInfo; onClose: () => void }) {
   const [state, setState] = useState<SetupState | null>(null);
   const [error, setError] = useState("");
@@ -125,7 +110,6 @@ export function SetupDialog({ repo, onClose }: { repo: RepoInfo; onClose: () => 
                 </div>
               </form>
             )}
-            {!hasKey && <LenzoModelHint />}
           </Step>
 
           <Step n={3} done={state.ready} title={t("Bereit")}>

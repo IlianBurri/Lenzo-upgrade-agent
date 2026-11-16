@@ -4,7 +4,6 @@ import { Segmented, Switch, useToast } from "../ui";
 import { LANGUAGES, t } from "../i18n";
 import { GitHubConnect } from "../GitHubConnect";
 import { useMe } from "../me";
-import { PlanCredits, setPlan, type Credits } from "../ai";
 
 interface Status {
   home: string;
@@ -35,27 +34,20 @@ function downloadCsv(list: WaitlistEntry[]) {
   a.click();
   URL.revokeObjectURL(a.href);
 }
-interface Member { userId: string; email: string; addedAt: string; credits: Credits | null }
-const PLAN_OPTIONS: [string, string][] = [["free", "Free"], ["pro", "Pro"], ["max", "Max"]];
+interface Member { userId: string; email: string; addedAt: string }
 
 /** Nur für den Admin: Warteliste freischalten und freigeschaltete Konten verwalten (nur in der Cloud) */
 function Access() {
   const [list, setList] = useState<WaitlistEntry[] | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [interest, setInterest] = useState<number | null>(null);
   const toast = useToast();
   const load = () => {
-    api.get<{ count?: number }>("/api/interest").then((r) => setInterest(r.count ?? null), () => undefined);
     api.get<WaitlistEntry[]>("/api/waitlist").then(setList, () => setList([]));
     api.get<Member[]>("/api/admin/members").then(setMembers, () => setMembers([]));
   };
   useEffect(load, []);
   const approve = async (w: WaitlistEntry) => {
     try { await api.post("/api/admin/members", { userId: w.userId }); toast(t("{e} ist freigeschaltet", { e: w.email || w.userId })); load(); }
-    catch (err) { toast((err as Error).message, true); }
-  };
-  const changePlan = async (m: Member, plan: string) => {
-    try { await setPlan(m.userId, plan, false); toast(t("Plan für {e} geändert", { e: m.email || m.userId })); load(); }
     catch (err) { toast((err as Error).message, true); }
   };
   const revoke = async (m: Member) => {
@@ -93,19 +85,11 @@ function Access() {
               <div className="list-item" key={m.userId}>
                 <strong>{m.email || m.userId}</strong>
                 <span className="faint small">{t("seit {d}", { d: new Date(m.addedAt).toLocaleDateString() })}</span>
-                {m.credits && <>
-                  <span className="faint small">{t("{n}/{max} Credits", { n: m.credits.creditsLeft, max: m.credits.creditsPerMonth })}</span>
-                  <select className="right" value={m.credits.plan} onChange={(e) => changePlan(m, e.target.value)}
-                    aria-label={t("Plan für {e}", { e: m.email || m.userId })}>
-                    {PLAN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
-                </>}
                 <button className="btn sm ghost danger right" onClick={() => revoke(m)}>{t("Zugang entziehen")}</button>
               </div>
             ))}
         <div className="card-body faint small" style={{ borderTop: "1px solid var(--border)" }}>
           {t("Freigeschaltete Konten sehen nur ihre eigenen Repos und Läufe. Ihre Läufe laufen in ihren eigenen GitHub Actions mit ihrem eigenen Schlüssel.")}
-          {interest !== null && <> {t("{n} Konten möchten Läufe mit Lenzo-Credits statt eigenem Schlüssel.", { n: interest })}</>}
         </div>
       </section>
     </>
@@ -149,8 +133,6 @@ export function SettingsPage() {
       </div>
 
       <div className="stack settings">
-        {CLOUD && <PlanCredits admin={!!me?.admin} userId={me?.userId} />}
-
         <section className="card" aria-labelledby="s-look">
           <div className="card-head"><h2 id="s-look">{t("Darstellung")}</h2></div>
           <Row title={t("Farbschema")} hint={t("«System» folgt der Einstellung deines Betriebssystems.")}>

@@ -4,7 +4,6 @@ import { api, go, useData, type Run } from "../api";
 import { clearDraft, MAX_TASK_CHARS } from "../draft";
 import { t } from "../i18n";
 import { Dialog, Field, useAction } from "../ui";
-import { ImproveTask } from "../ai";
 
 export function NewTaskDialog({ onClose, initialTask = "" }: { onClose: () => void; initialTask?: string }) {
   const { repos, agents, settings } = useData();
@@ -41,7 +40,6 @@ export function NewTaskDialog({ onClose, initialTask = "" }: { onClose: () => vo
         <Field label={t("Auftrag")} hint={t("{n} von {max} Zeichen. Ergebnis ist ein Pull Request, gemergt wird nur von dir.", { n: task.length, max: MAX_TASK_CHARS })}>
           <textarea value={task} onChange={(e) => setTask(e.target.value.slice(0, MAX_TASK_CHARS))} rows={5} autoFocus />
         </Field>
-        <ImproveTask task={task} setTask={setTask} />
         <Field label={t("Repo")}>
           <select value={repoId} onChange={(e) => setRepoId(e.target.value)}>
             {usable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
