@@ -130,8 +130,8 @@ test("ohne Anmeldung geht nichts", async () => {
   assert.equal((await call("POST", "/api/runs", { pkg: "x" }, "Bearer fremd")).status, 401);
 });
 
-test("verifyOwner lässt ohne RELVO_OWNER_GITHUB niemanden rein", async () => {
-  delete process.env.RELVO_OWNER_GITHUB;
+test("verifyOwner lässt ohne LENZO_OWNER_GITHUB niemanden rein", async () => {
+  delete process.env.LENZO_OWNER_GITHUB; delete process.env.RELVO_OWNER_GITHUB;
   assert.equal(await verifyOwner("Bearer irgendwas"), null);
 });
 
