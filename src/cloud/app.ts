@@ -787,6 +787,12 @@ export function createApp(deps: Deps) {
       const bp = (await db.get<Blueprint>("blueprint", identity.userId)) ?? EMPTY_BLUEPRINT;
       return withAi((ai) => ai.suggest(identity.userId, step.question, summary(bp, step.id)));
     }],
+    ["POST", "/api/blueprint/ask", async ({ identity, body: b }) => {
+      const step = STEPS.find((s) => s.id === b.step);
+      if (!step) throw new HttpError(400, "Unbekannter Schritt.");
+      const bp = (await db.get<Blueprint>("blueprint", identity.userId)) ?? EMPTY_BLUEPRINT;
+      return withAi((ai) => ai.ask(identity.userId, `${step.label}: ${step.question}`, summary(bp), b.question));
+    }],
     // Persönlicher Schlüssel für den MCP-Zugang. Gespeichert wird nur der Hash, der Schlüssel selbst ist einmal sichtbar.
     ["GET", "/api/mcp/key", async ({ identity }) => {
       const key = await db.get<{ createdAt: string }>("settings", `mcpkey:${identity.userId}`);

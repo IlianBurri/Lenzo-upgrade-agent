@@ -791,3 +791,11 @@ test("Bauplan über MCP: Schlüssel anlegen, Bauplan holen, widerrufen", async (
   await ok("DELETE", "/api/mcp/key");
   assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, `Bearer ${second}`)).status, 401);
 });
+
+test("Bauplan: Frage an die KI kennt den Schritt, leere Fragen und fremde Schritte werden abgelehnt", async () => {
+  await ok("PUT", "/api/blueprint", { choices: { platform: ["Plattform: Handy-App"] } });
+  const r = await ok("POST", "/api/blueprint/ask", { step: "stack", question: "Brauche ich ein Backend?" });
+  assert.ok(r.answer);
+  assert.equal((await call("POST", "/api/blueprint/ask", { step: "stack", question: "  " })).status, 400);
+  assert.equal((await call("POST", "/api/blueprint/ask", { step: "gibts-nicht", question: "x" })).status, 400);
+});
