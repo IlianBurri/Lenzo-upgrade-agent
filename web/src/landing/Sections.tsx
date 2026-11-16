@@ -1,10 +1,9 @@
 // Die Sektionen der Startseite unter Hero und Film. Ruhige Fläche, die Farbe gehört den echten Ergebnissen.
 import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "../i18n";
-import { FocusMark, Icons, Wordmark } from "./art";
+import { Icons, Wordmark } from "./art";
 import { TOOL_LOGOS } from "./tools";
 import { PixelArc } from "./PixelArc";
-import { PreviewLink } from "./PreviewLink";
 
 const SIGN_IN = "/app";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -34,110 +33,26 @@ function Count({ to, decimals = 0, prefix = "" }: { to: number; decimals?: numbe
   return <span ref={ref} className="lz-num">{prefix}{value.toFixed(decimals)}</span>;
 }
 
-// ------------------------------------------------------------------ Beispiele
+// ------------------------------------------------------------------ Was du davon hast
 
-const EXAMPLES = [
-  { id: "cafe", title: "Café Sonne", kind: "Café", url: "cafe-sonne-seewil.vercel.app" },
-  { id: "salon", title: "Salon Fünf", kind: "Coiffeur", url: "salon-fuenf-seewil.vercel.app" },
-  { id: "atelier", title: "Atelier Hochlicht", kind: "Fotografie", url: "atelier-hochlicht.vercel.app" },
-  { id: "verein", title: "Turnverein Seewil", kind: "Verein", url: "turnverein-seewil.vercel.app" },
-];
-
-export function Gallery() {
-  const rail = useRef<HTMLDivElement>(null);
-  // Mit der Maus ziehen; am Handy übernimmt das natürliche Wischen
-  const drag = useRef<{ x: number; left: number } | null>(null);
+export function Takes() {
   return (
-    <section className="lz-lit lz-gallery" id="beispiele" aria-labelledby="lz-gallery">
-      <div className="lp-wrap lz-head" data-reveal>
-        <h2 id="lz-gallery">{t("So kann deine Website aussehen")}</h2>
-        <p>{t("Vier Beispiele, jedes mit eigener Handschrift. Betriebe und Bilder sind erfunden.")}</p>
-      </div>
-      <div
-        className="lz-gallery__rail" ref={rail} tabIndex={0} role="group" aria-label={t("Beispiele")}
-        onPointerDown={(e) => { if (e.pointerType === "mouse" && rail.current) drag.current = { x: e.clientX, left: rail.current.scrollLeft }; }}
-        onPointerMove={(e) => { if (drag.current && rail.current) rail.current.scrollLeft = drag.current.left - (e.clientX - drag.current.x); }}
-        onPointerUp={() => { drag.current = null; }} onPointerLeave={() => { drag.current = null; }}
-      >
-        {EXAMPLES.map((x) => (
-          <figure key={x.id} className="lz-example" data-reveal>
-            <div className="lz-example__desk">
-              <div className="lz-example__bar"><span>{x.url}</span></div>
-              <img src={`/examples/${x.id}-desktop.webp`} alt={t("Website {name} auf dem Computer", { name: x.title })} width={1280} height={800} loading="lazy" draggable={false} />
-            </div>
-            <div className="lz-example__phone">
-              <img src={`/examples/${x.id}-phone.webp`} alt={t("Website {name} auf dem Handy", { name: x.title })} width={390} height={800} loading="lazy" draggable={false} />
-            </div>
-            <figcaption><FocusMark /><PreviewLink href={`https://${x.url}`} image={`/examples/${x.id}-desktop.webp`}><strong>{x.title}</strong></PreviewLink><span>{t(x.kind)}</span><span className="lz-demo">{t("Demo")}</span></figcaption>
-          </figure>
-        ))}
-      </div>
+    <section className="lp-wrap lz-section lz-done" id="funktionen" aria-labelledby="lz-done">
+      <h2 id="lz-done" data-reveal>{t("Was du davon hast")}</h2>
+      <ul>
+        {DONE.map(([title, text]) => <li key={title} data-reveal><h3>{t(title)}</h3><p>{t(text)}</p></li>)}
+      </ul>
     </section>
   );
 }
 
-// ------------------------------------------------------------------ Was Lenzo dir abnimmt
-
-export function Takes() {
-  return (
-    <>
-      <section className="lp-wrap lz-section lz-ui" id="funktionen" aria-labelledby="lz-takes">
-        <div className="lz-head" data-reveal>
-          <h2 id="lz-takes">{t("Du siehst immer, was passiert")}</h2>
-          <p>{t("Keine Blackbox. Jede Änderung, jede Vorschau und jeder Rappen liegen offen vor dir.")}</p>
-        </div>
-        <div className="lz-ui__grid">
-          <article className="lz-ui__card" data-reveal>
-            <div className="lz-ui__demo lz-ui__chat" aria-hidden="true">
-              <span className="me">{t("Mach den Titel grösser")}</span>
-              <span className="bot"><b>✓</b>{t("Titel vergrössert. Die Vorschau wird gebaut.")}</span>
-            </div>
-            <h3>{t("Änderungen per Chat")}</h3><p>{t("Sag es so, wie du es einer Person sagen würdest.")}</p>
-          </article>
-          <article className="lz-ui__card" data-reveal>
-            <div className="lz-ui__demo lz-ui__devices" aria-hidden="true">
-              <img className="desk" src="/examples/salon-desktop.webp" width={1280} height={800} alt="" loading="lazy" />
-              <img className="phone" src="/examples/salon-phone.webp" width={390} height={800} alt="" loading="lazy" />
-            </div>
-            <h3>{t("Mobil automatisch")}</h3><p>{t("Jede Seite passt aufs Handy.")}</p>
-          </article>
-          <article className="lz-ui__card" data-reveal>
-            <div className="lz-ui__demo lz-ui__cost" aria-hidden="true">
-              <span className="label">{t("Diese Nachricht")}</span>
-              <span className="value">{t("etwa {low}–{high}", { low: "$0.10", high: "$0.40" })}</span>
-              <span className="meter"><i /></span>
-              <span className="cap">{t("höchstens {max} pro Nachricht, in US-Dollar wie beim KI-Anbieter", { max: "$2.00" })}</span>
-            </div>
-            <h3>{t("Kosten vor jeder Nachricht")}</h3><p>{t("Du siehst vor und nach jeder Nachricht, was sie kostet.")}</p>
-          </article>
-          <article className="lz-ui__card" data-reveal>
-            <div className="lz-ui__demo lz-ui__versions" aria-hidden="true">
-              <span className="is-now"><b>{t("Version {n}", { n: 3 })}</b>{t("jetzt")}</span>
-              <span><b>{t("Version {n}", { n: 2 })}</b><em>{t("Wiederherstellen")}</em></span>
-              <span><b>{t("Version {n}", { n: 1 })}</b><em>{t("Wiederherstellen")}</em></span>
-            </div>
-            <h3>{t("Du behältst die Kontrolle")}</h3><p>{t("Nichts Neues geht ohne dich online, und jede Version lässt sich wiederherstellen.")}</p>
-          </article>
-        </div>
-      </section>
-
-      <section className="lp-wrap lz-section lz-done" aria-labelledby="lz-done">
-        <h2 id="lz-done" data-reveal>{t("Das erledigt Lenzo")}</h2>
-        <ul>
-          {DONE.map(([title, text]) => <li key={title} data-reveal><h3>{t(title)}</h3><p>{t(text)}</p></li>)}
-        </ul>
-      </section>
-    </>
-  );
-}
-
 const DONE = [
-  ["Hosting und Adresse", "Deine Seite läuft, ohne dass du einen Server anfassen musst."],
-  ["Bleibt aktuell", "Lenzo schaut jede Woche nach Updates und prüft sie."],
-  ["Test im Browser", "Vor jeder Vorschau öffnet Lenzo die Seite selbst und prüft, ob alles lädt."],
-  ["Sicherheitsprüfung", "Vor dem Veröffentlichen prüft Lenzo den Code auf Pakete mit bekannten Lücken und auf versehentlich mitgeschickte Zugangsschlüssel."],
-  ["Dein Code, dein Konto", "Der Code liegt in deinem GitHub-Konto. Du kannst ihn jederzeit mitnehmen."],
-  ["Feste Kostengrenze", "Pro Nachricht und pro Monat gibt es eine Obergrenze. Ist sie erreicht, hält Lenzo an."],
+  ["Du verstehst, was entsteht", "Jede Entscheidung triffst du selbst und weisst, warum. Dein Agent erklärt danach jeden Schritt."],
+  ["Optionen statt Rezept", "Zu Stack, Hosting und Budget zeigt Lenzo zwei, drei Wege mit Vor- und Nachteilen, passend zu deinem Problem."],
+  ["Erst prüfen, dann bauen", "Bevor Code entsteht, klärst du, wer das Problem hat und ob jemand dafür zahlen würde."],
+  ["Dein Agent, dein Abo", "Claude Code, Codex, Cursor oder ein anderer: Du verbindest den Agent, den du schon hast."],
+  ["Budget von Anfang an", "Dein Agent nennt die Kosten jedes Dienstes, bevor er ihn einbaut, und bleibt in deinem Rahmen."],
+  ["Kein Lock-in", "Der Bauplan ist eine normale Markdown-Datei. Er gehört dir und funktioniert auch ohne Lenzo."],
 ] as const;
 
 // ------------------------------------------------------------------ Für Entwickler
@@ -222,14 +137,13 @@ export function Transparency() {
 // ------------------------------------------------------------------ Fragen
 
 const FAQ = [
-  ["Muss ich programmieren können?", "Nein. Du beschreibst im Chat, was du willst, und schaust dir das Ergebnis an. Code musst du nie anfassen, kannst aber im Dev-Modus alles sehen."],
-  ["Was kostet Lenzo?", "In der Testphase ist Lenzo gratis. Später gibt es Pläne mit mehr KI-Credits, den Preis siehst du vorher. Die Läufe brauchen deinen eigenen Zugang zu einem KI-Modell. Das Budget pro Lauf legst du selbst fest."],
-  ["Wer kann Lenzo gerade nutzen?", "Lenzo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du samt deinem Auftrag auf die Warteliste."],
-  ["Gehört mir die Website?", "Ja. Der Code liegt in deinem eigenen GitHub-Konto. Du kannst ihn jederzeit mitnehmen."],
-  ["Was passiert nach dem Veröffentlichen?", "Lenzo schaut jede Woche nach Updates. Kleine gehen nach bestandenen Prüfungen automatisch live, das kannst du pro Projekt abschalten. Grössere gibst du selbst frei."],
-  ["Ändert Lenzo meinen main-Branch?", "Bei Repos, die du verbindest, nie direkt. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],
-  ["Was passiert, wenn mein Repo keine Checks hat?", "Dann kann Lenzo nicht prüfen, ob alles noch funktioniert. Der Pull Request kommt als Entwurf und ist als «ungeprüft» markiert."],
-  ["Wo läuft der Agent?", "In den GitHub Actions deines Repos. Lenzo richtet dafür einen kleinen Workflow per Pull Request ein, den du selbst mergst."],
+  ["Baut Lenzo mein Projekt?", "Nein, das macht dein eigener Agent. Lenzo hilft dir, vorher die richtigen Entscheidungen zu treffen, und schreibt daraus einen Skill, an den sich dein Agent hält."],
+  ["Welche Agents funktionieren?", "Alle, die SKILL.md oder AGENTS.md lesen: Claude Code, Codex, Cursor und viele mehr. Claude Code und andere mit MCP holen sich den Bauplan auch direkt bei Lenzo."],
+  ["Muss ich programmieren können?", "Nein, aber du lernst dabei, wie ein Projekt aufgebaut ist. Du entscheidest Stack, Hosting und Budget selbst, Lenzo erklärt die Optionen in einfachen Worten."],
+  ["Was kostet Lenzo?", "In der Testphase ist Lenzo gratis. Vorschläge der KI brauchen Credits, davon gibt es jeden Monat ein Gratis-Kontingent. Das Bauen läuft mit deinem eigenen Agent und Abo."],
+  ["Wer kann Lenzo gerade nutzen?", "Lenzo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du auf die Warteliste."],
+  ["Was sieht Lenzo von meinem Code?", "Nichts. Lenzo kennt nur deinen Bauplan. Der Schlüssel für die Verbindung erlaubt deinem Agent nur, diesen Bauplan zu lesen, und du kannst ihn jederzeit widerrufen."],
+  ["Ändert Lenzo meinen main-Branch?", "Bei Library-Upgrades in Repos, die du verbindest, nie direkt. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],
 ];
 
 export function Faq() {
@@ -270,7 +184,7 @@ export function Footer() {
     <footer className="lz-foot">
       <div className="lp-wrap">
         <div className="lz-foot__cols">
-          <div className="lz-foot__brand"><Wordmark /><p>{t("Ein Satz genügt")}</p></div>
+          <div className="lz-foot__brand"><Wordmark /><p>{t("Erst verstehen, dann bauen")}</p></div>
           {cols.map(([title, links]) => (
             <nav key={title} aria-label={t(title)}>
               <h2>{t(title)}</h2>

@@ -738,3 +738,24 @@ a.credits:hover { color: var(--text); }
 .menu__list .btn { justify-content: flex-start; width: 100%; white-space: nowrap; }
 .bubble--live .faint { color: var(--text-muted); }
 :root[data-theme="light"] .rail-label { color: var(--text); }
+
+/* Bauplan: Schritte links, Frage rechts; auf dem Handy die Schritte als Leiste oben */
+.plan { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; align-items: start; }
+.plan-steps { display: flex; flex-direction: column; gap: 2px; }
+.plan-step { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-2); background: none; border: 0; color: var(--text-muted); text-align: left; font: inherit; cursor: pointer; }
+.plan-step:hover { background: var(--bg-raised); }
+.plan-step.on { background: var(--bg-raised); color: var(--text); box-shadow: var(--shadow-card); }
+.plan-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; border: 1px solid var(--border); flex: none; }
+.plan-dot.done { background: var(--text); color: var(--bg); border-color: var(--text); }
+.plan-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.plan-option { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-2); }
+.plan-option .btn { align-self: flex-start; margin-top: auto; }
+.plan-skills { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.plan-skills legend { margin-bottom: 6px; color: var(--text-muted); }
+.plan-preview { max-height: 360px; overflow: auto; padding: 12px; border-radius: var(--r-2); background: var(--bg); border: 1px solid var(--border); font: 12px/1.5 "Geist Mono Variable", monospace; white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .plan { grid-template-columns: 1fr; }
+  .plan-steps { flex-direction: row; overflow-x: auto; }
+  .plan-step { white-space: nowrap; }
+}
+.plan-connect { border-top: 1px solid var(--border); padding-top: 16px; }
