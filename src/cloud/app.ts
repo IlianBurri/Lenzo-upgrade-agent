@@ -983,7 +983,7 @@ export function createApp(deps: Deps) {
     const key = req.authorization?.match(/^Bearer (relvo_mcp_[\w-]{20,})$/)?.[1];
     const owner = key ? (await db.get<{ userId: string }>("settings", `mcp:${sha256(key).toString("hex")}`))?.userId : undefined;
     if (!owner || (owner !== await adminId() && !await db.get("member", owner))) {
-      return { status: 401, body: { error: "Schlüssel fehlt oder ist ungültig. Leg in Relvo unter «Bauplan» einen neuen an." } };
+      return { status: 401, body: { error: "Schlüssel fehlt oder ist ungültig. Leg in Lenzo unter «Bauplan» einen neuen an." } };
     }
     return mcpHandle(req.body, () => db.get<Blueprint>("blueprint", owner));
   };
