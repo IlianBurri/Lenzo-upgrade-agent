@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
+type Agent = "claude" | "codex";
+const AGENTS: [Agent, string][] = [["claude", "Claude Code"], ["codex", "Codex"]];
+// Pro Agent: Ereignisname und Befehle im Rust-Teil (claude.rs, codex.rs)
+const CMD: Record<Agent, { event: string; start: string; send: string; stop: string }> = {
+  claude: { event: "claude", start: "chat_start", send: "chat_send", stop: "chat_stop" },
+  codex: { event: "codex", start: "codex_start", send: "codex_send", stop: "codex_stop" },
+};
+type Item = { kind: "user" | "assistant" | "tool" | "error"; text: string; open?: boolean };
+
+const MODES: [Mode, string][] = [
+  ["plan", "Nur planen (liest, ändert nichts)"],
+  ["acceptEdits", "Dateien ändern erlaubt"],
+  ["bypassPermissions", "Alles erlaubt (inkl. Befehle)"],
+];
+
+const BLUEPRINT_PROMPT = "Hol den Bauplan von Lenzo mit get_blueprint und fass ihn kurz zusammen. Offene Schritte besprichst du mit mir und trägst meine Wahl mit update_blueprint ein. Bau danach nach dem Bauplan.";
+
+const short = (v: unknown) => {
+  const s = typeof v === "string" ? v : JSON.stringify(v);
+  return s.length > 200 ? s.slice(0, 200) + "…" : s;
+};
+
+/** Chat mit dem lokalen claude-Prozess. `onDone` läuft nach jeder fertigen Antwort (z. B. um offene Dateien neu zu laden). */
+export function Chat({ root, onDone }: { root: string; onDone: () => void }) {
+  const [mode, setMode] = useState<Mode>("acceptEdits");
+  const [agent, setAgent] = useState<Agent>(() => (localStorage.getItem("lenzo.agent") === "codex" ? "codex" : "claude"));
+  const [items, setItems] = useState<Item[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [cost, setCost] = useState(0);
+  const [input, setInput] = useState("");
+  // Mit lenzo.fun verbunden: Der Chat bekommt die Bauplan-Werkzeuge. null = noch unbekannt.
+  const [lenzo, setLenzo] = useState<boolean | null>(null);
+  const [keyInput, setKeyInput] = useState<string | null>(null);
+  const sid = useRef<number | null>(null);
+  const turnError = useRef(false);
+  const bottom = useRef<HTMLDivElement>(null);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+
+  const push = (it: Item) => setItems((p) => [...p, it]);
+  const appendText = (t: string) =>
+    setItems((p) => {
+      const last = p[p.length - 1];
+      return last?.kind === "assistant" && last.open
+        ? [...p.slice(0, -1), { ...last, text: last.text + t }]
+        : [...p, { kind: "assistant", text: t, open: true }];
+    });
+  const closeText = () => setItems((p) => p.map((i) => (i.open ? { ...i, open: false } : i)));
+
+  const handleClaude = (line: string) => {
+    let e: any;
+    try { e = JSON.parse(line); } catch { return; }
+    if (e.type === "stream_event" && e.event?.type === "content_block_delta" && e.event.delta?.type === "text_delta") {
+      appendText(e.event.delta.text);
+    } else if (e.type === "assistant") {
+      closeText();
+      for (const b of e.message?.content ?? []) {
+        if (b.type === "tool_use") push({ kind: "tool", text: `${b.name}  ${short(b.input)}` });
+      }
+    } else if (e.type === "result") {
+      closeText();
+      setBusy(false);
+      setCost((c) => c + (e.total_cost_usd ?? 0));
+      if (e.is_error) push({ kind: "error", text: String(e.result ?? "Fehler") });
+      onDoneRef.current();
+    }
+  };
+
+  // Codex: ein Prozess pro Nachricht; `turnEnd` meldet das Ende (Rust), `ok` ist der Exit-Status
+  const handleCodex = (line: string) => {
+    let e: any;
+    try { e = JSON.parse(line); } catch { return; }
+    const item = e.item;
+    if (e.type === "item.started") {
+      const label =
+        item?.type === "command_execution" ? `Bash  ${short(item.command)}` :
+        item?.type === "file_change" ? `Edit  ${short((item.changes ?? []).map((c: any) => c.path).join(", "))}` :
+        item?.type === "mcp_tool_call" ? `${item.server}.${item.tool}  ${short(item.arguments)}` :
+        item?.type === "web_search" ? `WebSearch  ${short(item.query)}` : "";
+      if (label) push({ kind: "tool", text: label });
+    } else if (e.type === "item.completed" && item?.type === "agent_message" && item.text?.trim()) {
+      push({ kind: "assistant", text: item.text });
+    } else if (e.type === "turn.failed" || e.type === "error" || (e.type === "item.completed" && item?.type === "error")) {
+      turnError.current = true;
+      push({ kind: "error", text: String(e.error?.message ?? e.message ?? item?.message ?? "Fehler") });
+    }
+  };
+  const codexTurnEnd = (ok: boolean) => {
+    setBusy(false);
+    if (!ok && !turnError.current) push({ kind: "error", text: "Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?" });
+    turnError.current = false;
+    onDoneRef.current();
+  };
+
+  useEffect(() => localStorage.setItem("lenzo.agent", agent), [agent]);
+  useEffect(() => { invoke<boolean>("lenzo_connected").then(setLenzo, () => setLenzo(false)); }, []);
+
+  const connect = async () => {
+    try { await invoke("lenzo_connect", { key: keyInput ?? "" }); setKeyInput(null); setLenzo(true); }
+    catch (err) { push({ kind: "error", text: String(err) }); }
+  };
+  const disconnect = async () => {
+    try { await invoke("lenzo_disconnect"); setLenzo(false); } catch (err) { push({ kind: "error", text: String(err) }); }
+  };
+
+  // Neue Sitzung bei Ordner-, Agent-, Modus- oder Lenzo-Wechsel (die MCP-Konfiguration gilt ab Start).
+  useEffect(() => {
+    if (lenzo === null) return;
+    let id = 0;
+    let cancelled = false;
+    const cmd = CMD[agent];
+    const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean }>(cmd.event, ({ payload: p }) => {
+      if (p.id !== id) return;
+      if (p.line) (agent === "codex" ? handleCodex : handleClaude)(p.line);
+      else if (p.turnEnd) codexTurnEnd(!!p.ok);
+      else if (p.closed) { setBusy(false); sid.current = null; }
+      else if (p.err) console.warn(`${agent}:`, p.err);
+    });
+    invoke<number>(cmd.start, { mode })
+      .then((n) => { if (cancelled) invoke(cmd.stop, { id: n }); else { id = n; sid.current = n; } })
+      .catch((err) => push({ kind: "error", text: String(err) }));
+    return () => {
+      cancelled = true;
+      unlisten.then((f) => f());
+      if (id) invoke(cmd.stop, { id });
+      sid.current = null;
+      turnError.current = false;
+      setBusy(false);
+    };
+  }, [root, mode, lenzo, agent]);
+
+  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items]);
+
+  const send = (preset?: string) => {
+    const text = (preset ?? input).trim();
+    if (!text || busy || sid.current === null) return;
+    if (!preset) setInput("");
+    setBusy(true);
+    push({ kind: "user", text });
+    invoke(CMD[agent].send, { id: sid.current, text }).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
+  };
+
+  return (
+    <div className="chat">
+      <div className="chat-head">
+        <select value={agent} aria-label="Agent" onChange={(e) => setAgent(e.target.value as Agent)}>
+          {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
+        </select>
+        <select value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
+          {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+        </select>
+        <span className="muted">{cost > 0 ? `$${cost.toFixed(3)}` : ""}</span>
+      </div>
+      <div className="chat-lenzo">
+        {lenzo ? <>
+          <button disabled={busy} onClick={() => send(BLUEPRINT_PROMPT)}>Bauplan holen</button>
+          <button onClick={() => void disconnect()}>Trennen</button>
+        </> : keyInput === null ? (
+          <button onClick={() => setKeyInput("")}>Mit Lenzo verbinden</button>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+            <input type="password" autoFocus value={keyInput} placeholder="Schlüssel aus Lenzo → Bauplan" onChange={(e) => setKeyInput(e.target.value)} />
+            <button disabled={!keyInput.trim()}>Verbinden</button>
+            <button type="button" onClick={() => setKeyInput(null)}>Abbrechen</button>
+          </form>
+        )}
+      </div>
+      <div className="chat-log">
+        {items.map((it, i) => <div key={i} className={`msg ${it.kind}`}>{it.text}</div>)}
+        {busy && <div className="msg muted">{AGENTS.find(([a]) => a === agent)![1]} arbeitet…</div>}
+        <div ref={bottom} />
+      </div>
+      <div className="chat-input">
+        <textarea
+          value={input}
+          placeholder="Auftrag oder Frage zum Projekt (Enter sendet, Umschalt+Enter neue Zeile)"
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+        />
+        <button onClick={() => send()} disabled={busy || !input.trim()}>Senden</button>
+      </div>
+    </div>
+  );
+}

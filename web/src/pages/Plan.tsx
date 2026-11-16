@@ -20,13 +20,28 @@ export function Plan() {
 
   // Zählt Änderungen: nur ein Speichern ohne neuere Änderung darf «Gespeichert» melden
   const rev = useRef(0);
-  const save = (next: Blueprint) => {
+  // Stand des Servers, auf dem unsere Änderungen aufbauen: Hat der Agent inzwischen gespeichert, antwortet der Server mit 409
+  const base = useRef<string | undefined>();
+  const save = async (next: Blueprint) => {
     const r = rev.current;
-    return api.put<Blueprint>("/api/blueprint", next).then(() => { if (rev.current === r) setSaved(true); });
+    try {
+      const res = await api.put<Blueprint>("/api/blueprint", { ...next, updatedAt: base.current });
+      base.current = res.updatedAt;
+      if (rev.current === r) setSaved(true);
+    } catch (e) {
+      if ((e as { status?: number }).status !== 409) throw e;
+      const fresh = await api.get<Blueprint>("/api/blueprint");
+      base.current = fresh.updatedAt;
+      rev.current++;
+      setBp(fresh);
+      setSaved(true);
+      toast(t("Dein Agent hat den Bauplan inzwischen geändert. Der neue Stand ist geladen."));
+    }
   };
 
   useEffect(() => {
     api.get<Blueprint>("/api/blueprint").then((loaded) => {
+      base.current = loaded.updatedAt;
       // Idee von der Startseite: landet im ersten Schritt, eine schon gespeicherte Idee bleibt
       const draft = readDraft();
       clearDraft();
@@ -44,7 +59,7 @@ export function Plan() {
     const reload = () => {
       const r = rev.current;
       // Hat der Nutzer inzwischen getippt, gewinnt seine Eingabe
-      if (savedRef.current) api.get<Blueprint>("/api/blueprint").then((b) => { if (rev.current === r && savedRef.current) setBp(b); }, () => undefined);
+      if (savedRef.current) api.get<Blueprint>("/api/blueprint").then((b) => { if (rev.current === r && savedRef.current) { base.current = b.updatedAt; setBp(b); } }, () => undefined);
     };
     window.addEventListener("focus", reload);
     return () => window.removeEventListener("focus", reload);
