@@ -1,11 +1,17 @@
 # Lenzo
 
-Ein KI-Agent, der Library-Updates **inklusive Breaking Changes** selbst einbaut.
-Dependabot erhöht nur die Versionsnummer. Lenzo liest die Release Notes,
-passt deinen Code an, lässt deine Checks laufen und bessert nach, bis alles grün ist.
-Am Ende steht ein Pull Request, gemergt wird nur von dir.
+**Planen wie ein AI-Engineer, Projekte managen mit Lenzo.**
 
-**Ausprobieren:** [lenzo-ai.vercel.app](https://lenzo-ai.vercel.app), im Browser, ohne Installation (zurzeit nur auf Einladung).
+- **Planen:** Im Bauplan entscheidest du Schritt für Schritt Problem, Kunden, Plattform, Budget,
+  Aufbau, Stack und Hosting. Zu jedem Schritt zeigt Lenzo Optionen mit Begründung und Nachteil.
+  Daraus entsteht ein `SKILL.md` (Claude Code) oder `AGENTS.md` (Codex, Cursor und andere),
+  oder dein Agent holt sich den Bauplan per MCP direkt bei Lenzo. Gebaut wird mit deinem eigenen Agent.
+- **Managen:** Lenzo baut Library-Updates **inklusive Breaking Changes** selbst ein, erledigt freie
+  Aufträge und läuft nach Zeitplan. Dependabot erhöht nur die Versionsnummer, Lenzo liest die
+  Release Notes, passt deinen Code an, lässt deine Checks laufen und bessert nach, bis alles grün ist.
+  Am Ende steht ein Pull Request, gemergt wird nur von dir.
+
+**Ausprobieren:** [lenzo.fun](https://lenzo.fun), im Browser, ohne Installation (zurzeit nur auf Einladung).
 
 ![Startseite von Lenzo](docs/assets/landing.jpg)
 
@@ -17,7 +23,7 @@ Am Ende steht ein Pull Request, gemergt wird nur von dir.
 
 📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](docs/README.md) · 🔒 **Sicherheit:** [SECURITY.md](SECURITY.md) · ⚖️ **Lizenz:** [LICENSE](LICENSE)
 
-## So funktioniert's
+## So funktioniert ein Upgrade
 
 1. Er findet heraus, in welchen `package.json` das Paket steht und welche Version du hast.
 2. Er holt die Release Notes zwischen alter und neuer Version (npm-Registry + GitHub-Releases).

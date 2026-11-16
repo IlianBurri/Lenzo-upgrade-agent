@@ -49,9 +49,9 @@ export function Takes() {
 const DONE = [
   ["Du verstehst, was entsteht", "Jede Entscheidung triffst du selbst und weisst, warum. Dein Agent erklärt danach jeden Schritt."],
   ["Optionen statt Rezept", "Zu Stack, Hosting und Budget zeigt Lenzo zwei, drei Wege mit Vor- und Nachteilen, passend zu deinem Problem."],
-  ["Erst prüfen, dann bauen", "Bevor Code entsteht, klärst du, wer das Problem hat und ob jemand dafür zahlen würde."],
   ["Dein Agent, dein Abo", "Claude Code, Codex, Cursor oder ein anderer: Du verbindest den Agent, den du schon hast."],
-  ["Budget von Anfang an", "Dein Agent nennt die Kosten jedes Dienstes, bevor er ihn einbaut, und bleibt in deinem Rahmen."],
+  ["Bleibt aktuell", "Zeitpläne prüfen jede Woche auf neue Versionen. Lenzo passt den Code an und lässt deine Checks laufen."],
+  ["Nichts ohne dein OK", "Jede Änderung an deinem Repo kommt als Pull Request. Gemergt wird nur von dir."],
   ["Kein Lock-in", "Der Bauplan ist eine normale Markdown-Datei. Er gehört dir und funktioniert auch ohne Lenzo."],
 ] as const;
 
@@ -101,9 +101,9 @@ export function Developers() {
       <PixelArc />
       <div className="lp-wrap lz-dev__grid">
         <div data-reveal>
-          <span className="lz-eyebrow">{t("Für Entwickler")}</span>
-          <h2 id="lz-dev">{t("Dein Repo, dein Agent, dein Merge")}</h2>
-          <p>{t("Library-Upgrades, Fehler beheben, Tests schreiben: Lenzo arbeitet auf einem eigenen Branch, lässt deine Checks laufen, bessert nach und öffnet einen Pull Request.")}</p>
+          <span className="lz-eyebrow">{t("Managen")}</span>
+          <h2 id="lz-dev">{t("Dein Projekt bleibt in Schuss")}</h2>
+          <p>{t("Verbinde deine Repos, auch die, die nach dem Bauplan entstanden sind. Lenzo hebt Libraries samt Breaking Changes an, erledigt freie Aufträge wie Fehler beheben oder Tests schreiben und läuft auf Wunsch jede Woche von selbst. Immer auf einem eigenen Branch, mit deinen Checks, als Pull Request.")}</p>
           <div className="lz-agents">{["Claude Code", "Codex", "OpenCode", t("Dein eigener")].map((a) => <code key={a}>{a}</code>)}</div>
           <p className="lz-dev__promise"><strong>0</strong> {t("Merges ohne dein OK")}</p>
         </div>
@@ -138,6 +138,7 @@ export function Transparency() {
 
 const FAQ = [
   ["Baut Lenzo mein Projekt?", "Nein, das macht dein eigener Agent. Lenzo hilft dir, vorher die richtigen Entscheidungen zu treffen, und schreibt daraus einen Skill, an den sich dein Agent hält."],
+  ["Was heisst Projekte managen?", "Du verbindest ein GitHub-Repo. Lenzo hebt Libraries auf neue Versionen und passt den Code an, erledigt freie Aufträge wie Fehler beheben oder Tests schreiben und startet das auf Wunsch nach Zeitplan. Jeder Lauf endet als Pull Request."],
   ["Welche Agents funktionieren?", "Alle, die SKILL.md oder AGENTS.md lesen: Claude Code, Codex, Cursor und viele mehr. Claude Code und andere mit MCP holen sich den Bauplan auch direkt bei Lenzo."],
   ["Muss ich programmieren können?", "Nein, aber du lernst dabei, wie ein Projekt aufgebaut ist. Du entscheidest Stack, Hosting und Budget selbst, Lenzo erklärt die Optionen in einfachen Worten."],
   ["Was kostet Lenzo?", "In der Testphase ist Lenzo gratis. Vorschläge der KI brauchen Credits, davon gibt es jeden Monat ein Gratis-Kontingent. Das Bauen läuft mit deinem eigenen Agent und Abo."],
@@ -184,7 +185,7 @@ export function Footer() {
     <footer className="lz-foot">
       <div className="lp-wrap">
         <div className="lz-foot__cols">
-          <div className="lz-foot__brand"><Wordmark /><p>{t("Erst verstehen, dann bauen")}</p></div>
+          <div className="lz-foot__brand"><Wordmark /><p>{t("Planen und managen")}</p></div>
           {cols.map(([title, links]) => (
             <nav key={title} aria-label={t(title)}>
               <h2>{t(title)}</h2>

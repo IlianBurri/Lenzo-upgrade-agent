@@ -61,7 +61,7 @@ export function Plan() {
     <>
       <div className="page-head">
         <h1>{t("Bauplan")}</h1>
-        <span className="sub">{t("Du triffst die Entscheidungen, Lenzo zeigt dir Optionen und warum. Am Ende baut dein eigener Agent danach.")}</span>
+        <span className="sub">{t("Plane wie ein AI-Engineer: Du triffst die Entscheidungen, Lenzo zeigt dir Optionen und warum. Danach baut dein eigener Agent, und unter «Managen» hält Lenzo das Repo aktuell.")}</span>
         <span className="actions faint small" aria-live="polite">{saved ? t("Gespeichert") : t("Speichert …")}</span>
       </div>
       <div className="plan">
