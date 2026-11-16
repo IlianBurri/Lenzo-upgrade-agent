@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_TASK_CHARS, saveDraft } from "./draft";
 import { Icons, Mascot, ThemeButton, Wordmark } from "./landing/art";
-import { Developers, Faq, Footer, Gallery, Takes, Transparency } from "./landing/Sections";
+import { Developers, Faq, Footer, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
 import { Story } from "./landing/Story";
 import { DotWaves } from "./landing/DotWaves";
@@ -14,14 +14,14 @@ import "./landing/sections.css";
 import "./landing/story.css";
 
 const EXAMPLES = [
-  "…eine Website für mein Café in Luzern",
-  "…ein Portfolio für meine Fotos",
-  "…eine Seite für unseren Turnverein",
+  "…Coiffeure verlieren Kunden, weil niemand ans Telefon geht",
+  "…unser Verein plant Trainings noch per WhatsApp",
+  "…Nachhilfe finden dauert in meiner Schule ewig",
 ];
 const CHIPS = [
-  ["Café", "Eine Website für mein Café in Luzern mit Speisekarte und Öffnungszeiten"],
-  ["Fotografin", "Ein Portfolio für meine Fotos mit Galerie und Kontaktformular"],
-  ["Verein", "Eine Seite für unseren Turnverein mit Terminen und Anmeldung"],
+  ["Coiffeur", "Coiffeure verlieren Kunden, weil niemand ans Telefon geht. Termine sollten online buchbar sein."],
+  ["Verein", "Unser Turnverein plant Trainings und Anmeldungen per WhatsApp, niemand behält den Überblick."],
+  ["Nachhilfe", "In meiner Schule dauert es ewig, jemanden für Nachhilfe zu finden, obwohl viele helfen würden."],
 ] as const;
 
 const SIGN_IN = "/app";
@@ -90,9 +90,8 @@ function useTypewriter(active: boolean, reduced: boolean) {
 // ------------------------------------------------------------------ Kopfzeile
 
 const NAV = [
-  ["Builder", "#live"],
+  ["So geht's", "#ablauf"],
   ["Für Entwickler", "#entwickler"],
-  ["Beispiele", "#beispiele"],
   ["Preise", "#transparenz"],
   ["FAQ", "#fragen"],
 ] as const;
@@ -183,18 +182,18 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
     send?.setAttribute("data-loading", "");
     // Zurück-Taste holt die Seite aus dem Speicher, dann darf der Knopf nicht weiterdrehen
     window.addEventListener("pageshow", () => send?.removeAttribute("data-loading"), { once: true });
-    window.location.href = "/app#/auftrag";
+    window.location.href = "/app#/plan";
   };
 
   return (
     <section className="lp-hero" aria-labelledby="lp-title">
       <div className="lp-wrap lp-hero__inner">
         <div className="lp-hero__copy">
-          <h1 id="lp-title">{t("Ein Satz genügt. Lenzo baut deine")} <em>{t("Website")}</em></h1>
-          <p className="lp-hero__sub">{t("Beschreib in einem Satz, was du brauchst. Lenzo baut die Website, prüft sie und zeigt dir die Vorschau.")}</p>
+          <h1 id="lp-title">{t("Plane dein Projekt wie ein")} <em>{t("AI-Engineer")}</em></h1>
+          <p className="lp-hero__sub">{t("Finde ein Problem, für das Leute zahlen würden. Entscheide Stack, Hosting und Budget mit Begründung. Lenzo schreibt daraus den Skill für deinen eigenen Agent, damit du am Ende weisst, was du gebaut hast.")}</p>
           <form className={`lp-prompt ${typing ? "is-typing" : ""}`} onSubmit={submit}>
             <div className="lp-prompt__kistl" aria-hidden="true"><Mascot /></div>
-            <label htmlFor="auftrag" className="visually-hidden">{t("Was soll Lenzo bauen?")}</label>
+            <label htmlFor="auftrag" className="visually-hidden">{t("Welches Problem willst du lösen?")}</label>
             <textarea
               id="auftrag" ref={field} value={text} rows={3} maxLength={MAX_TASK_CHARS}
               placeholder={placeholder}
@@ -212,7 +211,7 @@ function Hero({ field }: { field: React.RefObject<HTMLTextAreaElement> }) {
           <div className="lp-hero__chips">
             {CHIPS.map(([label, value]) => <button key={label} type="button" className="lp-chip-btn" onClick={() => { write(t(value)); field.current?.focus(); }}>{t(label)}</button>)}
           </div>
-          <p className="lp-hero__hint">{t("Lenzo ist gerade nur auf Einladung offen. Nach dem Absenden meldest du dich an, und dein Auftrag kommt auf die Warteliste.")}</p>
+          <p className="lp-hero__hint">{t("Lenzo ist gerade nur auf Einladung offen. Nach dem Absenden meldest du dich an, und deine Idee wartet im Bauplan auf dich.")}</p>
         </div>
       </div>
     </section>
@@ -237,14 +236,13 @@ export function Landing() {
         <Hero field={field} />
         <Story />
         <Takes />
-        <Gallery />
         <Developers />
         <Transparency />
         <Faq />
         <section className="lz-cta-band" data-reveal aria-labelledby="lz-cta">
           <DotWaves />
-          <h2 id="lz-cta">{t("Sag einfach, was du willst")}</h2>
-          <p>{t("Ein Satz genügt. Lenzo baut die Website, prüft sie und zeigt dir die Vorschau.")}</p>
+          <h2 id="lz-cta">{t("Erst verstehen, dann bauen")}</h2>
+          <p>{t("Du triffst die Entscheidungen, dein Agent baut danach.")}</p>
           <button className="lp-btn lz-cta" onClick={start}>{t("Projekt starten")}</button>
         </section>
         <Waitlist lang={getLang() === "en" ? "en" : "de"} />

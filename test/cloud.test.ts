@@ -1,8 +1,5 @@
 // Die Cloud-API ohne echte Konten: Sandbox, GitHub und Anmeldung sind ersetzt,
 // geprüft wird der Ablauf eines Laufs und wer was darf.
-import { workflowYaml } from "../src/cloud/actions.js";
-import type { HostingApi, HostingAccounts } from "../src/cloud/hosting.js";
-import { appDatabaseUrl, appRole } from "../src/cloud/appdb.js";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { createApp, friendlyError, type ApiRequest } from "../src/cloud/app.js";
@@ -12,13 +9,6 @@ import { fullNameFromUrl } from "../src/cloud/github.js";
 import { taskSlug, taskTitle } from "../src/task.js";
 import { MEMBER_LIMITS } from "../src/cloud/limits.js";
 
-/** Ein Konto, das für alle dieselbe Vercel-Anbindung hat */
-const accounts = (hosting: HostingApi): HostingAccounts => ({
-  get: async () => hosting,
-  status: async () => ({ vercel: { login: "me", connectedAt: "2026-11-10T00:00:00Z" } }),
-  connectVercel: async () => ({ login: "me" }),
-  disconnectVercel: async () => undefined,
-});
 import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.js";
 import type { PullRequestInput } from "../src/cloud/github.js";
 import { memoryCreditStore } from "../src/ai/credits.js";
@@ -48,16 +38,8 @@ let proposeFails = false;
 let branches: string[] = [];
 let forwarded: string[] = [];
 let synced: string[] = [];
-let frameworks: (string | null)[] = [];
-let removed: string[] = [];
 let restored: string[] = [];
-let probeStatus = 200;
-let openrouterKey: string | undefined;
 let files = new Map<string, string>();
-let pushed: { endpoint: string; message: any }[] = [];
-let envs: Record<string, Record<string, string>> = {};
-let sites: string[] = [];
-let deployed: string[] = [];
 let created: { name: string; private: boolean; files: Record<string, string> }[] = [];
 let app: ReturnType<typeof createApp>;
 
@@ -88,7 +70,7 @@ beforeEach(() => {
   db = memoryDb();
   starts = []; pushes = []; stopped = []; prs = []; failPush = false;
   hasWorkflow = false; dispatches = []; cancelled = []; proposed = [];
-  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; sites = []; deployed = []; synced = []; envs = {}; frameworks = []; removed = []; pushed = []; restored = []; probeStatus = 200; files = new Map(); openrouterKey = undefined;
+  secrets = new Map(); setupPr = null; merged = []; secretsForbidden = false; created = []; proposeFails = false; branches = []; forwarded = []; synced = []; restored = []; files = new Map();
   app = createApp({
     db,
     github: {
@@ -134,23 +116,6 @@ beforeEach(() => {
     githubToken: async (userId) => userId === "user_1" ? "gh-token" : `gh-${userId}`,
     identify: async (a) => a === MEMBER ? { userId: "user_2", email: "anna@example.com" } : null,
     ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
-    hostings: accounts({
-      deploy: async (_id, fullName, ref, sha, production) => { deployed.push(`${fullName}:${ref}:${sha ?? ""}:${production ? "live" : "vorschau"}`); },
-      setEnv: async (id, vars) => { envs[id] = vars; },
-      removeProject: async (id) => { removed.push(id); },
-      createProject: async (name, fullName, fw) => { sites.push(fullName); frameworks.push(fw); return { id: `prj_${name}`, productionUrl: `https://${name}.vercel.app` }; },
-      deploys: async () => [
-        { url: "https://vorschau.vercel.app", state: "ready", branch: "relvo/vorschau", createdAt: "2026-11-08T12:00:00Z" },
-        { url: "https://live.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-08T11:00:00Z", sha: "neu" },
-        { url: "https://alt.vercel.app", state: "ready", branch: "main", createdAt: "2026-11-07T11:00:00Z", sha: "alt" },
-      ],
-    }),
-    push: { publicKey: "pub", send: async (s, payload) => { pushed.push({ endpoint: s.endpoint, message: JSON.parse(payload) }); return s.endpoint.includes("alt") ? "gone" : "ok"; } },
-    get openrouterKey() { return openrouterKey; },
-    probe: async () => probeStatus,
-    appDb: { create: async (name) => ({ DATABASE_URL: `postgres://${name}`, NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }) },
-    builderDailyUsd: 1,
-    projectMonthlyUsd: 3,
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
     env: { apiKey: true, openaiKey: false },
@@ -787,90 +752,6 @@ test("Warteliste ohne Konto: speichert, filtert Bots, bremst Spam, Admin sieht d
   assert.equal((await send({ email: "andere@example.com" }, "5.6.7.8")).status, 200, "andere IP geht");
 });
 
-test("Builder: Projekt anlegen, im Chat bauen ohne Pull Request, veröffentlichen, Kostenbremse, nur für den Admin", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Café Sonne" });
-  assert.equal(project.name, "cafe-sonne");
-  assert.ok(created[0].files["app/page.jsx"] && created[0].files["package.json"].includes("next"));
-  assert.equal(created[0].private, true);
-  assert.equal(proposed[0].fullName, "me/cafe-sonne");
-  assert.deepEqual(branches, ["me/cafe-sonne:relvo/vorschau"]);
-  assert.equal(secrets.get("CLAUDE_CODE_OAUTH_TOKEN"), undefined, "kein Abo-Token mehr in Kundenprojekten");
-  assert.deepEqual(sites, ["me/cafe-sonne"]);
-  assert.equal(project.builder.productionUrl, "https://cafe-sonne.vercel.app");
-  assert.deepEqual(deployed, ["me/cafe-sonne:main::live"], "der erste Deploy gehört dem Standard-Branch, nie dem Entwurf");
-  deployed = [];
-
-  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mach mir eine Landingpage für ein Café mit Öffnungszeiten" });
-  assert.equal(run.builder, true);
-  assert.equal(starts[0].config.branch, "relvo/vorschau");
-  assert.match(starts[0].config.instructions, /programmiert nicht/);
-  // Solange er läuft, wartet eine zweite Nachricht (hier gleich wieder zurückgenommen)
-  const waiting = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Noch was" });
-  assert.equal(waiting.status, "queued");
-  await ok("POST", `/api/runs/${waiting.id}/cancel`);
-
-  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "", costUsd: 1.5 } }, starts[0].runToken);
-  assert.equal(prs.length, 0, "im Builder kein Pull Request");
-  assert.equal(pushes[0].branch, "relvo/vorschau");
-  assert.deepEqual(deployed, ["me/cafe-sonne:relvo/vorschau:abc:vorschau"], "Lenzo löst die Vorschau selbst aus");
-
-  const view = await ok("GET", `/api/builder/projects/${project.id}`);
-  assert.equal(view.preview.url, "https://vorschau.vercel.app");
-  assert.equal(view.published.url, "https://live.vercel.app");
-  assert.equal(view.runs.length, 1);
-  assert.equal(view.costUsd, 1.5);
-
-  // Tageslimit 1 $ ist mit 1.5 $ überschritten
-  assert.equal((await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mehr" })).status, 429);
-
-  const published = await ok("POST", `/api/builder/projects/${project.id}/publish`);
-  assert.deepEqual(forwarded, ["me/cafe-sonne:relvo/vorschau->main"]);
-  assert.equal(deployed.at(-1), "me/cafe-sonne:main:abc123:live");
-  assert.ok(published.builder.publishedAt);
-
-  // Andere Konten: Warteliste
-  await call("POST", "/api/waitlist", { task: "" }, MEMBER);
-  await ok("POST", "/api/admin/members", { userId: "user_2" });
-  const denied = await call("GET", "/api/builder/projects", undefined, MEMBER);
-  assert.equal(denied.status, 403);
-  assert.match((denied.body as any).error, /Warteliste/);
-});
-
-test("Builder: abgebrochenes Anlegen lässt sich wiederholen, Vercel-Fehler verständlich", async () => {
-  // Das Repo gibt es auf GitHub schon (früherer Versuch): Lenzo richtet es fertig ein
-  const project = await ok("POST", "/api/builder/projects", { name: "vorhanden" });
-  assert.equal(project.path, "me/vorhanden");
-  assert.deepEqual(sites, ["me/vorhanden"]);
-  // Ist es schon eingetragen, gibt es eine klare Absage
-  assert.equal((await call("POST", "/api/builder/projects", { name: "vorhanden" })).status, 409);
-  assert.match(friendlyError(new Error('Vercel antwortet 403 auf /v11/projects: {"error":{"code":"forbidden"}}'))!, /Vercel-Token/);
-});
-
-test("Builder: Nachrichten warten in der Reihe, «Jetzt» bricht ab und nimmt beide Aufträge mit", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "reihe" });
-  const chat = (message: string, force = false) => ok("POST", `/api/builder/projects/${project.id}/chat`, { message, force });
-  const first = await chat("Baue die Startseite");
-  const second = await chat("Füge ein Kontaktformular hinzu");
-  const third = await chat("Mach den Knopf blau");
-  assert.equal(first.status, "running");
-  assert.equal(second.status, "queued");
-  assert.equal(starts.length, 1, "pro Projekt nur ein Lauf gleichzeitig");
-
-  // «Jetzt» bei der dritten: die erste wird abgebrochen, die dritte startet vor der zweiten, mit beiden Aufträgen
-  const now = await ok("POST", `/api/builder/projects/${project.id}/runs/${third.id}/now`);
-  assert.equal(now.status, "running");
-  assert.equal(starts.length, 2);
-  assert.match(starts[1].config.task, /Baue die Startseite[\s\S]*Nachtrag: Mach den Knopf blau/);
-  const { run: cancelled } = await ok("GET", `/api/runs/${first.id}`);
-  assert.equal(cancelled.status, "cancelled");
-  assert.equal((await ok("GET", `/api/runs/${second.id}`)).run.status, "queued", "die zweite wartet weiter");
-
-  // Wenn die dritte fertig ist, kommt die zweite dran
-  await fromSandbox(third.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[1].runToken);
-  assert.equal(starts.length, 3);
-  assert.equal(starts[2].config.task, "Füge ein Kontaktformular hinzu");
-});
-
 test("Einrichtung nach der Anmeldung: speichert nur erlaubte Werte, auch auf der Warteliste, Admin sieht die Herkunft", async () => {
   const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
   assert.deepEqual((await anna("GET", "/api/profile")).body, {});
@@ -889,390 +770,24 @@ test("Einrichtung nach der Anmeldung: speichert nur erlaubte Werte, auch auf der
   assert.equal(list[0].profile.source, "instagram");
 });
 
-test("Skills: Standard für alle Projekte, Einstellung pro Projekt geht vor, aktive Skills landen beim Agent", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "skills-test" });
-  const view = await ok("GET", "/api/skills");
-  assert.ok(view.skills.some((s: any) => s.id === "ui-design"));
-  assert.deepEqual(view.defaults, []);
+test("Bauplan über MCP: Schlüssel anlegen, Bauplan holen, widerrufen", async () => {
+  await ok("PUT", "/api/blueprint", { name: "Coiffeur", answers: { idea: "Online-Termine" } });
+  const { key } = await ok("POST", "/api/mcp/key");
+  const rpc = (body: unknown, auth = `Bearer ${key}`) => call("POST", "/api/mcp", body, auth);
 
-  // Standard an: der Lauf bekommt den Skill
-  assert.deepEqual((await ok("PUT", "/api/skills", { defaults: ["ui-design", "gibts-nicht"] })).defaults, ["ui-design"]);
-  const first = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Startseite" });
-  assert.deepEqual(first.skills, ["ui-design"]);
-  assert.match(starts[0].config.instructions, /Skill UI-Design/);
-  await fromSandbox(first.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "Bearer relvo_mcp_falschfalschfalschfalsch")).status, 401);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, OWNER)).status, 401);
+  const init = (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).body as any;
+  assert.equal(init.result.protocolVersion, "2025-06-18");
+  assert.equal((await rpc({ jsonrpc: "2.0", method: "notifications/initialized" })).status, 202);
+  const got = (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_blueprint", arguments: { format: "skill" } } })).body as any;
+  assert.match(got.result.content[0].text, /^---\nname: coiffeur/);
+  assert.match(got.result.content[0].text, /Noch offen im Bauplan: Problem/);
 
-  // Im Projekt aus: geht vor dem Standard
-  await ok("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "ui-design", mode: "off" });
-  const second = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Kontakt" });
-  assert.deepEqual(second.skills, []);
-  assert.doesNotMatch(starts[1].config.instructions, /Skill UI-Design/);
-
-  // Zurück auf «Wie Standard»
-  assert.deepEqual((await ok("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "ui-design", mode: "default" })).skills, {});
-  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/skills`, { skill: "nope", mode: "on" })).status, 400);
-  assert.equal((await call("GET", "/api/skills", undefined, MEMBER)).status, 403, "andere Konten: kein Zugriff");
-});
-
-test("Startseite: Projekt aus einem Satz, Name aus dem Satz, erste Nachricht startet sofort; fremde Repos werden nie übernommen", async () => {
-  // «cafe» gibt es auf GitHub schon (fremd, ohne AGENTS.md): automatisch cafe-2
-  const project = await ok("POST", "/api/builder/projects", { message: "Mach mir eine Website für mein Café" });
-  assert.equal(project.name, "cafe-2");
-  assert.equal(project.firstRun.task, "Mach mir eine Website für mein Café");
-  assert.equal(project.firstRun.status, "running");
-  assert.equal(starts[0].config.branch, "relvo/vorschau");
-
-  // Selbst gewählter Name, der schon einem fremden Repo gehört: klare Absage statt Übernahme
-  const taken = await call("POST", "/api/builder/projects", { name: "fremd" });
-  assert.equal(taken.status, 409);
-  assert.ok(!sites.includes("me/fremd"), "fremdes Repo nicht übernommen");
-});
-
-test("Builder: bestehendes Repo mit Vorschau, Änderungen als Pull Request statt live", async () => {
-  const { repo } = await setup();
-  // Ohne Workflow geht es nicht: zuerst einrichten
-  assert.equal((await call("POST", "/api/builder/projects/import", { repoId: repo.id })).status, 409);
-  hasWorkflow = true;
-  const project = await ok("POST", "/api/builder/projects/import", { repoId: repo.id });
-  assert.equal(project.builder.kind, "existing");
-  assert.deepEqual(branches, ["me/game:relvo/vorschau"]);
-  assert.deepEqual(sites, ["me/game"]);
-  assert.deepEqual(deployed, ["me/game:main::live"]);
-  deployed = [];
-  assert.equal((await call("POST", "/api/builder/projects/import", { repoId: repo.id })).status, 409, "nicht doppelt");
-
-  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mach den Startbildschirm dunkel" });
-  assert.match(starts[0].config.instructions, /bestehendes Projekt/);
-  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
-  assert.equal(prs.length, 0, "pro Nachricht kein Pull Request");
-  assert.deepEqual(deployed, ["me/game:relvo/vorschau:abc:vorschau"]);
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).published, null);
-
-  const published = await ok("POST", `/api/builder/projects/${project.id}/publish`);
-  assert.equal(published.builder.prUrl, "https://github.com/me/game/pull/1");
-  assert.equal(prs[0].head, "relvo/vorschau");
-  assert.equal(forwarded.length, 0, "nie direkt auf main");
-  await ok("POST", `/api/builder/projects/${project.id}/publish`);
-  assert.equal(prs.length, 1, "ein Pull Request, der mitwächst");
-});
-
-test("Builder-Upgrades: wöchentlicher Job, Patch geht von selbst live, grössere als Karte, Zurück auf die vorherige Version", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Café Sonne" });
-  const [job] = await ok("GET", "/api/jobs");
-  assert.equal(job.repoId, project.id);
-  assert.deepEqual(job.schedule, { kind: "weekly", day: 1, time: "06:00" });
-  await ok("POST", `/api/builder/projects/${project.id}/publish`);
-  deployed = [];
-
-  const finishUpgrade = async (pkg: string, from: string, to: string) => {
-    const [agent] = await ok("GET", "/api/agents");
-    const run = await ok("POST", "/api/runs", { repoId: project.id, agentId: agent.id, pkg, version: "next" });
-    await fromSandbox(run.id, "finish", { result: { ...greenResult, from, to, branch: `upgrade/${pkg}-${to}` } }, starts.at(-1).runToken);
-    return run;
-  };
-
-  // Patch, alles grün: gemergt, Vorschau nachgezogen, Live-Seite neu
-  const patch = await finishUpgrade("zod", "3.0.0", "3.0.1");
-  assert.deepEqual(merged, [1]);
-  assert.deepEqual(synced, ["me/cafe-sonne:main->relvo/vorschau"]);
-  assert.deepEqual(deployed, ["me/cafe-sonne:main::live"]);
-  let view = await ok("GET", `/api/builder/projects/${project.id}`);
-  assert.equal(view.applied[0].id, patch.id);
-  assert.equal(view.applied[0].applied, "auto");
-  assert.equal(view.upgrades.length, 0);
-
-  // Grösseres Update: Karte, nichts passiert von selbst
-  const minor = await finishUpgrade("next", "15.0.0", "15.1.0");
-  assert.equal(merged.length, 1);
-  view = await ok("GET", `/api/builder/projects/${project.id}`);
-  assert.equal(view.upgrades[0].id, minor.id);
-
-  // Später: eine Woche weg
-  await ok("POST", `/api/builder/projects/${project.id}/upgrades/${minor.id}/later`);
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).upgrades.length, 0);
-
-  // Übernehmen
-  await ok("POST", `/api/builder/projects/${project.id}/upgrades/${minor.id}/apply`);
-  assert.equal(merged.length, 2);
-  assert.equal((await call("POST", `/api/builder/projects/${project.id}/upgrades/${minor.id}/apply`)).status, 409, "nicht doppelt");
-
-  // Schalter aus: auch Patches werden zur Karte
-  await ok("PUT", `/api/builder/projects/${project.id}/auto-patches`, { on: false });
-  await finishUpgrade("react", "19.0.0", "19.0.1");
-  assert.equal(merged.length, 2);
-
-  // Zurück: der vorherige Live-Stand wird neu gebaut
-  view = await ok("GET", `/api/builder/projects/${project.id}`);
-  assert.equal(view.canRollback, true);
-  await ok("POST", `/api/builder/projects/${project.id}/rollback`);
-  assert.equal(deployed.at(-1), "me/cafe-sonne:main:alt:live");
-});
-
-test("Builder: App mit Login bekommt Vorlage, eigene Datenbank-Zugangsdaten und bleibt wie eine Website veröffentlichbar", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Kundenportal", kind: "app" });
-  assert.equal(project.builder.kind, "app");
-  const files = created[0].files;
-  assert.ok(files["lib/db.js"] && files["middleware.js"] && files["app/login/page.jsx"]);
-  assert.match(files["package.json"], /@supabase\/ssr/);
-  assert.match(files["AGENTS.md"], /user_id/);
-  assert.equal(envs[project.builder.hostingId].DATABASE_URL, "postgres://kundenportal");
-  // Ohne Angabe bleibt es eine Website, ohne Datenbank
-  const site = await ok("POST", "/api/builder/projects", { name: "Nur Website" });
-  assert.equal(site.builder.kind, "website");
-  assert.equal(envs[site.builder.hostingId], undefined);
-  assert.ok(!created[1].files["lib/db.js"]);
-  await ok("POST", `/api/builder/projects/${project.id}/publish`);
-  assert.equal(deployed.at(-1), "me/kundenportal:main:abc123:live");
-});
-
-test("App-Datenbank: Rollenname ist sicher für SQL, Adresse passt zum Supabase-Pooler", () => {
-  assert.equal(appRole("cafe-sonne-2"), "app_cafe_sonne_2");
-  assert.throws(() => appRole("x'; drop role postgres; --"));
-  const url = new URL(appDatabaseUrl("postgres://postgres.abc:geheim@pooler.supabase.com:6543/postgres", "app_x", "pw"));
-  assert.equal(url.username, "app_x.abc");
-  assert.equal(url.password, "pw");
-  assert.equal(url.port, "6543");
-});
-
-test("Builder: Handy-App mit Expo, Web-Export als Vorschau, eigene Regeln für den Agent", async () => {
-  const project = await ok("POST", "/api/builder/projects", { message: "Eine Trainings-App für mein Handy", kind: "mobile" });
-  assert.equal(project.builder.kind, "mobile");
-  assert.deepEqual(frameworks, [null], "Vercel baut nach vercel.json, nicht als Next.js");
-  const files = created[0].files;
-  assert.ok(files["App.js"] && files["app.json"] && !files["app/page.jsx"]);
-  assert.equal(JSON.parse(files["vercel.json"]).outputDirectory, "dist");
-  assert.deepEqual(project.checks, ["npx expo export -p web"]);
-  assert.match(starts[0].config.instructions, /Handy-App mit Expo/);
-  assert.doesNotMatch(starts[0].config.instructions, /Next\.js/);
-});
-
-test("Builder: Projekt löschen entfernt Job und Vercel-Projekt, ein bestehendes Repo bleibt in den Upgrades", async () => {
-  const site = await ok("POST", "/api/builder/projects", { name: "Weg damit" });
-  const run = await ok("POST", `/api/builder/projects/${site.id}/chat`, { message: "Hallo" });
-  assert.equal((await call("DELETE", `/api/builder/projects/${site.id}`)).status, 409, "nicht, solange Lenzo arbeitet");
-  await ok("POST", `/api/runs/${run.id}/cancel`);
-  await ok("DELETE", `/api/builder/projects/${site.id}`);
-  assert.deepEqual(removed, [site.builder.hostingId]);
-  assert.equal((await ok("GET", "/api/jobs")).length, 0);
-  assert.equal((await ok("GET", "/api/builder/projects")).length, 0);
-
-  const { repo } = await setup();
-  hasWorkflow = true;
-  const existing = await ok("POST", "/api/builder/projects/import", { repoId: repo.id });
-  await ok("DELETE", `/api/builder/projects/${existing.id}`);
-  const still = (await ok("GET", "/api/repos")).find((r: any) => r.id === repo.id);
-  assert.ok(still && !still.builder, "bleibt als normales Repo");
-});
-
-test("Dev-Modus: Einstellung pro Konto, Nachricht mit anderem Agent, fremder Agent wird abgelehnt", async () => {
-  assert.equal((await ok("PUT", "/api/settings", { devMode: true })).devMode, true);
-  const project = await ok("POST", "/api/builder/projects", { name: "Dev" });
-  const other = await ok("POST", "/api/agents", { name: "Zweiter", model: "claude-x", budgetUsd: 1, rounds: 1, maxTurns: 5, allowedTools: ["Read"], instructions: "" });
-  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Test", agentId: other.id });
-  assert.equal(run.agentId, other.id);
-  assert.equal(starts[0].config.model, "claude-x");
-  assert.equal((await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Test", agentId: "gibt-es-nicht" })).status, 404);
-});
-
-test("Handy-Nachrichten: nur bekannte Push-Dienste, Meldung bei fertigem Lauf, abgemeldete Geräte verschwinden", async () => {
-  const keys = { p256dh: "a", auth: "b" };
-  assert.equal((await call("POST", "/api/push/subscribe", { subscription: { endpoint: "https://169.254.169.254/x", keys } })).status, 400, "keine beliebigen Adressen");
-  assert.equal((await call("POST", "/api/push/subscribe", { subscription: { endpoint: "http://fcm.googleapis.com/x", keys } })).status, 400);
-  await ok("POST", "/api/push/subscribe", { subscription: { endpoint: "https://fcm.googleapis.com/neu", keys } });
-  await ok("POST", "/api/push/subscribe", { subscription: { endpoint: "https://fcm.googleapis.com/alt", keys } });
-  assert.equal((await ok("GET", "/api/push/key")).key, "pub");
-
-  const project = await ok("POST", "/api/builder/projects", { name: "Meldung" });
-  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
-  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
-  assert.equal(pushed.length, 2);
-  assert.match(pushed[0].message.body, /Fertig/);
-  assert.equal(pushed[0].message.url, `/app#/builder/${project.id}`);
-
-  // Das abgemeldete Gerät bekommt nichts mehr
-  pushed = [];
-  const second = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Noch mal" });
-  await fromSandbox(second.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[1].runToken);
-  assert.deepEqual(pushed.map((p) => p.endpoint), ["https://fcm.googleapis.com/neu"]);
-});
-
-test("Kostenschutz: Pause nach Fehlversuchen, Monatslimit pro Projekt auch für Updates, Spanne aus bisherigen Nachrichten", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Budget" });
-  const failed = (id: string, cost = 0) => db.put("run", id, { id, owner: "user_1", repoId: project.id, agentId: "a", builder: true, status: "error", checks: [], checkResults: [], rounds: 1, costUsd: cost, createdAt: new Date().toISOString(), finishedAt: new Date().toISOString(), pkg: "x", version: "auftrag", trigger: "manual" });
-  for (const id of ["f1", "f2", "f3"]) await failed(id, 0.1);
-  const stopped = await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Nochmal" });
-  assert.equal(stopped.status, 409);
-  assert.match((stopped.body as any).error, /gescheitert/);
-  const view = await ok("GET", `/api/builder/projects/${project.id}`);
-  assert.equal(view.limits.failStreak, 3);
-  assert.deepEqual(view.limits.estimate, { low: 0.1, high: 0.1 });
-  assert.equal(view.limits.perMessageUsd, 2);
-
-  const retried = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Nochmal", retry: true });
-  await ok("POST", `/api/runs/${retried.id}/cancel`);
-
-  // Upgrade-Kosten zählen mit: das Monatslimit (3 $) ist erreicht
-  await db.put("run", "teuer", { id: "teuer", owner: "user_1", repoId: project.id, agentId: "a", status: "green", checks: [], checkResults: [], rounds: 1, costUsd: 3, createdAt: new Date().toISOString(), pkg: "next", version: "next", trigger: "schedule" });
-  const capped = await call("POST", `/api/builder/projects/${project.id}/chat`, { message: "Mehr", retry: true });
-  assert.equal(capped.status, 429);
-  assert.match((capped.body as any).error, /Monatslimit/);
-  const [job] = await ok("GET", "/api/jobs");
-  assert.deepEqual(await ok("POST", `/api/jobs/${job.id}/run`), [], "auch der Update-Job pausiert");
-});
-
-test("Versionen und Schutz: alte Version als neuer Commit, geschützte Pfade gehen an den Agent, unsichere Pfade nicht", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Schutz" });
-  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/protected`, { paths: ["../geheim"] })).status, 400);
-  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/protected`, { paths: ["/etc/passwd"] })).status, 400);
-  await ok("PUT", `/api/builder/projects/${project.id}/protected`, { paths: ["lib/auth.js", "app/impressum/*"] });
-  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
-  assert.deepEqual(starts[0].config.protectedPaths, ["lib/auth.js", "app/impressum/*"]);
-  assert.equal(starts[0].config.guardDeletions, true);
-  assert.equal((await call("POST", `/api/builder/projects/${project.id}/restore/${run.id}`)).status, 409, "nicht während Lenzo arbeitet");
-  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
-  deployed = [];
-  await ok("POST", `/api/builder/projects/${project.id}/restore/${run.id}`);
-  assert.deepEqual(restored, ["me/schutz:relvo/vorschau:abc"]);
-  assert.deepEqual(deployed, ["me/schutz:relvo/vorschau:wieder1:vorschau"]);
-});
-
-test("Funktioniert-Beweis: Modus je Projektart, Screenshots werden geprüft, alte werden aufgeräumt", async () => {
-  const site = await ok("POST", "/api/builder/projects", { name: "Beweis" });
-  const shot = { label: "desktop", jpeg: "QUJD" };
-  const finish = async (i: number, proof: unknown) => {
-    await new Promise((r) => setTimeout(r, 3)); // eindeutige Reihenfolge nach Zeit
-    const run = await ok("POST", `/api/builder/projects/${site.id}/chat`, { message: `Nachricht ${i}`, retry: true });
-    await fromSandbox(run.id, "finish", { result: { ...greenResult, costUsd: 0, branch: "relvo/vorschau", from: "", to: "", proof } }, starts.at(-1).runToken);
-    return run;
-  };
-  const first = await finish(0, { shots: [shot], pages: 3, problems: ["Link ohne Ziel: «Kaufen»"] });
-  assert.equal(starts[0].config.proof, "next");
-  const detail = await ok("GET", `/api/runs/${first.id}`);
-  assert.equal(detail.proof.pages, 3);
-  assert.equal(detail.proof.shots[0].jpeg, "QUJD");
-
-  // Fremder Inhalt wird nicht gespeichert
-  const bad = await finish(1, { shots: [{ label: "desktop", jpeg: "<script>" }, { label: "x", jpeg: "QUJD" }], pages: 1, problems: [] });
-  assert.equal((await ok("GET", `/api/runs/${bad.id}`)).proof.shots.length, 0);
-
-  for (let i = 2; i < 7; i++) await finish(i, { shots: [shot], pages: 1, problems: [] });
-  assert.equal((await ok("GET", `/api/runs/${first.id}`)).proof, undefined, "ältere Screenshots sind weg");
-
-  const app = await ok("POST", "/api/builder/projects", { name: "Mit Login", kind: "app" });
-  await ok("POST", `/api/builder/projects/${app.id}/chat`, { message: "Los", retry: true });
-  assert.equal(starts.at(-1).config.proof, undefined, "App mit Login läuft erst in der Vorschau");
-});
-
-test("Wächter: Ausfall startet genau eine Reparatur in der Vorschau, live geht nichts von selbst, Erholung räumt auf", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Wache" });
-  const cron = () => call("GET", "/api/cron", undefined, "Bearer cron-secret");
-  // Nicht veröffentlicht: wird nicht überwacht
-  probeStatus = 500;
-  await cron();
-  assert.equal(starts.length, 0);
-
-  await ok("POST", `/api/builder/projects/${project.id}/publish`);
-  await ok("POST", "/api/push/subscribe", { subscription: { endpoint: "https://fcm.googleapis.com/neu", keys: { p256dh: "a", auth: "b" } } });
-  deployed = []; forwarded = [];
-  await cron();
-  assert.equal(starts.length, 1);
-  assert.match(starts[0].config.task, /antwortet nicht richtig/);
-  assert.equal(starts[0].config.branch, "relvo/vorschau");
-  assert.match(pushed[0].message.body, /antwortet nicht/);
-
-  await cron();
-  assert.equal(starts.length, 1, "pro Ausfall nur ein Versuch");
-
-  const runId = (await ok("GET", `/api/builder/projects/${project.id}`)).project.builder.outage.runId;
-  pushed = [];
-  await fromSandbox(runId, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, starts[0].runToken);
-  assert.match(pushed[0].message.body, /Korrektur ist bereit/);
-  assert.deepEqual(forwarded, [], "nichts geht von selbst live");
-  assert.ok(!deployed.some((d) => d.endsWith(":live")));
-
-  probeStatus = 200;
-  await cron();
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).project.builder.outage, undefined);
-});
-
-test("Sicherheits-Check: Geheimnisse stoppen das Veröffentlichen, Warnungen brauchen eine Bestätigung", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Check" });
-  const finish = async (i: number, security: unknown) => {
-    const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
-    await fromSandbox(run.id, "finish", { result: { ...greenResult, costUsd: 0, branch: "relvo/vorschau", from: "", to: "", security } }, starts[i].runToken);
-    await new Promise((r) => setTimeout(r, 3));
-  };
-  await finish(0, [{ level: "blocker", file: ".env", text: "Datei mit Zugangsdaten liegt im Repo" }]);
-  let res = await ok("POST", `/api/builder/projects/${project.id}/publish`, { ack: true });
-  assert.equal(res.review.blockers.length, 1, "auch mit Bestätigung nicht");
-  assert.equal(forwarded.length, 0);
-
-  await finish(1, [{ level: "warning", file: "a.js", text: "HTML wird ungeprüft eingefügt" }]);
-  res = await ok("POST", `/api/builder/projects/${project.id}/publish`, {});
-  assert.equal(res.review.warnings.length, 1);
-  assert.equal(forwarded.length, 0);
-  res = await ok("POST", `/api/builder/projects/${project.id}/publish`, { ack: true });
-  assert.ok(res.builder.publishedAt);
-  assert.equal(forwarded.length, 1);
-});
-
-test("Projektgedächtnis: liegt als Datei auf dem Vorschau-Branch, der Agent bekommt die Regel", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Merken" });
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}/memory`)).text, "");
-  await ok("PUT", `/api/builder/projects/${project.id}/memory`, { text: "Die Preise nie ändern" });
-  assert.equal(files.get("me/merken:relvo/vorschau:PROJEKT.md"), "Die Preise nie ändern");
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}/memory`)).text, "Die Preise nie ändern");
-  await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
-  assert.match(starts[0].config.instructions, /PROJEKT\.md/);
-  assert.equal((await call("PUT", `/api/builder/projects/${project.id}/memory`, { text: "x" })).status, 409, "nicht während Lenzo arbeitet");
-});
-
-test("Live mitschauen: nur Website, nur echte Tunnel-Adressen, Link verschwindet am Ende", async () => {
-  const project = await ok("POST", "/api/builder/projects", { name: "Live" });
-  assert.match(created[0].files["next.config.mjs"], /LENZO_LIVE/);
-  assert.match(created[0].files[".gitignore"], /\.next-live/);
-  const run = await ok("POST", `/api/builder/projects/${project.id}/chat`, { message: "Los" });
-  assert.equal(starts[0].config.live, true);
-  const token = starts[0].runToken;
-  assert.equal((await call("POST", `/api/internal/runs/${run.id}/live`, { url: "https://boese.example.com" }, `Bearer ${token}`)).status, 400);
-  assert.equal((await call("POST", `/api/internal/runs/${run.id}/live`, { url: "https://a-b.trycloudflare.com" }, "Bearer falsch")).status, 401);
-  assert.equal((await fromSandbox(run.id, "live", { url: "https://a-b.trycloudflare.com" }, token)).status, 200);
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).runs[0].liveUrl, "https://a-b.trycloudflare.com");
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).runs[0].status, "running", "der Link beendet den Lauf nicht");
-
-  await fromSandbox(run.id, "finish", { result: { ...greenResult, branch: "relvo/vorschau", from: "", to: "" } }, token);
-  assert.equal((await ok("GET", `/api/builder/projects/${project.id}`)).runs[0].liveUrl, undefined);
-
-  const app = await ok("POST", "/api/builder/projects", { name: "Login", kind: "app" });
-  await ok("POST", `/api/builder/projects/${app.id}/chat`, { message: "Los" });
-  assert.equal(starts.at(-1).config.live, undefined);
-});
-
-test("OpenRouter: neue Projekte laufen mit dem Lenzo-Agent, alte und gewählte bleiben, was sie sind", async () => {
-  const before = await ok("POST", "/api/builder/projects", { name: "Vorher" });
-  openrouterKey = "sk-or-test";
-  const after = await ok("POST", "/api/builder/projects", { name: "Nachher" });
-  assert.equal(secrets.get("OPENROUTER_API_KEY"), "sk-or-test");
-  assert.equal(before.builder.openrouter, undefined);
-  assert.equal(after.builder.openrouter, true);
-  assert.match(workflowYaml("https://x").toString(), /OPENROUTER_API_KEY: \$\{\{ secrets\.OPENROUTER_API_KEY \}\}/);
-
-  const first = await ok("POST", `/api/builder/projects/${after.id}/chat`, { message: "Los" });
-  assert.equal(starts[0].config.provider, "opencode");
-  assert.match(starts[0].config.model, /^openrouter\/deepseek\//);
-  await ok("POST", `/api/runs/${first.id}/cancel`);
-  const agentsNow = await ok("GET", "/api/agents");
-  assert.equal(agentsNow.filter((a: any) => a.name === "Lenzo").length, 1);
-
-  // Projekt von vorher hat Schlüssel und Workflow nicht: bleibt beim bisherigen Agent
-  const old = await ok("POST", `/api/builder/projects/${before.id}/chat`, { message: "Los" });
-  assert.equal(starts[1].config.provider, "claude");
-  await ok("POST", `/api/runs/${old.id}/cancel`);
-
-  // Eine Wahl in den Einstellungen geht vor
-  const claude = agentsNow.find((a: any) => a.name !== "Lenzo");
-  await ok("PUT", "/api/settings", { defaultAgentId: claude.id });
-  await ok("POST", `/api/builder/projects/${after.id}/chat`, { message: "Los" });
-  assert.equal(starts[2].config.provider, "claude");
-  assert.equal((await ok("GET", "/api/agents")).filter((a: any) => a.name === "Lenzo").length, 1, "nicht doppelt angelegt");
+  // Ein neuer Schlüssel ersetzt den alten, Widerrufen sperrt den Zugang
+  const { key: second } = await ok("POST", "/api/mcp/key");
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" })).status, 401);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, `Bearer ${second}`)).status, 200);
+  await ok("DELETE", "/api/mcp/key");
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, `Bearer ${second}`)).status, 401);
 });

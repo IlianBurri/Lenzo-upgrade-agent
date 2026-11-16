@@ -1,4 +1,4 @@
-import { Component, lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, StrictMode, Suspense, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
@@ -20,10 +20,8 @@ import { Legal, type LegalPage } from "./legal/Legal";
 import { CreditsBadge } from "./ai";
 import { rememberTheme, revealTheme } from "./theme";
 import { LogoMark } from "./landing/art";
-import { readDraft } from "./draft";
 import { Usage } from "./pages/Usage";
-import { BuilderList, BuilderProject } from "./pages/Builder";
-import { Skills } from "./pages/Skills";
+import { Plan } from "./pages/Plan";
 import { useMe } from "./me";
 import { Loader } from "./Loader";
 import { addDict, setLang, t } from "./i18n";
@@ -45,12 +43,12 @@ addDict("it", it);
 
 // Vier Bereiche in der Leiste, die übrigen Seiten sind Reiter darin (SubNav)
 const GROUP: Record<string, string> = {
-  builder: "build", upgrades: "upgrades", runs: "upgrades", jobs: "upgrades", repos: "upgrades",
-  skills: "skills", settings: "settings", agents: "settings", usage: "settings",
+  plan: "build", builder: "build", upgrades: "upgrades", runs: "upgrades", jobs: "upgrades", repos: "upgrades",
+  settings: "settings", agents: "settings", usage: "settings",
 };
 const TITLES: Record<string, string> = {
   "": "Übersicht", upgrades: "Übersicht", runs: "Läufe", jobs: "Jobs & Zeitplan", repos: "Repos",
-  skills: "Skills", settings: "Allgemein", agents: "Agents", usage: "Nutzung", builder: "Bauen",
+  settings: "Allgemein", agents: "Agents", usage: "Nutzung", plan: "Bauplan",
 };
 
 /** Reiter oben in «Upgrades» und «Einstellungen» */
@@ -91,25 +89,12 @@ function App() {
   const [section, id, sub] = route;
   const active = data.runs.filter(isActive).length;
   const [newRun, setNewRun] = useState(false);
-  // Auftrag von der Startseite: nach der Anmeldung sofort im Dialog
   const [newTask, setNewTask] = useState<string | null>(null);
-  // Einmal nach dem Laden, und noch einmal, sobald das erste Repo da ist. Nicht bei jedem
-  // Seitenwechsel, sonst ginge der Dialog auf der Repos-Seite immer wieder auf.
-  const draftShownAt = useRef<number | null>(null);
-  // Builder vorerst nur für den Admin (docs/chat-builder-plan.md)
   const me = useMe();
-  const showBuilder = CLOUD && !!me?.admin;
-  useEffect(() => {
-    if (!CLOUD || !data.loaded || !me || me.admin) return;
-    const draft = readDraft();
-    const repos = data.repos.length;
-    const first = draftShownAt.current === null;
-    const firstRepo = draftShownAt.current === 0 && repos > 0;
-    if ((draft || (first && section === "auftrag")) && (first || firstRepo)) {
-      draftShownAt.current = repos;
-      setNewTask(draft ?? "");
-    }
-  }, [data.loaded, data.repos.length, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Der Bauplan ersetzt den alten Builder und ist für alle in der Cloud offen
+  const showBuilder = CLOUD;
+  // Alte Links auf #/auftrag öffnen den Dialog für einen freien Auftrag. Die Idee von der Startseite holt sich der Bauplan.
+  useEffect(() => { if (CLOUD && data.loaded && section === "auftrag") setNewTask(""); }, [data.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = section ?? "";
   const runPkg = section === "runs" && id ? data.runs.find((r) => r.id === id)?.pkg ?? id : null;
 
@@ -121,31 +106,27 @@ function App() {
   else if (section === "agents") page = <Agents />;
   else if (section === "settings") page = <SettingsPage />;
   else if (section === "usage") page = <Usage />;
-  else if (section === "builder" && id) page = <BuilderProject id={id} />;
-  else if (section === "builder") page = <BuilderList />;
+  // Alte Builder-Links führen zum Bauplan
+  else if (section === "plan" || section === "builder") page = <Plan />;
   else if (section === "upgrades") page = <Overview />;
-  else if (section === "skills") page = <Skills />;
   else if (section && section !== "auftrag") page = (
     <div className="card"><Empty title={t("Diese Seite gibt es im Dashboard nicht")}
       action={<a className="btn primary" href="#/">{t("Zur Übersicht")}</a>}>{t("Vielleicht ist der Link alt. Links in der Navigation findest du alle Bereiche.")}</Empty></div>
   );
-  // Startseite: für den Admin «Was willst du bauen?», sonst die Übersicht der Upgrades
+  // Startseite: in der Cloud der Bauplan, lokal die Übersicht der Upgrades
   else if (CLOUD && !me) page = <Skeletons head />;
-  else page = showBuilder ? <BuilderList /> : <Overview />;
+  else page = showBuilder ? <Plan /> : <Overview />;
 
   // Ohne Builder ist die Startseite die Upgrade-Übersicht
   const group = GROUP[current] ?? (showBuilder ? "build" : "upgrades");
   const overview = showBuilder ? "upgrades" : "";
   const rail: [string, string, string, string][] = [
-    ...(showBuilder ? [["build", "", "Bauen", "spark"] as [string, string, string, string]] : []),
+    ...(showBuilder ? [["build", "", "Bauplan", "spark"] as [string, string, string, string]] : []),
     ["upgrades", overview, "Upgrades", "runs"],
-    ...(showBuilder ? [["skills", "skills", "Skills", "agents"] as [string, string, string, string]] : []),
     ["settings", "settings", "Einstellungen", "settings"],
   ];
   const tabs: [string, string][] | null = group === "upgrades" ? [[overview, "Übersicht"], ["runs", "Läufe"], ["jobs", "Jobs & Zeitplan"], ["repos", "Repos"]]
     : group === "settings" ? [["settings", "Allgemein"], ["agents", "Agents"], ["usage", "Nutzung"]] : null;
-  // Im Projekt zählt jeder Pixel für Chat und Vorschau: keine Kopfzeile
-  const flush = section === "builder" && !!id;
   const dark = document.documentElement.dataset.theme === "dark";
 
   return (
@@ -168,7 +149,6 @@ function App() {
           </div>
         </nav>
         <div className="content">
-          {!flush && (
             <header className="topbar">
               {/* Nur auf dem Handy: dort sitzt das Logo in der Kopfzeile, die Leiste ist unten */}
               <a className="topbar-logo" href={CLOUD ? "/" : "#/"}><LogoMark size={24} /><span>Lenzo</span></a>
@@ -184,8 +164,7 @@ function App() {
                 {CLOUD && <span className="topbar-user"><Suspense fallback={null}><CloudUser /></Suspense></span>}
               </div>
             </header>
-          )}
-          <main className={`main ${flush ? "main--flush" : ""}`}>
+          <main className="main">
             {tabs && !runPkg && <SubNav tabs={tabs} current={current} />}
             {data.loaded ? page : data.loadError ? (
             <div className="error-box stack" role="alert" style={{ gap: 8 }}>

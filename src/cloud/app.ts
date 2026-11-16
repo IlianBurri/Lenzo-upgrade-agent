@@ -8,13 +8,7 @@ import { fetchChangelog, registryInfo } from "../changelog.js";
 import { MAX_TASK_CHARS, taskTitle } from "../task.js";
 import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
-import type { AgentProfile, BuilderInfo, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
-import { appTemplate, mobileTemplate } from "./app-template.js";
-import type { AppDbApi } from "./appdb.js";
-import { cleanProof } from "../proof.js";
-import { cleanFindings } from "../security.js";
-import { validSubscription, type PushApi, type PushSubscription } from "./push.js";
-import type { Deploy, HostingAccounts, HostingApi } from "./hosting.js";
+import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
 import type { Db, Kind } from "./db.js";
 import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
@@ -24,7 +18,8 @@ import { AiError, type AiService } from "../ai/service.js";
 import { AGENT_SECRETS, checkSecretValue, isAgentSecret, sealSecret } from "./secrets.js";
 import { MEMBER_LIMITS } from "./limits.js";
 import { TEMPLATES } from "./templates.js";
-import { activeSkills, isSkill, SKILLS } from "./skills.js";
+import { EMPTY_BLUEPRINT, parseBlueprint, STEPS, summary, type Blueprint } from "./blueprint.js";
+import { mcpHandle } from "./mcp.js";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -82,20 +77,6 @@ export interface Deps {
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
   /** OIDC-Token eines Workflows prüfen; Standard: Signatur von GitHub, Zielgruppe publicUrl */
   verifyActions?: (token: string) => Promise<ActionsClaims | null>;
-  /** Hosting-Konten der Kunden (Vercel, Tokens verschlüsselt). Ohne: Builder-Routen antworten mit 409. */
-  hostings?: HostingAccounts;
-  /** Status einer Adresse, 0 wenn sie nicht antwortet. Für Tests ersetzbar. */
-  probe?: (url: string) => Promise<number>;
-  /** Nachrichten aufs Handy; ohne VAPID-Schlüssel gibt es keine */
-  push?: PushApi;
-  /** OpenRouter-Schlüssel: Neue Builder-Projekte bekommen ihn als Secret und arbeiten mit dem günstigen Lenzo-Agent */
-  openrouterKey?: string;
-  /** Datenbank für Apps mit Login; ohne sie gibt es nur Websites */
-  appDb?: AppDbApi;
-  /** Höchstens so viele Dollar KI-Kosten pro Tag im Builder (geschätzt, falls über das Abo) */
-  builderDailyUsd?: number;
-  /** Höchstens so viele Dollar KI-Kosten pro Projekt und Monat, Upgrades eingerechnet (Standard 25) */
-  projectMonthlyUsd?: number;
   /** KI mit Credits (Gratis-Anbieter); ohne sie antworten die /api/ai-Routen mit 503 */
   ai?: AiService;
 }
@@ -108,15 +89,6 @@ const newId = () => randomUUID().slice(0, 8);
 const now = () => new Date().toISOString();
 const sha256 = (s: string) => createHash("sha256").update(s).digest();
 const OWNER = "owner";
-/** Name für Repo und Adresse: «Café Sonne» wird cafe-sonne, «Bäckerei» baeckerei */
-const slugName = (text: string) => text.toLowerCase()
-  .replace(/[äöü]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue" })[c]!).replace(/ß/g, "ss")
-  .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-  .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
-/** Füllwörter, die in keinen Projektnamen gehören («Mach mir eine Website für mein Café» wird cafe) */
-const FILLER = new Set("mach mache baue bau erstelle bitte mir mich ich eine einen ein einer der die das den dem für fuer mit und oder von zu zum zur auf in im an am mein meine meinen meinem unser unsere neue neuen neues website webseite seite homepage landingpage app web make build create a an the for my with and of to new site".split(" "));
-const nameFromMessage = (message: string) =>
-  slugName(message.split(/[^\p{L}\p{N}]+/u).filter((w) => w && !FILLER.has(w.toLowerCase())).slice(0, 3).join(" ")) || "projekt";
 /** Antworten der Einrichtung nach der ersten Anmeldung: nur diese Werte werden gespeichert */
 const PROFILE_CHOICES = {
   experience: ["none", "some", "pro"],
@@ -129,50 +101,8 @@ export interface Profile {
   /** Einrichtung abgeschlossen oder übersprungen */
   onboardedAt?: string; skipped?: boolean;
 }
-/** Branch, auf dem der Builder arbeitet. Vercel zeigt ihn als Vorschau, «Veröffentlichen» spult main darauf vor. */
-const BUILDER_BRANCH = "relvo/vorschau";
-/** Zusätzliche Regeln für den Agent im Builder: die Antwort liest jemand ohne Programmierkenntnisse */
-const BUILDER_INSTRUCTIONS = [
-  "Du baust eine Website mit Next.js (App Router, JavaScript) und Tailwind. Halte dich an AGENTS.md im Repo.",
-  "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich auf der Seite geändert hat.",
-  "Die Seite muss mit npm run build fehlerfrei bauen.",
-].join("\n");
-const MEMORY_RULE = "Lies zuerst PROJEKT.md, falls es die Datei gibt: Dort stehen Zweck, Zielgruppe, Stil und Regeln, an die du dich halten musst. Aktualisiere sie am Ende in wenigen Stichworten (neue Entscheide, höchstens 40 Zeilen). Regeln, die die Person dort geschrieben hat, entfernst du nie.";
-const MEMORY_FILE = "PROJEKT.md";
-/** Modell des Lenzo-Agents im Builder: günstig, kann Werkzeuge benutzen, über OpenCode und OpenRouter */
+/** Günstiges Modell über OpenCode und OpenRouter, als Auswahl für eigene Agents */
 const LENZO_MODEL = "openrouter/deepseek/deepseek-v4.1-flash-1017";
-const MOBILE_INSTRUCTIONS = [
-  "Du baust eine Handy-App mit Expo und React Native (JavaScript). Halte dich an AGENTS.md im Repo.",
-  "Die Person im Chat programmiert nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich in der App geändert hat.",
-  "Die App muss mit npx expo export -p web fehlerfrei bauen.",
-].join("\n");
-const EXISTING_INSTRUCTIONS = [
-  "Du änderst ein bestehendes Projekt. Lies zuerst README und AGENTS.md (falls vorhanden) und halte dich an Aufbau, Stil und Werkzeuge, die schon da sind.",
-  "Kleine, gezielte Änderungen statt Umbauten. Keine neuen Pakete ohne Grund.",
-  "Die Person im Chat programmiert vielleicht nicht. Schreib im Report zuerst zwei, drei kurze Sätze ohne Fachjargon, was sich geändert hat.",
-].join("\n");
-/** Vercel-Framework pro Projektart: die Vorlage ist Next.js, bestehende Repos erkennt Vercel selbst */
-/** Letzter Live-Stand, der sich vom aktuellen unterscheidet */
-const previousLive = (deploys: Deploy[]) => {
-  const live = deploys.filter((d) => d.branch === "main" && d.state === "ready" && d.sha);
-  return live.find((d) => d.sha !== live[0].sha);
-};
-/** Spanne der letzten fertigen Nachrichten im Projekt. Nur eine Orientierung, verlässlich ist die Grenze pro Nachricht. */
-const costEstimate = (runs: Run[]) => {
-  const costs = runs.filter((r) => r.builder && r.finishedAt && r.costUsd > 0).slice(-5).map((r) => r.costUsd);
-  return costs.length ? { low: Math.min(...costs), high: Math.max(...costs) } : null;
-};
-/** Nach so vielen Fehlversuchen in Folge fragt Lenzo nach, statt weiter Geld auszugeben */
-const FAIL_STREAK_STOP = 3;
-/** Gescheiterte Nachrichten in Folge, die neuesten zuerst gezählt */
-const failStreak = (runs: Run[]) => {
-  const tried = runs.filter((r) => r.builder && r.status !== "cancelled" && !isActive(r)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const firstOk = tried.findIndex((r) => r.status !== "error" && r.status !== "red");
-  return firstOk === -1 ? tried.length : firstOk;
-};
-/** Upgrade fertig und grün, Pull Request offen: wartet auf «Übernehmen» */
-const pendingUpgrade = (r: Run) => r.status === "green" && !!r.prUrl && !r.applied && r.kind !== "task" && !r.builder;
-const framework = (site: { kind: string }) => site.kind === "existing" || site.kind === "mobile" ? null : "nextjs";
 /** Einträge pro Stunde und IP im öffentlichen Wartelisten-Formular */
 const WAITLIST_PER_HOUR = 5;
 const SETTINGS = "ui";
@@ -257,7 +187,6 @@ export function createApp(deps: Deps) {
 
   const isAdmin = async (userId: string) => userId === await adminId();
   /** Skills, die ein Konto «für alle Projekte» eingeschaltet hat */
-  const skillDefaults = async (userId: string) => (await db.get<{ defaults: string[] }>("settings", `skills:${userId}`))?.defaults?.filter(isSkill) ?? [];
 
   /** Läufe, die dieses Konto heute (UTC) angelegt hat */
   const runsToday = async (owner: string) => {
@@ -366,35 +295,7 @@ export function createApp(deps: Deps) {
     });
     await saveRun(run);
     await db.del("runtoken", run.id);
-    await notifyRun(run).catch((err) => console.error(err));
     await dispatch();
-  };
-
-  /** Nachricht an alle Geräte des Kontos */
-  const notify = async (owner: string, message: { title: string; body: string; url: string }) => {
-    if (!deps.push) return;
-    for (const device of (await db.all<{ id: string; owner: string; subscription: PushSubscription }>("push")).filter((d) => d.owner === owner)) {
-      if (await deps.push.send(device.subscription, JSON.stringify(message)) === "gone") await db.del("push", device.id);
-    }
-  };
-
-  /** Builder: melden, wenn eine Nachricht fertig ist oder ein Update eine Entscheidung braucht */
-  const notifyRun = async (run: Run) => {
-    if (!run.owner || run.status === "cancelled") return;
-    const repo = await db.get<Repo>("repo", run.repoId);
-    if (!repo?.builder) return;
-    const en = (await settings(run.owner)).language === "en";
-    const url = `/app#/builder/${repo.id}`;
-    if (run.builder) {
-      const failed = run.status === "error";
-      if (run.repair && run.status === "green") {
-        await notify(run.owner, { url, title: repo.name, body: en ? "Fix is ready. Tap to check it and put it live." : "Die Korrektur ist bereit. Tippe, um sie zu prüfen und live zu stellen." });
-        return;
-      }
-      await notify(run.owner, { url, title: repo.name, body: failed ? (en ? "That didn't work. Have a look." : "Das hat nicht geklappt. Schau es dir an.") : (en ? "Done. The preview is being built." : "Fertig. Die Vorschau wird gebaut.") });
-    } else if (pendingUpgrade(run)) {
-      await notify(run.owner, { url, title: repo.name, body: en ? `Update ready: ${run.pkg} ${run.to ?? ""}` : `Update bereit: ${run.pkg} ${run.to ?? ""}` });
-    }
   };
 
   /** Ein Lauf, der sich nie gemeldet hat, ist nach seinem Zeitlimit tot */
@@ -414,19 +315,11 @@ export function createApp(deps: Deps) {
   };
 
   const workerConfig = (run: Run, repo: Repo, agent: AgentProfile): WorkerConfig => ({
-    runId: run.id, kind: run.kind ?? "upgrade", task: run.task, branch: run.parentRunId || run.builder ? run.branch : undefined,
+    runId: run.id, kind: run.kind ?? "upgrade", task: run.task, branch: run.parentRunId ? run.branch : undefined,
     pkg: run.pkg, version: run.version, checks: repo.checks, rounds: agent.rounds,
     budgetUsd: agent.budgetUsd, maxTurns: agent.maxTurns, model: agent.model || undefined,
     provider: agent.provider ?? "claude", allowedTools: agent.allowedTools,
-    instructions: run.builder
-      ? [agent.instructions, repo.builder?.kind === "existing" ? EXISTING_INSTRUCTIONS : repo.builder?.kind === "mobile" ? MOBILE_INSTRUCTIONS : BUILDER_INSTRUCTIONS, MEMORY_RULE, ...(run.skills ?? []).filter(isSkill).map((id) => SKILLS[id].instructions)].filter(Boolean).join("\n\n")
-      : agent.instructions,
-    protectedPaths: run.builder ? repo.builder?.protectedPaths : undefined,
-    guardDeletions: run.builder ? true : undefined,
-    // App mit Login: Beim Bauen fehlen die Zugangsdaten, sie läuft erst in der Vorschau richtig
-    // Mit Login: Ohne Zugangsdaten läuft die App erst in der Vorschau. Handy-App: Expo braucht einen eigenen Weg.
-    live: run.builder && repo.builder?.kind === "website" ? true : undefined,
-    proof: run.builder ? ({ website: "next", mobile: "static" } as const)[repo.builder?.kind as "website" | "mobile"] : undefined,
+    instructions: agent.instructions,
   });
 
   const newRunToken = async (runId: string) => {
@@ -508,7 +401,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl" | "builder" | "skills" | "repair">) => {
+  const enqueue = async (o: Pick<Run, "owner" | "repoId" | "agentId" | "trigger" | "pkg" | "version" | "jobId" | "kind" | "task" | "parentRunId" | "branch" | "prUrl">) => {
     const run: Run = { ...o, id: newId(), status: "queued", checks: [], checkResults: [], rounds: 0, costUsd: 0, createdAt: now() };
     await saveRun(run);
     return run;
@@ -518,15 +411,8 @@ export function createApp(deps: Deps) {
     const repo = need(await db.get<Repo>("repo", job.repoId), "Repo dieses Jobs");
     const specs = job.packages.length ? job.packages
       : (await github.outdated(token, fullName(repo))).map((p) => p.name).slice(0, job.maxPackages);
-    // Builder: Ein offenes Upgrade (Karte im Chat) nicht jede Woche neu anfangen, sein Pull Request existiert schon.
-    // shortcut: auf GitHub von Hand gemergte Pull Requests merkt Lenzo nicht, die Karte bleibt bis «Übernehmen» scheitert.
-    const busy = new Set((await db.all<Run>("run")).filter((r) => r.repoId === repo.id && (isActive(r) || (repo.builder && pendingUpgrade(r)))).map((r) => r.pkg));
+    const busy = new Set((await db.all<Run>("run")).filter((r) => r.repoId === repo.id && isActive(r)).map((r) => r.pkg));
     const runs: Run[] = [];
-    // Monatslimit gilt auch für automatische Updates
-    if (repo.builder && monthSpent(await db.all<Run>("run"), repo.id) >= monthlyCap()) {
-      await db.put("job", job.id, { ...job, lastRunAt: now(), lastNote: "Monatslimit des Projekts erreicht" });
-      return runs;
-    }
     let room = await runsLeftToday(await ownerOf(job));
     let limited = false;
     for (const [name, version] of specs.map(splitPackage)) {
@@ -568,14 +454,6 @@ export function createApp(deps: Deps) {
     return { ok: true };
   };
 
-  /** Live-Link des Laufs. Wird im Dashboard eingebettet, darum nur echte Tunnel-Adressen und nur für laufende Builder-Nachrichten. */
-  const internalLive = async (id: string, body: any) => {
-    const run = need(await db.get<Run>("run", id), "Lauf");
-    if (typeof body?.url !== "string" || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(body.url)) throw new HttpError(400, "Ungültige Adresse.");
-    if (run.builder && isActive(run)) await saveRun({ ...run, liveUrl: body.url });
-    return { ok: true };
-  };
-
   /** Die Angaben kommen aus der Sandbox, in der ein Agent lief: nichts davon ungeprüft in Befehle */
   const internalFinish = async (id: string, body: any) => {
     const run = need(await db.get<Run>("run", id), "Lauf");
@@ -590,15 +468,7 @@ export function createApp(deps: Deps) {
     // Upgrades auf upgrade/…, Aufträge auf relvo/…, sonst wird nichts gepusht
     const branch = typeof r.branch === "string" && /^(upgrade|relvo)\/[\w.@-]+$/.test(r.branch) ? r.branch : undefined;
     const report = typeof r.report === "string" ? r.report : undefined;
-    const detail: RunDetail = { report, diff: r.diff, changelog: r.changelog, proof: run.builder ? cleanProof(r.proof) : undefined };
-    // Screenshots brauchen Platz in der Datenbank: Nur die letzten Nachrichten pro Projekt behalten sie
-    if (detail.proof) {
-      const older = (await db.all<Run>("run")).filter((x) => x.repoId === run.repoId && x.builder && x.id !== run.id).sort(newestFirst).slice(4, 14);
-      for (const old of older) {
-        const saved = await db.get<RunDetail>("detail", old.id);
-        if (saved?.proof) await db.put("detail", old.id, { ...saved, proof: undefined });
-      }
-    }
+    const detail: RunDetail = { report, diff: r.diff, changelog: r.changelog };
     await db.put("detail", id, detail);
     const checks: string[] = Array.isArray(r.checks) ? r.checks : [];
     // Selbst bestimmt statt aus der Sandbox übernommen: grün ohne einen Check ist nicht geprüft
@@ -607,7 +477,6 @@ export function createApp(deps: Deps) {
       status, unchecked, from: r.from, to: r.to, packageManager: r.packageManager, branch, commit: r.commit,
       checks, checkResults: r.checkResults ?? [], rounds: Number(r.rounds) || 0,
       costUsd: Number(r.costUsd) || 0, tokens: r.tokens, diffStat: r.diffStat,
-      security: run.builder ? cleanFindings(r.security) : undefined,
     };
     if (branch && r.commit) {
       try {
@@ -617,8 +486,7 @@ export function createApp(deps: Deps) {
         // Den Branch pusht bei Actions der Workflow selbst, mit seinem eigenen GITHUB_TOKEN
         if (run.runner !== "actions") await sandbox.push({ sandbox: need(run.sandbox, "Sandbox"), fullName: name, branch, githubToken: token });
         // Folge-Auftrag auf demselben Branch: der Pull Request existiert schon und zeigt die neuen Commits von selbst
-        if (run.builder) patch.prUrl = undefined;
-        else if (run.parentRunId && run.prUrl && branch === run.branch) patch.prUrl = run.prUrl;
+        if (run.parentRunId && run.prUrl && branch === run.branch) patch.prUrl = run.prUrl;
         else patch.prUrl = await github.pullRequest(token, {
           fullName: name, head: branch, draft: status !== "green" || unchecked,
           title: `${unchecked ? "[ungeprüft] " : ""}${run.kind === "task" ? `Lenzo: ${run.pkg}` : `chore(deps): upgrade ${run.pkg} ${r.from} → ${r.to}`}`,
@@ -630,100 +498,9 @@ export function createApp(deps: Deps) {
         patch.error = `Das Ergebnis konnte nicht zu GitHub. ${friendlyError(err) ?? "Versuch den Lauf nochmal."}`;
       }
     }
-    // Builder: Vorschau selbst auslösen. Scheitert das, bleibt der Lauf trotzdem gültig, nur ohne neue Vorschau.
-    if (run.builder && branch && r.commit && patch.status !== "error" && deps.hostings) {
-      const repo = await db.get<Repo>("repo", run.repoId);
-      const hosting = repo?.builder ? await deps.hostings.get(run.owner ?? "") : undefined;
-      if (repo?.builder && hosting) {
-        await hosting.deploy(repo.builder.hostingId, fullName(repo), branch, String(r.commit), false, framework(repo.builder)).catch((err) => {
-          console.error(err);
-          patch.error = `Die Änderung ist gespeichert, aber die Vorschau konnte nicht gestartet werden. ${friendlyError(err) ?? ""}`.trim();
-        });
-      }
-    }
-    // Builder-Website: Kleine Updates gehen von selbst live, wenn alle Checks grün sind. Scheitert es, bleibt die Karte im Chat.
-    if (!run.builder && run.kind !== "task" && patch.prUrl && patch.status !== "error" && status === "green" && !unchecked) {
-      const repo = await db.get<Repo>("repo", run.repoId);
-      if (repo?.builder && repo.builder.kind !== "existing" && repo.builder.autoPatches !== false && semver.valid(r.from) && semver.valid(r.to) && semver.diff(r.from, r.to) === "patch") {
-        await applyUpgrade(repo, patch.prUrl, await tokenFor(run), run.pkg, r.to).then(() => { patch.applied = "auto"; }, (err) => console.error(err));
-      }
-    }
     await stopSandbox(run);
     await finishRun(run, patch);
     return { ok: true };
-  };
-
-  /** Upgrade-Pull-Request mergen, Vorschau-Branch nachziehen und die Live-Seite neu bauen (falls schon veröffentlicht) */
-  const applyUpgrade = async (repo: Repo, prUrl: string, token: string, pkg: string, to: string | undefined) => {
-    const site = need(repo.builder, "Projekt");
-    const number = Number(prUrl.match(/\/pull\/(\d+)/)?.[1]);
-    if (!number) throw new HttpError(409, "Zu diesem Update gibt es keinen Pull Request.");
-    const name = fullName(repo);
-    await github.mergePullRequest(token, name, number, `chore(deps): ${pkg}${to ? ` auf ${to}` : ""}`);
-    // Sonst liesse sich die Vorschau später nicht mehr veröffentlichen (main wäre voraus)
-    await github.mergeBranch(token, name, BUILDER_BRANCH, "main").catch((err) => console.error(err));
-    if (site.publishedAt) await (await hostingOf(repo.owner ?? "")).deploy(site.hostingId, name, "main", undefined, true, framework(site));
-  };
-
-  /** Eine Chat-Nachricht im Builder: Kostenbremse, Tageslimit, Lauf auf dem Vorschau-Branch mit den aktiven Skills */
-  // Vercel macht den ersten Deploy eines neuen Projekts immer zur Live-Seite, egal was man angibt. Darum zuerst
-  // den Standard-Branch bauen, sonst stünde der erste Entwurf vor dem Veröffentlichen öffentlich unter der festen Adresse.
-  const claimFirstDeploy = (hosting: HostingApi, siteId: string, name: string, kind: BuilderInfo["kind"]) =>
-    hosting.deploy(siteId, name, "main", undefined, true, framework({ kind })).catch((err) => console.error(err));
-
-  /** Reihenfolge: in den Einstellungen gewählter Agent, sonst Lenzo (wenn das Projekt dafür eingerichtet ist), sonst der erste */
-  const builderAgent = async (identity: Identity, repo: Repo) => {
-    const list = await agents(identity);
-    const defaultId = (await settings(identity.userId)).defaultAgentId;
-    const chosen = list.find((a) => a.id === defaultId);
-    if (chosen) return chosen;
-    if (!repo.builder?.openrouter) return list[0];
-    const existing = list.find((a) => a.provider === "opencode" && a.model === LENZO_MODEL);
-    if (existing) return existing;
-    const lenzo: AgentProfile = {
-      id: newId(), owner: identity.userId, name: "Lenzo", description: "Günstiges Modell für den Builder", provider: "opencode", model: LENZO_MODEL,
-      budgetUsd: 1, rounds: 3, maxTurns: 60, allowedTools: DEFAULT_TOOLS, instructions: "", createdAt: now(),
-    };
-    await db.put("agent", lenzo.id, lenzo);
-    return lenzo;
-  };
-  /** Vercel-Anbindung des Kontos. Ohne verbundenes Konto ein klarer Hinweis statt eines Fehlers. */
-  const hostingOf = async (userId: string): Promise<HostingApi> => {
-    const hosting = await deps.hostings?.get(userId);
-    if (!hosting) throw new HttpError(409, "Verbinde zuerst dein Vercel-Konto unter Einstellungen, dann kann Lenzo Vorschauen bauen.");
-    return hosting;
-  };
-  /** Zugänge für den Agent ins neue Builder-Repo legen */
-  const putBuilderSecrets = async (token: string, name: string) => {
-    if (deps.openrouterKey) await github.putSecret(token, name, "OPENROUTER_API_KEY", (key) => sealSecret(deps.openrouterKey!, key));
-  };
-
-  const monthlyCap = () => deps.projectMonthlyUsd ?? 25;
-  const monthSpent = (runs: Run[], repoId: string) => {
-    const month = now().slice(0, 7);
-    return runs.filter((r) => r.repoId === repoId && r.createdAt.startsWith(month)).reduce((s, r) => s + r.costUsd, 0);
-  };
-
-  const builderChat = async (identity: Identity, repo: Repo, task: string, { force = false, agentId, retry = false, repair = false }: { force?: boolean; agentId?: string; retry?: boolean; repair?: boolean } = {}) => {
-    // Dev-Modus: anderer Agent für diese Nachricht
-    const agent = agentId ? await own<AgentProfile>("agent", agentId, identity, "Agent") : await builderAgent(identity, repo);
-    const day = now().slice(0, 10);
-    const spent = (await mine<Run>("run", identity)).filter((r) => r.builder && r.createdAt.startsWith(day)).reduce((s, r) => s + r.costUsd, 0);
-    const cap = deps.builderDailyUsd ?? 10;
-    if (spent >= cap) throw new HttpError(429, `Tageslimit für KI-Kosten erreicht (${cap} $). Morgen geht es weiter, oder erhöhe BUILDER_DAILY_USD.`);
-    const projectRuns = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id);
-    if (monthSpent(projectRuns, repo.id) >= monthlyCap()) throw new HttpError(429, `Monatslimit für dieses Projekt erreicht (${monthlyCap()} $). Nächsten Monat geht es weiter.`);
-    if (!retry && failStreak(projectRuns) >= FAIL_STREAK_STOP) throw new HttpError(409, "Lenzo ist hier mehrmals hintereinander gescheitert. Beschreib den Auftrag anders und bestätige, dass es weitergehen soll.");
-    await needRunQuota(identity.userId);
-    const run = await enqueue({
-      owner: identity.userId, repoId: repo.id, agentId: agent.id, trigger: "manual", kind: "task", task, pkg: taskTitle(task),
-      version: "auftrag", branch: BUILDER_BRANCH, builder: true, repair: repair || undefined,
-      skills: activeSkills(await skillDefaults(identity.userId), repo.builder?.skills),
-    });
-    // Läuft schon etwas, wartet die Nachricht (ein Lauf pro Repo, siehe dispatch). Mit force geht sie dazwischen.
-    if (force) await jumpQueue(run, repo.id, identity.userId);
-    else await dispatch();
-    return need(await db.get<Run>("run", run.id), "Lauf");
   };
 
   /** Lauf abbrechen: Sandbox stoppen, Workflow auf GitHub abbrechen, als abgebrochen beenden (startet den nächsten) */
@@ -734,22 +511,6 @@ export function createApp(deps: Deps) {
       await github.cancelWorkflowRun(await tokenFor(run), fullName(repo), run.workflowRunId).catch(() => undefined);
     }
     await finishRun(run, { status: "cancelled" });
-  };
-
-  /**
-   * «Jetzt» im Builder: die laufende Nachricht abbrechen und diese hier als Nächstes starten, mit beiden Aufträgen,
-   * damit nichts verloren geht. Erst nach vorne stellen, dann abbrechen, sonst startet die älteste wartende.
-   */
-  const jumpQueue = async (run: Run, repoId: string, owner: string) => {
-    const runs = (await db.all<Run>("run")).filter((r) => r.repoId === repoId && r.owner === owner);
-    const active = runs.find((r) => r.status === "running");
-    const queued = runs.filter((r) => r.status === "queued" && r.id !== run.id);
-    const first = queued.map((r) => r.createdAt).sort()[0];
-    if (active) run.task = `${active.task ?? ""}\n\nNachtrag: ${run.task ?? ""}`.slice(0, MAX_TASK_CHARS);
-    if (first && first <= run.createdAt) run.createdAt = new Date(Date.parse(first) - 1).toISOString();
-    await saveRun(run);
-    if (active) await cancelRun(active);
-    else await dispatch();
   };
 
   const stopSandbox = (run: Run) => run.sandbox ? sandbox.stop(run.sandbox).catch(() => undefined) : Promise.resolve();
@@ -773,21 +534,6 @@ export function createApp(deps: Deps) {
     })],
 
     // Wer sich z. B. mit Google angemeldet hat, muss GitHub erst verbinden
-    ["GET", "/api/hosting", async ({ identity }) => (await deps.hostings?.status(identity.userId)) ?? {}],
-    ["PUT", "/api/hosting/vercel", async ({ body: b, identity }) => {
-      if (!deps.hostings) throw new HttpError(503, "Hosting ist auf diesem Server nicht eingerichtet.");
-      const token = str(b.token, "Token", { max: 300 });
-      try {
-        return await deps.hostings.connectVercel(identity.userId, token);
-      } catch (err) {
-        if (/antwortet (401|403)/.test((err as Error).message)) throw new HttpError(400, "Vercel hat diesen Token nicht akzeptiert. Prüf, ob du ihn vollständig kopiert hast und ob er noch gilt.");
-        throw new HttpError(502, "Vercel ist gerade nicht erreichbar. Versuch es in ein paar Minuten nochmal.");
-      }
-    }],
-    ["DELETE", "/api/hosting/vercel", async ({ identity }) => {
-      await deps.hostings?.disconnectVercel(identity.userId);
-      return { ok: true };
-    }],
     ["GET", "/api/github", async (c) => ({
       configured: true, connected: await deps.githubToken(c.identity.userId).then(() => true, () => false),
       login: c.identity.login, scopes: null, envToken: false,
@@ -808,7 +554,6 @@ export function createApp(deps: Deps) {
       if (typeof b.schedulerPaused === "boolean") patch.schedulerPaused = b.schedulerPaused;
       if (b.maxParallel !== undefined) patch.maxParallel = num(b.maxParallel, "Gleichzeitige Läufe", 1, identity.admin ? 10 : MEMBER_LIMITS.maxParallel);
       if (["de", "en", "fr", "it"].includes(b.language)) patch.language = b.language;
-      if (typeof b.devMode === "boolean") patch.devMode = b.devMode;
       const next = { ...await settings(identity.userId), ...patch };
       await db.put("settings", `${SETTINGS}:${identity.userId}`, next);
       if (patch.maxParallel) await dispatch();
@@ -850,290 +595,6 @@ export function createApp(deps: Deps) {
       await db.put("repo", repo.id, repo);
       return repoInfo(repo, await deps.githubToken(identity.userId));
     }],
-    // ---------------------------------------------------------- Skills für den Builder
-    ["GET", "/api/skills", async ({ identity }) => {
-      builderOnly(identity);
-      const defaults = await skillDefaults(identity.userId);
-      const projects = (await mine<Repo>("repo", identity)).filter((r) => r.builder).map((r) => ({ id: r.id, name: r.name, skills: r.builder!.skills ?? {} }));
-      return { skills: Object.entries(SKILLS).map(([id, s]) => ({ id, label: s.label, description: s.description, source: s.source })), defaults, projects };
-    }],
-    ["PUT", "/api/skills", async ({ identity, body: b }) => {
-      builderOnly(identity);
-      const defaults = Array.isArray(b.defaults) ? [...new Set(b.defaults.filter(isSkill))] as string[] : [];
-      await db.put("settings", `skills:${identity.userId}`, { defaults });
-      return { defaults };
-    }],
-    ["PUT", "/api/builder/projects/:id/skills", async ({ params, identity, body: b }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const site = need(repo.builder, "Projekt");
-      if (!isSkill(b.skill)) throw new HttpError(400, "Unbekannter Skill.");
-      const skills = { ...site.skills };
-      if (b.mode === "on" || b.mode === "off") skills[b.skill] = b.mode; else delete skills[b.skill];
-      const next = { ...repo, builder: { ...site, skills } };
-      await db.put("repo", repo.id, next);
-      return { skills };
-    }],
-
-    // ---------------------------------------------------------- Builder (vorerst nur der Admin)
-    ["GET", "/api/builder/projects", async ({ identity }) => {
-      builderOnly(identity);
-      const runs = await mine<Run>("run", identity);
-      return (await mine<Repo>("repo", identity)).filter((r) => r.builder).map((r) => ({
-        ...r, costUsd: runs.filter((x) => x.repoId === r.id).reduce((s, x) => s + x.costUsd, 0),
-      }));
-    }],
-    ["POST", "/api/builder/projects", async ({ body: b, identity }) => {
-      builderOnly(identity);
-      const hosting = await hostingOf(identity.userId);
-      const kind = b.kind === "app" || b.kind === "mobile" ? b.kind as "app" | "mobile" : "website";
-      if (kind === "app" && !deps.appDb) throw new HttpError(409, "Für Apps mit Login fehlt noch die Datenbank. Die Einrichtung steht in docs/apps-supabase.md.");
-      const makeTemplate = kind === "app" ? appTemplate : kind === "mobile" ? mobileTemplate : TEMPLATES.website;
-      // Mit erster Nachricht (Startseite «Was willst du bauen?»): Name aus dem Satz, falls keiner angegeben
-      const message = str(b.message, "Nachricht", { required: false, max: MAX_TASK_CHARS });
-      const auto = !b.name;
-      const base = auto ? nameFromMessage(message) : slugName(str(b.name, "Name", { max: 60 }));
-      if (!base) throw new HttpError(400, "Bitte einen Namen mit Buchstaben oder Ziffern eingeben.");
-      const token = await deps.githubToken(identity.userId);
-      const mineRepos = await mine<Repo>("repo", identity);
-      let name = base, fullName = "";
-      for (let attempt = 1; !fullName; attempt++) {
-        try {
-          fullName = await github.createRepo(token, { name, private: true, files: makeTemplate(name).files });
-        } catch (err) {
-          if (!/antwortet 422/.test((err as Error).message)) throw err;
-          // Repo gibt es schon. Stammt es aus unserer Vorlage und ist noch nicht eingetragen (früherer Versuch
-          // mittendrin abgebrochen), dort weitermachen. Ein fremdes Repo wird nie übernommen.
-          const existing = `${identity.login}/${name}`;
-          const registered = mineRepos.some((r) => r.path?.toLowerCase() === existing.toLowerCase());
-          if (!registered && await github.hasFile(token, existing, "AGENTS.md").catch(() => false)) { fullName = existing; break; }
-          if (!auto || attempt >= 5) throw new HttpError(409, `Auf GitHub gibt es schon ein Repo «${name}». Wähl einen anderen Namen.`);
-          name = `${base}-${attempt + 1}`;
-        }
-      }
-      const template = makeTemplate(name);
-      // Workflow gleich übernehmen: das Repo gehört dir und ist neu, ein Review des Vorschlags braucht es nicht
-      try {
-        if (!(await github.facts(token, fullName)).workflow) {
-          await github.proposeWorkflow(token, fullName, workflowYaml(deps.publicUrl));
-          const pr = await github.setupPullRequest(token, fullName);
-          if (pr) await github.mergePullRequest(token, fullName, pr.number);
-        }
-      } catch (err) {
-        if ((err as Error).message === "workflow-scope") {
-          throw new HttpError(403, "Das Repo ist angelegt, aber GitHub erlaubt Lenzo noch keine Workflow-Dateien (Berechtigung «workflow» fehlt). Melde dich ab und wieder an.");
-        }
-        throw err;
-      }
-      // Branch gibt es schon (Wiederholung): kein Fehler
-      await github.createBranch(token, fullName, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
-      await putBuilderSecrets(token, fullName);
-      const site = await hosting.createProject(name, fullName, framework({ kind }));
-      if (kind === "app") await hosting.setEnv(site.id, await deps.appDb!.create(name));
-      await claimFirstDeploy(hosting, site.id, fullName, kind);
-      const repo: Repo = {
-        id: newId(), owner: identity.userId, name, path: fullName, url: `https://github.com/${fullName}.git`, checks: template.checks, createdAt: now(),
-        builder: { kind, hostingId: site.id, productionUrl: site.productionUrl, openrouter: !!deps.openrouterKey || undefined },
-      };
-      await db.put("repo", repo.id, repo);
-      // Jede Woche nach Updates schauen, Montag früh
-      const [agent] = await agents(identity);
-      const schedule = { kind: "weekly", day: 1, time: "06:00" } as const;
-      const job: Job = {
-        id: newId(), owner: identity.userId, createdAt: now(), name: `Updates ${name}`, repoId: repo.id, agentId: agent.id,
-        packages: [], step: "next", maxPackages: 3, schedule, enabled: true, nextRunAt: nextRun(schedule)?.toISOString(),
-      };
-      await db.put("job", job.id, job);
-      const firstRun = message ? await builderChat(identity, repo, message) : undefined;
-      return { ...repo, firstRun };
-    }],
-    // Ein Repo, das schon in Lenzo eingerichtet ist, im Builder öffnen: eigener Vorschau-Branch und eigenes Vercel-Projekt
-    // nur für die Vorschau (dein bisheriges Hosting bleibt unberührt)
-    ["POST", "/api/builder/projects/import", async ({ body: b, identity }) => {
-      builderOnly(identity);
-      const hosting = await hostingOf(identity.userId);
-      const repo = await own<Repo>("repo", str(b.repoId, "Repo"), identity, "Repo");
-      if (repo.builder) throw new HttpError(409, "Dieses Repo ist schon im Builder.");
-      const token = await deps.githubToken(identity.userId);
-      const name = fullName(repo);
-      if (!(await github.facts(token, name)).workflow) throw new HttpError(409, "Richte das Repo zuerst unter Upgrades → Repos ein, dann kann Lenzo darin arbeiten.");
-      await github.createBranch(token, name, BUILDER_BRANCH).catch((err) => { if (!/antwortet 422/.test((err as Error).message)) throw err; });
-      await putBuilderSecrets(token, name);
-      // Eigener Name, damit ein Vercel-Projekt, das du schon für dieses Repo hast, nicht kollidiert
-      const site = await hosting.createProject(`${slugName(repo.name)}-lenzo`, name, null);
-      await claimFirstDeploy(hosting, site.id, name, "existing");
-      const next: Repo = { ...repo, builder: { kind: "existing", hostingId: site.id, productionUrl: site.productionUrl } };
-      await db.put("repo", repo.id, next);
-      return next;
-    }],
-    ["GET", "/api/builder/projects/:id", async ({ params, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const site = need(repo.builder, "Projekt");
-      const hosting = await deps.hostings?.get(identity.userId);
-      const deploys = hosting ? await hosting.deploys(site.hostingId).catch(() => []) : [];
-      // Zurückgenommene Nachrichten, die nie gestartet sind, gehören nicht in den Verlauf
-      const runs = (await mine<Run>("run", identity))
-        .filter((r) => r.repoId === repo.id && r.builder && !(r.status === "cancelled" && !r.startedAt))
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      await sweep(runs);
-      const upgradeRuns = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id && !r.builder && r.kind !== "task").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      return {
-        project: repo, runs, costUsd: runs.reduce((s, r) => s + r.costUsd, 0),
-        upgrades: upgradeRuns.filter((r) => pendingUpgrade(r) && !(r.deferredUntil && r.deferredUntil > now())),
-        applied: upgradeRuns.filter((r) => r.applied),
-        canRollback: site.kind !== "existing" && !!previousLive(deploys),
-        limits: {
-          perMessageUsd: (await builderAgent(identity, repo)).budgetUsd, monthlyUsd: monthlyCap(), monthSpentUsd: monthSpent([...runs, ...upgradeRuns], repo.id),
-          failStreak: failStreak(runs), failStreakStop: FAIL_STREAK_STOP, estimate: costEstimate(runs),
-        },
-        preview: deploys.find((d) => d.branch === BUILDER_BRANCH) ?? null,
-        published: site.kind !== "existing" ? deploys.find((d) => d.branch === "main" && d.state === "ready") ?? null : null,
-      };
-    }],
-    ["GET", "/api/push/key", ({ identity }) => { builderOnly(identity); return { key: deps.push?.publicKey ?? null }; }],
-    ["POST", "/api/push/subscribe", async ({ body: b, identity }) => {
-      builderOnly(identity);
-      if (!validSubscription(b.subscription)) throw new HttpError(400, "Dieses Gerät kann keine Nachrichten empfangen.");
-      const id = sha256(b.subscription.endpoint).toString("hex");
-      await db.put("push", id, { id, owner: identity.userId, subscription: b.subscription });
-      return { ok: true };
-    }],
-    ["POST", "/api/push/unsubscribe", async ({ body: b, identity }) => {
-      builderOnly(identity);
-      const id = sha256(str(b.endpoint, "Adresse", { max: 1000 })).toString("hex");
-      const device = await db.get<{ owner: string }>("push", id);
-      if (device?.owner === identity.userId) await db.del("push", id);
-      return { ok: true };
-    }],
-    // Entfernt das Projekt aus Lenzo samt Update-Job und Vercel-Projekt. Das GitHub-Repo und die Daten einer App bleiben.
-    // Ein bestehendes Repo bleibt in den Upgrades, nur die Vorschau verschwindet.
-    ["DELETE", "/api/builder/projects/:id", async ({ params, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const site = need(repo.builder, "Projekt");
-      if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Stopp das zuerst.");
-      await (await deps.hostings?.get(identity.userId))?.removeProject(site.hostingId).catch((err) => { if (!/antwortet 404/.test((err as Error).message)) throw err; });
-      for (const job of await mine<Job>("job", identity)) if (job.repoId === repo.id) await db.del("job", job.id);
-      if (site.kind === "existing") { const { builder: _removed, ...plain } = repo; await db.put("repo", repo.id, plain); }
-      else await db.del("repo", repo.id);
-      return { ok: true };
-    }],
-    ["POST", "/api/builder/projects/:id/chat", async ({ params, body: b, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      need(repo.builder, "Projekt");
-      return builderChat(identity, repo, str(b.message, "Nachricht", { max: MAX_TASK_CHARS }), { force: b.force === true, agentId: b.agentId ? str(b.agentId, "Agent") : undefined, retry: b.retry === true });
-    }],
-    ["POST", "/api/builder/projects/:id/runs/:runId/now", async ({ params, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const run = await own<Run>("run", params.runId, identity, "Nachricht");
-      if (run.repoId !== repo.id || run.status !== "queued") throw new HttpError(409, "Diese Nachricht wartet nicht mehr.");
-      await jumpQueue(run, repo.id, identity.userId);
-      return need(await db.get<Run>("run", run.id), "Lauf");
-    }],
-    // Was Lenzo über das Projekt weiss: eine Datei im Repo, die der Agent pflegt und du ändern kannst
-    ["GET", "/api/builder/projects/:id/memory", async ({ params, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      return { text: await github.readFile(await deps.githubToken(identity.userId), fullName(repo), BUILDER_BRANCH, MEMORY_FILE) ?? "" };
-    }],
-    ["PUT", "/api/builder/projects/:id/memory", async ({ params, identity, body: b }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Speichere, wenn er fertig ist.");
-      await github.writeFile(await deps.githubToken(identity.userId), fullName(repo), BUILDER_BRANCH, MEMORY_FILE, str(b.text, "Text", { required: false, max: 8000 }), "Lenzo: Projektgedächtnis geändert");
-      return { ok: true };
-    }],
-    // Stand einer früheren Nachricht wiederherstellen, als neuer Commit auf dem Vorschau-Branch
-    ["POST", "/api/builder/projects/:id/restore/:runId", async ({ params, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const site = need(repo.builder, "Projekt");
-      const run = await own<Run>("run", params.runId, identity, "Version");
-      if (run.repoId !== repo.id || !run.builder || !run.commit) throw new HttpError(409, "Zu dieser Nachricht gibt es keine Version.");
-      if ((await mine<Run>("run", identity)).some((r) => r.repoId === repo.id && isActive(r))) throw new HttpError(409, "Lenzo arbeitet gerade an diesem Projekt. Warte, bis er fertig ist.");
-      const sha = await github.restoreVersion(await deps.githubToken(identity.userId), fullName(repo), BUILDER_BRANCH, run.commit, `Lenzo: Stand von «${run.pkg}» wiederhergestellt`);
-      await (await hostingOf(identity.userId)).deploy(site.hostingId, fullName(repo), BUILDER_BRANCH, sha, false, framework(site));
-      return { ok: true };
-    }],
-    ["PUT", "/api/builder/projects/:id/protected", async ({ params, identity, body: b }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const paths = strList(b.paths, "Dateien");
-      if (paths.length > 30 || paths.some((p) => p.length > 200 || !/^[\w.*@[\]-][\w./*@[\]-]*$/.test(p) || p.includes(".."))) throw new HttpError(400, "Bitte Pfade im Projekt angeben, zum Beispiel app/impressum/page.jsx oder lib/*.");
-      const next = { ...repo, builder: { ...need(repo.builder, "Projekt"), protectedPaths: paths } };
-      await db.put("repo", repo.id, next);
-      return next;
-    }],
-    // Update aus der Karte im Chat übernehmen oder eine Woche liegen lassen
-    ["POST", "/api/builder/projects/:id/upgrades/:runId/:action", async ({ params, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const run = await own<Run>("run", params.runId, identity, "Update");
-      if (run.repoId !== repo.id || !pendingUpgrade(run)) throw new HttpError(409, "Dieses Update wartet nicht mehr.");
-      if (params.action === "later") {
-        run.deferredUntil = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
-      } else if (params.action === "apply") {
-        await applyUpgrade(repo, run.prUrl!, await deps.githubToken(identity.userId), run.pkg, run.to);
-        run.applied = "manual";
-      } else throw new HttpError(404, "Unbekannte Aktion.");
-      await saveRun(run);
-      return run;
-    }],
-    ["PUT", "/api/builder/projects/:id/auto-patches", async ({ params, identity, body: b }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const next = { ...repo, builder: { ...need(repo.builder, "Projekt"), autoPatches: b.on === true } };
-      await db.put("repo", repo.id, next);
-      return next;
-    }],
-    // Zurück: den vorherigen Live-Stand neu als Live-Seite bauen. Absichtlich kein Vercel-Rollback: danach kämen
-    // neue Veröffentlichungen nicht mehr von selbst live. Der Code bleibt, die nächste Veröffentlichung bringt ihn zurück.
-    ["POST", "/api/builder/projects/:id/rollback", async ({ params, identity }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const site = need(repo.builder, "Projekt");
-      const hosting = await hostingOf(identity.userId);
-      const target = site.kind !== "existing" ? previousLive(await hosting.deploys(site.hostingId)) : undefined;
-      if (!target) throw new HttpError(409, "Es gibt noch keine ältere Live-Version.");
-      await hosting.deploy(site.hostingId, fullName(repo), "main", target.sha, true, framework(site));
-      return { ok: true };
-    }],
-    ["POST", "/api/builder/projects/:id/publish", async ({ params, identity, body: b }) => {
-      builderOnly(identity);
-      const repo = await own<Repo>("repo", params.id, identity, "Projekt");
-      const site = need(repo.builder, "Projekt");
-      // Sicherheits-Check des letzten Stands. shortcut: nach «Wiederherstellen» gilt das Ergebnis der letzten Nachricht, bis die nächste läuft.
-      const last = (await mine<Run>("run", identity)).filter((r) => r.repoId === repo.id && r.builder && r.commit).sort(newestFirst)[0];
-      const blockers = last?.security?.filter((f) => f.level === "blocker") ?? [];
-      const warnings = last?.security?.filter((f) => f.level === "warning") ?? [];
-      if (blockers.length || (warnings.length && b.ack !== true)) return { review: { blockers, warnings } };
-      // Bestehendes Repo: nie direkt live, sondern ein Pull Request, den du auf GitHub prüfst und mergst.
-      // Weitere Nachrichten landen von selbst darin, er zeigt immer den neuesten Stand des Vorschau-Branches.
-      if (site.kind === "existing") {
-        if (site.prUrl) return repo;
-        const prUrl = await github.pullRequest(await deps.githubToken(identity.userId), {
-          fullName: fullName(repo), head: BUILDER_BRANCH, draft: false, title: "Lenzo: Änderungen aus dem Builder",
-          body: "Diese Änderungen sind im Chat mit Lenzo entstanden. Die Vorschau zeigt den Stand dieses Branches.",
-        });
-        const next = { ...repo, builder: { ...site, prUrl } };
-        await db.put("repo", repo.id, next);
-        return next;
-      }
-      try {
-        const sha = await github.fastForward(await deps.githubToken(identity.userId), fullName(repo), "main", BUILDER_BRANCH);
-        await (await hostingOf(identity.userId)).deploy(site.hostingId, fullName(repo), "main", sha, true, framework(site));
-      } catch (err) {
-        if (/antwortet 422/.test((err as Error).message)) throw new HttpError(409, "Veröffentlichen ging nicht, weil sich die veröffentlichte Version inzwischen geändert hat.");
-        throw err;
-      }
-      const next = { ...repo, builder: { ...site, publishedAt: now(), outage: undefined } };
-      await db.put("repo", repo.id, next);
-      return next;
-    }],
-
     // Neues Repo auf GitHub aus einer Vorlage, gleich eingetragen. Den Workflow schlägt Lenzo per PR vor wie bei «Einrichten».
     ["GET", "/api/templates", () => Object.entries(TEMPLATES).map(([id, make]) => ({ id, label: make("projekt").label }))],
     ["POST", "/api/repos/new", async ({ body: b, identity }) => {
@@ -1311,6 +772,35 @@ export function createApp(deps: Deps) {
       await db.put("settings", `interest:lenzo-model:${identity.userId}`, { feature: "lenzo-model", userId: identity.userId, email: identity.login, at: now() });
       return { interested: true };
     }],
+    // Bauplan: einer pro Konto. shortcut: nur ein Bauplan pro Nutzer, auf eine Liste umstellen, sobald jemand mehrere Projekte plant.
+    ["GET", "/api/blueprint", async ({ identity }) => (await db.get<Blueprint>("blueprint", identity.userId)) ?? EMPTY_BLUEPRINT],
+    ["PUT", "/api/blueprint", async ({ identity, body }) => {
+      let bp: Blueprint;
+      try { bp = parseBlueprint(body); } catch (err) { throw new HttpError(400, (err as Error).message); }
+      const saved = { ...bp, updatedAt: now() };
+      await db.put("blueprint", identity.userId, saved);
+      return saved;
+    }],
+    ["POST", "/api/blueprint/suggest", async ({ identity, body: b }) => {
+      const step = STEPS.find((s) => s.id === b.step);
+      if (!step) throw new HttpError(400, "Unbekannter Schritt.");
+      const bp = (await db.get<Blueprint>("blueprint", identity.userId)) ?? EMPTY_BLUEPRINT;
+      return withAi((ai) => ai.suggest(identity.userId, step.question, summary(bp, step.id)));
+    }],
+    // Persönlicher Schlüssel für den MCP-Zugang. Gespeichert wird nur der Hash, der Schlüssel selbst ist einmal sichtbar.
+    ["GET", "/api/mcp/key", async ({ identity }) => {
+      const key = await db.get<{ createdAt: string }>("settings", `mcpkey:${identity.userId}`);
+      return { exists: !!key, createdAt: key?.createdAt };
+    }],
+    ["POST", "/api/mcp/key", async ({ identity }) => {
+      await revokeMcpKey(identity.userId);
+      const key = `relvo_mcp_${randomBytes(24).toString("base64url")}`;
+      const hash = sha256(key).toString("hex");
+      await db.put("settings", `mcp:${hash}`, { userId: identity.userId });
+      await db.put("settings", `mcpkey:${identity.userId}`, { hash, createdAt: now() });
+      return { key };
+    }],
+    ["DELETE", "/api/mcp/key", async ({ identity }) => { await revokeMcpKey(identity.userId); return { ok: true }; }],
     ["POST", "/api/ai/improve", ({ identity, body }) => withAi((ai) => ai.improveTask(identity.userId, body.task))],
 
     // Einrichtung ohne Terminal: Stand abfragen, Workflow-PR mergen, Schlüssel als Secret anlegen
@@ -1417,42 +907,8 @@ export function createApp(deps: Deps) {
       await tokenFor(job).then((token) => triggerJob(next, "schedule", token)).catch((err) =>
         db.put("job", job.id, { ...next, lastNote: `Fehler: ${friendlyError(err) ?? (err as Error).message}` }));
     }
-    await watchSites();
     await dispatch();
     return { due: due.length };
-  };
-
-  /** Wächter: Antwortet eine veröffentlichte Seite nicht, einmal pro Ausfall reparieren lassen und Bescheid geben. Live geht nichts ohne dich. */
-  const watchSites = async () => {
-    const probe = deps.probe ?? (async (url: string) => {
-      try { return (await fetch(url, { signal: AbortSignal.timeout(10_000) })).status; } catch { return 0; }
-    });
-    for (const repo of await db.all<Repo>("repo")) {
-      const site = repo.builder;
-      if (!site?.publishedAt || site.kind === "existing" || !repo.owner) continue;
-      if (!await isAdmin(repo.owner) && !await db.get("member", repo.owner)) continue;
-      const status = await probe(site.productionUrl);
-      const healthy = status > 0 && status < 500 && status !== 404;
-      if (healthy) {
-        if (site.outage) await db.put("repo", repo.id, { ...repo, builder: { ...site, outage: undefined } });
-        continue;
-      }
-      if (site.outage) continue;
-      const outage = { since: now(), status };
-      const down: Repo = { ...repo, builder: { ...site, outage } };
-      await db.put("repo", repo.id, down);
-      const en = (await settings(repo.owner)).language === "en";
-      const url = `/app#/builder/${repo.id}`;
-      try {
-        const run = await builderChat({ userId: repo.owner, login: "", admin: true }, down,
-          `Die veröffentlichte Seite ${site.productionUrl} antwortet nicht richtig (Status ${status || "keine Antwort"}). Finde die Ursache im Code und behebe sie mit einer möglichst kleinen Änderung.`, { retry: true, repair: true });
-        await db.put("repo", repo.id, { ...down, builder: { ...down.builder!, outage: { ...outage, runId: run.id } } });
-        await notify(repo.owner, { url, title: repo.name, body: en ? "Your site is down. Lenzo is preparing a fix." : "Deine Seite antwortet nicht. Lenzo bereitet eine Korrektur vor." });
-      } catch (err) {
-        console.error(err);
-        await notify(repo.owner, { url, title: repo.name, body: en ? "Your site is down and Lenzo could not start a fix." : "Deine Seite antwortet nicht, und Lenzo konnte keine Korrektur starten." }).catch((e) => console.error(e));
-      }
-    }
   };
 
   /**
@@ -1515,11 +971,26 @@ export function createApp(deps: Deps) {
     return { userId: user.userId, login: user.email, admin: false };
   };
   const adminOnly = (identity: Identity) => { if (!identity.admin) throw new HttpError(403, "Nur für den Admin."); };
-  // Später: freigeschaltete Konten mit Haken «Builder» (docs/chat-builder-plan.md)
-  const builderOnly = (identity: Identity) => { if (!identity.admin) throw new HttpError(403, "Der Builder ist noch nicht für dein Konto freigeschaltet. Du stehst auf der Warteliste."); };
+
+  const revokeMcpKey = async (userId: string) => {
+    const old = await db.get<{ hash: string }>("settings", `mcpkey:${userId}`);
+    if (old) await db.del("settings", `mcp:${old.hash}`);
+    await db.del("settings", `mcpkey:${userId}`);
+  };
+  /** Agent mit persönlichem Schlüssel statt Clerk. Gilt nur, solange das Konto zugelassen ist. */
+  const mcp = async (req: ApiRequest): Promise<ApiResponse> => {
+    if (req.method !== "POST") return { status: 405, body: { error: "Dieser MCP-Server spricht nur POST (Streamable HTTP ohne SSE)." } };
+    const key = req.authorization?.match(/^Bearer (relvo_mcp_[\w-]{20,})$/)?.[1];
+    const owner = key ? (await db.get<{ userId: string }>("settings", `mcp:${sha256(key).toString("hex")}`))?.userId : undefined;
+    if (!owner || (owner !== await adminId() && !await db.get("member", owner))) {
+      return { status: 401, body: { error: "Schlüssel fehlt oder ist ungültig. Leg in Relvo unter «Bauplan» einen neuen an." } };
+    }
+    return mcpHandle(req.body, () => db.get<Blueprint>("blueprint", owner));
+  };
 
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {
+      if (req.path === "/api/mcp") return await mcp(req);
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
       if (req.path === "/api/profile" && (req.method === "GET" || req.method === "POST")) return { status: 200, body: await profileRoute(req.method, req.authorization, req.body) };
       if (req.path === "/api/public/waitlist" && req.method === "POST") return { status: 200, body: await publicWaitlist(req.body, req.ip) };
@@ -1540,11 +1011,11 @@ export function createApp(deps: Deps) {
       if (req.path === "/api/actions/claim" && req.method === "POST") return { status: 200, body: await claim(req.authorization, req.body) };
 
       // Die Sandbox hat kein Clerk-Konto, sondern ein Token, das nur für ihren Lauf gilt
-      const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish|changelog|live)$/);
+      const internal = req.path.match(/^\/api\/internal\/runs\/([\w-]+)\/(log|finish|changelog)$/);
       if (internal && req.method === "POST") {
         const [, id, action] = internal;
         if (!await runnerAllowed(id, req.authorization)) throw new HttpError(401, "Nicht erlaubt.");
-        const handler = action === "log" ? internalLog : action === "changelog" ? internalChangelog : action === "live" ? internalLive : internalFinish;
+        const handler = action === "log" ? internalLog : action === "changelog" ? internalChangelog : internalFinish;
         return { status: 200, body: await handler(id, req.body) };
       }
 

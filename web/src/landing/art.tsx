@@ -102,12 +102,3 @@ export const Icons = {
   shield: icon(<><path d="M12 3 5 6v6c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z" /><path d="m9 12 2 2 4-4" /></>),
 };
 
-/** Das Kennzeichen von Lenzo: eine Fokus-Marke für alles, was scharf gestellt, also geprüft ist */
-export function FocusMark({ size = 16 }: { size?: number }) {
-  return (
-    <svg className="lz-focus" width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <circle cx="8" cy="8" r="5" /><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" />
-      <path d="M8 0v2M8 14v2M0 8h2M14 8h2" strokeLinecap="round" />
-    </svg>
-  );
-}

@@ -1,10 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, CLOUD, useData, type Settings } from "../api";
 import { Segmented, Switch, useToast } from "../ui";
-import { PushSwitch } from "../Push";
 import { LANGUAGES, t } from "../i18n";
 import { GitHubConnect } from "../GitHubConnect";
-import { HostingConnect } from "../HostingConnect";
 import { useMe } from "../me";
 import { PlanCredits, setPlan, type Credits } from "../ai";
 
@@ -164,12 +162,6 @@ export function SettingsPage() {
               {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
           </Row>
-          <Row title={t("Dev-Modus")} hint={t("Zeigt im Builder Code-Änderungen, Logs und Kosten pro Nachricht und lässt dich den Agent wählen.")}>
-            <Switch checked={!!settings.devMode} onChange={(devMode) => save({ devMode })} label={t("Dev-Modus")} />
-          </Row>
-          <Row title={t("Nachrichten aufs Handy")} hint={t("Meldet sich, wenn Lenzo fertig ist oder dich braucht. Gilt für dieses Gerät.")}>
-            <PushSwitch />
-          </Row>
           <Row title={t("Dichte")} hint={t("Kompakt zeigt mehr Zeilen in Tabellen und Listen.")}>
             <Segmented value={settings.density} onChange={(density) => save({ density })}
               options={[["comfortable", t("Normal")], ["compact", t("Kompakt")]]} />
@@ -210,13 +202,6 @@ export function SettingsPage() {
           <div className="card-head"><h2 id="s-github">GitHub</h2></div>
           <GitHubConnect />
         </section>
-
-        {CLOUD && (
-          <section className="card" aria-labelledby="s-hosting">
-            <div className="card-head"><h2 id="s-hosting">{t("Hosting")}</h2></div>
-            <HostingConnect />
-          </section>
-        )}
 
         <section className="card" aria-labelledby="s-env">
           <div className="card-head"><h2 id="s-env">{t("Anmeldung und Umgebung")}</h2></div>
