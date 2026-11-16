@@ -759,3 +759,17 @@ a.credits:hover { color: var(--text); }
   .plan-step { white-space: nowrap; }
 }
 .plan-connect { border-top: 1px solid var(--border); padding-top: 16px; }
+
+/* Bauplan: anklicken statt schreiben */
+.plan-group { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-chip { padding: 7px 14px; border-radius: var(--r-pill); border: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.plan-chip:hover { border-color: var(--text-muted); }
+.plan-chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.plan-option { background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+button.plan-option.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.plan-note summary { cursor: pointer; color: var(--text-muted); }
+.plan-note textarea { margin-top: 8px; min-height: 0; width: 100%; }
+.plan-ask { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.plan-qa { padding: 10px 12px; border-radius: var(--r-2); background: var(--bg); }
+.plan-qa p { margin: 4px 0 0; white-space: pre-wrap; }

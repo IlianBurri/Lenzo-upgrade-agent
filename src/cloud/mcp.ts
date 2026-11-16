@@ -1,6 +1,6 @@
 // MCP-Server (Streamable HTTP, ohne Sitzungen): Der eigene Agent des Nutzers holt sich den Bauplan
 // direkt bei Lenzo. Nur JSON-Antworten, kein SSE, darum reicht eine Function pro Anfrage.
-import { STEPS, summary, toAgentsMd, toSkillMd, type Blueprint } from "./blueprint.js";
+import { stepDone, STEPS, summary, toAgentsMd, toSkillMd, type Blueprint } from "./blueprint.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
@@ -53,7 +53,7 @@ export async function mcpHandle(msg: unknown, load: () => Promise<Blueprint | un
         return result(m.id, { isError: true, content: [{ type: "text", text: "Der Bauplan ist noch leer. Bitte den Nutzer, ihn zuerst in Lenzo unter «Bauplan» auszufüllen." }] });
       }
       const format = (m.params?.arguments as { format?: unknown } | undefined)?.format;
-      const open = STEPS.filter((s) => !bp.answers[s.id]).map((s) => s.label);
+      const open = STEPS.filter((s) => !stepDone(bp, s.id)).map((s) => s.label);
       const text = (format === "skill" ? toSkillMd(bp) : toAgentsMd(bp))
         + (open.length ? `\n> Noch offen im Bauplan: ${open.join(", ")}. Frag den Nutzer dazu, bevor du diese Teile baust.\n` : "");
       return result(m.id, { content: [{ type: "text", text }] });

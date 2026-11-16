@@ -4,7 +4,7 @@ import { api } from "../api";
 import { clearDraft, readDraft } from "../draft";
 import { t } from "../i18n";
 import { Field, Segmented, Skeletons, useAction, useToast } from "../ui";
-import { MAX_ANSWER_CHARS, slug, STEPS, toAgentsMd, toSkillMd, type Blueprint, type StepId } from "../../../src/cloud/blueprint";
+import { choiceValue, MAX_ANSWER_CHARS, slug, stepDone, STEPS, toAgentsMd, toggleChoice, toSkillMd, type Blueprint, type ChoiceGroup, type StepId } from "../../../src/cloud/blueprint";
 import { SKILLS } from "../../../src/cloud/skills";
 
 interface Suggestion { title: string; why: string; tradeoff: string }
@@ -17,6 +17,9 @@ export function Plan() {
   const [step, setStep] = useState(0);
   const [options, setOptions] = useState<Partial<Record<StepId, Suggestion[]>>>({});
   const [saved, setSaved] = useState(true);
+  // Fragen an die KI und ihre Antworten, pro Schritt. Nur für diese Sitzung, nicht im Bauplan.
+  const [chat, setChat] = useState<Partial<Record<StepId, { q: string; a: string }[]>>>({});
+  const [question, setQuestion] = useState("");
   const { busy, run } = useAction();
   const toast = useToast();
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -49,13 +52,25 @@ export function Plan() {
   if (!bp) return <Skeletons head label={t("Lade deinen Bauplan …")} />;
 
   const current = STEPS[step];
+  const picked = bp.choices?.[current.id] ?? [];
   const setAnswer = (id: StepId, text: string) => update({ ...bp, answers: { ...bp.answers, [id]: text } });
+  const setPicked = (list: string[]) => update({ ...bp, choices: { ...bp.choices, [current.id]: list } });
+  const toggle = (group: ChoiceGroup, option: string) => setPicked(toggleChoice(picked, group, option));
   const suggest = async () => {
     await flush();
     const r = await run(() => api.post<{ options: Suggestion[] }>("/api/blueprint/suggest", { step: current.id }));
     if (r) setOptions((o) => ({ ...o, [current.id]: r.options }));
   };
-  const pick = (o: Suggestion) => setAnswer(current.id, `${o.title}\nWarum: ${o.why}\nNachteil: ${o.tradeoff}`);
+  const suggestion = (o: Suggestion) => `Vorschlag: ${o.title} (${o.why})`;
+  const pick = (o: Suggestion) => setPicked(picked.includes(suggestion(o)) ? picked.filter((c) => c !== suggestion(o)) : [...picked, suggestion(o)]);
+  const ask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = question.trim();
+    if (!q) return;
+    await flush();
+    const r = await run(() => api.post<{ answer: string }>("/api/blueprint/ask", { step: current.id, question: q }));
+    if (r) { setChat((c) => ({ ...c, [current.id]: [...(c[current.id] ?? []), { q, a: r.answer }] })); setQuestion(""); }
+  };
 
   return (
     <>
@@ -68,7 +83,7 @@ export function Plan() {
         <nav className="plan-steps" aria-label={t("Schritte")}>
           {[...STEPS.map((s) => s.label), "Skill"].map((label, i) => (
             <button key={label} type="button" className={`plan-step ${i === step ? "on" : ""}`} aria-current={i === step ? "step" : undefined} onClick={() => void go(i)}>
-              <span className={`plan-dot ${i < EXPORT && bp.answers[STEPS[i].id] ? "done" : ""}`}>{i + 1}</span>{t(label)}
+              <span className={`plan-dot ${i < EXPORT && stepDone(bp, STEPS[i].id) ? "done" : ""}`}>{i + 1}</span>{t(label)}
             </button>
           ))}
         </nav>
@@ -77,24 +92,51 @@ export function Plan() {
             <div className="card-head"><h2 id="plan-q">{t(current.label)}</h2></div>
             <div className="card-body stack">
               <p style={{ margin: 0 }}>{t(current.question)}</p>
-              <textarea value={bp.answers[current.id] ?? ""} maxLength={MAX_ANSWER_CHARS} rows={6} aria-label={t(current.label)}
-                placeholder={t("Deine Entscheidung, in deinen Worten")} onChange={(e) => setAnswer(current.id, e.target.value)} />
+              {current.groups.map((g: ChoiceGroup) => (
+                <fieldset key={g.label} className="plan-group">
+                  <legend className="small muted">{t(g.label)}{g.single ? "" : ` · ${t("mehrere möglich")}`}</legend>
+                  <div className="plan-chips">
+                    {g.options.map((o) => {
+                      const on = picked.includes(choiceValue(g, o));
+                      return <button key={o} type="button" className={`plan-chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => toggle(g, o)}>{t(o)}</button>;
+                    })}
+                  </div>
+                </fieldset>
+              ))}
               <div className="row">
-                <button className="btn" disabled={busy} onClick={() => void suggest()}>{t("Optionen vorschlagen")}</button>
-                <span className="faint small">{t("Kostet 1 Credit")}</span>
+                <button className="btn" disabled={busy} onClick={() => void suggest()}>{t("KI-Vorschläge")}</button>
+                <span className="faint small">{t("Passend zu deinen bisherigen Entscheidungen, kostet 1 Credit")}</span>
               </div>
               {options[current.id] && (
                 <div className="plan-options">
-                  {options[current.id]!.map((o) => (
-                    <div key={o.title} className="plan-option">
-                      <strong>{o.title}</strong>
-                      <span className="small">{t("Warum")}: {o.why}</span>
-                      <span className="small muted">{t("Nachteil")}: {o.tradeoff}</span>
-                      <button className="btn sm" onClick={() => pick(o)}>{t("Übernehmen")}</button>
-                    </div>
-                  ))}
+                  {options[current.id]!.map((o) => {
+                    const on = picked.includes(suggestion(o));
+                    return (
+                      <button key={o.title} type="button" className={`plan-option ${on ? "on" : ""}`} aria-pressed={on} onClick={() => pick(o)}>
+                        <strong>{o.title}</strong>
+                        <span className="small">{t("Warum")}: {o.why}</span>
+                        <span className="small muted">{t("Nachteil")}: {o.tradeoff}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
+              <details className="plan-note" open={!!bp.answers[current.id]}>
+                <summary className="small">{t("Eigene Ergänzung (optional)")}</summary>
+                <textarea value={bp.answers[current.id] ?? ""} maxLength={MAX_ANSWER_CHARS} rows={2} aria-label={t("Eigene Ergänzung")}
+                  placeholder={current.id === "idea" ? t("Deine Idee in einem Satz") : t("Was der Agent sonst noch wissen muss")} onChange={(e) => setAnswer(current.id, e.target.value)} />
+              </details>
+              <div className="plan-ask">
+                {(chat[current.id] ?? []).map((m, i) => (
+                  <div key={i} className="plan-qa"><strong className="small">{m.q}</strong><p className="small">{m.a}</p></div>
+                ))}
+                <form className="row" onSubmit={(e) => void ask(e)}>
+                  <input value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} aria-label={t("Frag die KI")}
+                    placeholder={t("Frag die KI, z. B. «Was ist der Unterschied zwischen Supabase und Firebase?»")} style={{ flex: 1, minWidth: 200 }} />
+                  <button className="btn" disabled={busy || !question.trim()}>{t("Fragen")}</button>
+                </form>
+                <span className="faint small">{t("Jede Frage kostet 1 Credit.")}</span>
+              </div>
               <div className="row">
                 {step > 0 && <button className="btn ghost" onClick={() => void go(step - 1)}>{t("Zurück")}</button>}
                 <button className="btn primary right" onClick={() => void go(step + 1)}>{t("Weiter")}</button>
@@ -112,7 +154,7 @@ function Export({ bp, onChange }: { bp: Blueprint; onChange: (bp: Blueprint) => 
   const toast = useToast();
   const text = format === "skill" ? toSkillMd(bp) : toAgentsMd(bp);
   const file = format === "skill" ? "SKILL.md" : "AGENTS.md";
-  const open = STEPS.filter((s) => !bp.answers[s.id]);
+  const open = STEPS.filter((s) => !stepDone(bp, s.id));
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); toast(t("Kopiert")); } catch { toast(t("Kopieren ging nicht. Markiere den Text und kopiere ihn von Hand."), true); }
   };

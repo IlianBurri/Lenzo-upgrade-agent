@@ -29,3 +29,20 @@ test("parseSuggestions liest JSON auch mit Text drumherum", async () => {
   assert.deepEqual(out.map((o) => o.title), ["Next.js", "A", "B"]);
   assert.deepEqual(parseSuggestions("kein json"), []);
 });
+
+test("Auswahl: single ersetzt, mehrere bleiben, landet im Skill, offen nur ohne Wahl und Text", async () => {
+  const { STEPS, toggleChoice, stepDone } = await import("../src/cloud/blueprint.js");
+  const [who, pay] = STEPS.find((s) => s.id === "problem")!.groups;
+  let picked = toggleChoice([], who, "Ich selbst");
+  picked = toggleChoice(picked, who, "Vereine");
+  picked = toggleChoice(picked, pay, "Vielleicht");
+  picked = toggleChoice(picked, pay, "Ja, sicher");
+  assert.deepEqual(picked, ["Wer hat es: Ich selbst", "Wer hat es: Vereine", "Würden zahlen: Ja, sicher"]);
+  assert.deepEqual(toggleChoice(picked, who, "Vereine"), ["Wer hat es: Ich selbst", "Würden zahlen: Ja, sicher"]);
+
+  const bp = parseBlueprint({ choices: { problem: [...picked, " ", 42, "x".repeat(500)], hack: ["a"] } });
+  assert.equal(bp.choices!.problem!.length, 4);
+  assert.equal(bp.choices!.problem![3].length, 160);
+  assert.ok(stepDone(bp, "problem") && !stepDone(bp, "stack"));
+  assert.match(toAgentsMd(bp), /### Problem\n- Wer hat es: Ich selbst\n- Wer hat es: Vereine/);
+});
