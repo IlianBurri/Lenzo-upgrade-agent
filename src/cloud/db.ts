@@ -15,8 +15,7 @@ export interface Db {
   readLog(runId: string): Promise<LogLine[]>;
 }
 
-/** run: eigene Abfragen auf derselben Verbindung, z. B. für die Credits (src/ai/credits.ts) */
-export function postgresDb(url: string): Db & { run<T>(fn: (sql: postgres.Sql) => Promise<T>): Promise<T> } {
+export function postgresDb(url: string): Db {
   // prepare: false, weil Pooler wie der von Supabase oder Neon keine Prepared Statements halten
   const sql = postgres(url, { max: 1, prepare: false, idle_timeout: 20, connect_timeout: 10 });
 
@@ -49,7 +48,6 @@ export function postgresDb(url: string): Db & { run<T>(fn: (sql: postgres.Sql) =
   const query = async <T>(fn: () => Promise<T>) => { await init(); return serial(fn); };
 
   return {
-    run: (fn) => serial(() => fn(sql)),
     get: (kind, id) => query(async () => {
       const [row] = await sql`select data from relvo_docs where kind = ${kind} and id = ${id}`;
       return row?.data;

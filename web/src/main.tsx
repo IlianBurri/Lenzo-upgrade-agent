@@ -17,7 +17,6 @@ import { SettingsPage } from "./pages/Settings";
 import { NewRunDialog } from "./pages/NewRun";
 import { NewTaskDialog } from "./pages/NewTask";
 import { Legal, type LegalPage } from "./legal/Legal";
-import { CreditsBadge } from "./ai";
 import { rememberTheme, revealTheme } from "./theme";
 import { LogoMark } from "./landing/art";
 import { Usage } from "./pages/Usage";
@@ -158,7 +157,6 @@ function App() {
               <div className="actions">
                 {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
                 {data.settings.schedulerPaused && <a href="#/settings" className="paused-note small">{t("Zeitplan pausiert")}</a>}
-                {CLOUD && <CreditsBadge />}
                 {group === "upgrades" && CLOUD && <button className="btn" aria-label={t("Neuer Auftrag")} onClick={() => setNewTask("")}><Icon name="plus" /> <span className="btn-label">{t("Neuer Auftrag")}</span></button>}
                 {group === "upgrades" && <button className="btn primary" aria-label={t("Neuer Lauf")} onClick={() => setNewRun(true)}><Icon name="play" /> <span className="btn-label">{t("Neuer Lauf")}</span></button>}
                 {CLOUD && <span className="topbar-user"><Suspense fallback={null}><CloudUser /></Suspense></span>}

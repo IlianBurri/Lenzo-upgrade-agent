@@ -11,8 +11,6 @@ import { MEMBER_LIMITS } from "../src/cloud/limits.js";
 
 import { repoDir, type PushInput, type StartInput } from "../src/cloud/sandbox.js";
 import type { PullRequestInput } from "../src/cloud/github.js";
-import { memoryCreditStore } from "../src/ai/credits.js";
-import { aiService } from "../src/ai/service.js";
 import { createRequire } from "node:module";
 // Das ESM-Paket von libsodium-wrappers 0.7.16 verweist auf eine fehlende Datei, die CommonJS-Fassung geht
 const sodium = createRequire(import.meta.url)("libsodium-wrappers") as typeof import("libsodium-wrappers");
@@ -115,7 +113,6 @@ beforeEach(() => {
     verify: async (authorization) => authorization === OWNER ? { userId: "user_1", login: "me" } : null,
     githubToken: async (userId) => userId === "user_1" ? "gh-token" : `gh-${userId}`,
     identify: async (a) => a === MEMBER ? { userId: "user_2", email: "anna@example.com" } : null,
-    ai: aiService({ store: memoryCreditStore(), providers: [{ name: "fake", model: "m", generate: async () => ({ text: "Klarer Auftrag", provider: "fake", model: "m", tokensIn: 1, tokensOut: 1 }) }] }),
     publicUrl: "https://relvo.example",
     cronSecret: "cron-secret",
     env: { apiKey: true, openaiKey: false },
@@ -457,22 +454,6 @@ test("ein fremdes Konto kommt samt Auftrag auf die Warteliste, nur der Besitzer 
   assert.equal(list[0].task, "Fix den Login");
 });
 
-test("KI: nur angemeldet, Credits abrufen, Auftrag verbessern, 402 ohne Credits", async () => {
-  assert.equal((await call("GET", "/api/ai/credits", undefined, "")).status, 401);
-  assert.equal((await call("POST", "/api/ai/improve", { task: "x" }, "Bearer fremd")).status, 401);
-  const before = await ok("GET", "/api/ai/credits");
-  assert.equal(before.plan, "free");
-  const improved = await ok("POST", "/api/ai/improve", { task: "login kaputt" });
-  assert.equal(improved.task, "Klarer Auftrag");
-  assert.equal(improved.credits.creditsLeft, before.creditsLeft - 1);
-  assert.equal((await call("POST", "/api/ai/improve", { task: "" })).status, 400);
-  // Rest aufbrauchen; das Rate Limit greift nach 5 pro Minute, deshalb hier höchstens 4 weitere
-  for (let i = 1; i < before.creditsLeft; i++) await ok("POST", "/api/ai/improve", { task: "x" });
-  const empty = await call("POST", "/api/ai/improve", { task: "x" });
-  assert.ok([402, 429].includes(empty.status), JSON.stringify(empty.body));
-  assert.equal((await ok("GET", "/api/ai/credits")).creditsLeft, 0);
-});
-
 test("Einrichtung: Stand, Workflow-PR mergen, Schlüssel verschlüsselt als Secret, Lenzo behält ihn nicht", async () => {
   const { repo } = await setup();
   let state = await ok("GET", `/api/repos/${repo.id}/setup`);
@@ -607,35 +588,6 @@ test("Limits für eingeladene Konten: Repos, Läufe pro Tag, gleichzeitige Läuf
   assert.equal((await call("POST", "/api/runs", { repoId: repo.id, agentId: adminAgent.id, pkg: "zod" })).status, 200);
 });
 
-test("Plan & Credits: Verlauf ohne Inhalte, Plan setzt nur der Admin, nur für eigene Konten", async () => {
-  const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
-  await anna("POST", "/api/waitlist", { task: "" });
-  await ok("POST", "/api/admin/members", { userId: "user_2" });
-
-  await anna("POST", "/api/ai/improve", { task: "geheimer Inhalt" });
-  const usage = (await anna("GET", "/api/ai/usage")).body as any;
-  assert.equal(usage.credits.plan, "free");
-  assert.deepEqual(usage.plans.map((p: any) => p.id), ["free", "pro", "max"]);
-  assert.equal(usage.history.length, 1);
-  assert.equal(usage.history[0].status, "ok");
-  assert.ok(!JSON.stringify(usage.history).includes("geheim"), "der Verlauf enthält keine Inhalte");
-
-  // Eingeladene dürfen ihren Plan nicht selbst ändern
-  assert.equal((await anna("PUT", "/api/admin/plan/user_2", { plan: "max" })).status, 403);
-  // Der Admin setzt ihn, die Credits werden aufgefüllt
-  const set = await ok("PUT", "/api/admin/plan/user_2", { plan: "pro" });
-  assert.equal(set.plan, "pro");
-  assert.equal(set.creditsLeft, 40);
-  assert.equal(((await anna("GET", "/api/ai/credits")).body as any).planLabel, "Pro");
-  const members = await ok("GET", "/api/admin/members");
-  assert.equal(members[0].credits.plan, "pro");
-
-  assert.equal((await call("PUT", "/api/admin/plan/user_2", { plan: "gold" })).status, 400);
-  assert.equal((await call("PUT", "/api/admin/plan/unbekannt", { plan: "pro" })).status, 404);
-  const me = (await ok("GET", "/api/me")).userId;
-  assert.equal((await ok("PUT", `/api/admin/plan/${me}`, { plan: "max" })).creditsLeft, 150);
-});
-
 test("Cron: Jobs eines Kontos, dem der Zugang entzogen wurde, laufen nicht mehr", async () => {
   const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
   await anna("POST", "/api/waitlist", { task: "" });
@@ -676,19 +628,6 @@ test("Neues Repo aus einer Vorlage: auf GitHub angelegt, eingetragen, Workflow v
   assert.equal((await call("POST", "/api/repos/new", { name: "vorhanden", template: "empty" })).status, 409);
   assert.equal((await call("POST", "/api/repos/new", { name: "../hack", template: "empty" })).status, 400);
   assert.equal((await call("POST", "/api/repos/new", { name: "ok", template: "toString" })).status, 400);
-});
-
-test("Interesse am Lenzo-Modell: jedes Konto meldet sich einmal, nur der Admin sieht die Zahl", async () => {
-  const anna = (method: string, path: string, body?: unknown) => call(method, path, body, MEMBER);
-  await anna("POST", "/api/waitlist", { task: "" });
-  await ok("POST", "/api/admin/members", { userId: "user_2" });
-  assert.equal(((await anna("GET", "/api/interest")).body as any).interested, false);
-  await anna("POST", "/api/interest");
-  await anna("POST", "/api/interest");
-  const mine = (await anna("GET", "/api/interest")).body as any;
-  assert.equal(mine.interested, true);
-  assert.equal(mine.count, undefined, "nur der Admin sieht die Zahl");
-  assert.deepEqual(await ok("GET", "/api/interest"), { interested: false, count: 1 });
 });
 
 test("Folge-Auftrag wie im Chat: gleicher Branch, kein zweiter Pull Request", async () => {
@@ -770,6 +709,21 @@ test("Einrichtung nach der Anmeldung: speichert nur erlaubte Werte, auch auf der
   assert.equal(list[0].profile.source, "instagram");
 });
 
+test("Bauplan: veralteter Stand überschreibt nicht, was der Agent gespeichert hat", async () => {
+  const first = await ok("PUT", "/api/blueprint", { name: "A", answers: { idea: "eins" } });
+  await new Promise((r) => setTimeout(r, 5));
+  const { key } = await ok("POST", "/api/mcp/key");
+  await call("POST", "/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "update_blueprint", arguments: { step: "problem", answer: "vom Agent" } } }, `Bearer ${key}`);
+  const stale = await call("PUT", "/api/blueprint", { ...first, name: "B" });
+  assert.equal(stale.status, 409);
+  assert.equal((stale.body as any).current.answers.problem, "vom Agent", "aktueller Bauplan kommt gleich mit");
+  assert.equal((await ok("GET", "/api/blueprint")).name, "A", "nichts überschrieben");
+  const fresh = (stale.body as any).current;
+  assert.equal((await call("PUT", "/api/blueprint", { ...fresh, name: "B" })).status, 200);
+  assert.equal((await call("PUT", "/api/blueprint", { name: "C" })).status, 200, "ohne updatedAt wie bisher");
+  assert.equal((await call("PUT", "/api/blueprint", { name: "C", updatedAt: "kaputt" })).status, 400);
+});
+
 test("Bauplan über MCP: Schlüssel anlegen, Bauplan holen, widerrufen", async () => {
   await ok("PUT", "/api/blueprint", { name: "Coiffeur", answers: { idea: "Online-Termine" } });
   const { key } = await ok("POST", "/api/mcp/key");
@@ -784,18 +738,21 @@ test("Bauplan über MCP: Schlüssel anlegen, Bauplan holen, widerrufen", async (
   assert.match(got.result.content[0].text, /^---\nname: coiffeur/);
   assert.match(got.result.content[0].text, /Noch offen im Bauplan: Problem/);
 
+  // Der eigene Agent trägt Entscheide ein, geprüft wie im Browser
+  const upd = (args: unknown) => rpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "update_blueprint", arguments: args } });
+  const saved = (await upd({ step: "problem", choices: ["Wer hat es: Vereine"], answer: "Mitglieder verwalten" })).body as any;
+  assert.match(saved.result.content[0].text, /«Problem» gespeichert/);
+  const bp = await ok("GET", "/api/blueprint");
+  assert.deepEqual(bp.choices.problem, ["Wer hat es: Vereine"]);
+  assert.equal(bp.answers.problem, "Mitglieder verwalten");
+  assert.equal(bp.answers.idea, "Online-Termine", "andere Schritte bleiben");
+  assert.equal(((await upd({ step: "gibts-nicht" })).body as any).result.isError, true);
+  assert.equal(((await upd({ step: "idea", answer: "x".repeat(2001) })).body as any).result.isError, true);
+
   // Ein neuer Schlüssel ersetzt den alten, Widerrufen sperrt den Zugang
   const { key: second } = await ok("POST", "/api/mcp/key");
   assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" })).status, 401);
   assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, `Bearer ${second}`)).status, 200);
   await ok("DELETE", "/api/mcp/key");
   assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, `Bearer ${second}`)).status, 401);
-});
-
-test("Bauplan: Frage an die KI kennt den Schritt, leere Fragen und fremde Schritte werden abgelehnt", async () => {
-  await ok("PUT", "/api/blueprint", { choices: { platform: ["Plattform: Handy-App"] } });
-  const r = await ok("POST", "/api/blueprint/ask", { step: "stack", question: "Brauche ich ein Backend?" });
-  assert.ok(r.answer);
-  assert.equal((await call("POST", "/api/blueprint/ask", { step: "stack", question: "  " })).status, 400);
-  assert.equal((await call("POST", "/api/blueprint/ask", { step: "gibts-nicht", question: "x" })).status, 400);
 });

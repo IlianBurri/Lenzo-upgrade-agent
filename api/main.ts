@@ -5,9 +5,6 @@ import { githubToken, identifyUser, verifyOwner } from "../src/cloud/auth.js";
 import { postgresDb } from "../src/cloud/db.js";
 import { github } from "../src/cloud/github.js";
 import { vercelSandbox } from "../src/cloud/sandbox.js";
-import { postgresCreditStore } from "../src/ai/credits.js";
-import { providersFromEnv } from "../src/ai/providers.js";
-import { aiService } from "../src/ai/service.js";
 
 // Zeitpläne rechnen in Schweizer Zeit, nicht in der UTC-Zeit des Servers
 process.env.TZ = "Europe/Zurich";
@@ -25,7 +22,6 @@ function getApp() {
   const db = postgresDb(DATABASE_URL);
   app = createApp({
     db, github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
-    ai: aiService({ store: postgresCreditStore(db.run), providers: providersFromEnv(process.env) }),
     publicUrl, cronSecret: CRON_SECRET,
     // Hiess früher Relvo: bestehende Workflows zeigen noch auf diese Adresse
     oldUrls: OLD_URLS.filter((u) => u !== publicUrl),

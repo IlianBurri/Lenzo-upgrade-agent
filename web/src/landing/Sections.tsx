@@ -141,7 +141,7 @@ const FAQ = [
   ["Was heisst Projekte managen?", "Du verbindest ein GitHub-Repo. Lenzo hebt Libraries auf neue Versionen und passt den Code an, erledigt freie Aufträge wie Fehler beheben oder Tests schreiben und startet das auf Wunsch nach Zeitplan. Jeder Lauf endet als Pull Request."],
   ["Welche Agents funktionieren?", "Alle, die SKILL.md oder AGENTS.md lesen: Claude Code, Codex, Cursor und viele mehr. Claude Code und andere mit MCP holen sich den Bauplan auch direkt bei Lenzo."],
   ["Muss ich programmieren können?", "Nein, aber du lernst dabei, wie ein Projekt aufgebaut ist. Du entscheidest Stack, Hosting und Budget selbst, Lenzo erklärt die Optionen in einfachen Worten."],
-  ["Was kostet Lenzo?", "In der Testphase ist Lenzo gratis. Vorschläge der KI brauchen Credits, davon gibt es jeden Monat ein Gratis-Kontingent. Das Bauen läuft mit deinem eigenen Agent und Abo."],
+  ["Was kostet Lenzo?", "In der Testphase ist Lenzo gratis. Planen, Bauen und Läufe nutzen deinen eigenen Agent und dein Abo, zum Beispiel Claude Code oder Codex. Lenzo verkauft keine KI."],
   ["Wer kann Lenzo gerade nutzen?", "Lenzo ist im Moment nur auf Einladung offen. Wenn du dich anmeldest, kommst du auf die Warteliste."],
   ["Was sieht Lenzo von meinem Code?", "Nichts. Lenzo kennt nur deinen Bauplan. Der Schlüssel für die Verbindung erlaubt deinem Agent nur, diesen Bauplan zu lesen, und du kannst ihn jederzeit widerrufen."],
   ["Ändert Lenzo meinen main-Branch?", "Bei Library-Upgrades in Repos, die du verbindest, nie direkt. Jeder Lauf arbeitet auf einem eigenen Branch und endet als Pull Request. Gemergt wird nur von dir."],

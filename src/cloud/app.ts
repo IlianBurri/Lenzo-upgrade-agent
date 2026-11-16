@@ -14,15 +14,15 @@ import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
 import type { Identity } from "./auth.js";
 import { verifyActionsToken, workflowYaml, type ActionsClaims } from "./actions.js";
-import { AiError, type AiService } from "../ai/service.js";
 import { AGENT_SECRETS, checkSecretValue, isAgentSecret, sealSecret } from "./secrets.js";
 import { MEMBER_LIMITS } from "./limits.js";
 import { TEMPLATES } from "./templates.js";
-import { EMPTY_BLUEPRINT, parseBlueprint, STEPS, summary, type Blueprint } from "./blueprint.js";
+import { EMPTY_BLUEPRINT, parseBlueprint, type Blueprint } from "./blueprint.js";
 import { mcpHandle } from "./mcp.js";
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  /** extra: zusätzliche Felder im Fehler-Body, z. B. der aktuelle Stand bei 409 */
+  constructor(public status: number, message: string, public extra?: Record<string, unknown>) { super(message); }
 }
 
 /**
@@ -77,8 +77,6 @@ export interface Deps {
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
   /** OIDC-Token eines Workflows prüfen; Standard: Signatur von GitHub, Zielgruppe publicUrl */
   verifyActions?: (token: string) => Promise<ActionsClaims | null>;
-  /** KI mit Credits (Gratis-Anbieter); ohne sie antworten die /api/ai-Routen mit 503 */
-  ai?: AiService;
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
@@ -151,14 +149,6 @@ export function createApp(deps: Deps) {
   const { db, github, sandbox } = deps;
   const factsCache = new Map<string, { at: number; facts: RepoFacts }>();
 
-  const withAi = async <T>(fn: (ai: AiService) => Promise<T>) => {
-    if (!deps.ai) throw new HttpError(503, "Die KI ist auf diesem Server nicht eingerichtet.");
-    try {
-      return await fn(deps.ai);
-    } catch (err) {
-      throw err instanceof AiError ? new HttpError(err.status, err.message) : err;
-    }
-  };
 
   /** Einstellungen gehören jedem Konto selbst */
   const settings = async (userId: string): Promise<Settings> =>
@@ -691,9 +681,7 @@ export function createApp(deps: Deps) {
     }],
     ["GET", "/api/admin/members", async ({ identity }) => {
       adminOnly(identity);
-      const members = (await db.all<Member>("member")).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-      // Plan und Credits dazu, falls die KI eingerichtet ist
-      return Promise.all(members.map(async (m) => ({ ...m, credits: deps.ai ? await deps.ai.credits(m.userId).catch(() => null) : null })));
+      return (await db.all<Member>("member")).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
     }],
     ["POST", "/api/admin/members", async ({ identity, body }) => {
       adminOnly(identity);
@@ -702,12 +690,6 @@ export function createApp(deps: Deps) {
       await db.put("member", member.userId, member);
       await db.del("waitlist", member.userId);
       return member;
-    }],
-    ["PUT", "/api/admin/plan/:id", async ({ identity, params, body }) => {
-      adminOnly(identity);
-      // Nur für freigeschaltete Konten und den Admin selbst, nicht für beliebige IDs
-      if (params.id !== identity.userId) need(await db.get<Member>("member", params.id), "Konto");
-      return withAi((ai) => ai.setPlan(params.id, body.plan));
     }],
     ["DELETE", "/api/admin/members/:id", async ({ identity, params }) => {
       adminOnly(identity);
@@ -757,41 +739,23 @@ export function createApp(deps: Deps) {
       return { ok: true };
     }],
 
-    // KI mit Credits. Der Server legt die Anweisung fest, das Frontend schickt nur den Auftrag.
-    ["GET", "/api/ai/credits", ({ identity }) => withAi((ai) => ai.credits(identity.userId))],
-    ["GET", "/api/ai/usage", ({ identity }) => withAi((ai) => ai.usage(identity.userId))],
-
-    // Läufe mit Lenzo-Credits statt eigenem Schlüssel gibt es noch nicht. Wer es will, meldet Interesse,
-    // der Admin sieht die Zahl. Später: Lenzo leitet die KI-Anfragen des Workflows weiter und zieht
-    // Credits ab, der eigene Schlüssel darf nie als Secret in fremde Repos (der Workflow könnte ihn lesen).
-    ["GET", "/api/interest", async ({ identity }) => {
-      const all = (await db.all<{ userId: string }>("settings")).filter((d) => d.userId && (d as { feature?: string }).feature === "lenzo-model");
-      return { interested: all.some((d) => d.userId === identity.userId), count: identity.admin ? all.length : undefined };
-    }],
-    ["POST", "/api/interest", async ({ identity }) => {
-      await db.put("settings", `interest:lenzo-model:${identity.userId}`, { feature: "lenzo-model", userId: identity.userId, email: identity.login, at: now() });
-      return { interested: true };
-    }],
     // Bauplan: einer pro Konto. shortcut: nur ein Bauplan pro Nutzer, auf eine Liste umstellen, sobald jemand mehrere Projekte plant.
     ["GET", "/api/blueprint", async ({ identity }) => (await db.get<Blueprint>("blueprint", identity.userId)) ?? EMPTY_BLUEPRINT],
     ["PUT", "/api/blueprint", async ({ identity, body }) => {
       let bp: Blueprint;
       try { bp = parseBlueprint(body); } catch (err) { throw new HttpError(400, (err as Error).message); }
+      // Stand, auf dem der Browser aufbaut: Hat der Agent seither gespeichert, nicht überschreiben. Ohne updatedAt wie bisher.
+      const base = (body as { updatedAt?: unknown }).updatedAt;
+      if (base !== undefined) {
+        if (typeof base !== "string" || Number.isNaN(Date.parse(base))) throw new HttpError(400, "«updatedAt» ist ungültig.");
+        const current = await db.get<Blueprint>("blueprint", identity.userId);
+        if (current?.updatedAt && Date.parse(current.updatedAt) > Date.parse(base)) {
+          throw new HttpError(409, "Der Bauplan wurde inzwischen geändert, zum Beispiel von deinem Agent.", { current });
+        }
+      }
       const saved = { ...bp, updatedAt: now() };
       await db.put("blueprint", identity.userId, saved);
       return saved;
-    }],
-    ["POST", "/api/blueprint/suggest", async ({ identity, body: b }) => {
-      const step = STEPS.find((s) => s.id === b.step);
-      if (!step) throw new HttpError(400, "Unbekannter Schritt.");
-      const bp = (await db.get<Blueprint>("blueprint", identity.userId)) ?? EMPTY_BLUEPRINT;
-      return withAi((ai) => ai.suggest(identity.userId, step.question, summary(bp, step.id)));
-    }],
-    ["POST", "/api/blueprint/ask", async ({ identity, body: b }) => {
-      const step = STEPS.find((s) => s.id === b.step);
-      if (!step) throw new HttpError(400, "Unbekannter Schritt.");
-      const bp = (await db.get<Blueprint>("blueprint", identity.userId)) ?? EMPTY_BLUEPRINT;
-      return withAi((ai) => ai.ask(identity.userId, `${step.label}: ${step.question}`, summary(bp), b.question));
     }],
     // Persönlicher Schlüssel für den MCP-Zugang. Gespeichert wird nur der Hash, der Schlüssel selbst ist einmal sichtbar.
     ["GET", "/api/mcp/key", async ({ identity }) => {
@@ -807,7 +771,6 @@ export function createApp(deps: Deps) {
       return { key };
     }],
     ["DELETE", "/api/mcp/key", async ({ identity }) => { await revokeMcpKey(identity.userId); return { ok: true }; }],
-    ["POST", "/api/ai/improve", ({ identity, body }) => withAi((ai) => ai.improveTask(identity.userId, body.task))],
 
     // Einrichtung ohne Terminal: Stand abfragen, Workflow-PR mergen, Schlüssel als Secret anlegen
     ["GET", "/api/repos/:id/setup", async ({ params, identity }) => {
@@ -991,7 +954,7 @@ export function createApp(deps: Deps) {
     if (!owner || (owner !== await adminId() && !await db.get("member", owner))) {
       return { status: 401, body: { error: "Schlüssel fehlt oder ist ungültig. Leg in Lenzo unter «Bauplan» einen neuen an." } };
     }
-    return mcpHandle(req.body, () => db.get<Blueprint>("blueprint", owner));
+    return mcpHandle(req.body, () => db.get<Blueprint>("blueprint", owner), (bp) => db.put("blueprint", owner, { ...bp, updatedAt: now() }));
   };
 
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
@@ -1034,7 +997,7 @@ export function createApp(deps: Deps) {
       const status = err instanceof HttpError ? err.status : 500;
       if (status === 500) console.error(err);
       // Nur eigene Meldungen (HttpError) gehen wörtlich an den Browser. Rohe Fehler verraten Adressen und Abfragen.
-      return { status, body: { error: err instanceof HttpError ? err.message : friendlyError(err) ?? GENERIC_ERROR } };
+      return { status, body: { error: err instanceof HttpError ? err.message : friendlyError(err) ?? GENERIC_ERROR, ...(err instanceof HttpError ? err.extra : {}) } };
     }
   };
 }
