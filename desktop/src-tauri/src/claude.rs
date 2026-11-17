@@ -27,11 +27,15 @@ pub struct Sessions {
 }
 
 #[tauri::command]
-pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, mode: String) -> Result<u32, String> {
+pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, mode: String, model: String) -> Result<u32, String> {
     if !matches!(mode.as_str(), "plan" | "acceptEdits" | "bypassPermissions") {
         return Err("Unbekannter Modus.".into());
     }
+    crate::model::check(&model)?;
     let mut cmd = Command::new("claude");
+    if !model.is_empty() {
+        cmd.args(["--model", &model]);
+    }
     cmd.args([
         "-p", "--input-format", "stream-json", "--output-format", "stream-json",
         "--verbose", "--include-partial-messages", "--permission-mode", &mode,

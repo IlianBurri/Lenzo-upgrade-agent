@@ -21,6 +21,7 @@ const KEY_VAR: &str = "LENZO_MCP_KEY";
 
 struct Chat {
     mode: String,
+    model: String,
     thread_id: Arc<Mutex<Option<String>>>,
     child: Option<Child>,
 }
@@ -31,8 +32,11 @@ pub struct Sessions {
     next: AtomicU32,
 }
 
-fn args(mode: &str, thread_id: Option<&str>, lenzo: bool) -> Vec<String> {
+fn args(mode: &str, model: &str, thread_id: Option<&str>, lenzo: bool) -> Vec<String> {
     let mut a: Vec<String> = ["exec", "--json", "--skip-git-repo-check", "-c", "approval_policy=never"].map(String::from).into();
+    if !model.is_empty() {
+        a.extend(["-m".into(), model.into()]);
+    }
     match mode {
         "plan" => a.extend(["-s".into(), "read-only".into()]),
         "acceptEdits" => a.extend(["-s".into(), "workspace-write".into()]),
@@ -72,13 +76,14 @@ fn spawn_codex(args: &[String], dir: &Path, key: Option<&str>) -> io::Result<Chi
 }
 
 #[tauri::command]
-pub fn codex_start(root: State<Root>, sessions: State<Sessions>, mode: String) -> Result<u32, String> {
+pub fn codex_start(root: State<Root>, sessions: State<Sessions>, mode: String, model: String) -> Result<u32, String> {
+    crate::model::check(&model)?;
     if !matches!(mode.as_str(), "plan" | "acceptEdits" | "bypassPermissions") {
         return Err("Unbekannter Modus.".into());
     }
     root.get()?;
     let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
-    sessions.map.lock().unwrap().insert(id, Chat { mode, thread_id: Arc::default(), child: None });
+    sessions.map.lock().unwrap().insert(id, Chat { mode, model, thread_id: Arc::default(), child: None });
     Ok(id)
 }
 
@@ -92,7 +97,7 @@ pub fn codex_send(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
         return Err("Codex arbeitet noch.".into());
     }
     let resume = chat.thread_id.lock().unwrap().clone();
-    let mut child = spawn_codex(&args(&chat.mode, resume.as_deref(), key.is_some()), &dir, key.as_deref())
+    let mut child = spawn_codex(&args(&chat.mode, &chat.model, resume.as_deref(), key.is_some()), &dir, key.as_deref())
         .map_err(|e| format!("codex konnte nicht gestartet werden: {e}. Ist Codex installiert und angemeldet (codex login)?"))?;
     // Der Auftrag geht über stdin: keine Längengrenze, kein Quoting über cmd.exe
     let mut stdin = child.stdin.take().unwrap();
@@ -145,15 +150,22 @@ mod tests {
 
     #[test]
     fn builds_args() {
-        let a = args("plan", None, false);
+        let a = args("plan", "", None, false);
         assert!(a.windows(2).any(|w| w == ["-s", "read-only"]));
         assert!(!a.iter().any(|x| x.contains("lenzo")) && !a.contains(&"resume".to_string()));
 
-        let b = args("bypassPermissions", Some("t-1"), true);
+        let b = args("bypassPermissions", "", Some("t-1"), true);
         assert!(b.contains(&"--dangerously-bypass-approvals-and-sandbox".to_string()));
         assert!(b.iter().any(|x| x == "mcp_servers.lenzo.bearer_token_env_var=LENZO_MCP_KEY"));
         // Optionen vor «resume», sonst liest Codex sie nicht
         assert_eq!(&b[b.len() - 2..], ["resume", "t-1"]);
         assert!(!b.iter().any(|x| x.contains("relvo_mcp_")));
+    }
+
+    #[test]
+    fn passes_model_only_when_set() {
+        let with = args("plan", "gpt-5.5", None, false);
+        assert_eq!(with.windows(2).find(|w| w[0] == "-m").map(|w| w[1].as_str()), Some("gpt-5.5"));
+        assert!(!args("plan", "", None, false).contains(&"-m".to_string()));
     }
 }

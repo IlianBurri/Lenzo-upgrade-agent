@@ -83,3 +83,4 @@ button:disabled { opacity: .5; cursor: default; }
 .agent-form input, .agent-form select, .agent-form textarea { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
 .agent-list { list-style: none; padding: 0; display: grid; gap: 10px; }
 .agent-card { padding: 12px 14px; border-radius: 10px; border: 1px solid #2a2d36; display: grid; gap: 6px; }
+.model-input { width: 150px; font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
