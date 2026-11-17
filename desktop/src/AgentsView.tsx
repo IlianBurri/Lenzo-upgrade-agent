@@ -1,63 +1,112 @@
-// Agenten anlegen: Name, Anbieter, Modell, Temperatur und Rolle. Ausführen kommt im nächsten Schritt.
+// Agenten: Vorlagen auswählen und hinzufügen, oder einen eigenen Agenten anlegen.
 import { useState } from "react";
 import { PROVIDERS, loadProfiles, saveProfiles, temperatureApplies, validate, type AgentProfile, type Provider } from "./agentProfiles";
+import { PRESETS, toProfile } from "./agentPresets";
 
 const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "" };
+const STRENGTH_LABEL = { stark: "Starkes Modell", ausgewogen: "Ausgewogenes Modell", schnell: "Schnelles Modell" };
+const newId = () => Math.random().toString(36).slice(2, 10);
 
 export function AgentsView() {
   const [list, setList] = useState<AgentProfile[]>(() => loadProfiles());
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");
   const set = <K extends keyof typeof EMPTY>(k: K, v: (typeof EMPTY)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const showTemp = temperatureApplies(form.provider);
+  const added = new Set(list.map((p) => p.name));
 
-  const add = () => {
-    const problem = validate(form);
-    if (problem) { setError(problem); return; }
-    const next = [...list, { id: Math.random().toString(36).slice(2, 10), ...form, name: form.name.trim(), model: form.model.trim(), role: form.role.trim() }];
-    saveProfiles(next);
-    setList(next);
-    setForm(EMPTY);
-    setError("");
+  const store = (next: AgentProfile[]) => { saveProfiles(next); setList(next); };
+
+  const toggle = (id: string) => setPicked((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+
+  const addPicked = () => {
+    const fresh = PRESETS.filter((p) => picked.has(p.id) && !added.has(p.name)).map((p) => ({ id: newId(), ...toProfile(p) }));
+    store([...list, ...fresh]);
+    setPicked(new Set());
   };
 
-  const remove = (id: string) => {
-    const next = list.filter((p) => p.id !== id);
-    saveProfiles(next);
-    setList(next);
+  const addCustom = () => {
+    const problem = validate(form);
+    if (problem) { setError(problem); return; }
+    if (added.has(form.name.trim())) { setError("Einen Agenten mit diesem Namen gibt es schon."); return; }
+    store([...list, { id: newId(), ...form, name: form.name.trim(), model: form.model.trim(), role: form.role.trim() }]);
+    setForm(EMPTY);
+    setError("");
+    setShowForm(false);
   };
 
   return (
     <div className="agents">
       <h2>Agenten</h2>
-      <p className="muted">Lege Agenten mit eigenem Modell und eigener Rolle an. Die Temperatur wirkt nur bei API-Anbietern, bei Claude Code und Codex wird sie nicht angewendet.</p>
+      <p className="muted">Wähl fertige Agenten aus oder leg einen eigenen an. Die Modelle sind Vorschläge: Planung und Sicherheit bekommen ein starkes Modell, Routinearbeit ein günstigeres.</p>
 
-      <form className="agent-form" onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <input placeholder="Name, z. B. Reviewer" value={form.name} onChange={(e) => set("name", e.target.value)} />
-        <select value={form.provider} onChange={(e) => set("provider", e.target.value as Provider)} aria-label="Anbieter">
-          {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
-        <input placeholder="Modell, z. B. claude-sonnet-5-5" value={form.model} onChange={(e) => set("model", e.target.value)} />
-        <label className={showTemp ? "" : "muted"}>
-          Temperatur {form.temperature.toFixed(1)}
-          <input type="range" min={0} max={1} step={0.1} value={form.temperature} onChange={(e) => set("temperature", Number(e.target.value))} disabled={!showTemp} />
-        </label>
-        <textarea rows={3} placeholder="Rolle, z. B. Prüft Änderungen auf Fehler und Sicherheit" value={form.role} onChange={(e) => set("role", e.target.value)} />
-        <button>Agent anlegen</button>
-        {error && <p className="error">{error}</p>}
-      </form>
+      <section>
+        <div className="agents-bar">
+          <h3>Vorlagen</h3>
+          <button disabled={picked.size === 0} onClick={addPicked}>{picked.size > 0 ? `${picked.size} hinzufügen` : "Auswählen und hinzufügen"}</button>
+        </div>
+        <div className="preset-grid">
+          {PRESETS.map((p) => {
+            const isAdded = added.has(p.name);
+            const isPicked = picked.has(p.id);
+            return (
+              <button key={p.id} type="button" disabled={isAdded} aria-pressed={isPicked}
+                className={`preset ${isPicked ? "is-picked" : ""} ${isAdded ? "is-added" : ""}`} onClick={() => toggle(p.id)}>
+                <span className="preset-head">
+                  <span className="preset-badge" aria-hidden="true">{p.letter}</span>
+                  <b>{p.name}</b>
+                  <span className="preset-check" aria-hidden="true">{isAdded ? "hinzugefügt" : isPicked ? "✓" : ""}</span>
+                </span>
+                <span className="muted">{p.summary}</span>
+                <span className="preset-model"><span className={`strength strength-${p.strength}`}>{STRENGTH_LABEL[p.strength]}</span> {p.model} · Temperatur {p.temperature.toFixed(1)}</span>
+                <small className="muted">{p.why}</small>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-      {list.length === 0 && <p className="muted">Noch keine Agenten.</p>}
-      <ul className="agent-list">
-        {list.map((p) => (
-          <li key={p.id} className="agent-card">
-            <div className="job-head"><b>{p.name}</b><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
-            <p className="muted">{p.model} · Temperatur {p.temperature.toFixed(1)}</p>
-            {p.role && <p>{p.role}</p>}
-            <button className="danger" onClick={() => remove(p.id)}>Löschen</button>
-          </li>
-        ))}
-      </ul>
+      <section>
+        <div className="agents-bar">
+          <h3>Deine Agenten</h3>
+          <button onClick={() => setShowForm(!showForm)}>{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>
+        </div>
+
+        {showForm && (
+          <form className="agent-form" onSubmit={(e) => { e.preventDefault(); addCustom(); }}>
+            <input placeholder="Name, z. B. Datenbank-Experte" value={form.name} onChange={(e) => set("name", e.target.value)} />
+            <select value={form.provider} onChange={(e) => set("provider", e.target.value as Provider)} aria-label="Anbieter">
+              {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+            <input placeholder="Modell, z. B. sonnet" value={form.model} onChange={(e) => set("model", e.target.value)} />
+            <label className={showTemp ? "" : "muted"}>
+              Temperatur {form.temperature.toFixed(1)} {showTemp ? "" : "(wirkt nur bei API-Anbietern)"}
+              <input type="range" min={0} max={1} step={0.1} value={form.temperature} onChange={(e) => set("temperature", Number(e.target.value))} disabled={!showTemp} />
+            </label>
+            <textarea rows={3} placeholder="Rolle: Was macht dieser Agent, und worauf achtet er?" value={form.role} onChange={(e) => set("role", e.target.value)} />
+            <button>Agent anlegen</button>
+            {error && <p className="error">{error}</p>}
+          </form>
+        )}
+
+        {list.length === 0 && <p className="muted">Noch keine Agenten. Wähl oben Vorlagen aus oder erstelle einen eigenen.</p>}
+        <ul className="agent-list">
+          {list.map((p) => (
+            <li key={p.id} className="agent-card">
+              <div className="job-head"><b>{p.name}</b><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
+              <p className="muted">{p.model} · Temperatur {p.temperature.toFixed(1)}</p>
+              {p.role && <p className="agent-role">{p.role}</p>}
+              <button className="danger" onClick={() => store(list.filter((x) => x.id !== p.id))}>Entfernen</button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
