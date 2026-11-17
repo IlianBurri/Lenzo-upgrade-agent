@@ -1,6 +1,7 @@
 // Jobs-Tab: Aufträge für bestehende Repos anlegen, starten und abhaken.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Check, Play, Plus, Trash2 } from "lucide-react";
 import { JOBS_PATH, SCHEDULES, finishJob, newJob, parseJobs, serializeJobs, startJob, type Job, type Schedule } from "./jobs";
 
 export function Jobs({ root, locked, onRun }: { root: string; locked: boolean; onRun: (prompt: string) => void }) {
@@ -48,7 +49,7 @@ export function Jobs({ root, locked, onRun }: { root: string; locked: boolean; o
         <select value={schedule} onChange={(e) => setSchedule(e.target.value as Schedule)} aria-label="Zeitplan">
           {SCHEDULES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button onClick={() => void add()}>Job anlegen</button>
+        <button className="with-icon" onClick={() => void add()}><Plus size={15} aria-hidden="true" />Job anlegen</button>
         {error && <p className="error">{error}</p>}
       </div>
 
@@ -59,9 +60,9 @@ export function Jobs({ root, locked, onRun }: { root: string; locked: boolean; o
             <div className="job-head"><b>{j.title}</b><span className="muted">{j.schedule} · {j.status}</span></div>
             <p className="muted">{j.prompt}</p>
             <div className="job-actions">
-              {j.status === "offen" && <button disabled={locked} onClick={() => void run(j)}>Starten</button>}
-              {j.status === "läuft" && <button onClick={() => void update(j.id, finishJob)}>Erledigt</button>}
-              <button className="danger" onClick={() => void save(jobs.filter((x) => x.id !== j.id))}>Löschen</button>
+              {j.status === "offen" && <button className="with-icon" disabled={locked} onClick={() => void run(j)}><Play size={14} aria-hidden="true" />Starten</button>}
+              {j.status === "läuft" && <button className="with-icon" onClick={() => void update(j.id, finishJob)}><Check size={14} aria-hidden="true" />Erledigt</button>}
+              <button className="danger with-icon" onClick={() => void save(jobs.filter((x) => x.id !== j.id))}><Trash2 size={14} aria-hidden="true" />Löschen</button>
             </div>
           </li>
         ))}

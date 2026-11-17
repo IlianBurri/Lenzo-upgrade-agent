@@ -3,6 +3,7 @@ import { useState } from "react";
 import { PROVIDERS, loadProfiles, saveProfiles, temperatureApplies, validate, type AgentProfile, type Provider } from "./agentProfiles";
 import { PRESETS, toProfile } from "./agentPresets";
 import { AgentAvatar } from "./AgentAvatar";
+import { Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 
 const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "" };
 const STRENGTH_LABEL = { stark: "Starkes Modell", ausgewogen: "Ausgewogenes Modell", schnell: "Schnelles Modell" };
@@ -61,7 +62,7 @@ export function AgentsView() {
       <section>
         <div className="agents-bar">
           <h3>Vorlagen</h3>
-          <button disabled={picked.size === 0} onClick={addPicked}>{picked.size > 0 ? `${picked.size} hinzufügen` : "Auswählen und hinzufügen"}</button>
+          <button className="with-icon" disabled={picked.size === 0} onClick={addPicked}><Plus size={15} aria-hidden="true" />{picked.size > 0 ? `${picked.size} hinzufügen` : "Auswählen und hinzufügen"}</button>
         </div>
         <div className="preset-grid">
           {PRESETS.map((p) => {
@@ -87,7 +88,7 @@ export function AgentsView() {
       <section>
         <div className="agents-bar">
           <h3>Deine Agenten</h3>
-          <button onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>
+          <button className="with-icon" onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? <X size={15} aria-hidden="true" /> : <UserPlus size={15} aria-hidden="true" />}{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>
         </div>
 
         {showForm && (
@@ -116,8 +117,8 @@ export function AgentsView() {
               <p className="muted">{p.model} · Temperatur {p.temperature.toFixed(1)}</p>
               {p.role && <p className="agent-role">{p.role}</p>}
               <div className="job-actions">
-                <button onClick={() => startEdit(p)}>Bearbeiten</button>
-                <button className="danger" onClick={() => { if (editingId === p.id) closeForm(); store(list.filter((x) => x.id !== p.id)); }}>Entfernen</button>
+                <button className="with-icon" onClick={() => startEdit(p)}><Pencil size={14} aria-hidden="true" />Bearbeiten</button>
+                <button className="danger with-icon" onClick={() => { if (editingId === p.id) closeForm(); store(list.filter((x) => x.id !== p.id)); }}><Trash2 size={14} aria-hidden="true" />Entfernen</button>
               </div>
             </li>
           ))}
