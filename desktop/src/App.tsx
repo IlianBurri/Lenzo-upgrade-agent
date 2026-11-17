@@ -3,6 +3,8 @@ import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Chat } from "./Chat";
+import { BauplanForm } from "./BauplanForm";
+import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
 import { Terminal } from "./Terminal";
 import { Tree, type Entry } from "./Tree";
 
@@ -15,21 +17,45 @@ export function App() {
   const [active, setActive] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [showTerm, setShowTerm] = useState(false);
+  // Neues Projekt: Planung ist Pflicht, bevor der Agent arbeitet. Bestehende Repos öffnen ohne Sperre.
+  const [isNew, setIsNew] = useState(false);
+  const [bauplan, setBauplan] = useState<Bauplan | null>(null);
   const tabsRef = useRef<Tab[]>([]);
   tabsRef.current = tabs;
 
   const fail = (e: unknown) => setError(String(e));
 
-  const pickFolder = async () => {
+  const readBauplan = async (dir: string) => {
+    try { return parse(await invoke<string>("read_file", { path: `${dir}/${BAUPLAN_PATH}` })); }
+    catch { return null; }
+  };
+
+  const openFolder = async (newProject: boolean) => {
     const dir = await open({ directory: true });
     if (typeof dir !== "string") return;
     try {
       const r = await invoke<string>("set_root", { path: dir });
       setTabs([]); setActive(null); setError("");
       setEntries(await invoke<Entry[]>("list_dir", { path: r }));
+      const saved = localStorage.getItem(`lenzo.new:${r}`) === "1";
+      const isNewProject = newProject || saved;
+      if (newProject) localStorage.setItem(`lenzo.new:${r}`, "1");
+      setIsNew(isNewProject);
+      setBauplan(await readBauplan(r));
       setRoot(r);
     } catch (e) { fail(e); }
   };
+
+  const saveBauplan = async (bp: Bauplan) => {
+    if (!root) return;
+    const name = root.split(/[\\/]/).pop() ?? "Mein Projekt";
+    await invoke("create_dir", { path: `${root}/.lenzo` });
+    await invoke("write_file", { path: `${root}/${BAUPLAN_PATH}`, content: serialize(bp, name) });
+    setBauplan(bp);
+  };
+
+  // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
+  const planMissing = isNew && !(bauplan && isComplete(bauplan));
 
   const openFile = async (e: Entry) => {
     setActive(e.path);
@@ -72,8 +98,11 @@ export function App() {
     return (
       <div className="welcome">
         <h1>Lenzo</h1>
-        <p className="muted">Öffne einen Projektordner, dann kannst du mit Claude daran arbeiten.</p>
-        <button onClick={pickFolder}>Ordner öffnen</button>
+        <p className="muted">Starte ein neues Projekt mit Planung, oder öffne ein bestehendes Repo und arbeite direkt weiter.</p>
+        <div className="welcome-actions">
+          <button onClick={() => openFolder(true)}>Neues Projekt</button>
+          <button onClick={() => openFolder(false)}>Bestehendes Repo öffnen</button>
+        </div>
         {error && <p className="error">{error}</p>}
       </div>
     );
@@ -84,7 +113,7 @@ export function App() {
       <aside className="side">
         <div className="side-head" title={root}>
           <span>{root.split(/[\\/]/).pop()}</span>
-          <button onClick={pickFolder}>Ordner…</button>
+          <button onClick={() => openFolder(false)}>Ordner…</button>
         </div>
         <Tree key={root} entries={entries} onOpen={openFile} />
       </aside>
@@ -98,6 +127,9 @@ export function App() {
           ))}
         </div>
         {error && <div className="error">{error}</div>}
+        {planMissing ? (
+          <BauplanForm initial={bauplan ?? emptyBauplan()} onSave={saveBauplan} />
+        ) : (
         <div className="editor">
           {tab ? (
             <Editor
@@ -113,12 +145,13 @@ export function App() {
             <div className="empty muted">Datei links auswählen</div>
           )}
         </div>
+        )}
         <div className="term-bar">
           <button onClick={() => setShowTerm(!showTerm)}>{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
         </div>
         {showTerm && <Terminal root={root} />}
       </main>
-      <Chat root={root} onDone={refresh} />
+      <Chat root={root} onDone={refresh} locked={planMissing} hasBauplan={!!bauplan} />
     </div>
   );
 }

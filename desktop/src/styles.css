@@ -40,3 +40,13 @@ button:disabled { opacity: .5; cursor: default; }
 .chat-lenzo { display: flex; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .chat-lenzo form { display: flex; gap: 6px; flex: 1; }
 .chat-lenzo input { flex: 1; min-width: 0; }
+
+/* Planung vor dem Code */
+.welcome-actions { display: flex; gap: 10px; justify-content: center; }
+.plan { max-width: 680px; margin: 40px auto; padding: 0 20px; overflow: auto; }
+.plan h2 { margin: 0 0 8px; }
+.plan-field { display: grid; gap: 4px; margin: 16px 0; }
+.plan-field em { font-style: normal; color: #7fc4c8; font-size: 12px; }
+.plan-field textarea { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; resize: vertical; }
+.plan-actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+.chat-lock { padding: 8px 12px; font-size: 13px; }
