@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { BAUPLAN_PATH } from "./bauplan";
+import { ModelPicker } from "./ModelPicker";
 
 export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
 type Agent = "claude" | "codex";
@@ -32,7 +33,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
   const [model, setModel] = useState(() => localStorage.getItem(`lenzo.model.${localStorage.getItem("lenzo.agent") ?? "claude"}`) ?? "");
   const [agent, setAgent] = useState<Agent>(() => (localStorage.getItem("lenzo.agent") === "codex" ? "codex" : "claude"));
-  const MODEL_HINTS: Record<Agent, string[]> = { claude: ["sonnet", "opus", "haiku"], codex: [] };
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [cost, setCost] = useState(0);
@@ -175,11 +175,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         <select value={agent} aria-label="Agent" onChange={(e) => { const a = e.target.value as Agent; setAgent(a); localStorage.setItem("lenzo.agent", a); setModel(localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
           {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
         </select>
-        <input
-          className="model-input" list={`models-${agent}`} value={model} placeholder="Modell (Standard)" aria-label="Modell"
-          onChange={(e) => { setModel(e.target.value.trim()); localStorage.setItem(`lenzo.model.${agent}`, e.target.value.trim()); }}
-        />
-        <datalist id={`models-${agent}`}>{MODEL_HINTS[agent].map((m) => <option key={m} value={m} />)}</datalist>
+        <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); localStorage.setItem(`lenzo.model.${agent}`, v); }} />
         <select value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
           {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
         </select>
