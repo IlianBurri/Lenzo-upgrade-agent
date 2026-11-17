@@ -76,3 +76,10 @@ button:disabled { opacity: .5; cursor: default; }
 .prov-form input { flex: 1; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
 .prov-actions { display: flex; gap: 8px; }
 .ok-msg { color: #7fc4c8; margin: 0; }
+
+/* Agenten */
+.agents { max-width: 720px; margin: 24px auto; padding: 0 20px; overflow: auto; display: grid; gap: 14px; }
+.agent-form { display: grid; gap: 8px; }
+.agent-form input, .agent-form select, .agent-form textarea { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
+.agent-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.agent-card { padding: 12px 14px; border-radius: 10px; border: 1px solid #2a2d36; display: grid; gap: 6px; }

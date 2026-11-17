@@ -6,6 +6,7 @@ import { Chat } from "./Chat";
 import { BauplanForm } from "./BauplanForm";
 import { Jobs } from "./Jobs";
 import { Providers } from "./Providers";
+import { AgentsView } from "./AgentsView";
 import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
 import { Terminal } from "./Terminal";
 import { Tree, type Entry } from "./Tree";
@@ -22,7 +23,7 @@ export function App() {
   // Neues Projekt: Planung ist Pflicht, bevor der Agent arbeitet. Bestehende Repos öffnen ohne Sperre.
   const [isNew, setIsNew] = useState(false);
   const [bauplan, setBauplan] = useState<Bauplan | null>(null);
-  const [view, setView] = useState<"files" | "jobs" | "anbieter">("files");
+  const [view, setView] = useState<"files" | "jobs" | "anbieter" | "agenten">("files");
   // Ein Job schickt seinen Auftrag an den Chat (n zählt die Aufträge, damit gleiche Texte wieder laufen)
   const [jobRun, setJobRun] = useState<{ text: string; n: number }>({ text: "", n: 0 });
   const tabsRef = useRef<Tab[]>([]);
@@ -124,6 +125,7 @@ export function App() {
           <button className={view === "files" ? "on" : ""} onClick={() => setView("files")}>Dateien</button>
           <button className={view === "jobs" ? "on" : ""} onClick={() => setView("jobs")}>Jobs</button>
           <button className={view === "anbieter" ? "on" : ""} onClick={() => setView("anbieter")}>Anbieter</button>
+          <button className={view === "agenten" ? "on" : ""} onClick={() => setView("agenten")}>Agenten</button>
         </div>
         <Tree key={root} entries={entries} onOpen={openFile} />
       </aside>
@@ -137,7 +139,9 @@ export function App() {
           ))}
         </div>
         {error && <div className="error">{error}</div>}
-        {view === "anbieter" ? (
+        {view === "agenten" ? (
+          <AgentsView />
+        ) : view === "anbieter" ? (
           <Providers />
         ) : view === "jobs" ? (
           <Jobs root={root} locked={planMissing} onRun={(text) => setJobRun((r) => ({ text, n: r.n + 1 }))} />
