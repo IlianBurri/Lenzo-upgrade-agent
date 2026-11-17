@@ -59,11 +59,14 @@ pub fn list_dir(root: State<Root>, path: String) -> Result<Vec<Entry>, String> {
     Ok(out)
 }
 
+/// Größte Datei, die im Editor geöffnet wird (in Bytes)
+const MAX_READ: u64 = 20_000_000;
+
 #[tauri::command]
 pub fn read_file(root: State<Root>, path: String) -> Result<String, String> {
     let p = root.inside(&path)?;
-    if p.metadata().map_err(|e| e.to_string())?.len() > 2_000_000 {
-        return Err("Datei ist grösser als 2 MB.".into());
+    if p.metadata().map_err(|e| e.to_string())?.len() > MAX_READ {
+        return Err("Datei ist grösser als 20 MB.".into());
     }
     fs::read_to_string(p).map_err(|_| "Keine Textdatei oder nicht lesbar.".to_string())
 }
