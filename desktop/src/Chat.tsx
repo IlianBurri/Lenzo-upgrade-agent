@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
+import { ArrowUp, ChevronDown } from "lucide-react";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 
 export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
@@ -38,6 +39,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [busy, setBusy] = useState(false);
   const [cost, setCost] = useState(0);
   const [input, setInput] = useState("");
+  // Aufklappfeld unter dem Chat-Kopf: Profil, Agent, Modell, Status und Lenzo-Verbindung
+  const [panel, setPanel] = useState(false);
   // Mit lenzo.fun verbunden: Der Chat bekommt die Bauplan-Werkzeuge. null = noch unbekannt.
   const [lenzo, setLenzo] = useState<boolean | null>(null);
   const [keyInput, setKeyInput] = useState<string | null>(null);
@@ -189,48 +192,74 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     invoke(CMD[agent].send, { id: sid.current, text: outgoing }).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
   };
 
+  const agentLabel = AGENTS.find(([a]) => a === agent)![1];
+  const status = info === undefined ? "prüfe…" : info.installed ? (info.version || "bereit") : "nicht gefunden";
+
   return (
     <div className="chat">
       <div className="chat-head">
-        <select value={agent} aria-label="Agent" onChange={(e) => { const a = e.target.value as Agent; setAgent(a); localStorage.setItem("lenzo.agent", a); setModel(localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
-          {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
-        </select>
-        <select className="profile-select" value={profile ? profileId : ""} aria-label="Agent-Profil"
-          onFocus={() => setProfiles(loadProfiles())} onChange={(e) => chooseProfile(e.target.value)}>
-          <option value="">Ohne Profil</option>
-          {profiles.map((p) => {
-            const api = p.provider.endsWith("-api");
-            return <option key={p.id} value={p.id} disabled={api}>{p.name}{api ? " (API, folgt)" : ""}</option>;
-          })}
-        </select>
-        <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); localStorage.setItem(`lenzo.model.${agent}`, v); }} />
-        <select value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
-          {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
-        </select>
-        <span className={`agent-state ${info?.installed ? "ok" : ""}`} title={info?.installed ? info.version : "Installiere das CLI und melde dich einmal darin an."}>
-          {info === undefined ? "prüfe…" : info.installed ? (info.version || "bereit") : "nicht gefunden"}
-        </span>
-        {info && !info.installed && <button onClick={() => void checkAgents()}>Erneut prüfen</button>}
-        <span className="muted">{cost > 0 ? `${cost.toFixed(3)}` : ""}</span>
+        <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title="Agent, Modell und Verbindung">
+          <span className={`model-badge badge-${agent}`} aria-hidden="true">{agent === "codex" ? "X" : "C"}</span>
+          <span className="agent-chip-text">
+            <b>{profile?.name ?? agentLabel}</b>
+            <small>{model || "Standard-Modell"}{profile ? ` · ${agentLabel}` : ""}</small>
+          </span>
+          <span className={`status-dot ${info === undefined ? "" : info.installed ? "ok" : "bad"}`} title={status} />
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+        <span className="muted chat-cost">{cost > 0 ? `$${cost.toFixed(3)}` : ""}</span>
       </div>
-      <div className="chat-lenzo">
-        {lenzo ? <>
-          <button disabled={busy || locked} onClick={() => send(BLUEPRINT_PROMPT)}>Bauplan holen</button>
-          <button onClick={() => void disconnect()}>Trennen</button>
-        </> : keyInput === null ? (
-          <button onClick={() => setKeyInput("")}>Mit Lenzo verbinden</button>
-        ) : (
-          <form onSubmit={(e) => { e.preventDefault(); void connect(); }}>
-            <input type="password" autoFocus value={keyInput} placeholder="Schlüssel aus Lenzo → Bauplan" onChange={(e) => setKeyInput(e.target.value)} />
-            <button disabled={!keyInput.trim()}>Verbinden</button>
-            <button type="button" onClick={() => setKeyInput(null)}>Abbrechen</button>
-          </form>
-        )}
-      </div>
+
+      {panel && (
+        <div className="chat-panel">
+          <label className="panel-row">
+            <span>Profil</span>
+            <select value={profile ? profileId : ""} onFocus={() => setProfiles(loadProfiles())} onChange={(e) => chooseProfile(e.target.value)}>
+              <option value="">Ohne Profil</option>
+              {profiles.map((p) => {
+                const api = p.provider.endsWith("-api");
+                return <option key={p.id} value={p.id} disabled={api}>{p.name}{api ? " (API, folgt)" : ""}</option>;
+              })}
+            </select>
+          </label>
+          <label className="panel-row">
+            <span>Agent</span>
+            <select value={agent} onChange={(e) => { const a = e.target.value as Agent; setAgent(a); localStorage.setItem("lenzo.agent", a); setModel(localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
+              {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
+            </select>
+          </label>
+          <div className="panel-row">
+            <span>Modell</span>
+            <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); localStorage.setItem(`lenzo.model.${agent}`, v); }} />
+          </div>
+          <div className="panel-row">
+            <span>Status</span>
+            <span className={`agent-state ${info?.installed ? "ok" : ""}`}>{status}</span>
+            {info && !info.installed && <button onClick={() => void checkAgents()}>Erneut prüfen</button>}
+          </div>
+          <div className="panel-row panel-lenzo">
+            <span>Lenzo</span>
+            {lenzo ? <>
+              <button disabled={busy || locked} onClick={() => send(BLUEPRINT_PROMPT)}>Bauplan holen</button>
+              <button onClick={() => void disconnect()}>Trennen</button>
+            </> : keyInput === null ? (
+              <button onClick={() => setKeyInput("")}>Mit Lenzo verbinden</button>
+            ) : (
+              <form onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+                <input type="password" autoFocus value={keyInput} placeholder="Schlüssel aus Lenzo → Bauplan" onChange={(e) => setKeyInput(e.target.value)} />
+                <button disabled={!keyInput.trim()}>Verbinden</button>
+                <button type="button" onClick={() => setKeyInput(null)}>Abbrechen</button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="chat-log">
+        {items.length === 0 && !busy && <div className="chat-empty muted">Schreib einen Auftrag. {profile ? `«${profile.name}» übernimmt.` : "Wähl oben ein Profil, wenn ein bestimmter Agent arbeiten soll."}</div>}
         {items.map((it, i) => <div key={i} className={`msg ${it.kind}`}>{it.text}</div>)}
         {queued.length > 0 && <div className="msg muted">{queued.length} Job(s) warten, bis der Agent frei ist.</div>}
-        {busy && <div className="msg muted">{AGENTS.find(([a]) => a === agent)![1]} arbeitet…</div>}
+        {busy && <div className="msg muted working">{profile?.name ?? agentLabel} arbeitet…</div>}
         <div ref={bottom} />
       </div>
       {locked && <p className="chat-lock muted">Erst den Plan ausfüllen, dann arbeitet der Agent am Projekt.</p>}
@@ -238,11 +267,19 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         <textarea
           value={input}
           disabled={locked}
-          placeholder={locked ? "Plan zuerst ausfüllen" : "Auftrag oder Frage zum Projekt (Enter sendet, Umschalt+Enter neue Zeile)"}
+          placeholder={locked ? "Plan zuerst ausfüllen" : "Auftrag oder Frage zum Projekt"}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
         />
-        <button onClick={() => send()} disabled={busy || locked || !input.trim()}>Senden</button>
+        <div className="chat-input-bar">
+          <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
+            {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+          </select>
+          <span className="muted hint">Enter sendet · Umschalt+Enter neue Zeile</span>
+          <button className="send-btn" aria-label="Senden" onClick={() => send()} disabled={busy || locked || !input.trim()}>
+            <ArrowUp size={16} strokeWidth={2.2} />
+          </button>
+        </div>
       </div>
     </div>
   );

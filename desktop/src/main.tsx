@@ -3,6 +3,7 @@ import * as monaco from "monaco-editor";
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { loader } from "@monaco-editor/react";
 import { App } from "./App";
+import "@fontsource-variable/geist";
 import "./styles.css";
 
 // Monaco lokal laden statt vom CDN. shortcut: nur der Basis-Worker, also keine TS/JSON-Intelligenz, bei Bedarf weitere Worker ergänzen.
