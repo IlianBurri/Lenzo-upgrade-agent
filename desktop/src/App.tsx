@@ -11,6 +11,7 @@ import { STATUS_LABEL, type ChatStatus } from "./Chat";
 import { AgentsView } from "./AgentsView";
 import { Settings } from "./Settings";
 import { AgentAvatar } from "./AgentAvatar";
+import { LogoMark } from "./LogoMark";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { ProjectView, folderName, type ProjectHandle, type ProjectSnapshot } from "./ProjectView";
@@ -259,7 +260,7 @@ export function App() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">Lenzo</div>
+        <div className="brand"><LogoMark size={24} /><span>Lenzo</span></div>
         <div className="new-actions">
           <button className="new-btn" onClick={() => void pickFolder(true)} title="Neues Projekt (Strg+N)"><Sparkles size={16} aria-hidden="true" /><span>Neues Projekt</span><kbd>Strg N</kbd></button>
           <button className="open-btn" onClick={() => void pickFolder(false)} title="Bestehendes Projekt öffnen (Strg+O)"><FolderOpen size={16} aria-hidden="true" /><span>Projekt öffnen</span><kbd>Strg O</kbd></button>
@@ -394,6 +395,7 @@ export function App() {
 
         {page === "project" && !active && (
           <div className="start">
+            <LogoMark size={56} />
             <h1>Woran arbeitest du heute?</h1>
             {pendingAgent && <p className="muted start-note">Wähl ein Projekt, dann öffnet sich der Chat mit «{chatName(pendingAgent)}».</p>}
             <div className="start-cards">

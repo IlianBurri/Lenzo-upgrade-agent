@@ -136,6 +136,27 @@ pub fn attach_file(root: State<Root>, path: String) -> Result<String, String> {
     rel(&target)
 }
 
+/// Grösse, ab der ein Protokoll in eine .old-Datei wandert und neu beginnt
+const MAX_LOG: u64 = 5_000_000;
+
+/// Hängt eine Zeile an eine Datei im Projekt (für .lenzo/protokoll.jsonl). Der Ordner wird bei Bedarf angelegt.
+#[tauri::command]
+pub fn append_line(root: State<Root>, path: String, line: String) -> Result<(), String> {
+    use std::io::Write;
+    if line.contains('\n') || line.len() > 8000 { return Err("Ungültige Zeile.".into()); }
+    let p = PathBuf::from(&path);
+    if let Some(parent) = p.parent() {
+        // Elternordner im Projekt anlegen (inside prüft den Pfad danach)
+        if !parent.exists() { fs::create_dir_all(root.inside(&parent.to_string_lossy())?).map_err(|e| e.to_string())?; }
+    }
+    let p = root.inside(&path)?;
+    if p.metadata().map(|m| m.len() > MAX_LOG).unwrap_or(false) {
+        let _ = fs::rename(&p, p.with_extension("old.jsonl"));
+    }
+    let mut f = fs::OpenOptions::new().create(true).append(true).open(&p).map_err(|e| e.to_string())?;
+    writeln!(f, "{line}").map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn create_dir(root: State<Root>, path: String) -> Result<(), String> {
     fs::create_dir_all(root.inside(&path)?).map_err(|e| e.to_string())

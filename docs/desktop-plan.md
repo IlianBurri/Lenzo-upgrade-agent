@@ -38,20 +38,20 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Aussehen wie bei Hermes: 8 Stile, Farbwelten, eigene Akzentfarbe, Schrift, Ecken, Dichte, Glas, Seitenleiste, Bewegung
 - Planung: Katalog mit über 100 Techniken nach Gruppen, mehr Knöpfe, Design und Qualität als Schritte,
   «Mit KI planen» als Interview mit Rückfragen, das den ganzen Plan schreibt
+- Protokoll pro Projekt (`.lenzo/protokoll.jsonl`, eigener Reiter mit Filtern und Kosten von heute), Tagesbudget pro Agent
+- Routinen: Jobs täglich oder wöchentlich zu einer Uhrzeit, bei einem gewählten Agenten, verpasste Läufe werden nachgeholt
+- Gedächtnis pro Projekt und Agent (`.lenzo/gedaechtnis.json`): Agenten merken sich selbst etwas, alles sichtbar und löschbar
+- Eingabe als grosse Bubble mit «+» und Senden, Logo in der Seitenleiste
 
 ## Als Nächstes (Reihenfolge)
 
 1. **GitHub.** Anmelden im Browser per Code, Repos auflisten und klonen, Branch, Commit, Push, Pull Request.
    Wartet auf: eine GitHub-OAuth-App mit Device Flow (nur die Client-ID, kein Geheimnis) oder das installierte `gh`.
-2. **Protokoll und Kostengrenze.** Jede Freigabe und jede Aktion in `.lenzo/protokoll.jsonl`, Kosten pro Agent und Tag,
-   Grenze in den Rechten.
-3. **Routinen mit Zeitplan.** Jobs laufen täglich oder wöchentlich, solange die App offen ist.
-4. **Gedächtnis.** Pro Projekt und Agent: Vorlieben, Entscheidungen. Sichtbar und löschbar.
-5. **Verbindungen per Klick:** Kalender (Google, Outlook), Mail, Notion, Slack, Linear. Braucht eine Anmeldung im
+2. **Verbindungen per Klick:** Kalender (Google, Outlook), Mail, Notion, Slack, Linear. Braucht eine Anmeldung im
    Browser, die Claude Code im Modus `-p` nicht selbst macht. Lenzo muss die Anmeldung übernehmen.
-6. **Lenzo vom Handy** (Telegram-Bot für Freigaben und Aufträge).
-7. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
-8. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
+3. **Lenzo vom Handy** (Telegram-Bot für Freigaben und Aufträge).
+4. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
+5. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
 
 ## Offene Fragen
 
