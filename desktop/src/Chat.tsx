@@ -27,7 +27,7 @@ const short = (v: unknown) => {
 };
 
 /** Chat mit dem lokalen claude-Prozess. `onDone` läuft nach jeder fertigen Antwort (z. B. um offene Dateien neu zu laden). */
-export function Chat({ root, onDone, locked = false, hasBauplan = false }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: { text: string; n: number } }) {
   const [mode, setMode] = useState<Mode>("acceptEdits");
   const [agent, setAgent] = useState<Agent>(() => (localStorage.getItem("lenzo.agent") === "codex" ? "codex" : "claude"));
   const [items, setItems] = useState<Item[]>([]);
@@ -139,6 +139,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false }: { roo
   }, [root, mode, lenzo, agent]);
 
   useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items]);
+
+  // Ein Job wurde gestartet: sein Auftrag geht in den Chat
+  useEffect(() => { if (runRequest?.text) send(runRequest.text); }, [runRequest?.n]);
 
   const send = (preset?: string) => {
     const text = (preset ?? input).trim();

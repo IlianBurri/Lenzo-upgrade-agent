@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Chat } from "./Chat";
 import { BauplanForm } from "./BauplanForm";
+import { Jobs } from "./Jobs";
 import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
 import { Terminal } from "./Terminal";
 import { Tree, type Entry } from "./Tree";
@@ -20,6 +21,9 @@ export function App() {
   // Neues Projekt: Planung ist Pflicht, bevor der Agent arbeitet. Bestehende Repos öffnen ohne Sperre.
   const [isNew, setIsNew] = useState(false);
   const [bauplan, setBauplan] = useState<Bauplan | null>(null);
+  const [view, setView] = useState<"files" | "jobs">("files");
+  // Ein Job schickt seinen Auftrag an den Chat (n zählt die Aufträge, damit gleiche Texte wieder laufen)
+  const [jobRun, setJobRun] = useState<{ text: string; n: number }>({ text: "", n: 0 });
   const tabsRef = useRef<Tab[]>([]);
   tabsRef.current = tabs;
 
@@ -115,6 +119,10 @@ export function App() {
           <span>{root.split(/[\\/]/).pop()}</span>
           <button onClick={() => openFolder(false)}>Ordner…</button>
         </div>
+        <div className="view-switch">
+          <button className={view === "files" ? "on" : ""} onClick={() => setView("files")}>Dateien</button>
+          <button className={view === "jobs" ? "on" : ""} onClick={() => setView("jobs")}>Jobs</button>
+        </div>
         <Tree key={root} entries={entries} onOpen={openFile} />
       </aside>
       <main className="center">
@@ -127,7 +135,9 @@ export function App() {
           ))}
         </div>
         {error && <div className="error">{error}</div>}
-        {planMissing ? (
+        {view === "jobs" ? (
+          <Jobs root={root} locked={planMissing} onRun={(text) => setJobRun((r) => ({ text, n: r.n + 1 }))} />
+        ) : planMissing ? (
           <BauplanForm initial={bauplan ?? emptyBauplan()} onSave={saveBauplan} />
         ) : (
         <div className="editor">
@@ -151,7 +161,7 @@ export function App() {
         </div>
         {showTerm && <Terminal root={root} />}
       </main>
-      <Chat root={root} onDone={refresh} locked={planMissing} hasBauplan={!!bauplan} />
+      <Chat root={root} onDone={refresh} locked={planMissing} hasBauplan={!!bauplan} runRequest={jobRun} />
     </div>
   );
 }

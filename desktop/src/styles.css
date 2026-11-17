@@ -50,3 +50,17 @@ button:disabled { opacity: .5; cursor: default; }
 .plan-field textarea { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; resize: vertical; }
 .plan-actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
 .chat-lock { padding: 8px 12px; font-size: 13px; }
+
+/* Jobs und Ansicht umschalten */
+.view-switch { display: flex; gap: 4px; padding: 6px 8px; }
+.view-switch button.on { font-weight: 600; }
+.jobs { max-width: 720px; margin: 24px auto; padding: 0 20px; overflow: auto; }
+.job-form { display: grid; gap: 8px; margin: 16px 0; }
+.job-form input, .job-form textarea, .job-form select { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
+.job-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.job { padding: 12px 14px; border-radius: 10px; border: 1px solid #2a2d36; }
+.job-head { display: flex; justify-content: space-between; gap: 12px; }
+.job-run { border-color: #7fc4c8; }
+.job-done { opacity: .6; }
+.job-actions { display: flex; gap: 8px; }
+.danger { color: #e87070; }
