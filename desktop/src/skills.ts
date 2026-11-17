@@ -9,6 +9,11 @@ export interface Skill {
   description: string;   // wann der Agent den Skill benutzt (steht im Kopf der SKILL.md)
   steps: string[];       // die Anleitung
   inspiredBy: { repo: string; url: string; license: string };
+  /** Selbst in den Einstellungen angelegt oder aus Claude importiert */
+  custom?: boolean;
+  /** Importiert: Ordner des Claude-Skills (wird beim Installieren ganz kopiert) und woher er stammt */
+  source?: string;
+  origin?: string;
 }
 
 const SUPERPOWERS = { repo: "obra/superpowers", url: "https://github.com/obra/superpowers", license: "MIT" };
@@ -60,10 +65,34 @@ export const SKILLS: Skill[] = [
     steps: ["Arbeite nie direkt auf main, sondern auf einem eigenen Branch.", "Fasse die Änderung in einer klaren Commit-Nachricht zusammen.", "Bereite den Pull Request mit Testergebnis vor, gemergt wird vom Menschen."] },
 ];
 
-export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
+// ------------------------------------------------------------ Eigene Skills (Einstellungen → Skills)
+
+const CUSTOM_KEY = "lenzo.customSkills";
+const OWN = { repo: "", url: "", license: "" };
+
+export function loadCustomSkills(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): Skill[] {
+  try {
+    const list = JSON.parse(storage?.getItem(CUSTOM_KEY) ?? "[]");
+    return Array.isArray(list)
+      ? list.filter((x) => x && typeof x.id === "string" && typeof x.title === "string" && Array.isArray(x.steps)).map((x) => ({ ...x, inspiredBy: OWN, custom: true }))
+      : [];
+  } catch { return []; }
+}
+export const saveCustomSkills = (list: Skill[], storage: Pick<Storage, "setItem"> = localStorage) => storage.setItem(CUSTOM_KEY, JSON.stringify(list));
+
+/** Ordnername aus dem Titel: klein, mit Bindestrichen, ohne Umlaute */
+export function skillId(title: string): string {
+  return title.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "skill";
+}
+
+export const allSkills = () => [...SKILLS, ...loadCustomSkills()];
+export const skillById = (id: string) => allSkills().find((s) => s.id === id);
 
 /** Inhalt der SKILL.md: Kopf mit name und description, darunter die Anleitung und die Quelle. */
 export function skillFile(s: Skill): string {
   const steps = s.steps.map((x, i) => `${i + 1}. ${x}`).join("\n");
-  return `---\nname: ${s.id}\ndescription: ${s.description}\n---\n\n# ${s.title}\n\n${steps}\n\nAngelehnt an ${s.inspiredBy.repo} (${s.inspiredBy.license}), eigene Kurzfassung von Lenzo.\n`;
+  // Eine Zeile, damit der Kopf gültiges YAML bleibt
+  const description = s.description.replace(/\s+/g, " ").trim();
+  const source = s.custom || !s.inspiredBy.repo ? "Eigener Skill, angelegt in Lenzo." : `Angelehnt an ${s.inspiredBy.repo} (${s.inspiredBy.license}), eigene Kurzfassung von Lenzo.`;
+  return `---\nname: ${s.id}\ndescription: ${description}\n---\n\n# ${s.title}\n\n${steps}\n\n${source}\n`;
 }

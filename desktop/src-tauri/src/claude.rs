@@ -1,7 +1,7 @@
 // Startet das lokale `claude`-CLI als Dauerprozess (stream-json) und reicht dessen Zeilen an die Oberfläche weiter.
 // Das Abo des Nutzers wird dadurch benutzt, die App speichert keine Schlüssel.
 use crate::{files::Root, lenzo, proc::NoWindow};
-use serde_json::json;
+use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     io::{BufRead, BufReader, Write},
@@ -27,8 +27,9 @@ pub struct Sessions {
 }
 
 #[tauri::command]
-pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, mode: String, model: String) -> Result<u32, String> {
-    if !matches!(mode.as_str(), "plan" | "acceptEdits" | "bypassPermissions") {
+pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>) -> Result<u32, String> {
+    // «default»: Claude Code fragt vor jedem Werkzeug die App (Rechte und Freigaben, permissions.ts)
+    if !matches!(mode.as_str(), "plan" | "default" | "acceptEdits" | "bypassPermissions") {
         return Err("Unbekannter Modus.".into());
     }
     crate::model::check(&model)?;
@@ -39,10 +40,22 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
     cmd.args([
         "-p", "--input-format", "stream-json", "--output-format", "stream-json",
         "--verbose", "--include-partial-messages", "--permission-mode", &mode,
+        // Rückfragen kommen als control_request über stdout, die Antwort geht über stdin (chat_respond)
+        "--permission-prompt-tool", "stdio",
     ]);
+    // Gesperrte Bereiche zusätzlich hart abschalten, nicht nur pro Anfrage ablehnen
+    let blocked = blocked_tools(&blocked)?;
+    if !blocked.is_empty() {
+        cmd.arg("--disallowedTools").arg(blocked.join(","));
+    }
     // Mit Lenzo verbunden: Bauplan-Werkzeuge dazu, ohne Rückfrage erlaubt (sie berühren nur den eigenen Bauplan)
     if let Some(cfg) = lenzo::config_if_connected(&app) {
         cmd.arg("--mcp-config").arg(cfg).args(["--allowedTools", "mcp__lenzo__get_blueprint,mcp__lenzo__update_blueprint"]);
+    }
+    // Eigene MCP-Server dieses Agenten (Einstellungen → MCP-Server). Die Nummer der Sitzung gehört schon jetzt zu ihr.
+    let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
+    if let Some(cfg) = crate::mcp::session_config(&app, id, &mcp)? {
+        cmd.arg("--mcp-config").arg(cfg);
     }
     let mut child = cmd
         .current_dir(root.get()?)
@@ -53,7 +66,6 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
         .spawn()
         .map_err(|e| format!("claude konnte nicht gestartet werden: {e}. Ist Claude Code installiert und angemeldet?"))?;
 
-    let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
     let stdout = child.stdout.take().unwrap();
     let stderr = child.stderr.take().unwrap();
     let stdin = child.stdin.take().unwrap();
@@ -83,10 +95,41 @@ pub fn chat_send(sessions: State<Sessions>, id: u32, text: String) -> Result<(),
     writeln!(s.stdin, "{msg}").and_then(|_| s.stdin.flush()).map_err(|e| e.to_string())
 }
 
+/// Werkzeuge, die die Oberfläche sperren darf. Andere Namen werden abgelehnt, damit nichts Fremdes in die Argumente gelangt.
+fn blocked_tools(names: &[String]) -> Result<Vec<String>, String> {
+    const KNOWN: [&str; 7] = ["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "WebFetch", "WebSearch"];
+    names.iter().map(|n| if KNOWN.contains(&n.as_str()) { Ok(n.clone()) } else { Err(format!("Unbekanntes Werkzeug: {n}")) }).collect()
+}
+
+/// Antwort auf eine Rückfrage von Claude Code (control_request «can_use_tool»): erlauben oder mit Begründung ablehnen
+#[tauri::command]
+pub fn chat_respond(sessions: State<Sessions>, id: u32, request_id: String, allow: bool, input: Value, message: String) -> Result<(), String> {
+    let response = if allow {
+        json!({ "behavior": "allow", "updatedInput": input })
+    } else {
+        json!({ "behavior": "deny", "message": if message.is_empty() { "Vom Nutzer abgelehnt.".to_string() } else { message } })
+    };
+    let msg = json!({ "type": "control_response", "response": { "subtype": "success", "request_id": request_id, "response": response } });
+    let mut map = sessions.map.lock().unwrap();
+    let s = map.get_mut(&id).ok_or("Sitzung nicht gefunden.")?;
+    writeln!(s.stdin, "{msg}").and_then(|_| s.stdin.flush()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn chat_stop(sessions: State<Sessions>, id: u32) {
     if let Some(mut s) = sessions.map.lock().unwrap().remove(&id) {
         let _ = s.child.kill();
         let _ = s.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::blocked_tools;
+
+    #[test]
+    fn only_known_tools_can_be_blocked() {
+        assert_eq!(blocked_tools(&["Bash".into(), "WebFetch".into()]).unwrap(), ["Bash", "WebFetch"]);
+        assert!(blocked_tools(&["--dangerously-skip-permissions".into()]).is_err());
     }
 }

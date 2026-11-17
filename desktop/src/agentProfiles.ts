@@ -1,5 +1,17 @@
 // Agenten-Profile: Name, Anbieter, Modell, Temperatur und Rolle. Gespeichert im Speicher der App (localStorage).
 // Keine Schlüssel hier: die liegen im Schlüsselbund.
+import { permsOf, type Perms } from "./permissions";
+import type { AvatarChoice } from "./avatar";
+
+/** Wie der Agent mit dir arbeitet: im Assistenten gewählt, geht mit dem ersten Auftrag jeder Sitzung mit (teammate.ts) */
+export interface Prefs {
+  tone: "locker" | "sachlich" | "herzlich";
+  length: "kurz" | "normal" | "ausfuehrlich";
+  language: "de" | "en";
+  autonomy: "fragt" | "ausgewogen" | "selbststaendig";
+  /** Was der Agent über dich oder das Projekt wissen soll */
+  about: string;
+}
 
 export type Provider = "claude-cli" | "codex-cli" | "anthropic-api" | "openai-api";
 
@@ -19,7 +31,20 @@ export interface AgentProfile {
   role: string;
   /** Skill-IDs aus skills.ts, optional */
   skills?: string[];
+  /** Darf der Agent Webseiten abrufen und im Web suchen? Fehlt der Wert, gilt der Standard der Vorlage. */
+  browser?: boolean;
+  /** Rechte pro Bereich (permissions.ts). Fehlt ein Bereich, gilt der vorsichtige Standard. */
+  perms?: Partial<Perms>;
+  /** Rollenname, wenn der Agent einen eigenen Namen trägt («Mila», Backend-Entwicklerin) */
+  title?: string;
+  avatar?: AvatarChoice;
+  prefs?: Prefs;
+  /** «Dein Buddy», dein persönlicher Manager: steht in der Seitenleiste über allen anderen. Höchstens einer. */
+  personal?: boolean;
 }
+
+/** Browser-Zugriff: aus den Rechten, bei älteren Profilen ohne Rechte nur für den Researcher */
+export const hasBrowser = (p: Pick<AgentProfile, "name" | "browser" | "perms"> | undefined) => permsOf(p).web !== "aus";
 
 export function validate(p: Omit<AgentProfile, "id">): string {
   if (!p.name.trim()) return "Der Agent braucht einen Namen.";
@@ -45,4 +70,14 @@ export function loadProfiles(storage: Pick<Storage, "getItem"> = localStorage): 
 
 export function saveProfiles(list: AgentProfile[], storage: Pick<Storage, "setItem"> = localStorage): void {
   storage.setItem(KEY, JSON.stringify(list));
+  cache = null;
+}
+
+// Für Profilbilder: Profile nach Namen, nur neu gelesen, wenn sich der gespeicherte Text ändert
+let cache: { raw: string | null; byName: Map<string, AgentProfile> } | null = null;
+export function profileByName(name: string): AgentProfile | undefined {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(KEY); } catch { return undefined; }
+  if (!cache || cache.raw !== raw) cache = { raw, byName: new Map(loadProfiles().map((p) => [p.name, p])) };
+  return cache.byName.get(name);
 }

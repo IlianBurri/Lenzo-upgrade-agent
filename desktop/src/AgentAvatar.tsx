@@ -1,17 +1,25 @@
-// Erzeugtes Profilbild: farbiger Kreis mit Lichtpunkt und einem Symbol für die Rolle.
-import { BookOpen, Bot, Compass, Eye, FlaskConical, LayoutTemplate, Megaphone, Rocket, Search, Server, ShieldCheck, type LucideIcon } from "lucide-react";
-import { avatarColor, avatarIcon, type AvatarIcon } from "./avatar";
+// Profilbild: farbiger Kreis mit Lichtpunkt und Symbol, oder das eigene Bild des Agenten.
+import {
+  BookOpen, Bot, Brain, Cat, Coffee, Compass, Eye, FlaskConical, Heart, LayoutTemplate, Leaf, Megaphone, Music, Palette, Rocket, Search,
+  Server, ShieldCheck, Sparkles, Star, Zap, type LucideIcon,
+} from "lucide-react";
+import { resolveAvatar, type AvatarChoice, type AvatarIcon } from "./avatar";
+import { profileByName } from "./agentProfiles";
 
-const ICONS: Record<AvatarIcon, LucideIcon> = {
+export const AVATAR_ICON_COMPONENTS: Record<AvatarIcon, LucideIcon> = {
   manager: Compass, backend: Server, frontend: LayoutTemplate, research: Search, testing: FlaskConical,
   security: ShieldCheck, reviewer: Eye, devops: Rocket, docs: BookOpen, marketing: Megaphone, bot: Bot,
+  brain: Brain, sparkles: Sparkles, zap: Zap, coffee: Coffee, cat: Cat, leaf: Leaf, star: Star, palette: Palette, heart: Heart, music: Music,
 };
 
-export function AgentAvatar({ name, size = 24 }: { name: string; size?: number }) {
-  const Icon = ICONS[avatarIcon(name)];
+/** Ohne `avatar` wird das Bild des gespeicherten Agenten mit diesem Namen genommen, sonst eines aus dem Namen erzeugt. */
+export function AgentAvatar({ name, size = 24, avatar }: { name: string; size?: number; avatar?: AvatarChoice }) {
+  const { icon, color, image } = resolveAvatar(name, avatar ?? profileByName(name)?.avatar);
+  if (image) return <img className="agent-avatar" src={image} alt="" aria-hidden="true" style={{ width: size, height: size, objectFit: "cover" }} />;
+  const Icon = AVATAR_ICON_COMPONENTS[icon];
   return (
     <span className="agent-avatar" aria-hidden="true"
-      style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,.4), transparent 55%), ${avatarColor(name)}` }}>
+      style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,.4), transparent 55%), ${color}` }}>
       <Icon size={Math.round(size * 0.56)} strokeWidth={2} />
     </span>
   );

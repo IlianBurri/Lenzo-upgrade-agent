@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
-import { ArrowUp, ChevronDown } from "lucide-react";
+import { ArrowUp, Check, CheckCheck, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
+import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { installSkills } from "./skillInstall";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
+import { blockedTools, classify, codexSandbox, decide, describe, permsOf } from "./permissions";
+import { PermsChips } from "./PermsEditor";
+import { greeting, loadUser, teammateBrief } from "./teammate";
+import { serversFor, type McpServer } from "./mcp";
 
-export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
+export type Mode = "plan" | "default";
 type Agent = "claude" | "codex";
 const AGENTS: [Agent, string][] = [["claude", "Claude Code"], ["codex", "Codex"]];
 // Pro Agent: Ereignisname und Befehle im Rust-Teil (claude.rs, codex.rs)
@@ -16,12 +23,17 @@ const CMD: Record<Agent, { event: string; start: string; send: string; stop: str
   claude: { event: "claude", start: "chat_start", send: "chat_send", stop: "chat_stop" },
   codex: { event: "codex", start: "codex_start", send: "codex_send", stop: "codex_stop" },
 };
-type Item = { kind: "user" | "assistant" | "tool" | "error"; text: string; open?: boolean };
+type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied"; text: string; open?: boolean };
+/** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
+type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean };
+/** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
+export type ChatStatus = "bereit" | "denkt" | "schreibt" | "arbeitet" | "wartet" | "freigabe" | "fertig" | "fehler";
+export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: "Bereit", denkt: "Denkt nach", schreibt: "Schreibt", arbeitet: "Arbeitet", wartet: "Wartet", freigabe: "Wartet auf dich", fertig: "Fertig", fehler: "Fehler" };
 
+// Was der Agent darf, steht in seinen Rechten (permissions.ts). «Nur planen» liest höchstens.
 const MODES: [Mode, string][] = [
+  ["default", "Arbeiten nach Rechten"],
   ["plan", "Nur planen (liest, ändert nichts)"],
-  ["acceptEdits", "Dateien ändern erlaubt"],
-  ["bypassPermissions", "Alles erlaubt (inkl. Befehle)"],
 ];
 
 const BLUEPRINT_PROMPT = "Hol den Bauplan von Lenzo mit get_blueprint und fass ihn kurz zusammen. Offene Schritte besprichst du mit mir und trägst meine Wahl mit update_blueprint ein. Bau danach nach dem Bauplan.";
@@ -31,12 +43,19 @@ const short = (v: unknown) => {
   return s.length > 200 ? s.slice(0, 200) + "…" : s;
 };
 
-/** Chat mit dem lokalen claude-Prozess. `onDone` läuft nach jeder fertigen Antwort (z. B. um offene Dateien neu zu laden). */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, profileRequest }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: { text: string; n: number }; profileRequest?: { id: string; n: number } }) {
-  const [mode, setMode] = useState<Mode>("acceptEdits");
+/**
+ * Chat mit dem lokalen claude- oder codex-Prozess. `onDone` läuft nach jeder fertigen Antwort (z. B. um offene Dateien neu zu laden).
+ * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
+ * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
+ */
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0 }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: { text: string; n: number }; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number }) {
+  const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
+  const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
-  const [model, setModel] = useState(() => localStorage.getItem(`lenzo.model.${localStorage.getItem("lenzo.agent") ?? "claude"}`) ?? "");
-  const [agent, setAgent] = useState<Agent>(() => (localStorage.getItem("lenzo.agent") === "codex" ? "codex" : "claude"));
+  const [model, setModel] = useState(() => fixed ? fixed.model : localStorage.getItem(`lenzo.model.${localStorage.getItem("lenzo.agent") ?? "claude"}`) ?? "");
+  const [agent, setAgent] = useState<Agent>(() => (fixed ? (fixed.provider === "codex-cli" ? "codex" : "claude") : localStorage.getItem("lenzo.agent") === "codex" ? "codex" : "claude"));
+  // Zählt hoch, um die Sitzung neu zu starten (Stoppen bricht die laufende Arbeit ab)
+  const [gen, setGen] = useState(0);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [cost, setCost] = useState(0);
@@ -50,14 +69,41 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [agentInfo, setAgentInfo] = useState<{ name: string; installed: boolean; version: string }[]>([]);
   const checkAgents = () => invoke<{ name: string; installed: boolean; version: string }[]>("agent_status").then(setAgentInfo, () => setAgentInfo([]));
   const sid = useRef<number | null>(null);
+  const [queued, setQueued] = useState<string[]>([]);
   const turnError = useRef(false);
   // Der erste Auftrag einer Sitzung verweist auf den Plan, danach nicht mehr
   const briefed = useRef(false);
   const bottom = useRef<HTMLDivElement>(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  const onBrowseRef = useRef(onBrowse);
+  onBrowseRef.current = onBrowse;
 
   const push = (it: Item) => setItems((p) => [...p, it]);
+  // Rückfragen und «für diese Sitzung erlauben» (pro Werkzeug, nie für wichtige Befehle)
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const sessionAllowed = useRef(new Set<string>());
+  const permsRef = useRef(permsOf(undefined));
+  const respond = (a: Approval, allow: boolean, always = false) => {
+    if (always && !a.critical) sessionAllowed.current.add(a.tool);
+    setApprovals((list) => list.filter((x) => x.requestId !== a.requestId));
+    push({ kind: allow ? "granted" : "denied", text: `${allow ? "Erlaubt" : "Abgelehnt"}${always && !a.critical ? " (für diese Sitzung)" : ""}: ${a.title}  ${a.detail}` });
+    if (allow && a.tool === "WebFetch" && typeof (a.input as { url?: unknown })?.url === "string") onBrowseRef.current?.((a.input as { url: string }).url);
+    invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow, input: a.input, message: allow ? "" : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst." })
+      .catch((err) => push({ kind: "error", text: String(err) }));
+  };
+  const onPermissionRequest = (e: any) => {
+    const req = e.request ?? {};
+    const tool = String(req.tool_name ?? "");
+    const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, req.input), critical: classify(tool, req.input) === "kritisch" };
+    const d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, req.input);
+    if (d === "ask") setApprovals((list) => [...list, a]);
+    else {
+      if (d === "deny") push({ kind: "denied", text: `Gesperrt durch die Rechte: ${a.title}  ${a.detail}` });
+      invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow: d === "allow", input: a.input, message: d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "" })
+        .catch((err) => push({ kind: "error", text: String(err) }));
+    }
+  };
   const appendText = (t: string) =>
     setItems((p) => {
       const last = p[p.length - 1];
@@ -70,12 +116,19 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const handleClaude = (line: string) => {
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
-    if (e.type === "stream_event" && e.event?.type === "content_block_delta" && e.event.delta?.type === "text_delta") {
+    if (e.type === "control_request" && e.request?.subtype === "can_use_tool") {
+      onPermissionRequest(e);
+    } else if (e.type === "control_cancel_request") {
+      setApprovals((list) => list.filter((x) => x.requestId !== e.request_id));
+    } else if (e.type === "stream_event" && e.event?.type === "content_block_delta" && e.event.delta?.type === "text_delta") {
       appendText(e.event.delta.text);
     } else if (e.type === "assistant") {
       closeText();
       for (const b of e.message?.content ?? []) {
-        if (b.type === "tool_use") push({ kind: "tool", text: `${b.name}  ${short(b.input)}` });
+        if (b.type !== "tool_use") continue;
+        push({ kind: "tool", text: `${b.name}  ${short(b.input)}` });
+        // Ruft der Agent eine Webseite ab, zeigt der Browser-Reiter sie mit
+        if (b.name === "WebFetch" && typeof b.input?.url === "string") onBrowseRef.current?.(b.input.url);
       }
     } else if (e.type === "result") {
       closeText();
@@ -112,17 +165,29 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     onDoneRef.current();
   };
 
-  useEffect(() => localStorage.setItem("lenzo.agent", agent), [agent]);
+  useEffect(() => { if (!fixedProfile) localStorage.setItem("lenzo.agent", agent); }, [agent]);
   useEffect(() => { void checkAgents(); }, []);
   const info = agentInfo.find((a) => a.name === agent);
 
   // Agent-Profil: setzt Agent und Modell, die Rolle geht mit dem ersten Auftrag der Sitzung mit
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
-  const [profileId, setProfileId] = useState(() => localStorage.getItem("lenzo.profile") ?? "");
+  const [profileId, setProfileId] = useState(() => fixedProfile ?? localStorage.getItem("lenzo.profile") ?? "");
   const profile = profiles.find((p) => p.id === profileId);
+  // Agent im Assistenten bearbeitet: neu lesen. Ändern sich Modell oder Rechte, startet die Sitzung neu.
+  useEffect(() => {
+    if (!profilesVersion) return;
+    const all = loadProfiles();
+    setProfiles(all);
+    const p = all.find((x) => x.id === profileId);
+    if (p && fixedProfile) { setModel(p.model); setAgent(p.provider === "codex-cli" ? "codex" : "claude"); }
+  }, [profilesVersion]);
+  // Rechte: gehören zum Agenten. Der allgemeine Chat ohne Profil ist dein eigener (OWN_PERMS).
+  const perms = permsOf(profile);
+  permsRef.current = perms;
+  const permsKey = JSON.stringify(perms);
   const chooseProfile = (id: string) => {
     setProfileId(id);
-    localStorage.setItem("lenzo.profile", id);
+    if (!fixedProfile) localStorage.setItem("lenzo.profile", id);
     // Frisch lesen: Profile können inzwischen im Agenten-Bereich geändert worden sein
     const all = loadProfiles();
     setProfiles(all);
@@ -130,15 +195,22 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (!p) return;
     const a: Agent = p.provider === "codex-cli" ? "codex" : "claude";
     setAgent(a);
-    localStorage.setItem("lenzo.agent", a);
     setModel(p.model);
-    localStorage.setItem(`lenzo.model.${a}`, p.model);
+    if (!fixedProfile) { localStorage.setItem("lenzo.agent", a); localStorage.setItem(`lenzo.model.${a}`, p.model); }
     // Skills des Agenten ins Projekt legen, damit Claude Code sie lädt
     installSkills(root, p).then((n) => { if (n) push({ kind: "tool", text: `${n} Skill(s) für «${p.name}» ins Projekt gelegt (.claude/skills)` }); },
       (err) => push({ kind: "error", text: `Skills konnten nicht geschrieben werden: ${err}` }));
   };
-  // Ein Agent wurde links in der Seitenleiste angeklickt
-  useEffect(() => { if (profileRequest?.id) chooseProfile(profileRequest.id); }, [profileRequest?.n]);
+  // Fenster eines Agenten: beim Öffnen die Skills ins Projekt legen
+  useEffect(() => { if (fixedProfile) chooseProfile(fixedProfile); }, [fixedProfile]);
+  const stop = () => {
+    if (sid.current === null && !busy) return;
+    setGen((g) => g + 1);
+    setQueued([]);
+    push({ kind: "tool", text: "Gestoppt. Die nächste Nachricht startet eine neue Sitzung." });
+  };
+  const firstStop = useRef(stopRequest);
+  useEffect(() => { if (stopRequest !== firstStop.current) stop(); }, [stopRequest]);
   useEffect(() => { invoke<boolean>("lenzo_connected").then(setLenzo, () => setLenzo(false)); }, []);
 
   const connect = async () => {
@@ -162,7 +234,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       else if (p.closed) { setBusy(false); sid.current = null; }
       else if (p.err) console.warn(`${agent}:`, p.err);
     });
-    invoke<number>(cmd.start, { mode, model })
+    // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
+    const startArgs = () => agent === "codex"
+      ? Promise.resolve({ mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms) })
+      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId) }));
+    startArgs().then((args) => invoke<number>(cmd.start, args))
       .then((n) => { if (cancelled) invoke(cmd.stop, { id: n }); else { id = n; sid.current = n; } })
       .catch((err) => push({ kind: "error", text: String(err) }));
     return () => {
@@ -173,14 +249,16 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       turnError.current = false;
       briefed.current = false;
       setBusy(false);
+      setApprovals([]);
+      sessionAllowed.current.clear();
     };
-  }, [root, mode, lenzo, agent, model, profileId]);
+  }, [root, mode, lenzo, agent, model, profileId, gen, permsKey]);
 
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items]);
+  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items, approvals]);
 
   // Jobs warten in einer Schlange, wenn der Agent gerade arbeitet, und laufen nacheinander
-  const [queued, setQueued] = useState<string[]>([]);
-  useEffect(() => { if (runRequest?.text) setQueued((q) => [...q, runRequest.text]); }, [runRequest?.n]);
+  const firstRun = useRef(runRequest?.n);
+  useEffect(() => { if (runRequest?.text && runRequest.n !== firstRun.current) setQueued((q) => [...q, runRequest.text]); }, [runRequest?.n]);
   useEffect(() => {
     if (busy || locked || queued.length === 0 || sid.current === null) return;
     const [next, ...rest] = queued;
@@ -188,22 +266,69 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     send(next);
   }, [busy, locked, queued, items]);
 
+  // Angehängte Dateien: Pfade relativ zum Projekt (Dateien von ausserhalb kopiert attach_file nach .lenzo/anhaenge)
+  const [files, setFiles] = useState<string[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const attach = async (paths: string[]) => {
+    for (const path of paths) {
+      try {
+        const rel = await invoke<string>("attach_file", { path });
+        setFiles((f) => (f.includes(rel) ? f : [...f, rel]));
+      } catch (err) { push({ kind: "error", text: `${path.split(/[\\/]/).pop()}: ${err}` }); }
+    }
+  };
+  const pickFiles = async () => {
+    const picked = await openDialog({ multiple: true, directory: false });
+    if (picked) await attach(Array.isArray(picked) ? picked : [picked]);
+  };
+  // Dateien ins Fenster ziehen: nur der sichtbare Chat nimmt sie an
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  useEffect(() => {
+    const un = getCurrentWebview().onDragDropEvent(({ payload: p }) => {
+      if (!visibleRef.current || locked) return;
+      if (p.type === "enter" || p.type === "over") setDragOver(true);
+      else if (p.type === "leave") setDragOver(false);
+      else if (p.type === "drop") { setDragOver(false); void attach(p.paths); }
+    });
+    return () => { un.then((f) => f()); };
+  }, [locked]);
+
   const send = (preset?: string) => {
-    const text = (preset ?? input).trim();
-    if (!text || busy || locked || sid.current === null) return;
-    if (!preset) setInput("");
+    const typed = (preset ?? input).trim();
+    const withFiles = !preset && files.length > 0;
+    if ((!typed && !withFiles) || busy || locked || sid.current === null) return;
+    const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${f}`).join("\n")}` : typed;
+    if (!preset) { setInput(""); setFiles([]); }
     setBusy(true);
     push({ kind: "user", text });
     const brief: string[] = [];
-    if (!briefed.current && profile?.role) brief.push(`Deine Rolle als «${profile.name}»: ${profile.role}`);
+    if (!briefed.current && profile) brief.push(teammateBrief(profile, loadUser()));
     if (!briefed.current && hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
     const outgoing = brief.length ? `${brief.join("\n\n")}\n\n${text}` : text;
     briefed.current = true;
     invoke(CMD[agent].send, { id: sid.current, text: outgoing }).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
   };
 
+  // «Fertig» bleibt stehen, bis der Chat angesehen wird oder die nächste Nachricht kommt
+  const [unseen, setUnseen] = useState(false);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !busy && !visible) setUnseen(true);
+    wasBusy.current = busy;
+  }, [busy]);
+  useEffect(() => { if (visible) setUnseen(false); }, [visible]);
+  const last = items[items.length - 1];
+  const status: ChatStatus =
+    approvals.length > 0 ? "freigabe"
+    : busy ? (last?.kind === "assistant" && last.open ? "schreibt" : last?.kind === "tool" ? "arbeitet" : "denkt")
+    : queued.length > 0 ? "wartet"
+    : unseen ? (last?.kind === "error" ? "fehler" : "fertig")
+    : "bereit";
+  useEffect(() => { onStatus?.(status); }, [status]);
+
   const agentLabel = AGENTS.find(([a]) => a === agent)![1];
-  const status = info === undefined ? "prüfe…" : info.installed ? (info.version || "bereit") : "nicht gefunden";
+  const cliStatus = info === undefined ? "prüfe…" : info.installed ? (info.version || "bereit") : "nicht gefunden";
 
   return (
     <div className="chat">
@@ -216,15 +341,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             <b>{profile?.name ?? agentLabel}</b>
             <small>{model || "Standard-Modell"}{profile ? ` · ${agentLabel}` : ""}</small>
           </span>
-          <span className={`status-dot ${info === undefined ? "" : info.installed ? "ok" : "bad"}`} title={status} />
+          <span className={`status-dot ${info === undefined ? "" : info.installed ? "ok" : "bad"}`} title={cliStatus} />
           <ChevronDown size={14} aria-hidden="true" />
         </button>
-        <span className="muted chat-cost">{cost > 0 ? `$${cost.toFixed(3)}` : ""}</span>
+        <span className="chat-perms" title="Rechte dieses Agenten. Ändern unter Agenten → Bearbeiten."><PermsChips value={perms} /></span>
+        <span className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}</span>
+        <span className="muted chat-cost">{cost > 0 ? `${cost.toFixed(3)}` : ""}</span>
       </div>
 
       {panel && (
         <div className="chat-panel">
-          <label className="panel-row">
+          {!fixedProfile && <label className="panel-row">
             <span>Profil</span>
             <select value={profile ? profileId : ""} onFocus={() => setProfiles(loadProfiles())} onChange={(e) => chooseProfile(e.target.value)}>
               <option value="">Ohne Profil</option>
@@ -233,20 +360,20 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
                 return <option key={p.id} value={p.id} disabled={api}>{p.name}{api ? " (API, folgt)" : ""}</option>;
               })}
             </select>
-          </label>
+          </label>}
           <label className="panel-row">
             <span>Agent</span>
-            <select value={agent} onChange={(e) => { const a = e.target.value as Agent; setAgent(a); localStorage.setItem("lenzo.agent", a); setModel(localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
+            <select value={agent} onChange={(e) => { const a = e.target.value as Agent; setAgent(a); if (!fixedProfile) localStorage.setItem("lenzo.agent", a); setModel(fixedProfile ? "" : localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
               {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
             </select>
           </label>
           <div className="panel-row">
             <span>Modell</span>
-            <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); localStorage.setItem(`lenzo.model.${agent}`, v); }} />
+            <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v); }} />
           </div>
           <div className="panel-row">
             <span>Status</span>
-            <span className={`agent-state ${info?.installed ? "ok" : ""}`}>{status}</span>
+            <span className={`agent-state ${info?.installed ? "ok" : ""}`}>{cliStatus}</span>
             {info && !info.installed && <button onClick={() => void checkAgents()}>Erneut prüfen</button>}
           </div>
           <div className="panel-row panel-lenzo">
@@ -268,14 +395,56 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       )}
 
       <div className="chat-log">
-        {items.length === 0 && !busy && <div className="chat-empty muted">Schreib einen Auftrag. {profile ? `«${profile.name}» übernimmt.` : "Wähl oben ein Profil, wenn ein bestimmter Agent arbeiten soll."}</div>}
-        {items.map((it, i) => <div key={i} className={`msg ${it.kind}`}>{it.text}</div>)}
-        {queued.length > 0 && <div className="msg muted">{queued.length} Job(s) warten, bis der Agent frei ist.</div>}
-        {busy && <div className="msg muted working">{profile?.name ?? agentLabel} arbeitet…</div>}
+        {items.length === 0 && !busy && (profile
+          ? <div className="chat-hello"><AgentAvatar name={profile.name} size={56} /><p>{greeting(profile, loadUser())}</p></div>
+          : <div className="chat-empty muted">Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.</div>)}
+        {items.map((it, i) => <div key={i} className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>)}
+        {queued.length > 0 && <div className="msg muted waiting">{queued.length} Job(s) warten, bis {profile?.name ?? agentLabel} frei ist.</div>}
+        {approvals.map((a) => (
+          <div key={a.requestId} className={`approval ${a.critical ? "critical" : ""}`} role="alertdialog" aria-label={`Freigabe: ${a.title}`}>
+            <div className="approval-head">
+              {a.critical ? <ShieldAlert size={18} aria-hidden="true" /> : <ShieldCheck size={18} aria-hidden="true" />}
+              <b>{profile?.name ?? agentLabel} möchte: {a.title}</b>
+            </div>
+            {a.detail && <code className="approval-detail">{a.detail}</code>}
+            {a.critical && <p className="approval-note">Dieser Schritt wirkt nach aussen oder lässt sich schwer rückgängig machen. Lenzo fragt hier immer.</p>}
+            <div className="approval-actions">
+              <button className="primary-btn with-icon" onClick={() => respond(a, true)}><Check size={15} aria-hidden="true" />Erlauben</button>
+              {!a.critical && <button className="with-icon" onClick={() => respond(a, true, true)} title={`${a.tool} in dieser Sitzung nicht mehr nachfragen`}><CheckCheck size={15} aria-hidden="true" />Für diese Sitzung</button>}
+              <button className="danger with-icon" onClick={() => respond(a, false)}><ShieldX size={15} aria-hidden="true" />Ablehnen</button>
+            </div>
+          </div>
+        ))}
+        {busy && approvals.length === 0 && status !== "schreibt" && (
+          <div className="msg thinking" aria-live="polite">
+            {profile ? <AgentAvatar name={profile.name} size={22} /> : <span className={`model-badge badge-${agent}`} aria-hidden="true">{agent === "codex" ? "X" : "C"}</span>}
+            <span className="thinking-text">{status === "arbeitet" ? "arbeitet" : "denkt nach"}</span>
+            <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+          </div>
+        )}
         <div ref={bottom} />
       </div>
-      {locked && <p className="chat-lock muted">Erst den Plan ausfüllen, dann arbeitet der Agent am Projekt.</p>}
-      <div className="chat-input">
+      {locked && (
+        <p className="chat-lock muted">
+          Erst den Plan ausfüllen, dann arbeitet der Agent am Projekt.
+          {onOpenPlan && <button className="primary-btn" onClick={onOpenPlan}>Plan ausfüllen</button>}
+        </p>
+      )}
+      <div className={`chat-input ${dragOver ? "drag" : ""}`}>
+        {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />Dateien loslassen zum Anhängen</div>}
+        {files.length > 0 && (
+          <div className="attach-list">
+            {files.map((f) => {
+              const { icon: Icon, color } = fileIcon(f);
+              return (
+                <span key={f} className="attach-chip" title={f}>
+                  <Icon size={14} color={color} aria-hidden="true" />{f.split("/").pop()}
+                  <button aria-label={`${f} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><X size={12} aria-hidden="true" /></button>
+                </span>
+              );
+            })}
+          </div>
+        )}
         <textarea
           value={input}
           disabled={locked}
@@ -284,13 +453,18 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
         />
         <div className="chat-input-bar">
+          <button className="icon-btn attach-btn" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Paperclip size={16} aria-hidden="true" /></button>
           <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
             {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
           </select>
           <span className="muted hint">Enter sendet · Umschalt+Enter neue Zeile</span>
-          <button className="send-btn" aria-label="Senden" onClick={() => send()} disabled={busy || locked || !input.trim()}>
-            <ArrowUp size={16} strokeWidth={2.2} />
-          </button>
+          {busy ? (
+            <button className="send-btn stop" aria-label="Stoppen" title="Stoppen" onClick={stop}><Square size={13} fill="currentColor" /></button>
+          ) : (
+            <button className="send-btn" aria-label="Senden" onClick={() => send()} disabled={locked || (!input.trim() && files.length === 0)}>
+              <ArrowUp size={16} strokeWidth={2.2} />
+            </button>
+          )}
         </div>
       </div>
     </div>

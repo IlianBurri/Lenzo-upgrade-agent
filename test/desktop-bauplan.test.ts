@@ -52,3 +52,12 @@ test("KI-Vorschlag: JSON aus der Antwort lesen, nur leere Felder füllen", () =>
   assert.throws(() => parseSuggestion("keine Ahnung"), /keinen Vorschlag/);
   assert.match(suggestionPrompt(bp), /Idee: Termine buchen/);
 });
+
+test("Plan-Dokument: KI-Antwort wird zu sauberem Markdown", async () => {
+  const { extractMarkdown, revisePrompt, parse } = await import("../desktop/src/bauplan.ts");
+  assert.match(revisePrompt("# P\n\n## Idee\n\nX\n", "kürzer"), /Anweisung: kürzer[\s\S]*## Idee/);
+  assert.equal(extractMarkdown("```markdown\n# P\n\n## Idee\n\nY\n```"), "# P\n\n## Idee\n\nY\n");
+  assert.equal(extractMarkdown("Hier ist der Plan:\n\n# P\n## Idee\nZ"), "# P\n## Idee\nZ\n");
+  assert.throws(() => extractMarkdown("Ich kann das nicht."));
+  assert.equal(parse(extractMarkdown("# P\n\n## Idee\n\nApp für Cafés\n\n## Notizen\n\nfrei")).idee, "App für Cafés");
+});

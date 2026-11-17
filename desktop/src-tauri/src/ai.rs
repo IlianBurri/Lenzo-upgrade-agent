@@ -14,7 +14,7 @@ const LIMIT: Duration = Duration::from_secs(120);
 
 #[tauri::command]
 pub async fn ai_suggest(root: State<'_, Root>, prompt: String) -> Result<String, String> {
-    if prompt.trim().is_empty() || prompt.len() > 8000 {
+    if prompt.trim().is_empty() || prompt.len() > 40_000 {
         return Err("Die Frage ist leer oder zu lang.".into());
     }
     let dir = root.get().ok();

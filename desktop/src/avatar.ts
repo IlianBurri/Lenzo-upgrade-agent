@@ -1,7 +1,12 @@
-// Profilbild eines Agenten, aus dem Namen erzeugt: ein Symbol passend zur Rolle und eine feste Farbe.
-// Gleicher Name ergibt immer dasselbe Bild. Kein Bilddienst, keine Datei.
+// Profilbild eines Agenten: ein Symbol und eine Farbe, oder ein eigenes Bild.
+// Ohne Auswahl wird es aus dem Namen erzeugt: gleicher Name ergibt immer dasselbe Bild. Kein Bilddienst, keine Datei.
 
-export type AvatarIcon = "manager" | "backend" | "frontend" | "research" | "testing" | "security" | "reviewer" | "devops" | "docs" | "marketing" | "bot";
+export type AvatarIcon =
+  | "manager" | "backend" | "frontend" | "research" | "testing" | "security" | "reviewer" | "devops" | "docs" | "marketing" | "bot"
+  | "brain" | "sparkles" | "zap" | "coffee" | "cat" | "leaf" | "star" | "palette" | "heart" | "music";
+
+/** Was im Assistenten gewählt wurde. `image` ist ein kleines Bild als data:-URL (max. 128 px). */
+export interface AvatarChoice { icon?: AvatarIcon; color?: string; image?: string }
 
 const KEYWORDS: [AvatarIcon, RegExp][] = [
   ["manager", /manag|planer|lead|chef/i],
@@ -17,7 +22,9 @@ const KEYWORDS: [AvatarIcon, RegExp][] = [
 ];
 
 // Harmonische Farben, alle hell genug für ein dunkles Symbol darauf
-const COLORS = ["#d9a866", "#7fc4c8", "#a99bf0", "#e88fa3", "#8fd18f", "#f0b072", "#7fb1f0", "#c9b28f"];
+export const AVATAR_COLORS = ["#d9a866", "#7fc4c8", "#a99bf0", "#e88fa3", "#8fd18f", "#f0b072", "#7fb1f0", "#c9b28f"];
+export const AVATAR_ICONS: AvatarIcon[] = ["bot", "brain", "sparkles", "zap", "coffee", "cat", "leaf", "star", "palette", "heart", "music",
+  "manager", "backend", "frontend", "research", "testing", "security", "reviewer", "devops", "docs", "marketing"];
 
 export function avatarIcon(name: string): AvatarIcon {
   return KEYWORDS.find(([, re]) => re.test(name))?.[0] ?? "bot";
@@ -26,5 +33,13 @@ export function avatarIcon(name: string): AvatarIcon {
 export function avatarColor(name: string): string {
   let h = 0;
   for (const ch of name.trim().toLowerCase()) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
-  return COLORS[h % COLORS.length];
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
+/** Gewähltes Bild, sonst aus dem Namen. Unbekannte Werte fallen auf das Erzeugte zurück. */
+export function resolveAvatar(name: string, choice?: AvatarChoice): { icon: AvatarIcon; color: string; image?: string } {
+  const icon = choice?.icon && AVATAR_ICONS.includes(choice.icon) ? choice.icon : avatarIcon(name);
+  const color = choice?.color && /^#[0-9a-f]{6}$/i.test(choice.color) ? choice.color : avatarColor(name);
+  const image = choice?.image?.startsWith("data:image/") ? choice.image : undefined;
+  return { icon, color, image };
 }

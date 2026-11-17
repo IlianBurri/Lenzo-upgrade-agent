@@ -76,6 +76,31 @@ pub fn write_file(root: State<Root>, path: String, content: String) -> Result<()
     fs::write(root.inside(&path)?, content).map_err(|e| e.to_string())
 }
 
+/// Grösste Datei, die an den Chat gehängt wird (in Bytes)
+const MAX_ATTACH: u64 = 50_000_000;
+
+/// Hängt eine Datei an den Chat: liegt sie schon im Projekt, bleibt sie dort, sonst kommt eine Kopie nach .lenzo/anhaenge.
+/// Gibt den Pfad relativ zum Projekt zurück, so kann der Agent sie ohne Zugriff ausserhalb des Ordners lesen.
+#[tauri::command]
+pub fn attach_file(root: State<Root>, path: String) -> Result<String, String> {
+    let base = root.get()?;
+    let src = PathBuf::from(&path).canonicalize().map_err(|e| e.to_string())?;
+    let meta = src.metadata().map_err(|e| e.to_string())?;
+    if !meta.is_file() { return Err("Nur Dateien lassen sich anhängen.".into()); }
+    if meta.len() > MAX_ATTACH { return Err("Datei ist grösser als 50 MB.".into()); }
+    let rel = |p: &std::path::Path| p.strip_prefix(&base).map(|r| r.to_string_lossy().replace('\\', "/")).map_err(|e| e.to_string());
+    if src.starts_with(&base) { return rel(&src); }
+    let dir = base.join(".lenzo").join("anhaenge");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let name = src.file_name().ok_or("Ungültiger Dateiname.")?.to_string_lossy().into_owned();
+    let (stem, ext) = match name.rsplit_once('.') { Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")), _ => (name.clone(), String::new()) };
+    let mut target = dir.join(&name);
+    let mut n = 2;
+    while target.exists() { target = dir.join(format!("{stem}-{n}{ext}")); n += 1; }
+    fs::copy(&src, &target).map_err(|e| e.to_string())?;
+    rel(&target)
+}
+
 #[tauri::command]
 pub fn create_dir(root: State<Root>, path: String) -> Result<(), String> {
     fs::create_dir_all(root.inside(&path)?).map_err(|e| e.to_string())
