@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, ClipboardList, Code2, Folder, FolderOpen, ListChecks, MessageSquare, Plus, Settings as SettingsIcon, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Bot, ClipboardList, Code2, FileCode2, Folder, FolderOpen, FolderTree, ListChecks, MessageSquare, Plus, RefreshCw, Save, Settings as SettingsIcon, Sparkles, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { fileIcon } from "./fileIcons";
 import { Chat } from "./Chat";
 import { BauplanForm } from "./BauplanForm";
 import { Jobs } from "./Jobs";
@@ -247,15 +248,29 @@ export function App() {
 
             {projectTab === "code" && (
               <div className="code">
-                <aside className="code-tree"><Tree key={root} entries={entries} onOpen={openFile} /></aside>
+                <aside className="code-tree">
+                  <div className="code-tree-head">
+                    <FolderTree size={14} aria-hidden="true" />
+                    <span>{root.split(/[\\/]/).filter(Boolean).pop()}</span>
+                    <button className="icon-btn" title="Dateibaum neu laden" aria-label="Dateibaum neu laden" onClick={() => void refresh()}><RefreshCw size={13} aria-hidden="true" /></button>
+                  </div>
+                  <Tree key={root} entries={entries} onOpen={openFile} active={active} />
+                </aside>
                 <section className="code-main">
                   <div className="tabs">
-                    {tabs.map((t) => (
-                      <div key={t.path} className={`tab ${t.path === active ? "on" : ""}`} onClick={() => setActive(t.path)}>
-                        {t.name}{t.dirty ? " ●" : ""}
-                        <span className="x" onClick={(e) => { e.stopPropagation(); close(t.path); }}>×</span>
-                      </div>
-                    ))}
+                    {tabs.map((t) => {
+                      const { icon: Icon, color } = fileIcon(t.name);
+                      return (
+                        <div key={t.path} className={`tab ${t.path === active ? "on" : ""}`} onClick={() => setActive(t.path)} title={t.path}>
+                          <Icon size={14} color={color} aria-hidden="true" />
+                          {t.name}
+                          {t.dirty && (
+                            <button className="tab-save" title="Speichern (Strg+S)" aria-label="Speichern" onClick={(e) => { e.stopPropagation(); void save(t.path); }}><Save size={12} aria-hidden="true" /></button>
+                          )}
+                          <button className="x" title="Schliessen" aria-label={`${t.name} schliessen`} onClick={(e) => { e.stopPropagation(); close(t.path); }}><X size={13} aria-hidden="true" /></button>
+                        </div>
+                      );
+                    })}
                   </div>
                   <div className="editor">
                     {tab ? (
@@ -269,7 +284,7 @@ export function App() {
                         onMount={(ed, m) => ed.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, () => save(tab.path))}
                       />
                     ) : (
-                      <div className="empty muted">Datei links auswählen</div>
+                      <div className="empty muted code-empty"><FileCode2 size={34} strokeWidth={1.4} aria-hidden="true" /><span>Datei links auswählen</span></div>
                     )}
                   </div>
                   <div className="term-bar">
