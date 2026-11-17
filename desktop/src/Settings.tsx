@@ -2,9 +2,10 @@
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Info, Keyboard, Palette, Plug, Server, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Github, Info, Keyboard, Palette, Plug, Server, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { McpSettings } from "./McpSettings";
+import { GitHubConnect } from "./GitHubConnect";
 import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
@@ -14,9 +15,9 @@ import {
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
 
-type Section = "allgemein" | "aussehen" | "konto" | "anbieter" | "mcp" | "skills" | "rechte" | "tasten" | "info";
+type Section = "allgemein" | "aussehen" | "konto" | "github" | "anbieter" | "mcp" | "skills" | "rechte" | "tasten" | "info";
 const SECTIONS: [Section, string, LucideIcon][] = [
-  ["allgemein", "Allgemein", UserRound], ["aussehen", "Aussehen", Palette], ["konto", "Lenzo-Konto", Users], ["anbieter", "Anbieter", Plug],
+  ["allgemein", "Allgemein", UserRound], ["aussehen", "Aussehen", Palette], ["konto", "Lenzo-Konto", Users], ["github", "GitHub", Github], ["anbieter", "Anbieter", Plug],
   ["mcp", "MCP-Server", Server], ["skills", "Skills", BookOpen], ["rechte", "Rechte", ShieldCheck], ["tasten", "Tastenkürzel", Keyboard], ["info", "Über Lenzo", Info],
 ];
 const SHORTCUTS: [string, string][] = [
@@ -42,6 +43,12 @@ export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccou
         {section === "allgemein" && <General onWelcome={onWelcome} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "konto" && <Account onAccountChange={onAccountChange} />}
+        {section === "github" && (
+          <div className="settings-stack">
+            <p className="muted">Mit GitHub klonst du Repos direkt in Lenzo, pushst eigene Branches und öffnest Pull Requests. Auf main pusht Lenzo nie direkt.</p>
+            <GitHubConnect />
+          </div>
+        )}
         {section === "anbieter" && <Providers />}
         {section === "mcp" && <McpSettings />}
         {section === "skills" && <SkillsSettings />}

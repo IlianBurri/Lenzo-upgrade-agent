@@ -4,7 +4,7 @@ use keyring::Entry;
 
 const SERVICE: &str = "de.lenzo.desktop";
 
-fn entry(provider: &str) -> Result<Entry, String> {
+pub(crate) fn entry(provider: &str) -> Result<Entry, String> {
     if !provider.chars().all(|c| c.is_ascii_lowercase() || c == '-') {
         return Err("Unbekannter Anbieter.".into());
     }
