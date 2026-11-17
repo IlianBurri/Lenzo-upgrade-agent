@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
+import { loadProfiles, type AgentProfile } from "./agentProfiles";
 
 export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
 type Agent = "claude" | "codex";
@@ -109,6 +110,22 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   useEffect(() => localStorage.setItem("lenzo.agent", agent), [agent]);
   useEffect(() => { void checkAgents(); }, []);
   const info = agentInfo.find((a) => a.name === agent);
+
+  // Agent-Profil: setzt Agent und Modell, die Rolle geht mit dem ersten Auftrag der Sitzung mit
+  const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
+  const [profileId, setProfileId] = useState(() => localStorage.getItem("lenzo.profile") ?? "");
+  const profile = profiles.find((p) => p.id === profileId);
+  const chooseProfile = (id: string) => {
+    setProfileId(id);
+    localStorage.setItem("lenzo.profile", id);
+    const p = profiles.find((x) => x.id === id);
+    if (!p) return;
+    const a: Agent = p.provider === "codex-cli" ? "codex" : "claude";
+    setAgent(a);
+    localStorage.setItem("lenzo.agent", a);
+    setModel(p.model);
+    localStorage.setItem(`lenzo.model.${a}`, p.model);
+  };
   useEffect(() => { invoke<boolean>("lenzo_connected").then(setLenzo, () => setLenzo(false)); }, []);
 
   const connect = async () => {
@@ -144,7 +161,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       briefed.current = false;
       setBusy(false);
     };
-  }, [root, mode, lenzo, agent, model]);
+  }, [root, mode, lenzo, agent, model, profileId]);
 
   useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items]);
 
@@ -164,7 +181,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (!preset) setInput("");
     setBusy(true);
     push({ kind: "user", text });
-    const outgoing = hasBauplan && !briefed.current ? `Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.\n\n${text}` : text;
+    const brief: string[] = [];
+    if (!briefed.current && profile?.role) brief.push(`Deine Rolle als «${profile.name}»: ${profile.role}`);
+    if (!briefed.current && hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
+    const outgoing = brief.length ? `${brief.join("\n\n")}\n\n${text}` : text;
     briefed.current = true;
     invoke(CMD[agent].send, { id: sid.current, text: outgoing }).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
   };
@@ -174,6 +194,14 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       <div className="chat-head">
         <select value={agent} aria-label="Agent" onChange={(e) => { const a = e.target.value as Agent; setAgent(a); localStorage.setItem("lenzo.agent", a); setModel(localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
           {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
+        </select>
+        <select className="profile-select" value={profile ? profileId : ""} aria-label="Agent-Profil"
+          onFocus={() => setProfiles(loadProfiles())} onChange={(e) => chooseProfile(e.target.value)}>
+          <option value="">Ohne Profil</option>
+          {profiles.map((p) => {
+            const api = p.provider.endsWith("-api");
+            return <option key={p.id} value={p.id} disabled={api}>{p.name}{api ? " (API, folgt)" : ""}</option>;
+          })}
         </select>
         <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); localStorage.setItem(`lenzo.model.${agent}`, v); }} />
         <select value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
