@@ -2,12 +2,11 @@
 // (`codex exec --json`, ab der zweiten mit `resume <Thread>`). Die Anmeldung bleibt bei Codex selbst.
 // Die Lenzo-Werkzeuge kommen nur für diesen Aufruf per `-c` dazu, der Schlüssel per Umgebungsvariable:
 // die Codex-Konfiguration des Nutzers wird nicht verändert.
-use crate::{files::Root, lenzo};
+use crate::{files::Root, lenzo, proc::NoWindow};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     io::{self, BufRead, BufReader, Write},
-    os::windows::process::CommandExt,
     path::Path,
     process::{Child, Command, Stdio},
     sync::{
@@ -18,7 +17,6 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const KEY_VAR: &str = "LENZO_MCP_KEY";
 
 struct Chat {
@@ -61,7 +59,7 @@ fn spawn_codex(args: &[String], dir: &Path, key: Option<&str>) -> io::Result<Chi
     let mut last = io::Error::from(io::ErrorKind::NotFound);
     for program in ["codex", "codex.cmd"] {
         let mut cmd = Command::new(program);
-        cmd.args(args).current_dir(dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(CREATE_NO_WINDOW);
+        cmd.args(args).current_dir(dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).no_window();
         if let Some(k) = key {
             cmd.env(KEY_VAR, k);
         }

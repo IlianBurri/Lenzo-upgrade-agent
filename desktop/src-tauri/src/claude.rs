@@ -1,11 +1,10 @@
 // Startet das lokale `claude`-CLI als Dauerprozess (stream-json) und reicht dessen Zeilen an die Oberfläche weiter.
 // Das Abo des Nutzers wird dadurch benutzt, die App speichert keine Schlüssel.
-use crate::{files::Root, lenzo};
+use crate::{files::Root, lenzo, proc::NoWindow};
 use serde_json::json;
 use std::{
     collections::HashMap,
     io::{BufRead, BufReader, Write},
-    os::windows::process::CommandExt,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         atomic::{AtomicU32, Ordering},
@@ -15,7 +14,6 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, State};
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 struct Session {
     stdin: ChildStdin,
@@ -47,7 +45,7 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
+        .no_window()
         .spawn()
         .map_err(|e| format!("claude konnte nicht gestartet werden: {e}. Ist Claude Code installiert und angemeldet?"))?;
 

@@ -2,6 +2,7 @@ mod claude;
 mod codex;
 mod files;
 mod lenzo;
+mod proc;
 mod term;
 
 pub fn run() {
