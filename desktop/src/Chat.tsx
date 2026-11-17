@@ -29,7 +29,10 @@ const short = (v: unknown) => {
 /** Chat mit dem lokalen claude-Prozess. `onDone` läuft nach jeder fertigen Antwort (z. B. um offene Dateien neu zu laden). */
 export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: { text: string; n: number } }) {
   const [mode, setMode] = useState<Mode>("acceptEdits");
+  // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
+  const [model, setModel] = useState(() => localStorage.getItem(`lenzo.model.${localStorage.getItem("lenzo.agent") ?? "claude"}`) ?? "");
   const [agent, setAgent] = useState<Agent>(() => (localStorage.getItem("lenzo.agent") === "codex" ? "codex" : "claude"));
+  const MODEL_HINTS: Record<Agent, string[]> = { claude: ["sonnet", "opus", "haiku"], codex: [] };
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [cost, setCost] = useState(0);
@@ -129,7 +132,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       else if (p.closed) { setBusy(false); sid.current = null; }
       else if (p.err) console.warn(`${agent}:`, p.err);
     });
-    invoke<number>(cmd.start, { mode })
+    invoke<number>(cmd.start, { mode, model })
       .then((n) => { if (cancelled) invoke(cmd.stop, { id: n }); else { id = n; sid.current = n; } })
       .catch((err) => push({ kind: "error", text: String(err) }));
     return () => {
@@ -141,7 +144,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       briefed.current = false;
       setBusy(false);
     };
-  }, [root, mode, lenzo, agent]);
+  }, [root, mode, lenzo, agent, model]);
 
   useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items]);
 
@@ -169,9 +172,14 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   return (
     <div className="chat">
       <div className="chat-head">
-        <select value={agent} aria-label="Agent" onChange={(e) => setAgent(e.target.value as Agent)}>
+        <select value={agent} aria-label="Agent" onChange={(e) => { const a = e.target.value as Agent; setAgent(a); localStorage.setItem("lenzo.agent", a); setModel(localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
           {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
         </select>
+        <input
+          className="model-input" list={`models-${agent}`} value={model} placeholder="Modell (Standard)" aria-label="Modell"
+          onChange={(e) => { setModel(e.target.value.trim()); localStorage.setItem(`lenzo.model.${agent}`, e.target.value.trim()); }}
+        />
+        <datalist id={`models-${agent}`}>{MODEL_HINTS[agent].map((m) => <option key={m} value={m} />)}</datalist>
         <select value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
           {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
         </select>

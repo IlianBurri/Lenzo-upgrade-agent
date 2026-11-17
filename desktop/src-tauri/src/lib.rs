@@ -4,6 +4,7 @@ mod codex;
 mod files;
 mod keys;
 mod lenzo;
+mod model;
 mod proc;
 mod term;
 
