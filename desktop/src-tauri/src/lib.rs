@@ -1,12 +1,16 @@
 mod agents;
 mod ai;
+mod browser;
 mod claude;
 mod codex;
+mod drafts;
 mod files;
 mod keys;
 mod lenzo;
+mod mcp;
 mod model;
 mod proc;
+mod skills;
 mod term;
 
 pub fn run() {
@@ -22,6 +26,13 @@ pub fn run() {
             files::read_file,
             files::write_file,
             files::create_dir,
+            files::attach_file,
+            drafts::create_draft,
+            drafts::is_draft,
+            drafts::save_project_as,
+            browser::browser_open,
+            browser::browser_go,
+            browser::browser_is_open,
             agents::agent_status,
             ai::ai_suggest,
             keys::key_present,
@@ -30,10 +41,15 @@ pub fn run() {
             keys::key_test,
             claude::chat_start,
             claude::chat_send,
+            claude::chat_respond,
             claude::chat_stop,
             codex::codex_start,
             codex::codex_send,
             codex::codex_stop,
+            skills::claude_skills,
+            skills::install_claude_skill,
+            mcp::mcp_list,
+            mcp::mcp_save,
             lenzo::lenzo_connected,
             lenzo::lenzo_connect,
             lenzo::lenzo_disconnect,

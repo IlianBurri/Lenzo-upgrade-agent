@@ -100,3 +100,30 @@ export function mergeSuggestion(bp: Bauplan, s: Partial<Bauplan>): Bauplan {
   for (const [k, v] of Object.entries(s) as [FieldKey, string][]) if (!next[k].trim()) next[k] = v;
   return next;
 }
+
+// ------------------------------------------------------------ Plan als freies Dokument
+
+/** Auftrag an die KI: das ganze Plan-Dokument nach deiner Anweisung überarbeiten */
+export function revisePrompt(md: string, instruction: string): string {
+  return [
+    "Du überarbeitest den Projektplan unten (Markdown). Halte dich genau an die Anweisung.",
+    "Behalte die Überschriften mit ## bei, damit Lenzo die Abschnitte wiederfindet. Neue Abschnitte sind erlaubt.",
+    "Antworte nur mit dem vollständigen, überarbeiteten Markdown, ohne Einleitung und ohne Erklärung.",
+    "",
+    `Anweisung: ${instruction.trim()}`,
+    "",
+    "--- PLAN ---",
+    md,
+  ].join("\n");
+}
+
+/** Markdown aus der Antwort der KI: ohne umschliessenden ```-Block und ohne Text vor der ersten Überschrift */
+export function extractMarkdown(text: string): string {
+  let t = text.trim();
+  const fence = t.match(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```\s*$/i);
+  if (fence) t = fence[1].trim();
+  const first = t.search(/^#{1,2} /m);
+  if (first > 0) t = t.slice(first);
+  if (!/^#{1,2} /m.test(t)) throw new Error("Die KI hat keinen Plan zurückgegeben.");
+  return t.endsWith("\n") ? t : `${t}\n`;
+}

@@ -1,17 +1,22 @@
 // Agenten: Vorlagen auswählen und hinzufügen, oder einen eigenen Agenten anlegen.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PermsChips, PermsEditor } from "./PermsEditor";
+import { DEFAULT_PERMS, permsOf, type Perms } from "./permissions";
 import { PROVIDERS, loadProfiles, saveProfiles, temperatureApplies, validate, type AgentProfile, type Provider } from "./agentProfiles";
 import { PRESETS, toProfile } from "./agentPresets";
 import { AgentAvatar } from "./AgentAvatar";
 import { skillById } from "./skills";
 import { Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 
-const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "" };
+const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "", perms: DEFAULT_PERMS as Perms };
 const STRENGTH_LABEL = { stark: "Starkes Modell", ausgewogen: "Ausgewogenes Modell", schnell: "Schnelles Modell" };
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-export function AgentsView() {
+/** `editRequest`: ein Agent soll direkt bearbeitet werden (Rechtsklick in der Seitenleiste). `onChange` meldet die neue Liste. */
+/** `onNew` und `onEdit` öffnen den Teamkollegen-Assistenten als Fenster (App). `version` zählt hoch, wenn er gespeichert hat. */
+export function AgentsView({ editRequest, onChange, onNew, onEdit, version = 0 }: { editRequest?: { id: string; n: number }; onChange?: (list: AgentProfile[]) => void; onNew?: () => void; onEdit?: (p: AgentProfile) => void; version?: number } = {}) {
   const [list, setList] = useState<AgentProfile[]>(() => loadProfiles());
+  const formRef = useRef<HTMLFormElement>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [showForm, setShowForm] = useState(false);
   // Gesetzt, wenn ein vorhandener Agent bearbeitet wird
@@ -22,7 +27,8 @@ export function AgentsView() {
   const showTemp = temperatureApplies(form.provider);
   const added = new Set(list.map((p) => p.name));
 
-  const store = (next: AgentProfile[]) => { saveProfiles(next); setList(next); };
+  useEffect(() => { if (version) setList(loadProfiles()); }, [version]);
+  const store = (next: AgentProfile[]) => { saveProfiles(next); setList(next); onChange?.(next); };
 
   const toggle = (id: string) => setPicked((s) => {
     const n = new Set(s);
@@ -39,11 +45,19 @@ export function AgentsView() {
   const closeForm = () => { setForm(EMPTY); setError(""); setEditingId(null); setShowForm(false); };
 
   const startEdit = (p: AgentProfile) => {
-    setForm({ name: p.name, provider: p.provider, model: p.model, temperature: p.temperature, role: p.role });
+    setForm({ name: p.name, provider: p.provider, model: p.model, temperature: p.temperature, role: p.role, perms: permsOf(p) });
     setEditingId(p.id);
     setError("");
     setShowForm(true);
   };
+
+  useEffect(() => {
+    if (!editRequest?.id) return;
+    const all = loadProfiles();
+    setList(all);
+    const p = all.find((x) => x.id === editRequest.id);
+    if (p) { startEdit(p); requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })); }
+  }, [editRequest?.n]);
 
   const saveForm = () => {
     const problem = validate(form);
@@ -79,6 +93,7 @@ export function AgentsView() {
                 </span>
                 <span className="muted">{p.summary}</span>
                 <span className="preset-model"><span className={`strength strength-${p.strength}`}>{STRENGTH_LABEL[p.strength]}</span> {p.model} · Temperatur {p.temperature.toFixed(1)}</span>
+                <PermsChips value={p.perms} />
                 <small className="muted">{p.why}</small>
                 <span className="skill-chips">{p.skills.map((id) => <span key={id} className="skill-chip" title={skillById(id)?.description}>{skillById(id)?.title ?? id}</span>)}</span>
               </button>
@@ -90,11 +105,13 @@ export function AgentsView() {
       <section>
         <div className="agents-bar">
           <h3>Deine Agenten</h3>
-          <button className="with-icon" onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? <X size={15} aria-hidden="true" /> : <UserPlus size={15} aria-hidden="true" />}{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>
+          {onNew
+            ? <button className="primary-btn with-icon" onClick={onNew}><UserPlus size={15} aria-hidden="true" />Teamkollegen einrichten</button>
+            : <button className="with-icon" onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? <X size={15} aria-hidden="true" /> : <UserPlus size={15} aria-hidden="true" />}{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>}
         </div>
 
         {showForm && (
-          <form className="agent-form" onSubmit={(e) => { e.preventDefault(); saveForm(); }}>
+          <form ref={formRef} className="agent-form" onSubmit={(e) => { e.preventDefault(); saveForm(); }}>
             {editingId && <p className="muted">Du bearbeitest «{list.find((p) => p.id === editingId)?.name}».</p>}
             <input placeholder="Name, z. B. Datenbank-Experte" value={form.name} onChange={(e) => set("name", e.target.value)} />
             <select value={form.provider} onChange={(e) => set("provider", e.target.value as Provider)} aria-label="Anbieter">
@@ -106,6 +123,7 @@ export function AgentsView() {
               <input type="range" min={0} max={1} step={0.1} value={form.temperature} onChange={(e) => set("temperature", Number(e.target.value))} disabled={!showTemp} />
             </label>
             <textarea rows={3} placeholder="Rolle: Was macht dieser Agent, und worauf achtet er?" value={form.role} onChange={(e) => set("role", e.target.value)} />
+            <PermsEditor value={form.perms} onChange={(v) => set("perms", v)} codex={form.provider === "codex-cli"} />
             <button>{editingId ? "Änderungen speichern" : "Agent anlegen"}</button>
             {error && <p className="error">{error}</p>}
           </form>
@@ -115,12 +133,13 @@ export function AgentsView() {
         <ul className="agent-list">
           {list.map((p) => (
             <li key={p.id} className="agent-card">
-              <div className="job-head"><span className="agent-title"><AgentAvatar name={p.name} size={28} /><b>{p.name}</b></span><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
+              <div className="job-head"><span className="agent-title"><AgentAvatar name={p.name} size={28} /><span className="agent-name"><b>{p.name}</b>{p.title && <small className="muted">{p.title}</small>}</span></span><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
               <p className="muted">{p.model} · Temperatur {p.temperature.toFixed(1)}</p>
               {p.role && <p className="agent-role">{p.role}</p>}
+              <PermsChips value={permsOf(p)} onChange={(perms) => store(list.map((x) => (x.id === p.id ? { ...x, perms, browser: undefined } : x)))} />
               {!!p.skills?.length && <span className="skill-chips">{p.skills.map((id) => <span key={id} className="skill-chip" title={skillById(id)?.description}>{skillById(id)?.title ?? id}</span>)}</span>}
               <div className="job-actions">
-                <button className="with-icon" onClick={() => startEdit(p)}><Pencil size={14} aria-hidden="true" />Bearbeiten</button>
+                <button className="with-icon" onClick={() => (onEdit ? onEdit(p) : startEdit(p))}><Pencil size={14} aria-hidden="true" />Bearbeiten</button>
                 <button className="danger with-icon" onClick={() => { if (editingId === p.id) closeForm(); store(list.filter((x) => x.id !== p.id)); }}><Trash2 size={14} aria-hidden="true" />Entfernen</button>
               </div>
             </li>
