@@ -102,7 +102,7 @@ export function McpSettings() {
           <li key={s.name} className={`mcp-item ${s.enabled ? "" : "off"}`}>
             <div className="mcp-item-head">
               {s.kind === "http" ? <Globe size={16} aria-hidden="true" /> : <Server size={16} aria-hidden="true" />}
-              <b>{s.name}</b>
+              <b>{s.name}</b>{s.oauth && <span className="chip">Anmeldung im Browser</span>}
               <code className="muted mcp-cmd">{s.kind === "http" ? s.url : [s.command, ...s.args].join(" ")}</code>
               <label className="switch" title={s.enabled ? "Ausschalten" : "Einschalten"}>
                 <input type="checkbox" checked={s.enabled} onChange={() => void persist(list.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))} /><span />

@@ -809,3 +809,14 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 .repo-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .repo-text b { display: inline-flex; align-items: center; gap: 5px; }
 .repo-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+
+/* Verbindungen */
+.conn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.conn-card { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.conn-card.on { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.conn-card.wide { grid-column: 1 / -1; }
+.conn-card > button { justify-self: start; }
+.conn-head { display: flex; align-items: center; gap: 7px; }
+.conn-head svg { color: var(--accent); }
+.conn-ok { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-size: 11.5px; color: var(--ok); }
+.cal-preview { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raised); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; }

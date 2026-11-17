@@ -23,6 +23,7 @@ import { resultMessage, taskMessage } from "./delegation";
 import { fileIcon } from "./fileIcons";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
+import { AGENDA_TOKEN, agenda } from "./calendar";
 import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./jobs";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
@@ -210,10 +211,16 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     giveTask(r.from, { text: resultMessage(chatName(agentId), r.task, r.result, r.ok), fromName: chatName(agentId) });
   };
   // Job oder Routine an einen Agenten geben (Chat im Hintergrund öffnen, wenn nötig)
-  const runJob = (job: Job, auto = false) => {
+  // {termine} im Auftrag wird beim Start durch die Termine der nächsten 7 Tage ersetzt (Kalender unter Verbindungen)
+  const runJob = async (job: Job, auto = false) => {
     const id = job.agent && profiles.some((p) => p.id === job.agent) ? job.agent : "";
+    let prompt = job.prompt;
+    if (prompt.includes(AGENDA_TOKEN)) {
+      const list = await invoke<string>("calendar_fetch").then((t) => agenda(t), (e) => `(Kalender nicht verfügbar: ${e})`);
+      prompt = prompt.split(AGENDA_TOKEN).join(`\n${list}\n`);
+    }
     if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
-    giveTask(id, { text: auto ? `Routine «${job.title}»:\n\n${job.prompt}` : job.prompt, fromName: auto ? "Routine" : undefined });
+    giveTask(id, { text: auto ? `Routine «${job.title}»:\n\n${prompt}` : prompt, fromName: auto ? "Routine" : undefined });
   };
   // Routinen: alle 30 Sekunden prüfen, ob eine fällig ist (auch nachholen, was bei geschlossener App verpasst wurde)
   const [jobsVersion, setJobsVersion] = useState(0);
@@ -229,7 +236,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       if (!due.length) return;
       const next = jobs.map((j) => (due.includes(j) ? startJob(j, now) : j));
       try { await invoke("write_file", { path: `${root}/${JOBS_PATH}`, content: serializeJobs(next) }); } catch { return; }
-      for (const j of due) runJobRef.current(j, true);
+      for (const j of due) void runJobRef.current(j, true);
       setJobsVersion((v) => v + 1);
     };
     void check();
@@ -324,7 +331,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         {projectTab === "jobs" && (
           <div className="project-body">
             <Jobs root={root} locked={planMissing} version={jobsVersion} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
-              onRun={(job) => { runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }} />
+              onRun={(job) => { void runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }} />
           </div>
         )}
 

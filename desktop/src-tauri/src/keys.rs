@@ -5,7 +5,7 @@ use keyring::Entry;
 const SERVICE: &str = "de.lenzo.desktop";
 
 pub(crate) fn entry(provider: &str) -> Result<Entry, String> {
-    if !provider.chars().all(|c| c.is_ascii_lowercase() || c == '-') {
+    if provider.is_empty() || provider.len() > 60 || !provider.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_') {
         return Err("Unbekannter Anbieter.".into());
     }
     Entry::new(SERVICE, provider).map_err(|e| e.to_string())

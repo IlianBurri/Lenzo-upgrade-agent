@@ -1,5 +1,6 @@
 mod agents;
 mod ai;
+mod calendar;
 mod browser;
 mod claude;
 mod codex;
@@ -10,6 +11,7 @@ mod github;
 mod keys;
 mod lenzo;
 mod mcp;
+mod oauth;
 mod model;
 mod proc;
 mod reader;
@@ -71,6 +73,13 @@ pub fn run() {
             skills::install_claude_skill,
             mcp::mcp_list,
             mcp::mcp_save,
+            calendar::calendar_set,
+            calendar::calendar_status,
+            calendar::calendar_clear,
+            calendar::calendar_fetch,
+            oauth::mcp_oauth_connect,
+            oauth::mcp_oauth_status,
+            oauth::mcp_oauth_disconnect,
             lenzo::lenzo_connected,
             lenzo::lenzo_connect,
             lenzo::lenzo_disconnect,

@@ -7,7 +7,7 @@ import { JOBS_PATH, SCHEDULES, WEEKDAYS, finishJob, newJob, nextDue, parseJobs, 
 
 const SCHEDULE_LABEL: Record<Schedule, string> = { einmalig: "Einmalig", täglich: "Täglich", wöchentlich: "Wöchentlich" };
 const IDEAS: { title: string; prompt: string; schedule: Schedule; time?: string; weekday?: number }[] = [
-  { title: "Morgenbericht", prompt: "Fass zusammen, was sich seit gestern im Projekt geändert hat, und nenne die drei wichtigsten nächsten Schritte.", schedule: "täglich", time: "08:00" },
+  { title: "Morgenbericht", prompt: "Fass zusammen, was sich seit gestern im Projekt geändert hat, und nenne die drei wichtigsten nächsten Schritte. Plane sie um meine Termine herum: {termine}", schedule: "täglich", time: "08:00" },
   { title: "Tests laufen lassen", prompt: "Lass alle Tests laufen. Wenn etwas rot ist, finde die Ursache und schlag eine Lösung vor, ohne gleich zu ändern.", schedule: "täglich", time: "18:00" },
   { title: "Abhängigkeiten prüfen", prompt: "Prüf, welche Abhängigkeiten veraltet sind oder Sicherheitslücken haben, und schlag sichere Updates vor.", schedule: "wöchentlich", time: "09:00", weekday: 1 },
   { title: "Aufräumen", prompt: "Such nach totem Code, doppeltem Code und TODOs. Liste sie mit Datei und Zeile auf.", schedule: "wöchentlich", time: "16:00", weekday: 5 },
@@ -53,7 +53,7 @@ export function Jobs({ root, locked, agents, version = 0, onRun }: { root: strin
   return (
     <div className="jobs">
       <h2>Jobs und Routinen</h2>
-      <p className="muted">Aufträge für dein Projekt. Routinen laufen zur eingestellten Zeit von selbst beim gewählten Agenten, solange die App offen ist. Verpasste Läufe holt Lenzo einmal nach.</p>
+      <p className="muted">Aufträge für dein Projekt. Routinen laufen zur eingestellten Zeit von selbst beim gewählten Agenten, solange die App offen ist. Verpasste Läufe holt Lenzo einmal nach. Mit {"{termine}"} im Auftrag bekommt der Agent deine Termine der nächsten 7 Tage (Kalender unter Einstellungen → Verbindungen).</p>
 
       <div className="job-ideas">
         {IDEAS.map((i) => (

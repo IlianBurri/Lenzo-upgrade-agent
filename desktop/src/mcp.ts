@@ -11,11 +11,24 @@ export interface McpServer {
   enabled: boolean;
   /** Agenten-IDs, die den Server bekommen. Leer = alle. "own" steht für deinen eigenen Chat ohne Profil. */
   agents: string[];
+  /** Anmeldung im Browser (oauth.rs), der Schlüssel liegt im Schlüsselbund */
+  oauth?: boolean;
 }
 
 export const OWN_CHAT = "own";
 
-export const emptyServer = (): McpServer => ({ name: "", kind: "stdio", command: "", args: [], url: "", env: {}, headers: {}, enabled: true, agents: [] });
+export const emptyServer = (): McpServer => ({ name: "", kind: "stdio", command: "", args: [], url: "", env: {}, headers: {}, enabled: true, agents: [], oauth: false });
+
+/** Dienste, die sich per Klick verbinden lassen (Anmeldung im Browser, MCP-Standard). Alle am 17.11.2026 geprüft. */
+export const CONNECTORS: { id: string; title: string; description: string; url: string }[] = [
+  { id: "notion", title: "Notion", description: "Seiten und Datenbanken lesen und schreiben, zum Beispiel Notizen, Pläne, Wikis.", url: "https://mcp.notion.com/mcp" },
+  { id: "linear", title: "Linear", description: "Issues und Projekte anlegen, lesen und aktualisieren.", url: "https://mcp.linear.app/mcp" },
+  { id: "atlassian", title: "Jira und Confluence", description: "Tickets in Jira und Seiten in Confluence (Atlassian).", url: "https://mcp.atlassian.com/v1/mcp" },
+  { id: "sentry", title: "Sentry", description: "Fehler aus deiner App ansehen und eingrenzen.", url: "https://mcp.sentry.dev/mcp" },
+  { id: "supabase", title: "Supabase", description: "Datenbank, Tabellen und Funktionen deiner Supabase-Projekte.", url: "https://mcp.supabase.com/mcp" },
+  { id: "vercel", title: "Vercel", description: "Deployments, Logs und Projekte auf Vercel.", url: "https://mcp.vercel.com" },
+  { id: "stripe", title: "Stripe", description: "Zahlungen, Kunden und Produkte. Vorsicht: echtes Geld, Freigaben bleiben an.", url: "https://mcp.stripe.com" },
+];
 
 /** Namen der eingeschalteten Server, die für diesen Agenten gelten ("" = dein eigener Chat) */
 export function serversFor(list: McpServer[], agentId: string): string[] {
