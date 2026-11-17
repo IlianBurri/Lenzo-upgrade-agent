@@ -26,12 +26,7 @@ button:disabled { opacity: .5; cursor: default; }
 .welcome { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; }
 .welcome h1 { margin: 0; font-size: 28px; }
 
-.app { height: 100%; display: grid; grid-template-columns: 48px 240px minmax(0, 1fr) 420px; }
-.app.no-side { grid-template-columns: 48px minmax(0, 1fr) 420px; }
-.side, .chat { background: var(--panel); min-height: 0; display: flex; flex-direction: column; }
-.side { border-right: 1px solid var(--line); }
 .chat { border-left: 1px solid var(--line); }
-.side-head, .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .tree { overflow: auto; flex: 1; padding: 4px 0; }
 .node { padding: 1px 8px; cursor: pointer; white-space: nowrap; }
 .node:hover { background: var(--raised); }
@@ -68,8 +63,6 @@ button:disabled { opacity: .5; cursor: default; }
 .chat-lock { padding: 8px 12px; font-size: 13px; }
 
 /* Jobs und Ansicht umschalten */
-.view-switch { display: flex; gap: 4px; padding: 6px 8px; }
-.view-switch button.on { font-weight: 600; }
 .jobs { max-width: 720px; margin: 24px auto; padding: 0 20px; overflow: auto; }
 .job-form { display: grid; gap: 8px; margin: 16px 0; }
 .job-form input, .job-form textarea, .job-form select { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: inherit; }
@@ -134,13 +127,6 @@ button:disabled { opacity: .5; cursor: default; }
 .agent-role { font-size: 13px; margin: 0; }
 .profile-select { max-width: 170px; font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: inherit; }
 
-/* Aktivitätsleiste */
-.activity { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--bg); border-right: 1px solid var(--line); }
-.activity button { position: relative; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); }
-.activity button:hover { color: var(--text); background: var(--hover); }
-.activity button.on { color: var(--text); background: var(--raised); }
-.activity button.on::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--accent); }
-.activity-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
 /* Chat-Kopf als ein Knopf, Details im Aufklappfeld */
 .chat-head { padding: 8px 10px; }
@@ -172,3 +158,46 @@ button:disabled { opacity: .5; cursor: default; }
 .mode-select { max-width: 190px; font-size: 12px; padding: 3px 8px; }
 .send-btn { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); }
 .send-btn:hover:not(:disabled) { background: #e4b979; }
+
+/* Gerüst wie ein schlichter Agent-Harness */
+.shell { height: 100%; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+.sidebar { display: flex; flex-direction: column; gap: 14px; padding: 14px 10px 10px; background: var(--panel); border-right: 1px solid var(--line); min-height: 0; overflow: auto; }
+.brand { font-weight: 700; font-size: 16px; letter-spacing: -.01em; padding: 0 6px; }
+.new-btn { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 8px; border-radius: var(--radius-lg); background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; }
+.new-btn:hover:not(:disabled) { background: #e4b979; }
+.side-section { display: grid; gap: 2px; }
+.side-title { display: flex; justify-content: space-between; align-items: center; padding: 0 6px 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.icon-btn { padding: 4px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.icon-btn:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.side-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: var(--radius); background: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-item.on { background: var(--raised); color: var(--text); }
+.side-empty { padding: 2px 8px; margin: 0; font-size: 12px; }
+.side-badge { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--raised); font-size: 11px; font-weight: 700; flex: none; }
+.account { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--line); background: transparent; text-align: left; }
+.account.on { background: var(--raised); }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; flex: none; }
+.account-text { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.account-text small { color: var(--muted); font-size: 12px; }
+
+.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.page { max-width: 760px; width: 100%; margin: 0 auto; padding: 28px 24px; overflow: auto; display: grid; gap: 14px; align-content: start; }
+.start { margin: auto; display: grid; gap: 22px; justify-items: center; padding: 24px; }
+.start h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+.start-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 12px; }
+.start-card { display: grid; gap: 6px; text-align: left; padding: 18px; border-radius: var(--radius-lg); background: var(--raised); border: 1px solid var(--line); }
+.start-card b { font-size: 15px; }
+
+.project { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.project[hidden], .project-body[hidden], .chat-wrap[hidden] { display: none; }
+.project-head { display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.project-tabs { display: flex; gap: 2px; }
+.project-tabs button { position: relative; border: 0; background: transparent; color: var(--muted); padding: 6px 12px; }
+.project-tabs button.on { color: var(--text); background: var(--raised); }
+.tab-dot { position: absolute; top: 5px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.project-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.chat-wrap { flex: 1; min-height: 0; display: flex; }
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 860px; margin: 0 auto; border-left: 0; background: transparent; }
+
+.code { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
+.code-tree { border-right: 1px solid var(--line); overflow: auto; background: var(--panel); }
+.code-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }

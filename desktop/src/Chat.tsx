@@ -30,7 +30,7 @@ const short = (v: unknown) => {
 };
 
 /** Chat mit dem lokalen claude-Prozess. `onDone` läuft nach jeder fertigen Antwort (z. B. um offene Dateien neu zu laden). */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: { text: string; n: number } }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, profileRequest }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: { text: string; n: number }; profileRequest?: { id: string; n: number } }) {
   const [mode, setMode] = useState<Mode>("acceptEdits");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
   const [model, setModel] = useState(() => localStorage.getItem(`lenzo.model.${localStorage.getItem("lenzo.agent") ?? "claude"}`) ?? "");
@@ -121,7 +121,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const chooseProfile = (id: string) => {
     setProfileId(id);
     localStorage.setItem("lenzo.profile", id);
-    const p = profiles.find((x) => x.id === id);
+    // Frisch lesen: Profile können inzwischen im Agenten-Bereich geändert worden sein
+    const all = loadProfiles();
+    setProfiles(all);
+    const p = all.find((x) => x.id === id);
     if (!p) return;
     const a: Agent = p.provider === "codex-cli" ? "codex" : "claude";
     setAgent(a);
@@ -129,6 +132,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setModel(p.model);
     localStorage.setItem(`lenzo.model.${a}`, p.model);
   };
+  // Ein Agent wurde links in der Seitenleiste angeklickt
+  useEffect(() => { if (profileRequest?.id) chooseProfile(profileRequest.id); }, [profileRequest?.n]);
   useEffect(() => { invoke<boolean>("lenzo_connected").then(setLenzo, () => setLenzo(false)); }, []);
 
   const connect = async () => {
