@@ -16,3 +16,13 @@ test("Planung und Sicherheit bekommen das stärkste Modell, Doku das schnellste"
   assert.equal(by("docs").model, "haiku");
   assert.ok(by("marketing").temperature > by("testing").temperature);
 });
+
+import { avatarColor, avatarIcon } from "../desktop/src/avatar.ts";
+
+test("Profilbilder: Symbol passt zur Rolle, gleicher Name ergibt dieselbe Farbe", () => {
+  assert.equal(avatarIcon("Projektmanager"), "manager");
+  assert.equal(avatarIcon("Security-Prüfer"), "security");
+  assert.equal(avatarIcon("Mein Spezialagent"), "bot");
+  assert.equal(avatarColor("Tester"), avatarColor(" tester "));
+  for (const p of PRESETS) assert.notEqual(avatarIcon(p.name), "bot", p.name);
+});

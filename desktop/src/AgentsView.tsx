@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { PROVIDERS, loadProfiles, saveProfiles, temperatureApplies, validate, type AgentProfile, type Provider } from "./agentProfiles";
 import { PRESETS, toProfile } from "./agentPresets";
+import { AgentAvatar } from "./AgentAvatar";
 
 const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "" };
 const STRENGTH_LABEL = { stark: "Starkes Modell", ausgewogen: "Ausgewogenes Modell", schnell: "Schnelles Modell" };
@@ -70,7 +71,7 @@ export function AgentsView() {
               <button key={p.id} type="button" disabled={isAdded} aria-pressed={isPicked}
                 className={`preset ${isPicked ? "is-picked" : ""} ${isAdded ? "is-added" : ""}`} onClick={() => toggle(p.id)}>
                 <span className="preset-head">
-                  <span className="preset-badge" aria-hidden="true">{p.letter}</span>
+                  <AgentAvatar name={p.name} size={30} />
                   <b>{p.name}</b>
                   <span className="preset-check" aria-hidden="true">{isAdded ? "hinzugefügt" : isPicked ? "✓" : ""}</span>
                 </span>
@@ -111,7 +112,7 @@ export function AgentsView() {
         <ul className="agent-list">
           {list.map((p) => (
             <li key={p.id} className="agent-card">
-              <div className="job-head"><b>{p.name}</b><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
+              <div className="job-head"><span className="agent-title"><AgentAvatar name={p.name} size={28} /><b>{p.name}</b></span><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
               <p className="muted">{p.model} · Temperatur {p.temperature.toFixed(1)}</p>
               {p.role && <p className="agent-role">{p.role}</p>}
               <div className="job-actions">
