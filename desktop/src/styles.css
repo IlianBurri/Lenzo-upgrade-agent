@@ -98,3 +98,21 @@ button:disabled { opacity: .5; cursor: default; }
 .model-item small { display: block; font-size: 12px; }
 .model-custom { display: flex; gap: 6px; padding: 6px; border-top: 1px solid #2a2d36; margin-top: 4px; }
 .model-custom input { flex: 1; font: inherit; padding: 6px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
+
+/* Agenten-Vorlagen */
+.agents-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0; }
+.agents-bar h3 { margin: 0; }
+.preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.preset { display: grid; gap: 6px; text-align: left; padding: 12px; border-radius: 10px; border: 1px solid #2a2d36; background: #14161c; color: inherit; font: inherit; cursor: pointer; }
+.preset:hover:not(:disabled) { border-color: #3a3d46; }
+.preset.is-picked { border-color: #d9a866; background: #1b1a17; }
+.preset.is-added { opacity: .55; cursor: default; }
+.preset-head { display: flex; align-items: center; gap: 8px; }
+.preset-badge { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #2a2d36; font-size: 12px; font-weight: 700; flex: none; }
+.preset-check { margin-left: auto; font-size: 12px; color: #d9a866; }
+.preset-model { font-size: 13px; }
+.strength { font-size: 11px; padding: 2px 6px; border-radius: 999px; margin-right: 4px; }
+.strength-stark { background: #3a2f1c; color: #d9a866; }
+.strength-ausgewogen { background: #1f2a2b; color: #7fc4c8; }
+.strength-schnell { background: #24262e; color: #9aa3b5; }
+.agent-role { font-size: 13px; margin: 0; }
