@@ -3,6 +3,7 @@ import { useState } from "react";
 import { PROVIDERS, loadProfiles, saveProfiles, temperatureApplies, validate, type AgentProfile, type Provider } from "./agentProfiles";
 import { PRESETS, toProfile } from "./agentPresets";
 import { AgentAvatar } from "./AgentAvatar";
+import { skillById } from "./skills";
 import { Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 
 const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "" };
@@ -79,6 +80,7 @@ export function AgentsView() {
                 <span className="muted">{p.summary}</span>
                 <span className="preset-model"><span className={`strength strength-${p.strength}`}>{STRENGTH_LABEL[p.strength]}</span> {p.model} · Temperatur {p.temperature.toFixed(1)}</span>
                 <small className="muted">{p.why}</small>
+                <span className="skill-chips">{p.skills.map((id) => <span key={id} className="skill-chip" title={skillById(id)?.description}>{skillById(id)?.title ?? id}</span>)}</span>
               </button>
             );
           })}
@@ -116,6 +118,7 @@ export function AgentsView() {
               <div className="job-head"><span className="agent-title"><AgentAvatar name={p.name} size={28} /><b>{p.name}</b></span><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
               <p className="muted">{p.model} · Temperatur {p.temperature.toFixed(1)}</p>
               {p.role && <p className="agent-role">{p.role}</p>}
+              {!!p.skills?.length && <span className="skill-chips">{p.skills.map((id) => <span key={id} className="skill-chip" title={skillById(id)?.description}>{skillById(id)?.title ?? id}</span>)}</span>}
               <div className="job-actions">
                 <button className="with-icon" onClick={() => startEdit(p)}><Pencil size={14} aria-hidden="true" />Bearbeiten</button>
                 <button className="danger with-icon" onClick={() => { if (editingId === p.id) closeForm(); store(list.filter((x) => x.id !== p.id)); }}><Trash2 size={14} aria-hidden="true" />Entfernen</button>

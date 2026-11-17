@@ -17,6 +17,8 @@ export interface AgentProfile {
   model: string;
   temperature: number;
   role: string;
+  /** Skill-IDs aus skills.ts, optional */
+  skills?: string[];
 }
 
 export function validate(p: Omit<AgentProfile, "id">): string {

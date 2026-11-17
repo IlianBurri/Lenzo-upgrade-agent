@@ -5,6 +5,7 @@ import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ArrowUp, ChevronDown } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
+import { installSkills } from "./skillInstall";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 
 export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
@@ -132,6 +133,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     localStorage.setItem("lenzo.agent", a);
     setModel(p.model);
     localStorage.setItem(`lenzo.model.${a}`, p.model);
+    // Skills des Agenten ins Projekt legen, damit Claude Code sie lädt
+    installSkills(root, p).then((n) => { if (n) push({ kind: "tool", text: `${n} Skill(s) für «${p.name}» ins Projekt gelegt (.claude/skills)` }); },
+      (err) => push({ kind: "error", text: `Skills konnten nicht geschrieben werden: ${err}` }));
   };
   // Ein Agent wurde links in der Seitenleiste angeklickt
   useEffect(() => { if (profileRequest?.id) chooseProfile(profileRequest.id); }, [profileRequest?.n]);
