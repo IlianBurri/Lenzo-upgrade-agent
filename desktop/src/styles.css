@@ -247,3 +247,7 @@ button:disabled { opacity: .5; cursor: default; }
 .side-icon { color: var(--muted); flex: none; }
 .project-tabs button { display: inline-flex; align-items: center; gap: 6px; }
 .start-icon { color: var(--accent); margin-bottom: 4px; }
+
+/* Skills auf den Agenten-Karten */
+.skill-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.skill-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); color: var(--muted); }
