@@ -7,6 +7,17 @@ import { BauplanForm } from "./BauplanForm";
 import { Jobs } from "./Jobs";
 import { Providers } from "./Providers";
 import { AgentsView } from "./AgentsView";
+import { Bot, ClipboardList, Files, KeyRound, ListChecks, type LucideIcon } from "lucide-react";
+
+type View = "files" | "plan" | "jobs" | "agenten" | "anbieter";
+// Aktivitätsleiste links, wie in VS Code: ein Symbol pro Bereich
+const AREAS: [View, string, LucideIcon][] = [
+  ["files", "Dateien", Files],
+  ["plan", "Plan", ClipboardList],
+  ["jobs", "Jobs", ListChecks],
+  ["agenten", "Agenten", Bot],
+  ["anbieter", "Anbieter", KeyRound],
+];
 import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
 import { Terminal } from "./Terminal";
 import { Tree, type Entry } from "./Tree";
@@ -23,7 +34,7 @@ export function App() {
   // Neues Projekt: Planung ist Pflicht, bevor der Agent arbeitet. Bestehende Repos öffnen ohne Sperre.
   const [isNew, setIsNew] = useState(false);
   const [bauplan, setBauplan] = useState<Bauplan | null>(null);
-  const [view, setView] = useState<"files" | "jobs" | "anbieter" | "agenten">("files");
+  const [view, setView] = useState<View>("files");
   // Ein Job schickt seinen Auftrag an den Chat (n zählt die Aufträge, damit gleiche Texte wieder laufen)
   const [jobRun, setJobRun] = useState<{ text: string; n: number }>({ text: "", n: 0 });
   const tabsRef = useRef<Tab[]>([]);
@@ -115,20 +126,24 @@ export function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${view === "files" ? "" : "no-side"}`}>
+      <nav className="activity" aria-label="Bereiche">
+        {AREAS.map(([id, label, Icon]) => (
+          <button key={id} className={view === id ? "on" : ""} title={label} aria-label={label} aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>
+            <Icon size={18} strokeWidth={1.8} />
+            {id === "plan" && planMissing && <span className="activity-dot" aria-hidden="true" />}
+          </button>
+        ))}
+      </nav>
+      {view === "files" && (
       <aside className="side">
         <div className="side-head" title={root}>
           <span>{root.split(/[\\/]/).pop()}</span>
           <button onClick={() => openFolder(false)}>Ordner…</button>
         </div>
-        <div className="view-switch">
-          <button className={view === "files" ? "on" : ""} onClick={() => setView("files")}>Dateien</button>
-          <button className={view === "jobs" ? "on" : ""} onClick={() => setView("jobs")}>Jobs</button>
-          <button className={view === "anbieter" ? "on" : ""} onClick={() => setView("anbieter")}>Anbieter</button>
-          <button className={view === "agenten" ? "on" : ""} onClick={() => setView("agenten")}>Agenten</button>
-        </div>
         <Tree key={root} entries={entries} onOpen={openFile} />
       </aside>
+      )}
       <main className="center">
         <div className="tabs">
           {tabs.map((t) => (
@@ -139,7 +154,9 @@ export function App() {
           ))}
         </div>
         {error && <div className="error">{error}</div>}
-        {view === "agenten" ? (
+        {view === "plan" ? (
+          <BauplanForm initial={bauplan ?? emptyBauplan()} onSave={async (bp) => { await saveBauplan(bp); setView("files"); }} />
+        ) : view === "agenten" ? (
           <AgentsView />
         ) : view === "anbieter" ? (
           <Providers />
