@@ -37,6 +37,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Mit lenzo.fun verbunden: Der Chat bekommt die Bauplan-Werkzeuge. null = noch unbekannt.
   const [lenzo, setLenzo] = useState<boolean | null>(null);
   const [keyInput, setKeyInput] = useState<string | null>(null);
+  // Ist das gewählte CLI installiert? Ganz ohne Schlüssel, die Anmeldung liegt im CLI selbst.
+  const [agentInfo, setAgentInfo] = useState<{ name: string; installed: boolean; version: string }[]>([]);
+  const checkAgents = () => invoke<{ name: string; installed: boolean; version: string }[]>("agent_status").then(setAgentInfo, () => setAgentInfo([]));
   const sid = useRef<number | null>(null);
   const turnError = useRef(false);
   // Der erste Auftrag einer Sitzung verweist auf den Plan, danach nicht mehr
@@ -101,6 +104,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   };
 
   useEffect(() => localStorage.setItem("lenzo.agent", agent), [agent]);
+  useEffect(() => { void checkAgents(); }, []);
+  const info = agentInfo.find((a) => a.name === agent);
   useEffect(() => { invoke<boolean>("lenzo_connected").then(setLenzo, () => setLenzo(false)); }, []);
 
   const connect = async () => {
@@ -163,7 +168,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         <select value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
           {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
         </select>
-        <span className="muted">{cost > 0 ? `$${cost.toFixed(3)}` : ""}</span>
+        <span className={`agent-state ${info?.installed ? "ok" : ""}`} title={info?.installed ? info.version : "Installiere das CLI und melde dich einmal darin an."}>
+          {info === undefined ? "prüfe…" : info.installed ? (info.version || "bereit") : "nicht gefunden"}
+        </span>
+        {info && !info.installed && <button onClick={() => void checkAgents()}>Erneut prüfen</button>}
+        <span className="muted">{cost > 0 ? `${cost.toFixed(3)}` : ""}</span>
       </div>
       <div className="chat-lenzo">
         {lenzo ? <>

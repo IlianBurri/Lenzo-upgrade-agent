@@ -64,3 +64,6 @@ button:disabled { opacity: .5; cursor: default; }
 .job-done { opacity: .6; }
 .job-actions { display: flex; gap: 8px; }
 .danger { color: #e87070; }
+
+.agent-state { font-size: 12px; color: #8b90a0; }
+.agent-state.ok { color: #7fc4c8; }
