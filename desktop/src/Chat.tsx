@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ArrowUp, ChevronDown } from "lucide-react";
+import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 
 export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
@@ -204,7 +205,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     <div className="chat">
       <div className="chat-head">
         <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title="Agent, Modell und Verbindung">
-          <span className={`model-badge badge-${agent}`} aria-hidden="true">{agent === "codex" ? "X" : "C"}</span>
+          {profile
+            ? <AgentAvatar name={profile.name} size={28} />
+            : <span className={`model-badge badge-${agent}`} aria-hidden="true">{agent === "codex" ? "X" : "C"}</span>}
           <span className="agent-chip-text">
             <b>{profile?.name ?? agentLabel}</b>
             <small>{model || "Standard-Modell"}{profile ? ` · ${agentLabel}` : ""}</small>

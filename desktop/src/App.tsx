@@ -10,6 +10,8 @@ import { BauplanForm } from "./BauplanForm";
 import { Jobs } from "./Jobs";
 import { AgentsView } from "./AgentsView";
 import { Settings } from "./Settings";
+import { AgentAvatar } from "./AgentAvatar";
+import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
 import { Terminal } from "./Terminal";
@@ -48,6 +50,18 @@ export function App() {
   // Ein Job oder ein Klick auf einen Agenten schickt etwas an den Chat (n zählt, damit gleiche Werte wieder wirken)
   const [jobRun, setJobRun] = useState<{ text: string; n: number }>({ text: "", n: 0 });
   const [profilePick, setProfilePick] = useState<{ id: string; n: number }>({ id: "", n: 0 });
+  // Aussehen: wird gesetzt, gemerkt und bei «Wie das System» an das Betriebssystem angepasst
+  const [look, setLook] = useState<Appearance>(() => loadAppearance());
+  const [resolved, setResolved] = useState<"dark" | "light">("dark");
+  useEffect(() => {
+    saveAppearance(look);
+    setResolved(applyAppearance(look));
+    if (look.theme !== "system") return;
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => setResolved(applyAppearance(look, mq.matches));
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [look]);
   const tabsRef = useRef<Tab[]>([]);
   tabsRef.current = tabs;
 
@@ -164,7 +178,7 @@ export function App() {
           {profiles.map((p) => (
             <button key={p.id} className={`side-item ${activeProfile === p.id ? "on" : ""}`} disabled={!root || p.provider.endsWith("-api")}
               title={!root ? "Erst ein Projekt öffnen" : p.provider.endsWith("-api") ? "API-Agenten folgen" : `${p.name} im Chat verwenden`} onClick={() => pickAgent(p.id)}>
-              <span className="side-badge" aria-hidden="true">{p.name.slice(0, 1)}</span>{p.name}
+              <AgentAvatar name={p.name} size={22} />{p.name}
             </button>
           ))}
         </nav>
@@ -180,7 +194,7 @@ export function App() {
         {error && <div className="error">{error}</div>}
 
         {page === "agenten" && <AgentsView />}
-        {page === "einstellungen" && <Settings onAccountChange={() => void loadAccount()} />}
+        {page === "einstellungen" && <Settings onAccountChange={() => void loadAccount()} look={look} onLook={setLook} />}
 
         {page === "project" && !root && (
           <div className="start">
@@ -248,7 +262,7 @@ export function App() {
                       <Editor
                         key={tab.path}
                         path={tab.path}
-                        theme="vs-dark"
+                        theme={resolved === "light" ? "vs" : "vs-dark"}
                         value={tab.content}
                         options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
                         onChange={(v) => setTabs((p) => p.map((t) => (t.path === tab.path ? { ...t, content: v ?? "", dirty: true } : t)))}
