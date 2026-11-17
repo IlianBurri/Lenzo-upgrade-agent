@@ -201,3 +201,14 @@ button:disabled { opacity: .5; cursor: default; }
 .code { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
 .code-tree { border-right: 1px solid var(--line); overflow: auto; background: var(--panel); }
 .code-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+/* Plan: Knöpfe zum Anklicken und KI-Vorschlag */
+.plan-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.plan-top h2 { margin: 0 0 4px; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.choice { padding: 5px 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); color: var(--text); font-size: 12px; }
+.choice.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ai-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--radius-lg); border: 1px solid var(--accent); color: var(--accent); background: var(--accent-soft); white-space: nowrap; }
+.primary-btn { background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; padding: 8px 14px; }
+.primary-btn:hover:not(:disabled) { background: #e4b979; }
+.plan details { margin-top: 6px; }
