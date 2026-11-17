@@ -39,6 +39,8 @@ export interface AgentProfile {
   title?: string;
   avatar?: AvatarChoice;
   prefs?: Prefs;
+  /** Tagesbudget in Dollar (Kosten laut Claude Code). Leer oder 0 = ohne Grenze. */
+  budget?: number;
   /** «Dein Buddy», dein persönlicher Manager: steht in der Seitenleiste über allen anderen. Höchstens einer. */
   personal?: boolean;
 }

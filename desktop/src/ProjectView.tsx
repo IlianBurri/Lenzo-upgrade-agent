@@ -5,9 +5,11 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { ClipboardList, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { Brain, ClipboardList, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
+import { LogView } from "./LogView";
+import { MemoryView } from "./MemoryView";
 import { BauplanForm } from "./BauplanForm";
 import { Browser } from "./Browser";
 import { Chat, STATUS_LABEL, type ChatStatus, type RunRequest } from "./Chat";
@@ -20,10 +22,11 @@ import { resultMessage, taskMessage } from "./delegation";
 import { fileIcon } from "./fileIcons";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
+import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./jobs";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
-export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser";
-const PROJECT_TABS: [ProjectTab, string, LucideIcon][] = [["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["jobs", "Jobs", ListChecks], ["code", "Code", Code2], ["browser", "Browser", Globe]];
+export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis";
+const PROJECT_TABS: [ProjectTab, string, LucideIcon][] = [["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["jobs", "Jobs", ListChecks], ["code", "Code", Code2], ["browser", "Browser", Globe], ["protokoll", "Protokoll", ScrollText], ["gedaechtnis", "Gedächtnis", Brain]];
 export const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "freigabe"];
 
@@ -100,6 +103,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [stops, setStops] = useState<Record<string, number>>({});
   const tabsRef = useRef<Tab[]>([]);
   tabsRef.current = tabs;
+  // Ohne fertigen Plan laufen auch keine Routinen
+  const planMissingRef = useRef(false);
 
   const fail = (e: unknown) => onError(String(e));
   const chatName = (id: string) => (id ? profiles.find((p) => p.id === id)?.name ?? "Agent" : "Allgemein");
@@ -142,6 +147,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
   const planMissing = isNew && !(bauplan && isComplete(bauplan));
+  planMissingRef.current = planMissing;
 
   const openFile = async (e: Entry) => {
     setActiveFile(e.path);
@@ -201,6 +207,34 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     if (!chats.includes(r.from)) return;
     giveTask(r.from, { text: resultMessage(chatName(agentId), r.task, r.result, r.ok), fromName: chatName(agentId) });
   };
+  // Job oder Routine an einen Agenten geben (Chat im Hintergrund öffnen, wenn nötig)
+  const runJob = (job: Job, auto = false) => {
+    const id = job.agent && profiles.some((p) => p.id === job.agent) ? job.agent : "";
+    if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
+    giveTask(id, { text: auto ? `Routine «${job.title}»:\n\n${job.prompt}` : job.prompt, fromName: auto ? "Routine" : undefined });
+  };
+  // Routinen: alle 30 Sekunden prüfen, ob eine fällig ist (auch nachholen, was bei geschlossener App verpasst wurde)
+  const [jobsVersion, setJobsVersion] = useState(0);
+  const runJobRef = useRef(runJob);
+  runJobRef.current = runJob;
+  useEffect(() => {
+    const check = async () => {
+      if (planMissingRef.current) return;
+      let jobs: Job[];
+      try { jobs = parseJobs(await invoke<string>("read_file", { path: `${root}/${JOBS_PATH}` })); } catch { return; }
+      const now = new Date();
+      const due = jobs.filter((j) => isDue(j, now));
+      if (!due.length) return;
+      const next = jobs.map((j) => (due.includes(j) ? startJob(j, now) : j));
+      try { await invoke("write_file", { path: `${root}/${JOBS_PATH}`, content: serializeJobs(next) }); } catch { return; }
+      for (const j of due) runJobRef.current(j, true);
+      setJobsVersion((v) => v + 1);
+    };
+    void check();
+    const t = setInterval(() => void check(), 30_000);
+    return () => clearInterval(t);
+  }, [root]);
+
   const browsed = (id: string, url: string) => {
     setFollow((f) => ({ url, by: chatName(id), n: f.n + 1 }));
     if (id) setPages((p) => ({ ...p, [id]: [...(p[id] ?? []).filter((u) => u !== url), url].slice(-12) }));
@@ -287,7 +321,20 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
         {projectTab === "jobs" && (
           <div className="project-body">
-            <Jobs root={root} locked={planMissing} onRun={(text) => { giveTask("", { text }); setProjectTab("chat"); }} />
+            <Jobs root={root} locked={planMissing} version={jobsVersion} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
+              onRun={(job) => { runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }} />
+          </div>
+        )}
+
+        {projectTab === "gedaechtnis" && (
+          <div className="project-body">
+            <MemoryView root={root} visible={active} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))} />
+          </div>
+        )}
+
+        {projectTab === "protokoll" && (
+          <div className="project-body">
+            <LogView root={root} visible={active} />
           </div>
         )}
 

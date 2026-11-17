@@ -54,6 +54,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
   const [perms, setPerms] = useState<Perms>(() => (edit ? permsOf(edit) : isPersonal ? ASSISTANT.perms : loadDefaultPerms()));
   const [provider, setProvider] = useState<Provider>(edit?.provider ?? "claude-cli");
   const [model, setModel] = useState(edit?.model ?? "sonnet");
+  const [budget, setBudget] = useState(edit?.budget ? String(edit.budget) : "");
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -106,7 +107,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
     const profile: AgentProfile = {
       ...(edit ?? { id: newId(), temperature: preset?.temperature ?? 0.5, skills: preset?.skills }),
       name: name.trim(), title: title.trim() || undefined, role: role.trim(), provider, model: model.trim() || "sonnet",
-      avatar, prefs, perms, browser: undefined, personal: isPersonal || undefined,
+      avatar, prefs, perms, browser: undefined, budget: Number(budget) > 0 ? Math.round(Number(budget) * 100) / 100 : undefined, personal: isPersonal || undefined,
     };
     const invalid = validate(profile);
     if (invalid) { setError(invalid); return; }
@@ -255,6 +256,11 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
               </div>
               <div className="pref-row"><span>Modell</span><ModelPicker agent={agentKind} value={model} onChange={setModel} /></div>
               <PermsEditor value={perms} onChange={setPerms} codex={provider === "codex-cli"} />
+              <div className="pref-row">
+                <span>Tagesbudget</span>
+                <label className="budget-input">$<input type="number" min={0} step={0.5} value={budget} placeholder="ohne Grenze" onChange={(e) => setBudget(e.target.value)} aria-label="Tagesbudget in Dollar" /></label>
+                <small className="muted">Kosten laut Claude Code, über alle Projekte. Ist es erreicht, wartet {displayName} auf dein OK.</small>
+              </div>
             </>
           )}
           {error && <p className="error">{error}</p>}

@@ -28,6 +28,7 @@ pub fn run() {
             files::read_file,
             files::write_file,
             files::create_dir,
+            files::append_line,
             files::attach_file,
             drafts::create_draft,
             drafts::is_draft,

@@ -29,3 +29,25 @@ test("Speichern und Lesen ergeben dieselben Jobs", () => {
   assert.deepEqual(parseJobs(""), []);
   assert.throws(() => parseJobs('{"jobs": 3}'), /beschädigt/);
 });
+
+test("Routinen: fällig zur eingestellten Zeit, verpasste Läufe einmal nachholen", async () => {
+  const { isDue, lastDue, nextDue } = await import("../desktop/src/jobs.ts");
+  // Ortszeit: Montag, 17. November 2026
+  const created = new Date(2026, 10, 17, 7, 0);
+  const daily = newJob({ title: "Bericht", prompt: "Fass zusammen", schedule: "täglich", time: "08:00" }, created, "d");
+  assert.equal(isDue(daily, new Date(2026, 10, 17, 7, 59)), false);
+  assert.equal(isDue(daily, new Date(2026, 10, 17, 8, 1)), true);
+  const ran = startJob(daily, new Date(2026, 10, 17, 8, 1));
+  assert.equal(isDue(ran, new Date(2026, 10, 17, 20, 0)), false);
+  // App war zwei Tage zu: genau ein Lauf wird nachgeholt
+  assert.equal(isDue(ran, new Date(2026, 10, 19, 12, 0)), true);
+  assert.deepEqual(nextDue(ran, new Date(2026, 10, 17, 9, 0)), new Date(2026, 10, 18, 8, 0));
+
+  // Wöchentlich am Freitag um 17:30, angelegt am Montag: erst am Freitag fällig
+  const weekly = newJob({ title: "Wochenbericht", prompt: "x", schedule: "wöchentlich", time: "17:30", weekday: 5 }, created, "w");
+  assert.equal(isDue(weekly, new Date(2026, 10, 20, 17, 0)), false);
+  assert.equal(isDue(weekly, new Date(2026, 10, 20, 17, 31)), true);
+  assert.deepEqual(lastDue(weekly, new Date(2026, 10, 24, 9, 0)), new Date(2026, 10, 20, 17, 30));
+  assert.equal(isDue({ ...weekly, paused: true }, new Date(2026, 10, 20, 18, 0)), false);
+  assert.throws(() => newJob({ title: "x", prompt: "y", schedule: "täglich", time: "25:00" }), /HH:MM/);
+});

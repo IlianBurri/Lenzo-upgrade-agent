@@ -185,7 +185,8 @@ button:disabled { opacity: .5; cursor: default; }
 /* Gerüst wie ein schlichter Agent-Harness */
 .shell { height: 100%; display: grid; grid-template-columns: var(--sidebar-w, 240px) minmax(0, 1fr); }
 .sidebar { display: flex; flex-direction: column; gap: 14px; padding: 14px 10px 10px; background: var(--panel); border-right: 1px solid var(--line); min-height: 0; overflow: auto; }
-.brand { font-weight: 700; font-size: 16px; letter-spacing: -.01em; padding: 0 6px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; padding: 0 6px; }
+.logo-mark { flex: none; color: var(--text); }
 .new-btn { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 8px; border-radius: var(--radius-lg); background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; }
 .new-btn:hover:not(:disabled) { background: var(--accent-hover); }
 .side-section { display: grid; gap: 2px; }
@@ -680,3 +681,76 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 .plan-reason svg { flex: none; margin-top: 3px; }
 .interview-q { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); animation: lz-fade-in .2s ease-out; }
 .interview-busy { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+
+/* Eingabe als grosse Bubble mit «+» und Senden darin */
+.chat-input { display: grid; gap: 6px; padding: 12px 16px 14px; border-top: 0; }
+.composer { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 8px 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--raised); transition: border-color .12s; cursor: text; }
+.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.composer.drag { border-color: var(--accent); }
+.composer.locked { opacity: .7; }
+.composer textarea { width: 100%; min-height: 72px; max-height: 320px; height: auto; padding: 4px 2px; border: 0; border-radius: 0; background: transparent; resize: none; outline: none; font-size: 1.05em; line-height: 1.5; }
+.composer .attach-list { padding: 2px 0 4px; }
+.composer-bar { display: flex; align-items: center; gap: 8px; }
+.composer-plus { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--muted); transition: color .12s, border-color .12s; }
+.composer-plus:hover:not(:disabled) { color: var(--text); border-color: var(--accent); background: var(--panel); }
+.composer .mode-select { max-width: 210px; font-size: 12px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); }
+.composer .mode-select:hover { background: var(--hover); color: var(--text); }
+.composer .send-btn { width: 36px; height: 36px; border-radius: 50%; }
+.composer .send-btn:disabled { opacity: .35; }
+.chat-input .hint { font-size: 11px; text-align: center; }
+.chat-input .drop-hint { border-radius: 22px; }
+.budget-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 16px; padding: 10px 12px; border: 1px solid color-mix(in srgb, #e5c15c 45%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, #e5c15c 10%, transparent); font-size: 13px; }
+.budget-note span { flex: 1; }
+.budget-input { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+.budget-input input { width: 90px; border: 0; background: transparent; padding: 5px 0; outline: none; }
+
+/* Protokoll */
+.logview { padding: 18px 22px; max-width: 1000px; width: 100%; margin: 0 auto; display: grid; gap: 10px; align-content: start; }
+.log-top { display: flex; align-items: center; }
+.log-top h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.logview > p { margin: 0; }
+.log-costs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.log-costs .chip { display: inline-flex; align-items: center; gap: 5px; }
+.log-filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.log-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.log-day { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: capitalize; }
+.log-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius); font-size: 12.5px; }
+.log-row:hover { background: var(--hover); }
+.log-row time { font-variant-numeric: tabular-nums; font-size: 11.5px; flex: none; }
+.log-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--raised); flex: none; }
+.log-name { flex: none; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.log-kind { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: var(--raised); color: var(--muted); }
+.log-kind.k-erlaubt, .log-kind.k-fertig { color: var(--ok); background: var(--ok-soft); }
+.log-kind.k-abgelehnt, .log-kind.k-gesperrt, .log-kind.k-fehler { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.log-kind.k-auftrag, .log-kind.k-auftrag-vergeben, .log-kind.k-ergebnis { color: var(--accent); background: var(--accent-soft); }
+.log-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-cost { flex: none; font-variant-numeric: tabular-nums; }
+.log-empty { padding: 20px 0; }
+.log-more { justify-self: center; }
+
+/* Jobs und Routinen */
+.job-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
+.job-ideas .chip { display: inline-flex; align-items: center; gap: 5px; }
+.job-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.job-when input[type="time"] { padding: 5px 8px; }
+.job-agent { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.job-when-text { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.job.paused { opacity: .6; }
+
+/* Gedächtnis */
+.msg.memory { display: inline-flex; align-self: flex-start; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; color: var(--accent); background: var(--accent-soft); }
+.msg.memory::before { content: "◆"; font-size: 9px; line-height: 1.8; }
+.memview { padding: 18px 22px; max-width: 900px; width: 100%; margin: 0 auto; display: grid; gap: 12px; align-content: start; }
+.memview h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.memview > p { margin: 0; }
+.mem-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.mem-add input { flex: 1; min-width: 220px; }
+.mem-group h3 { display: flex; align-items: center; gap: 8px; margin: 8px 0 6px; font-size: 14px; }
+.mem-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mem-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.mem-item:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.mem-text { flex: 1; min-width: 0; }
+.mem-item small { white-space: nowrap; font-size: 11.5px; }
+.mem-edit { display: flex; flex: 1; gap: 4px; }
+.mem-edit input { flex: 1; }
+.mem-empty { padding: 16px 0; }

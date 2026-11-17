@@ -5,7 +5,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
-import { ArrowUp, Check, CheckCheck, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
+import { ArrowUp, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { installSkills } from "./skillInstall";
@@ -15,6 +15,8 @@ import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { parseDelegations, teamBrief } from "./delegation";
+import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
+import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
 
 export type Mode = "plan" | "default";
 type Agent = "claude" | "codex";
@@ -26,7 +28,7 @@ const CMD: Record<Agent, { event: string; start: string; send: string; stop: str
 };
 /** Vom Buddy vorgeschlagener Auftrag an einen Spezialisten */
 type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verworfen" };
-type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied"; text: string; open?: boolean; from?: string; proposals?: Proposal[] };
+type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory"; text: string; open?: boolean; from?: string; proposals?: Proposal[] };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
@@ -74,6 +76,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [agentInfo, setAgentInfo] = useState<{ name: string; installed: boolean; version: string }[]>([]);
   const checkAgents = () => invoke<{ name: string; installed: boolean; version: string }[]>("agent_status").then(setAgentInfo, () => setAgentInfo([]));
   const sid = useRef<number | null>(null);
+  // Gedächtnis dieses Projekts, geladen zu Beginn jeder Sitzung
+  const memoryRef = useRef<Memory[]>([]);
   const [queued, setQueued] = useState<RunRequest[]>([]);
   // Auftrag, an dem der Agent gerade für jemanden arbeitet, und seine letzte Antwort (geht danach zurück)
   const currentTask = useRef<{ from: string; task: string } | null>(null);
@@ -94,6 +98,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   onBrowseRef.current = onBrowse;
 
   const push = (it: Item) => setItems((p) => [...p, it]);
+  // Protokoll: jede Aktion als Zeile in .lenzo/protokoll.jsonl (Fehler beim Schreiben stören den Chat nicht)
+  const agentKey = () => fixedProfile ?? profileRef.current?.id ?? "";
+  const log = (kind: LogKind, text: string, cost?: number) => {
+    const line = JSON.stringify(entry(agentKey(), profileRef.current?.name ?? "Allgemein", kind, text, cost));
+    void invoke("append_line", { path: `${root}/${LOG_PATH}`, line }).catch(() => {});
+  };
   // Rückfragen und «für diese Sitzung erlauben» (pro Werkzeug, nie für wichtige Befehle)
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const sessionAllowed = useRef(new Set<string>());
@@ -102,6 +112,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (always && !a.critical) sessionAllowed.current.add(a.tool);
     setApprovals((list) => list.filter((x) => x.requestId !== a.requestId));
     push({ kind: allow ? "granted" : "denied", text: `${allow ? "Erlaubt" : "Abgelehnt"}${always && !a.critical ? " (für diese Sitzung)" : ""}: ${a.title}  ${a.detail}` });
+    log(allow ? "erlaubt" : "abgelehnt", `${a.title}: ${a.detail}${always && !a.critical ? " (für diese Sitzung)" : ""} · von dir`);
     if (allow && a.tool === "WebFetch" && typeof (a.input as { url?: unknown })?.url === "string") onBrowseRef.current?.((a.input as { url: string }).url);
     invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow, input: a.input, message: allow ? "" : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst." })
       .catch((err) => push({ kind: "error", text: String(err) }));
@@ -114,6 +125,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (d === "ask") setApprovals((list) => [...list, a]);
     else {
       if (d === "deny") push({ kind: "denied", text: `Gesperrt durch die Rechte: ${a.title}  ${a.detail}` });
+      log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(tool) ? "für diese Sitzung erlaubt" : "nach den Rechten"}`);
       invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow: d === "allow", input: a.input, message: d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "" })
         .catch((err) => push({ kind: "error", text: String(err) }));
     }
@@ -141,6 +153,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       for (const b of e.message?.content ?? []) {
         if (b.type !== "tool_use") continue;
         push({ kind: "tool", text: `${b.name}  ${short(b.input)}` });
+        log("werkzeug", `${b.name} ${short(b.input)}`);
         // Ruft der Agent eine Webseite ab, zeigt der Browser-Reiter sie mit
         if ((b.name === "WebFetch" || /browser_navigate$/.test(b.name)) && typeof b.input?.url === "string") onBrowseRef.current?.(b.input.url);
       }
@@ -148,7 +161,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       closeText();
       setBusy(false);
       if (typeof e.result === "string") lastAnswer.current = e.result;
-      finishTurn(!e.is_error);
+      finishTurn(!e.is_error, e.total_cost_usd ?? 0);
       setCost((c) => c + (e.total_cost_usd ?? 0));
       if (e.is_error) push({ kind: "error", text: String(e.result ?? "Fehler") });
       onDoneRef.current();
@@ -156,9 +169,38 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   };
 
   // Ende einer Antwort: Aufträge des Buddys als Karten zeigen, ein erledigter Auftrag geht an den Auftraggeber zurück
-  const finishTurn = (ok: boolean) => {
-    const answer = lastAnswer.current;
+  // Gedächtnis: neue Notizen des Agenten speichern (lesen, ergänzen, schreiben)
+  const remember = async (notes: { text: string; scope: "projekt" | "mich" }[]) => {
+    const path = `${root}/${MEMORY_PATH}`;
+    let list: Memory[] = [];
+    try { list = parseMemory(await invoke<string>("read_file", { path })); } catch { /* noch keine Datei */ }
+    const by = profileRef.current?.name ?? "Allgemein";
+    for (const n of notes) list = addMemory(list, n.scope === "mich" && agentKey() ? agentKey() : "projekt", n.text, by);
+    try {
+      await invoke("create_dir", { path: `${root}/.lenzo` });
+      await invoke("write_file", { path, content: serializeMemory(list) });
+      memoryRef.current = list;
+    } catch (err) { push({ kind: "error", text: `Gedächtnis konnte nicht gespeichert werden: ${err}` }); }
+  };
+
+  const finishTurn = (ok: boolean, cost = 0) => {
+    let answer = lastAnswer.current;
     lastAnswer.current = "";
+    // «Merken»-Blöcke: aus der Antwort nehmen, speichern und als kleine Notiz im Chat zeigen
+    if (answer.includes("lenzo-merken")) {
+      const r = parseRemember(answer);
+      answer = r.text;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: r.text || next[i].text };
+        return [...next, ...r.notes.map((n) => ({ kind: "memory" as const, text: `Gemerkt${n.scope === "mich" ? " (für sich)" : ""}: ${n.text}` }))];
+      });
+      if (r.notes.length) void remember(r.notes);
+    }
+    log(ok ? "fertig" : "fehler", answer || (ok ? "Antwort ohne Text" : "Fehler"), cost);
+    if (cost > 0) addSpend(agentKey() || "own", cost);
     if (currentTask.current) {
       onTaskDoneRef.current?.({ ...currentTask.current, result: answer, ok });
       currentTask.current = null;
@@ -177,7 +219,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const decideProposal = (itemIndex: number, k: number, send: boolean) => {
     setItems((list) => list.map((it, i) => i !== itemIndex || !it.proposals ? it : { ...it, proposals: it.proposals.map((p, j) => (j === k ? { ...p, state: send ? "gesendet" : "verworfen" } : p)) }));
     const p = items[itemIndex]?.proposals?.[k];
-    if (send && p) onDelegate?.(p.to, p.task);
+    if (send && p) { onDelegate?.(p.to, p.task); log("auftrag-vergeben", `an ${p.to}: ${p.task}`); }
   };
 
   // Codex: ein Prozess pro Nachricht; `turnEnd` meldet das Ende (Rust), `ok` ist der Exit-Status
@@ -191,7 +233,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         item?.type === "file_change" ? `Edit  ${short((item.changes ?? []).map((c: any) => c.path).join(", "))}` :
         item?.type === "mcp_tool_call" ? `${item.server}.${item.tool}  ${short(item.arguments)}` :
         item?.type === "web_search" ? `WebSearch  ${short(item.query)}` : "";
-      if (label) push({ kind: "tool", text: label });
+      if (label) { push({ kind: "tool", text: label }); log("werkzeug", label); }
     } else if (e.type === "item.completed" && item?.type === "agent_message" && item.text?.trim()) {
       push({ kind: "assistant", text: item.text });
       lastAnswer.current = item.text;
@@ -254,6 +296,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setQueued([]);
     if (currentTask.current) { onTaskDoneRef.current?.({ ...currentTask.current, result: "Der Nutzer hat die Arbeit gestoppt.", ok: false }); currentTask.current = null; }
     push({ kind: "tool", text: "Gestoppt. Die nächste Nachricht startet eine neue Sitzung." });
+    log("gestoppt", "Arbeit gestoppt");
   };
   const firstStop = useRef(stopRequest);
   useEffect(() => { if (stopRequest !== firstStop.current) stop(); }, [stopRequest]);
@@ -284,6 +327,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const startArgs = () => agent === "codex"
       ? Promise.resolve({ dir: root, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms) })
       : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId) }));
+    invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; });
     startArgs().then((args) => invoke<number>(cmd.start, args))
       .then((n) => { if (cancelled) invoke(cmd.stop, { id: n }); else { id = n; sid.current = n; } })
       .catch((err) => push({ kind: "error", text: String(err) }));
@@ -310,7 +354,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     onRunTaken?.();
   }, [runRequest?.n]);
   useEffect(() => {
-    if (busy || locked || queued.length === 0 || sid.current === null) return;
+    if (busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
     const [next, ...rest] = queued;
     setQueued(rest);
     send(next.text, next);
@@ -319,6 +363,14 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Angehängte Dateien: Pfade relativ zum Projekt (Dateien von ausserhalb kopiert attach_file nach .lenzo/anhaenge)
   const [files, setFiles] = useState<string[]>([]);
   const [dragOver, setDragOver] = useState(false);
+  // Eingabefeld wächst mit dem Text (bis zu einer Grenze, dann scrollt es)
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
+  }, [input]);
   const attach = async (paths: string[]) => {
     for (const path of paths) {
       try {
@@ -344,20 +396,28 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     return () => { un.then((f) => f()); };
   }, [locked]);
 
+  // Tagesbudget des Agenten (Rechte): erreicht = keine neuen Aufträge, bis du heute einmal freigibst
+  const [budgetExtra, setBudgetExtra] = useState(0);
+  const budgetHit = () => !!profile && overBudget(spentToday(profile.id), profile.budget, budgetExtra);
+
   const send = (preset?: string, req?: RunRequest) => {
     const typed = (preset ?? input).trim();
     const withFiles = !preset && files.length > 0;
     if ((!typed && !withFiles) || busy || locked || sid.current === null) return;
+    if (budgetHit()) return;
     const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${f}`).join("\n")}` : typed;
     if (!preset) { setInput(""); setFiles([]); }
     setBusy(true);
     push({ kind: "user", text, from: req?.fromName });
+    log("auftrag", req?.fromName ? `von ${req.fromName}: ${text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";
     const brief: string[] = [];
     if (!briefed.current && profile) brief.push(teammateBrief(profile, loadUser()));
     // Der Buddy kennt sein Team und weiss, wie er Aufträge vorschlägt
     if (!briefed.current && profile?.personal) brief.push(teamBrief(teamProfiles()));
+    // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
+    if (!briefed.current) brief.push(memoryBrief(memoryRef.current, agentKey()));
     if (!briefed.current && hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
     const outgoing = brief.length ? `${brief.join("\n\n")}\n\n${text}` : text;
     briefed.current = true;
@@ -501,42 +561,54 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           {onOpenPlan && <button className="primary-btn" onClick={onOpenPlan}>Plan ausfüllen</button>}
         </p>
       )}
-      <div className={`chat-input ${dragOver ? "drag" : ""}`}>
-        {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />Dateien loslassen zum Anhängen</div>}
-        {files.length > 0 && (
-          <div className="attach-list">
-            {files.map((f) => {
-              const { icon: Icon, color } = fileIcon(f);
-              return (
-                <span key={f} className="attach-chip" title={f}>
-                  <Icon size={14} color={color} aria-hidden="true" />{f.split("/").pop()}
-                  <button aria-label={`${f} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><X size={12} aria-hidden="true" /></button>
-                </span>
-              );
-            })}
-          </div>
-        )}
-        <textarea
-          value={input}
-          disabled={locked}
-          placeholder={locked ? "Plan zuerst ausfüllen" : "Auftrag oder Frage zum Projekt"}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-        />
-        <div className="chat-input-bar">
-          <button className="icon-btn attach-btn" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Paperclip size={16} aria-hidden="true" /></button>
-          <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
-            {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
-          </select>
-          <span className="muted hint">Enter sendet · Umschalt+Enter neue Zeile</span>
-          {busy ? (
-            <button className="send-btn stop" aria-label="Stoppen" title="Stoppen" onClick={stop}><Square size={13} fill="currentColor" /></button>
-          ) : (
-            <button className="send-btn" aria-label="Senden" onClick={() => send()} disabled={locked || (!input.trim() && files.length === 0)}>
-              <ArrowUp size={16} strokeWidth={2.2} />
-            </button>
-          )}
+      {!!profile?.budget && budgetHit() && (
+        <div className="budget-note" role="status">
+          <span><b>Tagesbudget erreicht.</b> {profile.name} hat heute {formatUsd(spentToday(profile.id))} von {formatUsd(profile.budget)} verbraucht.{queued.length > 0 ? ` ${queued.length} Auftrag/Aufträge warten.` : ""}</span>
+          <button onClick={() => setBudgetExtra((x) => x + (profile.budget ?? 0))}>Heute nochmal {formatUsd(profile.budget)} freigeben</button>
         </div>
+      )}
+      {/* Eingabe als grosse Bubble: «+» für Dateien und der Pfeil zum Senden sitzen darin */}
+      <div className="chat-input">
+        <div className={`composer ${dragOver ? "drag" : ""} ${locked ? "locked" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}>
+          {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />Dateien loslassen zum Anhängen</div>}
+          {files.length > 0 && (
+            <div className="attach-list">
+              {files.map((f) => {
+                const { icon: Icon, color } = fileIcon(f);
+                return (
+                  <span key={f} className="attach-chip" title={f}>
+                    <Icon size={14} color={color} aria-hidden="true" />{f.split("/").pop()}
+                    <button aria-label={`${f} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><X size={12} aria-hidden="true" /></button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          <textarea
+            ref={inputRef}
+            value={input}
+            disabled={locked}
+            rows={3}
+            placeholder={locked ? "Plan zuerst ausfüllen" : profile ? `Schreib ${profile.name} einen Auftrag oder eine Frage` : "Auftrag oder Frage zum Projekt"}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+          />
+          <div className="composer-bar">
+            <button className="composer-plus" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
+            <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
+              {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+            </select>
+            <span className="spacer" />
+            {busy ? (
+              <button className="send-btn stop" aria-label="Stoppen" title="Stoppen" onClick={stop}><Square size={13} fill="currentColor" /></button>
+            ) : (
+              <button className="send-btn" aria-label="Senden" title="Senden (Enter)" onClick={() => send()} disabled={locked || (!input.trim() && files.length === 0)}>
+                <ArrowUp size={18} strokeWidth={2.2} />
+              </button>
+            )}
+          </div>
+        </div>
+        <span className="muted hint">Enter sendet · Umschalt+Enter neue Zeile · Dateien auch ins Fenster ziehen</span>
       </div>
     </div>
   );
