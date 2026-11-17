@@ -145,8 +145,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
 
   useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items]);
 
-  // Ein Job wurde gestartet: sein Auftrag geht in den Chat
-  useEffect(() => { if (runRequest?.text) send(runRequest.text); }, [runRequest?.n]);
+  // Jobs warten in einer Schlange, wenn der Agent gerade arbeitet, und laufen nacheinander
+  const [queued, setQueued] = useState<string[]>([]);
+  useEffect(() => { if (runRequest?.text) setQueued((q) => [...q, runRequest.text]); }, [runRequest?.n]);
+  useEffect(() => {
+    if (busy || locked || queued.length === 0 || sid.current === null) return;
+    const [next, ...rest] = queued;
+    setQueued(rest);
+    send(next);
+  }, [busy, locked, queued, items]);
 
   const send = (preset?: string) => {
     const text = (preset ?? input).trim();
@@ -190,6 +197,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       </div>
       <div className="chat-log">
         {items.map((it, i) => <div key={i} className={`msg ${it.kind}`}>{it.text}</div>)}
+        {queued.length > 0 && <div className="msg muted">{queued.length} Job(s) warten, bis der Agent frei ist.</div>}
         {busy && <div className="msg muted">{AGENTS.find(([a]) => a === agent)![1]} arbeitet…</div>}
         <div ref={bottom} />
       </div>
