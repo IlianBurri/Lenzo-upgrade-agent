@@ -16,6 +16,7 @@ pub fn run() {
             files::list_dir,
             files::read_file,
             files::write_file,
+            files::create_dir,
             claude::chat_start,
             claude::chat_send,
             claude::chat_stop,

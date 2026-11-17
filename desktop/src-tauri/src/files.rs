@@ -72,3 +72,8 @@ pub fn read_file(root: State<Root>, path: String) -> Result<String, String> {
 pub fn write_file(root: State<Root>, path: String, content: String) -> Result<(), String> {
     fs::write(root.inside(&path)?, content).map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub fn create_dir(root: State<Root>, path: String) -> Result<(), String> {
+    fs::create_dir_all(root.inside(&path)?).map_err(|e| e.to_string())
+}

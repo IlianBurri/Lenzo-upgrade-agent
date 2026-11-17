@@ -45,3 +45,17 @@ lokalen Projekten. GitHub ist angebunden, damit man pushen kann. Cloud-Entwicklu
 1. Soll die Desktop-App weiter Tauri sein, oder reicht eine Web-App mit lokalem Server?
 2. Wie sieht Pflicht-Planung aus, wenn ein bestehendes Repo geöffnet wird? (Bauplan nachträglich ausfüllen.)
 3. Wer zahlt die Modelle bei Cloud-Entwicklung später?
+
+## Entscheidungen vom 17. November
+
+- **Desktop bleibt Tauri.** Die App greift direkt auf Dateien, Terminal und Git zu.
+- **Planung nur für neue Projekte.** Ein neues Projekt startet mit dem Planungsformular. Der Agent ist gesperrt, bis Idee, Kunden, Plattform und Stack ausgefüllt sind. Budget, Aufbau und Hosting dürfen «offen» bleiben.
+- **Bestehende Repos** öffnen sofort, ohne Planung. Der Agent arbeitet direkt weiter.
+- **Bauplan lokal.** Die Datei liegt als `.lenzo/bauplan.md` im Projekt. Der Lenzo-Server bekommt sie nur auf Wunsch.
+- **Jobs-Tab** für Aufträge an bestehende Repos (Upgrades, Aufräumen, Tests). Noch nicht gebaut.
+
+## Stand
+
+- Phase 1 umgesetzt: Planungsformular, Sperre im Chat, Plan wird dem ersten Auftrag mitgegeben, Ordner `.lenzo/` über den neuen Befehl `create_dir` angelegt.
+- Tests: `test/desktop-bauplan.test.ts` (3 Tests). TypeScript der Desktop-App prüft sauber.
+- Nicht geprüft: der Rust-Teil. Auf diesem Rechner ist kein Cargo installiert, deshalb ist `create_dir` nicht kompiliert.

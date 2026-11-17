@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { BAUPLAN_PATH } from "./bauplan";
 
 export type Mode = "plan" | "acceptEdits" | "bypassPermissions";
 type Agent = "claude" | "codex";
@@ -26,7 +27,7 @@ const short = (v: unknown) => {
 };
 
 /** Chat mit dem lokalen claude-Prozess. `onDone` läuft nach jeder fertigen Antwort (z. B. um offene Dateien neu zu laden). */
-export function Chat({ root, onDone }: { root: string; onDone: () => void }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean }) {
   const [mode, setMode] = useState<Mode>("acceptEdits");
   const [agent, setAgent] = useState<Agent>(() => (localStorage.getItem("lenzo.agent") === "codex" ? "codex" : "claude"));
   const [items, setItems] = useState<Item[]>([]);
@@ -38,6 +39,8 @@ export function Chat({ root, onDone }: { root: string; onDone: () => void }) {
   const [keyInput, setKeyInput] = useState<string | null>(null);
   const sid = useRef<number | null>(null);
   const turnError = useRef(false);
+  // Der erste Auftrag einer Sitzung verweist auf den Plan, danach nicht mehr
+  const briefed = useRef(false);
   const bottom = useRef<HTMLDivElement>(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -130,6 +133,7 @@ export function Chat({ root, onDone }: { root: string; onDone: () => void }) {
       if (id) invoke(cmd.stop, { id });
       sid.current = null;
       turnError.current = false;
+      briefed.current = false;
       setBusy(false);
     };
   }, [root, mode, lenzo, agent]);
@@ -138,11 +142,13 @@ export function Chat({ root, onDone }: { root: string; onDone: () => void }) {
 
   const send = (preset?: string) => {
     const text = (preset ?? input).trim();
-    if (!text || busy || sid.current === null) return;
+    if (!text || busy || locked || sid.current === null) return;
     if (!preset) setInput("");
     setBusy(true);
     push({ kind: "user", text });
-    invoke(CMD[agent].send, { id: sid.current, text }).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
+    const outgoing = hasBauplan && !briefed.current ? `Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.\n\n${text}` : text;
+    briefed.current = true;
+    invoke(CMD[agent].send, { id: sid.current, text: outgoing }).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
   };
 
   return (
@@ -158,7 +164,7 @@ export function Chat({ root, onDone }: { root: string; onDone: () => void }) {
       </div>
       <div className="chat-lenzo">
         {lenzo ? <>
-          <button disabled={busy} onClick={() => send(BLUEPRINT_PROMPT)}>Bauplan holen</button>
+          <button disabled={busy || locked} onClick={() => send(BLUEPRINT_PROMPT)}>Bauplan holen</button>
           <button onClick={() => void disconnect()}>Trennen</button>
         </> : keyInput === null ? (
           <button onClick={() => setKeyInput("")}>Mit Lenzo verbinden</button>
@@ -175,14 +181,16 @@ export function Chat({ root, onDone }: { root: string; onDone: () => void }) {
         {busy && <div className="msg muted">{AGENTS.find(([a]) => a === agent)![1]} arbeitet…</div>}
         <div ref={bottom} />
       </div>
+      {locked && <p className="chat-lock muted">Erst den Plan ausfüllen, dann arbeitet der Agent am Projekt.</p>}
       <div className="chat-input">
         <textarea
           value={input}
-          placeholder="Auftrag oder Frage zum Projekt (Enter sendet, Umschalt+Enter neue Zeile)"
+          disabled={locked}
+          placeholder={locked ? "Plan zuerst ausfüllen" : "Auftrag oder Frage zum Projekt (Enter sendet, Umschalt+Enter neue Zeile)"}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
         />
-        <button onClick={() => send()} disabled={busy || !input.trim()}>Senden</button>
+        <button onClick={() => send()} disabled={busy || locked || !input.trim()}>Senden</button>
       </div>
     </div>
   );
