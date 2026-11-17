@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, ChevronDown, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X } from "lucide-react";
+import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
@@ -14,6 +14,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { LogoMark } from "./LogoMark";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
+import { CloneDialog } from "./CloneDialog";
 import { ProjectView, folderName, type ProjectHandle, type ProjectSnapshot } from "./ProjectView";
 import { addToTeam, loadOpenProjects, loadTeam, moveProject, removeFromTeam, saveOpenProjects } from "./projects";
 
@@ -50,6 +51,8 @@ export function App() {
   const [profilesVersion, setProfilesVersion] = useState(0);
   // Einstellungen: eigenes Fenster über Lenzo
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const openSettings = (section?: string) => { if (section) localStorage.setItem("lenzo.settingsSection", section); setSettingsOpen(true); };
   useEffect(() => {
     if (!settingsOpen) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !wizard) setSettingsOpen(false); };
@@ -264,6 +267,7 @@ export function App() {
         <div className="new-actions">
           <button className="new-btn" onClick={() => void pickFolder(true)} title="Neues Projekt (Strg+N)"><Sparkles size={16} aria-hidden="true" /><span>Neues Projekt</span><kbd>Strg N</kbd></button>
           <button className="open-btn" onClick={() => void pickFolder(false)} title="Bestehendes Projekt öffnen (Strg+O)"><FolderOpen size={16} aria-hidden="true" /><span>Projekt öffnen</span><kbd>Strg O</kbd></button>
+          <button className="open-btn" onClick={() => setCloneOpen(true)} title="Repo von GitHub klonen und öffnen"><Github size={16} aria-hidden="true" /><span>Von GitHub</span></button>
         </div>
 
         <nav className="side-section" aria-label="Offene Projekte">
@@ -405,6 +409,9 @@ export function App() {
               <button className="start-card" onClick={() => void pickFolder(false)}>
                 <FolderOpen size={22} className="start-icon" aria-hidden="true" /><b>Repo öffnen</b><span className="muted">An einem bestehenden Projekt direkt weiterarbeiten.</span>
               </button>
+              <button className="start-card" onClick={() => setCloneOpen(true)}>
+                <Github size={22} className="start-icon" aria-hidden="true" /><b>Von GitHub</b><span className="muted">Eins deiner Repos klonen und gleich damit arbeiten.</span>
+              </button>
             </div>
           </div>
         )}
@@ -415,7 +422,7 @@ export function App() {
             profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} theme={resolved}
             onSnapshot={(s) => setSnaps((m) => ({ ...m, [p.id]: s }))}
             onMenu={(x, y, id) => setMenu({ x, y, id })} onClose={() => closeProject(p.id)} onNewProject={() => void newProject()}
-            onMoved={(r) => moved(p.id, r)} onError={setError} />
+            onMoved={(r) => moved(p.id, r)} onError={setError} onOpenSettings={openSettings} />
         ))}
       </main>
 
@@ -428,6 +435,7 @@ export function App() {
           </section>
         </div>
       )}
+      {cloneOpen && <CloneDialog onClose={() => setCloneOpen(false)} onCloned={(path) => { setCloneOpen(false); void openPath(path, false); }} />}
       {wizard && (
         <TeammateWizard welcome={wizard.welcome} personal={wizard.personal} edit={wizard.edit}
           onClose={() => { if (wizard.welcome) setOnboarded(); setWizard(null); }}

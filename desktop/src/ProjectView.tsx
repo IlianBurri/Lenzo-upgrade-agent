@@ -5,11 +5,12 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ClipboardList, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { Brain, ClipboardList, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
 import { MemoryView } from "./MemoryView";
+import { GitView } from "./GitView";
 import { BauplanForm } from "./BauplanForm";
 import { Browser } from "./Browser";
 import { Chat, STATUS_LABEL, type ChatStatus, type RunRequest } from "./Chat";
@@ -25,8 +26,8 @@ import { loadUser } from "./teammate";
 import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./jobs";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
-export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis";
-const PROJECT_TABS: [ProjectTab, string, LucideIcon][] = [["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["jobs", "Jobs", ListChecks], ["code", "Code", Code2], ["browser", "Browser", Globe], ["protokoll", "Protokoll", ScrollText], ["gedaechtnis", "Gedächtnis", Brain]];
+export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
+const PROJECT_TABS: [ProjectTab, string, LucideIcon][] = [["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["jobs", "Jobs", ListChecks], ["code", "Code", Code2], ["git", "Git", GitBranch], ["browser", "Browser", Globe], ["protokoll", "Protokoll", ScrollText], ["gedaechtnis", "Gedächtnis", Brain]];
 export const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "freigabe"];
 
@@ -66,6 +67,7 @@ interface Props {
   onNewProject: () => void;
   onMoved: (newRoot: string) => void;
   onError: (msg: string) => void;
+  onOpenSettings?: (section: string) => void;
 }
 
 export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView(props, ref) {
@@ -323,6 +325,12 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           <div className="project-body">
             <Jobs root={root} locked={planMissing} version={jobsVersion} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
               onRun={(job) => { runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }} />
+          </div>
+        )}
+
+        {projectTab === "git" && (
+          <div className="project-body">
+            <GitView root={root} visible={active} onOpenSettings={() => props.onOpenSettings?.("github")} />
           </div>
         )}
 

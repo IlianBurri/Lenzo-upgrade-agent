@@ -42,11 +42,13 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Routinen: Jobs täglich oder wöchentlich zu einer Uhrzeit, bei einem gewählten Agenten, verpasste Läufe werden nachgeholt
 - Gedächtnis pro Projekt und Agent (`.lenzo/gedaechtnis.json`): Agenten merken sich selbst etwas, alles sichtbar und löschbar
 - Eingabe als grosse Bubble mit «+» und Senden, Logo in der Seitenleiste
+- Git-Reiter: Änderungen mit Diff, Branch anlegen und wechseln, Commit (auch mit KI-Nachricht), Push (nie auf main), Pull Request
+- GitHub: Anmeldung im Browser per Code (Device Flow), Client-ID in den Einstellungen, Repos klonen («Von GitHub»)
 
 ## Als Nächstes (Reihenfolge)
 
-1. **GitHub.** Anmelden im Browser per Code, Repos auflisten und klonen, Branch, Commit, Push, Pull Request.
-   Wartet auf: eine GitHub-OAuth-App mit Device Flow (nur die Client-ID, kein Geheimnis) oder das installierte `gh`.
+1. **GitHub ausprobieren.** Fertig gebaut, braucht noch die Client-ID einer GitHub-OAuth-App mit eingeschaltetem
+   Device Flow (Einstellungen → GitHub erklärt die Schritte). Danach im echten Konto testen.
 2. **Verbindungen per Klick:** Kalender (Google, Outlook), Mail, Notion, Slack, Linear. Braucht eine Anmeldung im
    Browser, die Claude Code im Modus `-p` nicht selbst macht. Lenzo muss die Anmeldung übernehmen.
 3. **Lenzo vom Handy** (Telegram-Bot für Freigaben und Aufträge).

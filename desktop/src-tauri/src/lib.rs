@@ -5,6 +5,8 @@ mod claude;
 mod codex;
 mod drafts;
 mod files;
+mod git;
+mod github;
 mod keys;
 mod lenzo;
 mod mcp;
@@ -29,6 +31,21 @@ pub fn run() {
             files::write_file,
             files::create_dir,
             files::append_line,
+            git::git_status,
+            git::git_init,
+            git::git_diff,
+            git::git_diff_summary,
+            git::git_branches,
+            git::git_switch,
+            git::git_commit,
+            git::git_push,
+            github::gh_device_start,
+            github::gh_device_poll,
+            github::gh_user,
+            github::gh_logout,
+            github::gh_repos,
+            github::gh_clone,
+            github::gh_create_pr,
             files::attach_file,
             drafts::create_draft,
             drafts::is_draft,
