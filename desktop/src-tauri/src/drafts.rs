@@ -60,6 +60,6 @@ pub fn save_project_as(app: AppHandle, root: State<Root>, dest: String) -> Resul
         fs::remove_dir_all(&current).map_err(|e| e.to_string())?;
     }
     let p = dest.canonicalize().map_err(|e| e.to_string())?;
-    *root.0.lock().unwrap() = Some(p.clone());
+    root.replace(&current, p.clone());
     Ok(p.to_string_lossy().into_owned())
 }

@@ -122,14 +122,14 @@ pub fn safe_id(id: &str) -> Option<String> {
 
 /// Legt einen vorhandenen Claude-Skill (ganzer Ordner) als .claude/skills/<id> ins geöffnete Projekt
 #[tauri::command]
-pub fn install_claude_skill(app: AppHandle, root: State<Root>, src: String, id: String) -> Result<(), String> {
+pub fn install_claude_skill(app: AppHandle, root: State<Root>, dir: String, src: String, id: String) -> Result<(), String> {
     let base = claude_dir(&app)?.canonicalize().map_err(|e| e.to_string())?;
     let src = PathBuf::from(src).canonicalize().map_err(|e| e.to_string())?;
     if !src.starts_with(&base) || !src.join("SKILL.md").is_file() {
         return Err("Das ist kein Claude-Skill aus ~/.claude.".into());
     }
     let id = safe_id(&id).ok_or("Ungültiger Name des Skills.")?;
-    let dest = root.get()?.join(".claude").join("skills").join(id);
+    let dest = root.project(&dir)?.join(".claude").join("skills").join(id);
     if dest.exists() { fs::remove_dir_all(&dest).map_err(|e| e.to_string())?; }
     copy_dir(&src, &dest, &mut 20_000_000).map_err(|e| e.to_string())
 }

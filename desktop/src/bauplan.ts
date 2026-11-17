@@ -15,6 +15,8 @@ export const OPTIONAL = [
   { key: "budget", label: "Budget", hint: "Wie viel darf Betrieb und Entwicklung kosten?" },
   { key: "aufbau", label: "Aufbau", hint: "Welche Bildschirme, Daten und Anbindungen?" },
   { key: "hosting", label: "Hosting", hint: "Wo läuft es, und wie kommt eine neue Version online?" },
+  { key: "design", label: "Design", hint: "Wie soll es aussehen und sich anfühlen?" },
+  { key: "qualitaet", label: "Qualität", hint: "Tests, Barrierefreiheit, Sicherheit, Sprachen der Oberfläche." },
 ] as const;
 
 export type FieldKey = (typeof REQUIRED)[number]["key"] | (typeof OPTIONAL)[number]["key"];
@@ -49,14 +51,17 @@ export function parse(md: string): Bauplan {
 }
 
 // Knöpfe zum Anklicken statt Tippen. «multi» heisst: mehrere Antworten gleichzeitig möglich.
+// Stack und Hosting haben zusätzlich einen Katalog nach Gruppen (planCatalog.ts).
 export const CHOICES: Record<FieldKey, { options: string[]; multi: boolean }> = {
-  idee: { options: ["Online-Shop", "Buchungssystem", "Portfolio", "Vereinsseite", "Interne App für ein Team", "SaaS-Produkt"], multi: false },
-  kunden: { options: ["Nur für mich", "Freunde und Bekannte", "Kleine Firmen", "Grössere Firmen", "Alle im Internet"], multi: false },
-  plattform: { options: ["Website", "Web-App", "Handy-App", "Desktop-App", "API / Backend"], multi: true },
-  stack: { options: ["Next.js + Postgres", "React + Supabase", "Astro (statische Seite)", "Expo (React Native)", "Tauri", "Python + FastAPI"], multi: false },
-  budget: { options: ["Kostenlos", "Bis 20 $ im Monat", "Bis 100 $ im Monat", "Spielt keine Rolle"], multi: false },
-  aufbau: { options: ["Login", "Datenbank", "Zahlungen", "Admin-Bereich", "E-Mails", "Datei-Uploads"], multi: true },
-  hosting: { options: ["Vercel", "Netlify", "Cloudflare", "Eigener Server", "App Stores"], multi: true },
+  idee: { options: ["Online-Shop", "Buchungssystem", "Portfolio", "Landingpage", "Blog", "Vereinsseite", "Marktplatz", "Community / Social", "Lern-App", "Dashboard", "Chatbot / KI-App", "Interne App für ein Team", "SaaS-Produkt", "Spiel", "Browser-Erweiterung", "Automatisierung", "API-Dienst"], multi: false },
+  kunden: { options: ["Nur für mich", "Freunde und Bekannte", "Ein Verein oder eine Schule", "Kleine Firmen", "Grössere Firmen", "Entwickler", "Mein Team intern", "Alle im Internet"], multi: false },
+  plattform: { options: ["Website", "Web-App", "Handy-App (iOS)", "Handy-App (Android)", "Desktop-App", "API / Backend", "Browser-Erweiterung", "Kommandozeile", "Chat-Bot (Discord, Telegram)"], multi: true },
+  stack: { options: ["Next.js + Postgres", "React + Supabase", "Astro", "SvelteKit", "Expo (React Native)", "Flutter", "Tauri", "Python + FastAPI", "Django", "Laravel", "Ruby on Rails", "Go"], multi: true },
+  budget: { options: ["Kostenlos", "Bis 10 $ im Monat", "Bis 50 $ im Monat", "Bis 200 $ im Monat", "Spielt keine Rolle"], multi: false },
+  aufbau: { options: ["Login", "Datenbank", "Zahlungen", "Abos", "Admin-Bereich", "E-Mails", "Benachrichtigungen", "Datei-Uploads", "Suche", "Chat", "Kalender", "Karten", "KI-Funktionen", "Mehrsprachig", "Offline nutzbar", "Statistiken", "Schnittstelle (API)"], multi: true },
+  hosting: { options: ["Vercel", "Netlify", "Cloudflare", "Fly.io", "Railway", "Hetzner", "Eigener Server", "App Stores"], multi: true },
+  design: { options: ["Schlicht und ruhig", "Modern mit Farbverläufen", "Verspielt", "Seriös / Business", "Dunkel", "Hell", "Wie Apple", "Komponenten von shadcn/ui", "Eigenes Designsystem"], multi: true },
+  qualitaet: { options: ["Automatische Tests", "End-to-End-Tests", "Barrierefrei", "Sicherheits-Check", "Schnelle Ladezeit", "SEO", "Datenschutz (DSGVO)", "Deutsch und Englisch", "Fehler-Überwachung"], multi: true },
 };
 
 /** Ein Knopf wurde angeklickt: bei Einzelwahl ersetzt er den Wert, bei Mehrfachwahl wird er hinzugefügt oder entfernt. */
@@ -75,7 +80,7 @@ export function suggestionPrompt(bp: Bauplan): string {
   const known = [...REQUIRED, ...OPTIONAL].filter((f) => bp[f.key].trim()).map((f) => `${f.label}: ${bp[f.key].trim()}`).join("\n");
   return [
     "Du hilfst, ein Softwareprojekt zu planen. Schlag für die leeren Felder je eine kurze, konkrete Antwort vor.",
-    "Antworte nur mit einem JSON-Objekt mit diesen Schlüsseln (Text, höchstens ein Satz): kunden, plattform, stack, budget, aufbau, hosting.",
+    "Antworte nur mit einem JSON-Objekt mit diesen Schlüsseln (Text, höchstens ein Satz): kunden, plattform, stack, budget, aufbau, hosting, design, qualitaet.",
     "Was schon feststeht:",
     known || "(noch nichts)",
   ].join("\n");

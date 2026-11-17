@@ -10,7 +10,7 @@ export async function installSkills(root: string, profile: AgentProfile): Promis
     const skill = skillById(id);
     if (!skill) continue;
     // Aus Claude importiert: ganzen Ordner kopieren (mit Skripten und Vorlagen)
-    if (skill.source) { await invoke("install_claude_skill", { src: skill.source, id: skill.id }); n++; continue; }
+    if (skill.source) { await invoke("install_claude_skill", { dir: root, src: skill.source, id: skill.id }); n++; continue; }
     await invoke("create_dir", { path: `${root}/.claude/skills/${skill.id}` });
     await invoke("write_file", { path: `${root}/.claude/skills/${skill.id}/SKILL.md`, content: skillFile(skill) });
     n++;

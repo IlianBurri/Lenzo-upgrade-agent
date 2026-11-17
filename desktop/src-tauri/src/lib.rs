@@ -10,6 +10,7 @@ mod lenzo;
 mod mcp;
 mod model;
 mod proc;
+mod reader;
 mod skills;
 mod term;
 
@@ -22,6 +23,7 @@ pub fn run() {
         .manage(term::Terms::default())
         .invoke_handler(tauri::generate_handler![
             files::set_root,
+            files::close_root,
             files::list_dir,
             files::read_file,
             files::write_file,
@@ -30,6 +32,7 @@ pub fn run() {
             drafts::create_draft,
             drafts::is_draft,
             drafts::save_project_as,
+            reader::web_read,
             browser::browser_open,
             browser::browser_go,
             browser::browser_is_open,

@@ -23,7 +23,7 @@ export function Terminal({ root }: { root: string }) {
       if (p.data) term.write(p.data);
       else if (p.closed) term.write("\r\n[Terminal beendet]\r\n");
     });
-    invoke<number>("term_start", { rows: term.rows, cols: term.cols })
+    invoke<number>("term_start", { dir: root, rows: term.rows, cols: term.cols })
       .then((n) => { if (dead) invoke("term_stop", { id: n }); else id = n; })
       .catch((e) => term.write(`\r\n${e}\r\n`));
 

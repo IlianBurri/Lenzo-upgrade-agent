@@ -1,0 +1,376 @@
+// Ein offenes Projekt: Kopf mit Reitern (Chat, Plan, Jobs, Code, Browser), seine Chats und Agenten-Fenster.
+// Mehrere Projekte können gleichzeitig offen sein. Nicht sichtbare bleiben geladen, ihre Agenten arbeiten weiter.
+// Die Seitenleiste (App) bekommt den Zustand über `onSnapshot` und steuert über die Methoden des Handles.
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import Editor from "@monaco-editor/react";
+import { invoke } from "@tauri-apps/api/core";
+import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { ClipboardList, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { AgentAvatar } from "./AgentAvatar";
+import { AgentReader } from "./AgentReader";
+import { BauplanForm } from "./BauplanForm";
+import { Browser } from "./Browser";
+import { Chat, STATUS_LABEL, type ChatStatus, type RunRequest } from "./Chat";
+import { Jobs } from "./Jobs";
+import { PlanDoc } from "./PlanDoc";
+import { Terminal } from "./Terminal";
+import { Tree, type Entry } from "./Tree";
+import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
+import { resultMessage, taskMessage } from "./delegation";
+import { fileIcon } from "./fileIcons";
+import { loadProfiles, type AgentProfile } from "./agentProfiles";
+import { loadUser } from "./teammate";
+
+interface Tab { path: string; name: string; content: string; dirty: boolean }
+export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser";
+const PROJECT_TABS: [ProjectTab, string, LucideIcon][] = [["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["jobs", "Jobs", ListChecks], ["code", "Code", Code2], ["browser", "Browser", Globe]];
+export const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "freigabe"];
+
+/** Was die Seitenleiste über ein Projekt wissen muss */
+export interface ProjectSnapshot {
+  name: string;
+  draft: boolean;
+  chats: string[];
+  statuses: Record<string, ChatStatus>;
+  workingFor: Record<string, string>;
+  win: string | null;
+  tab: ProjectTab;
+}
+
+export interface ProjectHandle {
+  openChat(id: string): void;
+  closeChat(id: string): void;
+  stop(id: string): void;
+  newChat(id: string): void;
+  setWin(id: string | null): void;
+  showGeneral(): void;
+  /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
+  confirmClose(): boolean;
+}
+
+interface Props {
+  root: string;
+  active: boolean;
+  profiles: AgentProfile[];
+  profilesVersion: number;
+  team: string[];
+  theme: "light" | "dark";
+  initialAgent?: string;
+  onSnapshot: (s: ProjectSnapshot) => void;
+  onMenu: (x: number, y: number, id: string) => void;
+  onClose: () => void;
+  onNewProject: () => void;
+  onMoved: (newRoot: string) => void;
+  onError: (msg: string) => void;
+}
+
+export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView(props, ref) {
+  const { root, active, profiles, profilesVersion, team, theme, onError } = props;
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [activeFile, setActiveFile] = useState<string | null>(null);
+  const [showTerm, setShowTerm] = useState(false);
+  // Neues Projekt: Planung ist Pflicht, bevor der Agent arbeitet. Bestehende Repos öffnen ohne Sperre.
+  const [isNew, setIsNew] = useState(() => localStorage.getItem(`lenzo.new:${root}`) === "1");
+  // Entwurf: neues Projekt im Datenordner der App, bis du es mit «Speichern unter» ablegst
+  const [draft, setDraft] = useState(false);
+  // Plan-Reiter: nach dem ersten Ausfüllen das freie Dokument, sonst die Knöpfe. `planFresh` zeigt den Hinweis «Dein Plan steht».
+  const [planView, setPlanView] = useState<"doc" | "form">("doc");
+  const [planFresh, setPlanFresh] = useState(false);
+  const [bauplan, setBauplan] = useState<Bauplan | null>(null);
+  const [projectTab, setProjectTab] = useState<ProjectTab>("chat");
+  // Aufträge an Chats ("" = allgemeiner Chat): Jobs, Aufträge vom Buddy, Ergebnisse zurück. Der Chat holt sie ab (onRunTaken).
+  const [tasks, setTasks] = useState<Record<string, RunRequest>>({});
+  const taskN = useRef(0);
+  const giveTask = (id: string, req: Omit<RunRequest, "n">) => setTasks((t) => ({ ...t, [id]: { ...req, n: ++taskN.current } }));
+  const takeTask = (id: string) => setTasks((t) => { const { [id]: _, ...rest } = t; return rest; });
+  // Wer gerade für wen arbeitet: Agent → Auftraggeber
+  const [workingFor, setWorkingFor] = useState<Record<string, string>>({});
+  // Ein Agent hat eine Webseite abgerufen: der Browser-Reiter zeigt sie mit, das Agenten-Fenster rechts daneben
+  const [follow, setFollow] = useState<{ url: string; by: string; n: number }>({ url: "", by: "", n: 0 });
+  const [pages, setPages] = useState<Record<string, string[]>>({});
+  const [readerHidden, setReaderHidden] = useState<Record<string, boolean>>({});
+  const [statuses, setStatuses] = useState<Record<string, ChatStatus>>({});
+  const setStatus = useCallback((id: string, st: ChatStatus) => setStatuses((m) => (m[id] === st ? m : { ...m, [id]: st })), []);
+  // Offene Chats: "" ist der allgemeine Chat im Projekt, sonst die ID eines Agenten. `win` ist das sichtbare Agenten-Fenster.
+  const [chats, setChats] = useState<string[]>(() => (props.initialAgent ? ["", props.initialAgent] : [""]));
+  const [win, setWin] = useState<string | null>(props.initialAgent ?? null);
+  const [chatGen, setChatGen] = useState<Record<string, number>>({});
+  const [stops, setStops] = useState<Record<string, number>>({});
+  const tabsRef = useRef<Tab[]>([]);
+  tabsRef.current = tabs;
+
+  const fail = (e: unknown) => onError(String(e));
+  const chatName = (id: string) => (id ? profiles.find((p) => p.id === id)?.name ?? "Agent" : "Allgemein");
+
+  // Beim Öffnen und nach «Speichern unter»: Dateibaum, Plan und ob es ein Entwurf ist
+  useEffect(() => {
+    let gone = false;
+    (async () => {
+      try {
+        const [list, plan, isDraft] = await Promise.all([
+          invoke<Entry[]>("list_dir", { path: root }),
+          invoke<string>("read_file", { path: `${root}/${BAUPLAN_PATH}` }).then(parse, () => null),
+          invoke<boolean>("is_draft", { path: root }).catch(() => false),
+        ]);
+        if (gone) return;
+        setEntries(list); setBauplan(plan); setDraft(isDraft);
+        setIsNew(localStorage.getItem(`lenzo.new:${root}`) === "1");
+      } catch (e) { fail(e); }
+    })();
+    return () => { gone = true; };
+  }, [root]);
+
+  const saveAs = async () => {
+    const name = bauplan?.idee ? bauplan.idee.toLowerCase().replace(/[^a-z0-9äöü]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) : "";
+    const dest = await saveDialog({ title: "Projekt speichern unter", defaultPath: name || "mein-projekt" });
+    if (!dest) return;
+    try {
+      const r = await invoke<string>("save_project_as", { dest });
+      if (localStorage.getItem(`lenzo.new:${root}`) === "1") { localStorage.removeItem(`lenzo.new:${root}`); localStorage.setItem(`lenzo.new:${r}`, "1"); }
+      setTabs([]); setActiveFile(null);
+      props.onMoved(r);
+    } catch (e) { fail(e); }
+  };
+
+  const saveBauplan = async (bp: Bauplan) => {
+    await invoke("create_dir", { path: `${root}/.lenzo` });
+    await invoke("write_file", { path: `${root}/${BAUPLAN_PATH}`, content: serialize(bp, folderName(root)) });
+    setBauplan(bp);
+  };
+
+  // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
+  const planMissing = isNew && !(bauplan && isComplete(bauplan));
+
+  const openFile = async (e: Entry) => {
+    setActiveFile(e.path);
+    if (tabsRef.current.some((t) => t.path === e.path)) return;
+    try {
+      const content = await invoke<string>("read_file", { path: e.path });
+      setTabs((p) => [...p, { path: e.path, name: e.name, content, dirty: false }]);
+    } catch (err) { fail(err); setActiveFile(null); }
+  };
+  const save = async (path: string) => {
+    const t = tabsRef.current.find((x) => x.path === path);
+    if (!t) return;
+    try {
+      await invoke("write_file", { path, content: t.content });
+      setTabs((p) => p.map((x) => (x.path === path ? { ...x, dirty: false } : x)));
+    } catch (err) { fail(err); }
+  };
+  const closeTab = (path: string) => {
+    setTabs((p) => p.filter((t) => t.path !== path));
+    if (activeFile === path) setActiveFile(tabsRef.current.find((t) => t.path !== path)?.path ?? null);
+  };
+
+  // Nach einer Antwort eines Agenten: unveränderte Tabs neu lesen und den Dateibaum auffrischen.
+  const refresh = useCallback(async () => {
+    for (const t of tabsRef.current.filter((x) => !x.dirty)) {
+      try {
+        const content = await invoke<string>("read_file", { path: t.path });
+        setTabs((p) => p.map((x) => (x.path === t.path && !x.dirty ? { ...x, content } : x)));
+      } catch { /* Datei gelöscht oder nicht mehr lesbar, Tab bleibt */ }
+    }
+    try { setEntries(await invoke<Entry[]>("list_dir", { path: root })); } catch { /* Projekt gerade geschlossen */ }
+  }, [root]);
+
+  const openChat = (id: string) => { setChats((c) => (c.includes(id) ? c : [...c, id])); setWin(id); };
+  const closeChat = (id: string) => {
+    // Arbeitete der Agent an einem Auftrag, erfährt der Auftraggeber, dass er abgebrochen wurde
+    const from = workingFor[id];
+    if (from) {
+      setWorkingFor((w) => { const { [id]: _, ...rest } = w; return rest; });
+      if (chats.includes(from)) giveTask(from, { text: `${chatName(id)} wurde beendet, bevor der Auftrag fertig war.`, fromName: chatName(id) });
+    }
+    setChats((c) => c.filter((x) => x !== id));
+    setStatuses((m) => { const { [id]: _, ...rest } = m; return rest; });
+    setWin((w) => (w === id ? null : w));
+  };
+  // Der Buddy vergibt einen Auftrag: Chat des Spezialisten öffnen (im Hintergrund) und den Auftrag übergeben
+  const delegate = (fromId: string, toName: string, task: string) => {
+    const to = loadProfiles().find((p) => p.name === toName);
+    if (!to || to.id === fromId) return;
+    setChats((c) => (c.includes(to.id) ? c : [...c, to.id]));
+    setWorkingFor((w) => ({ ...w, [to.id]: fromId }));
+    giveTask(to.id, { text: taskMessage(chatName(fromId), loadUser().name, task), from: fromId, fromName: chatName(fromId), task });
+  };
+  // Der Spezialist ist fertig (oder gestoppt): Ergebnis an den Auftraggeber
+  const taskDone = (agentId: string, r: { from: string; task: string; result: string; ok: boolean }) => {
+    setWorkingFor((w) => { const { [agentId]: _, ...rest } = w; return rest; });
+    if (!chats.includes(r.from)) return;
+    giveTask(r.from, { text: resultMessage(chatName(agentId), r.task, r.result, r.ok), fromName: chatName(agentId) });
+  };
+  const browsed = (id: string, url: string) => {
+    setFollow((f) => ({ url, by: chatName(id), n: f.n + 1 }));
+    if (id) setPages((p) => ({ ...p, [id]: [...(p[id] ?? []).filter((u) => u !== url), url].slice(-12) }));
+  };
+
+  useImperativeHandle(ref, () => ({
+    openChat,
+    closeChat,
+    stop: (id) => setStops((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 })),
+    newChat: (id) => { setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); if (id) openChat(id); },
+    setWin,
+    showGeneral: () => { setWin(null); setProjectTab("chat"); },
+    confirmClose: () => {
+      if (tabsRef.current.some((t) => t.dirty) && !confirm(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`)) return false;
+      if (Object.values(statuses).some((st) => BUSY.includes(st)) && !confirm(`In «${folderName(root)}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?`)) return false;
+      return true;
+    },
+  }));
+
+  // Die Seitenleiste zeigt Chats, Status und Freigaben dieses Projekts
+  useEffect(() => {
+    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, chats, statuses, workingFor, win, tab: projectTab });
+  }, [root, draft, chats, statuses, workingFor, win, projectTab]);
+
+  // Esc legt das Agenten-Fenster weg, der Agent arbeitet weiter
+  useEffect(() => {
+    if (!win || !active) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".ctx-menu, .wizard, .settings-window")) setWin(null); };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [win, active]);
+
+  const tab = tabs.find((t) => t.path === activeFile);
+  const agentChats = chats.filter(Boolean);
+  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
+
+  return (
+    <>
+      <div className="project" hidden={!active}>
+        <header className="project-head">
+          <b title={draft ? "Noch nicht gespeichert" : root} className="project-name"><Folder size={15} aria-hidden="true" />{draft ? "Neues Projekt" : folderName(root)}</b>
+          {draft && <span className="draft-badge" title="Liegt im Datenordner von Lenzo, bis du es speicherst">Entwurf</span>}
+          <div className="project-tabs" role="tablist">
+            {PROJECT_TABS.map(([id, label, Icon]) => (
+              <button key={id} role="tab" aria-selected={projectTab === id} className={projectTab === id ? "on" : ""} onClick={() => setProjectTab(id)}>
+                <Icon size={15} aria-hidden="true" />{label}{id === "plan" && planMissing && <span className="tab-dot" aria-hidden="true" />}
+              </button>
+            ))}
+            {/* Terminal direkt aus dem Kopf: öffnet den Code-Reiter mit Terminal, oder blendet es dort wieder aus */}
+            <button className={projectTab === "code" && showTerm ? "on" : ""} aria-pressed={projectTab === "code" && showTerm} title="Terminal im Projektordner"
+              onClick={() => { if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); } }}>
+              <SquareTerminal size={15} aria-hidden="true" />Terminal
+            </button>
+          </div>
+          {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" />Speichern unter…</button>}
+          <button className={`head-new ${draft ? "" : "push"}`} onClick={props.onNewProject} title="Neues Projekt (Strg+N)"><Plus size={15} aria-hidden="true" />Neues Projekt</button>
+          <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
+        </header>
+
+        {/* Der Chat bleibt offen, auch wenn ein anderer Reiter aktiv ist: so läuft die Sitzung weiter */}
+        <div className="project-body" hidden={projectTab !== "chat"}>
+          <div key={chatGen[""] ?? 0} className="chat-wrap">
+            <Chat {...chatProps} runRequest={tasks[""]} onRunTaken={() => takeTask("")}
+              visible={active && !win && projectTab === "chat"} onStatus={(st) => setStatus("", st)}
+              onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
+          </div>
+        </div>
+
+        {projectTab === "plan" && (
+          <div className="project-body">
+            {bauplan && isComplete(bauplan) && planView === "doc"
+              ? <PlanDoc key={root} root={root} theme={theme} fresh={planFresh}
+                  onSaved={(md) => setBauplan(parse(md))} onForm={() => { setPlanFresh(false); setPlanView("form"); }}
+                  onChat={() => { setPlanFresh(false); setProjectTab("chat"); }} />
+              : <BauplanForm initial={bauplan ?? emptyBauplan()} onSave={async (bp) => {
+                  const first = !(bauplan && isComplete(bauplan));
+                  await saveBauplan(bp);
+                  // Nach dem ersten Ausfüllen gleich das Dokument zeigen, das man frei weiterschreiben kann
+                  setPlanFresh(first);
+                  setPlanView("doc");
+                }} />}
+          </div>
+        )}
+
+        {projectTab === "jobs" && (
+          <div className="project-body">
+            <Jobs root={root} locked={planMissing} onRun={(text) => { giveTask("", { text }); setProjectTab("chat"); }} />
+          </div>
+        )}
+
+        {/* Bleibt geladen, damit der Verlauf beim Reiterwechsel erhalten bleibt */}
+        <div className="project-body" hidden={projectTab !== "browser"}>
+          <Browser follow={follow} />
+        </div>
+
+        {projectTab === "code" && (
+          <div className="code">
+            <aside className="code-tree">
+              <div className="code-tree-head">
+                <FolderTree size={14} aria-hidden="true" />
+                <span>{folderName(root)}</span>
+                <button className="icon-btn" title="Dateibaum neu laden" aria-label="Dateibaum neu laden" onClick={() => void refresh()}><RefreshCw size={13} aria-hidden="true" /></button>
+              </div>
+              <Tree key={root} entries={entries} onOpen={openFile} active={activeFile} />
+            </aside>
+            <section className="code-main">
+              <div className="tabs">
+                {tabs.map((t) => {
+                  const { icon: Icon, color } = fileIcon(t.name);
+                  return (
+                    <div key={t.path} className={`tab ${t.path === activeFile ? "on" : ""}`} onClick={() => setActiveFile(t.path)} title={t.path}>
+                      <Icon size={14} color={color} aria-hidden="true" />
+                      {t.name}
+                      {t.dirty && <button className="tab-save" title="Speichern (Strg+S)" aria-label="Speichern" onClick={(e) => { e.stopPropagation(); void save(t.path); }}><Save size={12} aria-hidden="true" /></button>}
+                      <button className="x" title="Schliessen" aria-label={`${t.name} schliessen`} onClick={(e) => { e.stopPropagation(); closeTab(t.path); }}><X size={13} aria-hidden="true" /></button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="editor">
+                {tab ? (
+                  <Editor key={tab.path} path={tab.path} theme={theme === "light" ? "vs" : "vs-dark"} value={tab.content}
+                    options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
+                    onChange={(v) => setTabs((p) => p.map((t) => (t.path === tab.path ? { ...t, content: v ?? "", dirty: true } : t)))}
+                    onMount={(ed, m) => ed.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, () => save(tab.path))} />
+                ) : (
+                  <div className="empty muted code-empty"><FileCode2 size={34} strokeWidth={1.4} aria-hidden="true" /><span>Datei links auswählen</span></div>
+                )}
+              </div>
+              <div className="term-bar">
+                <button className="with-icon" onClick={() => setShowTerm(!showTerm)}><SquareTerminal size={15} aria-hidden="true" />{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
+              </div>
+              {showTerm && <Terminal root={root} />}
+            </section>
+          </div>
+        )}
+      </div>
+
+      {/* Agenten-Fenster: klein über Lenzo, dahinter verschwommen. Weggelegte Fenster bleiben geladen und arbeiten weiter.
+          Hat der Agent Seiten geöffnet, stehen sie rechts neben dem Chat. */}
+      {agentChats.length > 0 && (
+        <div className={`agent-layer ${win && active ? "open" : ""}`} aria-hidden={!(win && active)}>
+          <div className="agent-backdrop" onClick={() => setWin(null)} />
+          {agentChats.map((id) => {
+            const st = statuses[id] ?? "bereit";
+            const urls = pages[id] ?? [];
+            const split = urls.length > 0 && !readerHidden[id];
+            return (
+              <section key={`${id}:${chatGen[id] ?? 0}`} className={`agent-window ${split ? "split" : ""}`} hidden={win !== id} role="dialog" aria-modal="true" aria-label={`Chat mit ${chatName(id)}`}>
+                <header className="agent-window-head" onContextMenu={(e) => { e.preventDefault(); props.onMenu(e.clientX, e.clientY, id); }}>
+                  <AgentAvatar name={chatName(id)} size={30} />
+                  <span className="agent-window-title"><b>{chatName(id)}</b><small><span className={`status-mark st-${st}`} /> {STATUS_LABEL[st]} · {draft ? "Neues Projekt" : folderName(root)}</small></span>
+                  {urls.length > 0 && readerHidden[id] && <button className="icon-btn" title="Seiten des Agenten zeigen" aria-label="Seiten des Agenten zeigen" onClick={() => setReaderHidden((h) => ({ ...h, [id]: false }))}><PanelRightOpen size={15} aria-hidden="true" /></button>}
+                  <button className="icon-btn" title="Stoppen" aria-label="Stoppen" onClick={() => setStops((m) => ({ ...m, [id]: (m[id] ?? 0) + 1 }))}><Square size={14} aria-hidden="true" /></button>
+                  <button className="icon-btn" title="Neuer Chat" aria-label="Neuer Chat" onClick={() => setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 }))}><MessageSquarePlus size={15} aria-hidden="true" /></button>
+                  <button className="icon-btn" title="Weglegen (Esc), der Agent arbeitet weiter" aria-label="Weglegen" onClick={() => setWin(null)}><Minus size={16} aria-hidden="true" /></button>
+                  <button className="icon-btn" title="Chat beenden" aria-label="Chat beenden" onClick={() => closeChat(id)}><X size={16} aria-hidden="true" /></button>
+                </header>
+                <div className="agent-window-body">
+                  <Chat {...chatProps}
+                    runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
+                    visible={active && win === id} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
+                    fixedProfile={id} stopRequest={stops[id] ?? 0} onOpenPlan={() => { setWin(null); setProjectTab("plan"); }} />
+                  {split && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+});
