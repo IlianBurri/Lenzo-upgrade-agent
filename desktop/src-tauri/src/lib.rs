@@ -1,4 +1,5 @@
 mod agents;
+mod ai;
 mod claude;
 mod codex;
 mod files;
@@ -22,6 +23,7 @@ pub fn run() {
             files::write_file,
             files::create_dir,
             agents::agent_status,
+            ai::ai_suggest,
             keys::key_present,
             keys::key_save,
             keys::key_delete,

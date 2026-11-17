@@ -47,3 +47,56 @@ export function parse(md: string): Bauplan {
   }
   return bp;
 }
+
+// Knöpfe zum Anklicken statt Tippen. «multi» heisst: mehrere Antworten gleichzeitig möglich.
+export const CHOICES: Record<FieldKey, { options: string[]; multi: boolean }> = {
+  idee: { options: ["Online-Shop", "Buchungssystem", "Portfolio", "Vereinsseite", "Interne App für ein Team", "SaaS-Produkt"], multi: false },
+  kunden: { options: ["Nur für mich", "Freunde und Bekannte", "Kleine Firmen", "Grössere Firmen", "Alle im Internet"], multi: false },
+  plattform: { options: ["Website", "Web-App", "Handy-App", "Desktop-App", "API / Backend"], multi: true },
+  stack: { options: ["Next.js + Postgres", "React + Supabase", "Astro (statische Seite)", "Expo (React Native)", "Tauri", "Python + FastAPI"], multi: false },
+  budget: { options: ["Kostenlos", "Bis 20 $ im Monat", "Bis 100 $ im Monat", "Spielt keine Rolle"], multi: false },
+  aufbau: { options: ["Login", "Datenbank", "Zahlungen", "Admin-Bereich", "E-Mails", "Datei-Uploads"], multi: true },
+  hosting: { options: ["Vercel", "Netlify", "Cloudflare", "Eigener Server", "App Stores"], multi: true },
+};
+
+/** Ein Knopf wurde angeklickt: bei Einzelwahl ersetzt er den Wert, bei Mehrfachwahl wird er hinzugefügt oder entfernt. */
+export function toggleChoice(current: string, option: string, multi: boolean): string {
+  if (!multi) return current.trim() === option ? "" : option;
+  const parts = current.split(",").map((s) => s.trim()).filter(Boolean);
+  return (parts.includes(option) ? parts.filter((p) => p !== option) : [...parts, option]).join(", ");
+}
+
+export function isChosen(current: string, option: string, multi: boolean): boolean {
+  return multi ? current.split(",").map((s) => s.trim()).includes(option) : current.trim() === option;
+}
+
+/** Frage an die KI: aus der Idee die übrigen Felder vorschlagen, Antwort nur als JSON. */
+export function suggestionPrompt(bp: Bauplan): string {
+  const known = [...REQUIRED, ...OPTIONAL].filter((f) => bp[f.key].trim()).map((f) => `${f.label}: ${bp[f.key].trim()}`).join("\n");
+  return [
+    "Du hilfst, ein Softwareprojekt zu planen. Schlag für die leeren Felder je eine kurze, konkrete Antwort vor.",
+    "Antworte nur mit einem JSON-Objekt mit diesen Schlüsseln (Text, höchstens ein Satz): kunden, plattform, stack, budget, aufbau, hosting.",
+    "Was schon feststeht:",
+    known || "(noch nichts)",
+  ].join("\n");
+}
+
+/** Liest die Antwort der KI. Nimmt das erste JSON-Objekt im Text, unbekannte Schlüssel fallen weg. */
+export function parseSuggestion(text: string): Partial<Bauplan> {
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error("Die KI hat keinen Vorschlag geliefert.");
+  const data = JSON.parse(match[0]) as Record<string, unknown>;
+  const out: Partial<Bauplan> = {};
+  for (const f of [...REQUIRED, ...OPTIONAL]) {
+    const v = data[f.key];
+    if (typeof v === "string" && v.trim()) out[f.key] = v.trim().slice(0, 300);
+  }
+  return out;
+}
+
+/** Füllt nur leere Felder: was du schon gewählt hast, überschreibt die KI nie. */
+export function mergeSuggestion(bp: Bauplan, s: Partial<Bauplan>): Bauplan {
+  const next = { ...bp };
+  for (const [k, v] of Object.entries(s) as [FieldKey, string][]) if (!next[k].trim()) next[k] = v;
+  return next;
+}

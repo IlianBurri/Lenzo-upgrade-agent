@@ -30,3 +30,25 @@ test("Schreiben und Lesen ergeben denselben Bauplan", () => {
   assert.equal(parse(md).stack, "Next.js, Postgres");
   assert.equal(parse(md).budget, "offen");
 });
+
+import { mergeSuggestion, parseSuggestion, suggestionPrompt, toggleChoice } from "../desktop/src/bauplan.ts";
+
+test("Knöpfe: Einzelwahl ersetzt, Mehrfachwahl sammelt und entfernt", () => {
+  assert.equal(toggleChoice("Web-App", "Website", false), "Website");
+  assert.equal(toggleChoice("Website", "Website", false), "");
+  assert.equal(toggleChoice("Website", "Handy-App", true), "Website, Handy-App");
+  assert.equal(toggleChoice("Website, Handy-App", "Website", true), "Handy-App");
+});
+
+test("KI-Vorschlag: JSON aus der Antwort lesen, nur leere Felder füllen", () => {
+  const s = parseSuggestion('Hier mein Vorschlag:\n{"kunden": "Coiffeure in Luzern", "stack": "Next.js", "unbekannt": "x", "budget": 3}');
+  assert.deepEqual(s, { kunden: "Coiffeure in Luzern", stack: "Next.js" });
+  const bp = emptyBauplan();
+  bp.idee = "Termine buchen";
+  bp.stack = "Astro";
+  const merged = mergeSuggestion(bp, s);
+  assert.equal(merged.kunden, "Coiffeure in Luzern");
+  assert.equal(merged.stack, "Astro", "eigene Wahl bleibt");
+  assert.throws(() => parseSuggestion("keine Ahnung"), /keinen Vorschlag/);
+  assert.match(suggestionPrompt(bp), /Idee: Termine buchen/);
+});
