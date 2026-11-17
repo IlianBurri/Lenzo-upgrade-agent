@@ -2,7 +2,7 @@
 // «KI-Vorschlag» fragt das lokale Claude Code und füllt nur Felder, die noch leer sind.
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Sparkles } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import {
   CHOICES, OPTIONAL, REQUIRED, emptyBauplan, isChosen, isComplete, mergeSuggestion, parseSuggestion, suggestionPrompt, toggleChoice,
   type Bauplan, type FieldKey,
@@ -79,7 +79,7 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
         {OPTIONAL.map((f) => renderField(f, false))}
       </details>
       <div className="plan-actions">
-        <button className="primary-btn" onClick={() => void save()} disabled={!ready || saving}>{saving ? "Speichere…" : "Plan speichern und starten"}</button>
+        <button className="primary-btn with-icon" onClick={() => void save()} disabled={!ready || saving}><Check size={15} aria-hidden="true" />{saving ? "Speichere…" : "Plan speichern und starten"}</button>
         {!ready && <span className="muted">Idee, Kunden, Plattform und Stack ausfüllen.</span>}
       </div>
       {error && <p className="error">{error}</p>}

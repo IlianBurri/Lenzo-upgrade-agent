@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, Plus, Settings as SettingsIcon } from "lucide-react";
+import { Bot, ClipboardList, Code2, Folder, FolderOpen, ListChecks, MessageSquare, Plus, Settings as SettingsIcon, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { Chat } from "./Chat";
 import { BauplanForm } from "./BauplanForm";
 import { Jobs } from "./Jobs";
@@ -22,7 +22,7 @@ interface Recent { path: string; name: string }
 type Page = "project" | "agenten" | "einstellungen";
 type ProjectTab = "chat" | "plan" | "jobs" | "code";
 
-const PROJECT_TABS: [ProjectTab, string][] = [["chat", "Chat"], ["plan", "Plan"], ["jobs", "Jobs"], ["code", "Code"]];
+const PROJECT_TABS: [ProjectTab, string, LucideIcon][] = [["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["jobs", "Jobs", ListChecks], ["code", "Code", Code2]];
 const RECENT_KEY = "lenzo.recent";
 const folderName = (p: string) => p.split(/[\\/]/).pop() || p;
 
@@ -158,20 +158,20 @@ export function App() {
 
         <nav className="side-section" aria-label="Projekte">
           <div className="side-title">
-            <span>Projekte</span>
+            <span><Folder size={13} aria-hidden="true" /> Projekte</span>
             <button className="icon-btn" title="Ordner öffnen" aria-label="Ordner öffnen" onClick={() => void pickFolder(false)}><FolderOpen size={15} /></button>
           </div>
           {recent.length === 0 && <p className="muted side-empty">Noch keine Projekte.</p>}
           {recent.map((r) => (
             <button key={r.path} title={r.path} className={`side-item ${root === r.path && page === "project" ? "on" : ""}`} onClick={() => void openPath(r.path, false)}>
-              {r.name}
+              <Folder size={15} aria-hidden="true" className="side-icon" />{r.name}
             </button>
           ))}
         </nav>
 
         <nav className="side-section" aria-label="Agenten" onMouseEnter={() => setProfiles(loadProfiles())}>
           <div className="side-title">
-            <span>Agenten</span>
+            <span><Bot size={13} aria-hidden="true" /> Agenten</span>
             <button className="icon-btn" title="Agenten verwalten" aria-label="Agenten verwalten" onClick={() => setPage("agenten")}><Plus size={15} /></button>
           </div>
           {profiles.length === 0 && <button className="side-item muted" onClick={() => setPage("agenten")}>Agenten auswählen…</button>}
@@ -201,10 +201,10 @@ export function App() {
             <h1>Woran arbeitest du heute?</h1>
             <div className="start-cards">
               <button className="start-card" onClick={() => void pickFolder(true)}>
-                <b>Neues Projekt</b><span className="muted">Erst planen: Idee, Kunden, Plattform, Stack. Dann baut dein Agent.</span>
+                <Sparkles size={22} className="start-icon" aria-hidden="true" /><b>Neues Projekt</b><span className="muted">Erst planen: Idee, Kunden, Plattform, Stack. Dann baut dein Agent.</span>
               </button>
               <button className="start-card" onClick={() => void pickFolder(false)}>
-                <b>Repo öffnen</b><span className="muted">An einem bestehenden Projekt direkt weiterarbeiten.</span>
+                <FolderOpen size={22} className="start-icon" aria-hidden="true" /><b>Repo öffnen</b><span className="muted">An einem bestehenden Projekt direkt weiterarbeiten.</span>
               </button>
             </div>
           </div>
@@ -215,9 +215,9 @@ export function App() {
             <header className="project-head">
               <b title={root}>{folderName(root)}</b>
               <div className="project-tabs" role="tablist">
-                {PROJECT_TABS.map(([id, label]) => (
+                {PROJECT_TABS.map(([id, label, Icon]) => (
                   <button key={id} role="tab" aria-selected={projectTab === id} className={projectTab === id ? "on" : ""} onClick={() => setProjectTab(id)}>
-                    {label}{id === "plan" && planMissing && <span className="tab-dot" aria-hidden="true" />}
+                    <Icon size={15} aria-hidden="true" />{label}{id === "plan" && planMissing && <span className="tab-dot" aria-hidden="true" />}
                   </button>
                 ))}
               </div>
@@ -273,7 +273,7 @@ export function App() {
                     )}
                   </div>
                   <div className="term-bar">
-                    <button onClick={() => setShowTerm(!showTerm)}>{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
+                    <button className="with-icon" onClick={() => setShowTerm(!showTerm)}><SquareTerminal size={15} aria-hidden="true" />{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
                   </div>
                   {showTerm && <Terminal root={root} />}
                 </section>
