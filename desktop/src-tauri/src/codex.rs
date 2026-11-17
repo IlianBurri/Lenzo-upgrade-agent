@@ -24,6 +24,7 @@ struct Chat {
     model: String,
     web: bool,
     sandbox: String,
+    dir: std::path::PathBuf,
     thread_id: Arc<Mutex<Option<String>>>,
     child: Option<Child>,
 }
@@ -83,7 +84,7 @@ fn spawn_codex(args: &[String], dir: &Path, key: Option<&str>) -> io::Result<Chi
 }
 
 #[tauri::command]
-pub fn codex_start(root: State<Root>, sessions: State<Sessions>, mode: String, model: String, web: bool, sandbox: String) -> Result<u32, String> {
+pub fn codex_start(root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, web: bool, sandbox: String) -> Result<u32, String> {
     crate::model::check(&model)?;
     if !matches!(mode.as_str(), "plan" | "default" | "acceptEdits" | "bypassPermissions") {
         return Err("Unbekannter Modus.".into());
@@ -91,18 +92,18 @@ pub fn codex_start(root: State<Root>, sessions: State<Sessions>, mode: String, m
     if !matches!(sandbox.as_str(), "read-only" | "workspace-write" | "full") {
         return Err("Unbekannte Sandbox.".into());
     }
-    root.get()?;
+    let dir = root.project(&dir)?;
     let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
-    sessions.map.lock().unwrap().insert(id, Chat { mode, model, web, sandbox, thread_id: Arc::default(), child: None });
+    sessions.map.lock().unwrap().insert(id, Chat { mode, model, web, sandbox, dir, thread_id: Arc::default(), child: None });
     Ok(id)
 }
 
 #[tauri::command]
-pub fn codex_send(app: AppHandle, root: State<Root>, sessions: State<Sessions>, id: u32, text: String) -> Result<(), String> {
-    let dir = root.get()?;
+pub fn codex_send(app: AppHandle, sessions: State<Sessions>, id: u32, text: String) -> Result<(), String> {
     let key = lenzo::key(&app);
     let mut map = sessions.map.lock().unwrap();
     let chat = map.get_mut(&id).ok_or("Sitzung nicht gefunden.")?;
+    let dir = chat.dir.clone();
     if chat.child.is_some() {
         return Err("Codex arbeitet noch.".into());
     }

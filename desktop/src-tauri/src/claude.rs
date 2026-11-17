@@ -27,7 +27,9 @@ pub struct Sessions {
 }
 
 #[tauri::command]
-pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>) -> Result<u32, String> {
+pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>) -> Result<u32, String> {
+    // Der Agent arbeitet fest in seinem Projekt, auch wenn später ein anderes vorne ist
+    let dir = root.project(&dir)?;
     // «default»: Claude Code fragt vor jedem Werkzeug die App (Rechte und Freigaben, permissions.ts)
     if !matches!(mode.as_str(), "plan" | "default" | "acceptEdits" | "bypassPermissions") {
         return Err("Unbekannter Modus.".into());
@@ -58,7 +60,7 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
         cmd.arg("--mcp-config").arg(cfg);
     }
     let mut child = cmd
-        .current_dir(root.get()?)
+        .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

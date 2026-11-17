@@ -1,61 +1,59 @@
-# Lenzo Desktop: Planen, dann mit deinem Agent bauen
+# Lenzo Desktop: dein Team aus Agenten
 
 Stand: 17. November 2026. Branch `redesign/glas-phase2`.
 
 ## Ziel
 
-Eine Desktop-App, die wie Cursor oder Hermes funktioniert, aber mit einer Pflichtplanung vor dem Code.
-Man verbindet seine eigenen Modelle, legt Agenten an (Modell, Temperatur, Rolle) und arbeitet an
-lokalen Projekten. GitHub ist angebunden, damit man pushen kann. Cloud-Entwicklung im Web kommt später.
+Eine Desktop-App, in der du mit einem Team aus Agenten arbeitest, wie mit Kollegen. Ein neues Projekt
+startet mit einem Plan. Jeder Agent hat Rolle, Persönlichkeit und klare Rechte, wichtige Schritte landen
+als Freigabe bei dir. Lenzo soll das werden, was OpenClaw nie war: einfach einzurichten, ohne Terminal,
+sicher durch Rechte und Freigaben, und nachvollziehbar.
 
 ## Entschieden
 
-- **Reihenfolge:** Planung zuerst, dann Agenten, dann GitHub, zuletzt Cloud.
-- **Modelle:** eigene API-Schlüssel (Anthropic, OpenAI, OpenRouter, lokale Modelle). Lenzo hat keine Kosten pro Lauf.
-- **Startseite:** zuerst auf das neue Produkt bringen. Stand: Hero und Story sind schon auf Planung ausgerichtet, Akzent Messing, Galerie entfernt.
-- **Bestehende Basis:** `desktop/` ist eine Tauri-App mit Dateibaum, Editor (Monaco), Terminal (xterm) und Chat (Claude Code, Codex).
+- **Desktop bleibt Tauri.** Die App greift direkt auf Dateien, Terminal und Git zu.
+- **Agenten laufen über die CLIs** (Claude Code, Codex) mit dem Abo des Nutzers. API-Schlüssel liegen im Schlüsselbund.
+- **Planung nur für neue Projekte.** Bestehende Repos öffnen ohne Plan. Der Plan liegt als `.lenzo/bauplan.md` im Projekt.
+- **Neues Projekt ohne Ordnerwahl:** startet als Entwurf im Datenordner der App, der Ort kommt mit «Speichern unter».
+- **Rechte pro Agent** (Dateien, Befehle, Web, Apps: Nein, Fragen, Ja). Claude Code fragt die App vor jedem Werkzeug
+  (`--permission-prompt-tool stdio`), Lenzo entscheidet oder zeigt eine Freigabe. Pushen, Veröffentlichen,
+  Löschen mit `rm -rf` und Ähnliches fragt immer. Codex kann nicht nachfragen: dort wirkt «Fragen» wie «Nein».
+- **«Dein Buddy»**: ein persönlicher Agent oben in der Seitenleiste, beim ersten Start eingerichtet.
+- **Fenster statt Seiten** für Agenten-Chats, Bearbeiten und Einstellungen, mit verschwommenem Hintergrund.
+- **Browser** als eigenes Fenster der App (eingebettete Webviews liegen unter Linux falsch).
 
-## Phasen
+## Fertig
 
-### Phase 1: Planung als Pflicht
-- Ein neues Projekt startet im Bauplan (acht Schritte aus `src/cloud/blueprint.ts`: Idee bis Hosting).
-- Solange der Bauplan nicht fertig ist, startet kein Agent. Ein Hinweis erklärt, warum.
-- Der Bauplan wird im Projekt als `.lenzo/bauplan.md` gespeichert. Der Agent liest ihn bei jedem Lauf.
-- Offen: Welche Schritte sind Pflicht, welche optional?
+- Chat mit Claude Code und Codex, Modellwahl, Dateien anhängen, Stopp, Denk- und Schreib-Animation, Status pro Agent
+- Plan mit Knöpfen und KI-Vorschlag, danach als Markdown-Dokument mit KI-Überarbeitung
+- Code-Reiter mit Dateibaum, Editor (bis 20 MB), Terminal, Icons nach Dateityp
+- Jobs-Reiter (Aufträge, Warteschlange im Chat)
+- Agenten: 10 Vorlagen mit Skills und Rechten, Teamkollegen-Assistent (Name, Bild, Vorlieben, Arbeitsweise)
+- Rechte und Freigaben (Karten im Chat, Freigaben-Kasten in der Seitenleiste)
+- Einstellungen: Allgemein, Aussehen, Konto, Anbieter, MCP-Server, Skills (auch Import aus `~/.claude`), Standard-Rechte, Tastenkürzel
+- Entwürfe mit «Speichern unter», Browserfenster mit Verlauf
+- Mehrere Projekte gleichzeitig offen, jedes mit eigenem Team und eigenen laufenden Agenten (Strg+Tab wechselt)
+- Buddy als Manager: schlägt Aufträge an Spezialisten im Projekt-Team vor, Ergebnis kommt zurück
+- Agenten-Fenster mit Leseansicht rechts: die Seiten, die der Agent geöffnet hat
+- Aussehen wie bei Hermes: 8 Stile, Farbwelten, eigene Akzentfarbe, Schrift, Ecken, Dichte, Glas, Seitenleiste, Bewegung
+- Planung: Katalog mit über 100 Techniken nach Gruppen, mehr Knöpfe, Design und Qualität als Schritte,
+  «Mit KI planen» als Interview mit Rückfragen, das den ganzen Plan schreibt
 
-### Phase 2: Eigene Agenten
-- Agenten mit Name, Modell, Temperatur, Rolle und erlaubten Werkzeugen.
-- Schlüssel im Schlüsselbund des Betriebssystems (Tauri-Plugin), nie in einer Datei.
-- Die Agenten arbeiten im lokalen Projektordner. Ausführung und Protokoll sind im Chat sichtbar.
-- Offen: Welche Anbieter zuerst? Vorschlag: Anthropic und OpenAI, dann OpenRouter.
+## Als Nächstes (Reihenfolge)
 
-### Phase 3: GitHub
-- Anmelden per GitHub, Repo verbinden, Branch anlegen, Commit und Push aus der App.
-- Der Push läuft nur auf eigene Branches, nie direkt auf `main`.
-
-### Phase 4: Startseite mit echtem Produkt
-- Die Story-Szenen zeigen die echte Desktop-App statt Modellen.
-- Neuer Abschnitt «Eigener Agent»: welche Modelle, welche Rollen.
-
-### Phase 5: Cloud-Entwicklung (später)
-- Agenten im Web an Repos arbeiten lassen. Offen: Sandbox, Kosten, Speicher, Anmeldung.
+1. **GitHub.** Anmelden im Browser per Code, Repos auflisten und klonen, Branch, Commit, Push, Pull Request.
+   Wartet auf: eine GitHub-OAuth-App mit Device Flow (nur die Client-ID, kein Geheimnis) oder das installierte `gh`.
+2. **Protokoll und Kostengrenze.** Jede Freigabe und jede Aktion in `.lenzo/protokoll.jsonl`, Kosten pro Agent und Tag,
+   Grenze in den Rechten.
+3. **Routinen mit Zeitplan.** Jobs laufen täglich oder wöchentlich, solange die App offen ist.
+4. **Gedächtnis.** Pro Projekt und Agent: Vorlieben, Entscheidungen. Sichtbar und löschbar.
+5. **Verbindungen per Klick:** Kalender (Google, Outlook), Mail, Notion, Slack, Linear. Braucht eine Anmeldung im
+   Browser, die Claude Code im Modus `-p` nicht selbst macht. Lenzo muss die Anmeldung übernehmen.
+6. **Lenzo vom Handy** (Telegram-Bot für Freigaben und Aufträge).
+7. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
+8. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
 
 ## Offene Fragen
 
-1. Soll die Desktop-App weiter Tauri sein, oder reicht eine Web-App mit lokalem Server?
-2. Wie sieht Pflicht-Planung aus, wenn ein bestehendes Repo geöffnet wird? (Bauplan nachträglich ausfüllen.)
-3. Wer zahlt die Modelle bei Cloud-Entwicklung später?
-
-## Entscheidungen vom 17. November
-
-- **Desktop bleibt Tauri.** Die App greift direkt auf Dateien, Terminal und Git zu.
-- **Planung nur für neue Projekte.** Ein neues Projekt startet mit dem Planungsformular. Der Agent ist gesperrt, bis Idee, Kunden, Plattform und Stack ausgefüllt sind. Budget, Aufbau und Hosting dürfen «offen» bleiben.
-- **Bestehende Repos** öffnen sofort, ohne Planung. Der Agent arbeitet direkt weiter.
-- **Bauplan lokal.** Die Datei liegt als `.lenzo/bauplan.md` im Projekt. Der Lenzo-Server bekommt sie nur auf Wunsch.
-- **Jobs-Tab** für Aufträge an bestehende Repos (Upgrades, Aufräumen, Tests). Noch nicht gebaut.
-
-## Stand
-
-- Phase 1 umgesetzt: Planungsformular, Sperre im Chat, Plan wird dem ersten Auftrag mitgegeben, Ordner `.lenzo/` über den neuen Befehl `create_dir` angelegt.
-- Tests: `test/desktop-bauplan.test.ts` (3 Tests). TypeScript der Desktop-App prüft sauber.
-- Nicht geprüft: der Rust-Teil. Auf diesem Rechner ist kein Cargo installiert, deshalb ist `create_dir` nicht kompiliert.
+1. Wer zahlt die Modelle bei Cloud-Entwicklung später?
+2. Sollen Freigaben auch per Benachrichtigung des Systems kommen, wenn die App im Hintergrund ist?

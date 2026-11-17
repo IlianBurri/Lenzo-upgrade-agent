@@ -30,11 +30,11 @@ fn size(rows: u16, cols: u16) -> PtySize {
 }
 
 #[tauri::command]
-pub fn term_start(app: AppHandle, root: State<Root>, terms: State<Terms>, rows: u16, cols: u16) -> Result<u32, String> {
+pub fn term_start(app: AppHandle, root: State<Root>, terms: State<Terms>, dir: String, rows: u16, cols: u16) -> Result<u32, String> {
     let pair = native_pty_system().openpty(size(rows, cols)).map_err(|e| e.to_string())?;
     let mut cmd = CommandBuilder::new("powershell.exe");
     cmd.arg("-NoLogo");
-    cmd.cwd(root.get()?);
+    cmd.cwd(root.project(&dir)?);
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;

@@ -1,4 +1,4 @@
-// Profilbild: farbiger Kreis mit Lichtpunkt und Symbol, oder das eigene Bild des Agenten.
+// Profilbild: flacher farbiger Kreis mit Symbol, oder das eigene Bild des Agenten.
 import {
   BookOpen, Bot, Brain, Cat, Coffee, Compass, Eye, FlaskConical, Heart, LayoutTemplate, Leaf, Megaphone, Music, Palette, Rocket, Search,
   Server, ShieldCheck, Sparkles, Star, Zap, type LucideIcon,
@@ -19,7 +19,7 @@ export function AgentAvatar({ name, size = 24, avatar }: { name: string; size?: 
   const Icon = AVATAR_ICON_COMPONENTS[icon];
   return (
     <span className="agent-avatar" aria-hidden="true"
-      style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,.4), transparent 55%), ${color}` }}>
+      style={{ width: size, height: size, background: color }}>
       <Icon size={Math.round(size * 0.56)} strokeWidth={2} />
     </span>
   );

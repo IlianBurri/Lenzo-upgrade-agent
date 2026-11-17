@@ -9,7 +9,10 @@ import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
 import { loadUser, saveUser } from "./teammate";
-import { ACCENTS, FONT_SIZES, THEMES, type Accent, type Appearance, type FontSize } from "./appearance";
+import {
+  ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, GLASSES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
+  type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
+} from "./appearance";
 
 type Section = "allgemein" | "aussehen" | "konto" | "anbieter" | "mcp" | "skills" | "rechte" | "tasten" | "info";
 const SECTIONS: [Section, string, LucideIcon][] = [
@@ -74,29 +77,71 @@ function General({ onWelcome }: { onWelcome?: () => void }) {
 }
 
 function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => void }) {
+  const set = (p: Partial<Appearance>) => onLook({ ...look, ...p });
+  const dark = resolveTheme(look.theme, matchMedia("(prefers-color-scheme: dark)").matches) === "dark";
+  const activeStyle = STYLES.find((st) => Object.entries(st.set).every(([k, v]) => look[k as keyof Appearance] === v))?.id;
+  const Seg = <T extends string>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) => (
+    <div className="look-row">
+      <span className="muted">{label}</span>
+      <div className="segmented" role="radiogroup" aria-label={label}>
+        {options.map(([v, l]) => <button key={v} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => onPick(v)}>{l}</button>)}
+      </div>
+    </div>
+  );
   return (
     <div className="settings-stack">
-      <div className="look-row">
-        <span className="muted">Farbschema</span>
-        <div className="segmented" role="radiogroup" aria-label="Farbschema">
-          {THEMES.map(([t, label]) => <button key={t} role="radio" aria-checked={look.theme === t} className={look.theme === t ? "on" : ""} onClick={() => onLook({ ...look, theme: t })}>{label}</button>)}
+      <h4>Stile</h4>
+      <div className="style-grid">
+        {STYLES.map((st) => {
+          const pal = PALETTES[st.set.palette ?? look.palette][dark && st.set.theme !== "hell" ? "dark" : "light"];
+          const acc = st.set.accent && st.set.accent !== "eigene" ? ACCENTS[st.set.accent][dark ? "dark" : "light"] : "var(--accent)";
+          return (
+            <button key={st.id} className={`style-card ${activeStyle === st.id ? "on" : ""}`} onClick={() => set(st.set)} aria-pressed={activeStyle === st.id}>
+              <span className="style-swatch"><span style={{ background: pal.bg }} /><span style={{ background: pal.panel }} /><span style={{ background: acc }} /></span>
+              <b>{st.label}</b>
+            </button>
+          );
+        })}
+      </div>
+
+      <h4>Vorschau</h4>
+      <div className="look-preview" aria-hidden="true">
+        <div className="pv-side"><i className="on" /><i /><i /><i /></div>
+        <div className="pv-main">
+          <span className="pv-msg">Bau mir eine Startseite</span>
+          <span className="pv-answer">Gern. Ich fange mit dem Aufbau an und frage dich bei den Farben.</span>
+          <span className="pv-btn">Erlauben</span>
         </div>
       </div>
+
+      <h4>Farben</h4>
+      <Seg label="Farbschema" value={look.theme} options={THEMES} onPick={(theme) => set({ theme })} />
+      <Seg label="Farbwelt" value={look.palette} options={(Object.keys(PALETTES) as PaletteId[]).map((p) => [p, PALETTES[p].label])} onPick={(palette) => set({ palette })} />
       <div className="look-row">
         <span className="muted">Akzent</span>
         <div className="swatches" role="radiogroup" aria-label="Akzentfarbe">
-          {(Object.keys(ACCENTS) as Accent[]).map((a) => (
+          {(Object.keys(ACCENTS) as Exclude<Accent, "eigene">[]).map((a) => (
             <button key={a} role="radio" aria-checked={look.accent === a} title={ACCENTS[a].label} aria-label={ACCENTS[a].label}
-              className={`swatch ${look.accent === a ? "on" : ""}`} style={{ background: ACCENTS[a].dark }} onClick={() => onLook({ ...look, accent: a })} />
+              className={`swatch ${look.accent === a ? "on" : ""}`} style={{ background: ACCENTS[a].dark }} onClick={() => set({ accent: a })} />
           ))}
+          <label className={`swatch-own ${look.accent === "eigene" ? "on" : ""}`} title="Eigene Farbe">
+            <input type="color" className="color-input" value={look.customAccent} aria-label="Eigene Akzentfarbe" onChange={(e) => set({ accent: "eigene", customAccent: e.target.value })} />
+          </label>
         </div>
       </div>
-      <div className="look-row">
-        <span className="muted">Schriftgrösse</span>
-        <div className="segmented" role="radiogroup" aria-label="Schriftgrösse">
-          {(Object.keys(FONT_SIZES) as FontSize[]).map((f) => <button key={f} role="radio" aria-checked={look.fontSize === f} className={look.fontSize === f ? "on" : ""} onClick={() => onLook({ ...look, fontSize: f })}>{FONT_SIZES[f].label}</button>)}
-        </div>
-      </div>
+
+      <h4>Schrift und Form</h4>
+      <Seg label="Schrift" value={look.font} options={(Object.keys(FONTS) as Font[]).map((f) => [f, FONTS[f].label])} onPick={(font) => set({ font })} />
+      <Seg label="Schriftgrösse" value={look.fontSize} options={(Object.keys(FONT_SIZES) as FontSize[]).map((f) => [f, FONT_SIZES[f].label])} onPick={(fontSize) => set({ fontSize })} />
+      <Seg label="Ecken" value={look.radius} options={(Object.keys(RADII) as Radius[]).map((r) => [r, RADII[r].label])} onPick={(radius) => set({ radius })} />
+
+      <h4>Aufbau</h4>
+      <Seg label="Dichte" value={look.density} options={DENSITIES} onPick={(density) => set({ density })} />
+      <Seg label="Seitenleiste" value={look.sidebar} options={(Object.keys(SIDEBARS) as SidebarWidth[]).map((w) => [w, SIDEBARS[w].label])} onPick={(sidebar) => set({ sidebar })} />
+      <Seg label="Oberfläche" value={look.glass} options={GLASSES} onPick={(glass) => set({ glass })} />
+      <Seg label="Bewegung" value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
+
+      <div className="settings-row-end"><button onClick={() => onLook({ ...DEFAULT_APPEARANCE })}>Zurücksetzen</button></div>
     </div>
   );
 }

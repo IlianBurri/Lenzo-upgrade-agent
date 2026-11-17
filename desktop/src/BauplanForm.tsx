@@ -1,8 +1,12 @@
 // Planung vor dem Code: zu jedem Schritt Knöpfe zum Anklicken, eigener Text bleibt möglich.
 // «KI-Vorschlag» fragt das lokale Claude Code und füllt nur Felder, die noch leer sind.
+// «Mit KI planen» führt ein kurzes Interview mit Rückfragen und schreibt den ganzen Plan.
+// Stack und Hosting haben einen Katalog nach Gruppen mit Suche (planCatalog.ts).
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, Sparkles } from "lucide-react";
+import { Check, MessagesSquare, Search, Sparkles } from "lucide-react";
+import { GROUPED, filterGroups } from "./planCatalog";
+import { PlanInterview } from "./PlanInterview";
 import {
   CHOICES, OPTIONAL, REQUIRED, emptyBauplan, isChosen, isComplete, mergeSuggestion, parseSuggestion, suggestionPrompt, toggleChoice,
   type Bauplan, type FieldKey,
@@ -16,6 +20,11 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [interview, setInterview] = useState(false);
+  // Begründungen der KI pro Feld (aus dem Interview)
+  const [reasons, setReasons] = useState<Partial<Record<FieldKey, string>>>({});
+  const [search, setSearch] = useState<Partial<Record<FieldKey, string>>>({});
+  const [openGroup, setOpenGroup] = useState<Record<string, boolean>>({});
   const set = (key: FieldKey, value: string) => setBp((p) => ({ ...p, [key]: value }));
   const ready = isComplete(bp);
 
@@ -44,10 +53,13 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
 
   const renderField = (f: Field, required: boolean) => {
     const choice = CHOICES[f.key];
+    const groups = GROUPED[f.key];
+    const q = search[f.key] ?? "";
     return (
       <div key={f.key} className="plan-field">
         <span>{f.label} {required && <em>(Pflicht)</em>}{choice.multi && <small className="muted"> · mehrere möglich</small>}</span>
         <small className="muted">{f.hint}</small>
+        {reasons[f.key] && <p className="plan-reason"><Sparkles size={12} aria-hidden="true" />{reasons[f.key]}</p>}
         <div className="choice-row">
           {choice.options.map((o) => {
             const on = isChosen(bp[f.key], o, choice.multi);
@@ -56,6 +68,31 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
             );
           })}
         </div>
+        {groups && (
+          <div className="catalog">
+            <label className="catalog-search"><Search size={13} aria-hidden="true" /><input value={q} onChange={(e) => setSearch({ ...search, [f.key]: e.target.value })} placeholder={`Alle ${groups.reduce((n, g) => n + g.options.length, 0)} Möglichkeiten durchsuchen`} /></label>
+            {filterGroups(groups, q).map((g) => {
+              const key = `${f.key}:${g.id}`;
+              const chosen = g.options.filter((o) => isChosen(bp[f.key], o, true)).length;
+              const open = q.trim() !== "" || !!openGroup[key];
+              return (
+                <div key={g.id} className="catalog-group">
+                  <button type="button" className="catalog-head" aria-expanded={open} onClick={() => setOpenGroup({ ...openGroup, [key]: !openGroup[key] })}>
+                    {g.label}<small className="muted">{g.options.length}</small>{chosen > 0 && <span className="badge">{chosen}</span>}
+                  </button>
+                  {open && (
+                    <div className="choice-row">
+                      {g.options.map((o) => {
+                        const on = isChosen(bp[f.key], o, true);
+                        return <button key={o} type="button" aria-pressed={on} className={`choice small ${on ? "on" : ""}`} onClick={() => set(f.key, toggleChoice(bp[f.key], o, true))}>{o}</button>;
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
         <textarea rows={2} value={bp[f.key]} placeholder="Oder eigene Antwort schreiben" onChange={(e) => set(f.key, e.target.value)} aria-label={f.label} />
       </div>
     );
@@ -68,9 +105,14 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
           <h2>Plane dein Projekt</h2>
           <p className="muted">Klick an, was passt, oder schreib es selbst. Der Agent liest diesen Plan bei jedem Auftrag.</p>
         </div>
-        <button type="button" className="ai-btn" onClick={() => void suggest()} disabled={thinking || !bp.idee.trim()} title={bp.idee.trim() ? "Die KI schlägt die leeren Felder vor" : "Erst die Idee angeben"}>
-          <Sparkles size={15} /> {thinking ? "Denkt nach…" : "KI-Vorschlag"}
+        <div className="plan-ai-btns">
+        <button type="button" className="ai-btn primary" onClick={() => setInterview(true)} title="Die KI stellt Rückfragen und schreibt den ganzen Plan">
+          <MessagesSquare size={15} /> Mit KI planen
         </button>
+        <button type="button" className="ai-btn" onClick={() => void suggest()} disabled={thinking || !bp.idee.trim()} title={bp.idee.trim() ? "Die KI schlägt die leeren Felder vor" : "Erst die Idee angeben"}>
+          <Sparkles size={15} /> {thinking ? "Denkt nach…" : "Leere Felder vorschlagen"}
+        </button>
+        </div>
       </div>
       {note && <p className="ok-msg">{note}</p>}
       {REQUIRED.map((f) => renderField(f, true))}
@@ -83,6 +125,14 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
         {!ready && <span className="muted">Idee, Kunden, Plattform und Stack ausfüllen.</span>}
       </div>
       {error && <p className="error">{error}</p>}
+      {interview && (
+        <PlanInterview idea={bp.idee} onClose={() => setInterview(false)} onDone={(plan, why) => {
+          setBp((p) => ({ ...p, ...plan }));
+          setReasons(why);
+          setInterview(false);
+          setNote("Die KI hat den Plan geschrieben. Prüf ihn, ändere, was nicht passt, und speichere dann.");
+        }} />
+      )}
     </div>
   );
 }

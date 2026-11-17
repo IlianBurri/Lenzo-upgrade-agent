@@ -1,19 +1,42 @@
-// Dateizugriff nur innerhalb des geöffneten Ordners (die Oberfläche bekommt keine freien Pfade).
+// Dateizugriff nur innerhalb der geöffneten Projekte (die Oberfläche bekommt keine freien Pfade).
+// Mehrere Projekte können gleichzeitig offen sein; eins davon ist das aktive (das gerade sichtbare).
 use serde::Serialize;
 use std::{fs, path::PathBuf, sync::Mutex};
 use tauri::State;
 
 #[derive(Default)]
-pub struct Root(pub Mutex<Option<PathBuf>>);
+pub struct Projects {
+    pub active: Option<PathBuf>,
+    pub open: Vec<PathBuf>,
+}
+
+#[derive(Default)]
+pub struct Root(pub Mutex<Projects>);
 
 impl Root {
+    /// Das aktive Projekt
     pub fn get(&self) -> Result<PathBuf, String> {
-        self.0.lock().unwrap().clone().ok_or_else(|| "Kein Ordner geöffnet.".to_string())
+        self.0.lock().unwrap().active.clone().ok_or_else(|| "Kein Ordner geöffnet.".to_string())
     }
 
-    /// Löst den Pfad auf und prüft, dass er im geöffneten Ordner liegt. Existiert die Datei noch nicht, zählt ihr Elternordner.
+    /// Ein bestimmtes offenes Projekt (für Agenten und Terminals, die fest zu einem Projekt gehören)
+    pub fn project(&self, dir: &str) -> Result<PathBuf, String> {
+        let p = PathBuf::from(dir).canonicalize().map_err(|e| e.to_string())?;
+        if self.0.lock().unwrap().open.contains(&p) { Ok(p) } else { Err("Dieses Projekt ist nicht offen.".into()) }
+    }
+
+    /// Ein Projekt wurde verschoben (Entwurf gespeichert): alter Pfad raus, neuer rein und aktiv
+    pub fn replace(&self, old: &PathBuf, new: PathBuf) {
+        let mut g = self.0.lock().unwrap();
+        g.open.retain(|p| p != old);
+        g.open.push(new.clone());
+        g.active = Some(new);
+    }
+
+    /// Löst den Pfad auf und prüft, dass er in einem offenen Projekt liegt. Existiert die Datei noch nicht, zählt ihr Elternordner.
     fn inside(&self, path: &str) -> Result<PathBuf, String> {
-        let root = self.get()?;
+        let open = self.0.lock().unwrap().open.clone();
+        if open.is_empty() { return Err("Kein Ordner geöffnet.".into()); }
         let p = PathBuf::from(path);
         let resolved = match p.canonicalize() {
             Ok(c) => c,
@@ -22,7 +45,7 @@ impl Root {
                 parent.join(p.file_name().ok_or("Ungültiger Pfad.")?)
             }
         };
-        if resolved.starts_with(&root) { Ok(resolved) } else { Err("Pfad liegt ausserhalb des Projektordners.".into()) }
+        if open.iter().any(|r| resolved.starts_with(r)) { Ok(resolved) } else { Err("Pfad liegt ausserhalb des Projektordners.".into()) }
     }
 }
 
@@ -33,11 +56,23 @@ pub struct Entry {
     dir: bool,
 }
 
+/// Projekt schliessen: danach greifen keine Befehle mehr auf seinen Ordner zu
+#[tauri::command]
+pub fn close_root(root: State<Root>, path: String) {
+    let p = PathBuf::from(&path).canonicalize().unwrap_or_else(|_| PathBuf::from(&path));
+    let mut g = root.0.lock().unwrap();
+    g.open.retain(|x| x != &p);
+    if g.active.as_ref() == Some(&p) { g.active = g.open.last().cloned(); }
+}
+
+/// Öffnet ein Projekt (oder holt ein offenes nach vorne) und macht es zum aktiven
 #[tauri::command]
 pub fn set_root(root: State<Root>, path: String) -> Result<String, String> {
     let p = PathBuf::from(&path).canonicalize().map_err(|e| e.to_string())?;
     if !p.is_dir() { return Err("Das ist kein Ordner.".into()); }
-    *root.0.lock().unwrap() = Some(p.clone());
+    let mut g = root.0.lock().unwrap();
+    if !g.open.contains(&p) { g.open.push(p.clone()); }
+    g.active = Some(p.clone());
     Ok(p.to_string_lossy().into_owned())
 }
 
