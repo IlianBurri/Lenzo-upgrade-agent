@@ -84,3 +84,17 @@ button:disabled { opacity: .5; cursor: default; }
 .agent-list { list-style: none; padding: 0; display: grid; gap: 10px; }
 .agent-card { padding: 12px 14px; border-radius: 10px; border: 1px solid #2a2d36; display: grid; gap: 6px; }
 .model-input { width: 150px; font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
+
+/* Modellauswahl wie in VS Code: Kürzel und Name, Liste mit Vorschlägen */
+.model-picker { position: relative; }
+.model-button { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; font: inherit; cursor: pointer; }
+.model-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-badge { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #0a0b0f; flex: none; }
+.badge-claude { background: #d9a866; }
+.badge-codex { background: #9aa3b5; }
+.model-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 260px; padding: 6px; border-radius: 10px; border: 1px solid #2a2d36; background: #181a21; box-shadow: 0 16px 40px -12px rgba(0,0,0,.5); display: grid; gap: 2px; }
+.model-item { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.model-item:hover, .model-item[aria-selected="true"] { background: #232631; }
+.model-item small { display: block; font-size: 12px; }
+.model-custom { display: flex; gap: 6px; padding: 6px; border-top: 1px solid #2a2d36; margin-top: 4px; }
+.model-custom input { flex: 1; font: inherit; padding: 6px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }
