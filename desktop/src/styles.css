@@ -116,3 +116,4 @@ button:disabled { opacity: .5; cursor: default; }
 .strength-ausgewogen { background: #1f2a2b; color: #7fc4c8; }
 .strength-schnell { background: #24262e; color: #9aa3b5; }
 .agent-role { font-size: 13px; margin: 0; }
+.profile-select { max-width: 170px; font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #2a2d36; background: #14161c; color: inherit; }

@@ -11,6 +11,8 @@ export function AgentsView() {
   const [list, setList] = useState<AgentProfile[]>(() => loadProfiles());
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [showForm, setShowForm] = useState(false);
+  // Gesetzt, wenn ein vorhandener Agent bearbeitet wird
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");
   const set = <K extends keyof typeof EMPTY>(k: K, v: (typeof EMPTY)[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -31,14 +33,23 @@ export function AgentsView() {
     setPicked(new Set());
   };
 
-  const addCustom = () => {
+  const closeForm = () => { setForm(EMPTY); setError(""); setEditingId(null); setShowForm(false); };
+
+  const startEdit = (p: AgentProfile) => {
+    setForm({ name: p.name, provider: p.provider, model: p.model, temperature: p.temperature, role: p.role });
+    setEditingId(p.id);
+    setError("");
+    setShowForm(true);
+  };
+
+  const saveForm = () => {
     const problem = validate(form);
     if (problem) { setError(problem); return; }
-    if (added.has(form.name.trim())) { setError("Einen Agenten mit diesem Namen gibt es schon."); return; }
-    store([...list, { id: newId(), ...form, name: form.name.trim(), model: form.model.trim(), role: form.role.trim() }]);
-    setForm(EMPTY);
-    setError("");
-    setShowForm(false);
+    const name = form.name.trim();
+    if (list.some((p) => p.name === name && p.id !== editingId)) { setError("Einen Agenten mit diesem Namen gibt es schon."); return; }
+    const values = { ...form, name, model: form.model.trim(), role: form.role.trim() };
+    store(editingId ? list.map((p) => (p.id === editingId ? { ...p, ...values } : p)) : [...list, { id: newId(), ...values }]);
+    closeForm();
   };
 
   return (
@@ -75,11 +86,12 @@ export function AgentsView() {
       <section>
         <div className="agents-bar">
           <h3>Deine Agenten</h3>
-          <button onClick={() => setShowForm(!showForm)}>{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>
+          <button onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>
         </div>
 
         {showForm && (
-          <form className="agent-form" onSubmit={(e) => { e.preventDefault(); addCustom(); }}>
+          <form className="agent-form" onSubmit={(e) => { e.preventDefault(); saveForm(); }}>
+            {editingId && <p className="muted">Du bearbeitest «{list.find((p) => p.id === editingId)?.name}».</p>}
             <input placeholder="Name, z. B. Datenbank-Experte" value={form.name} onChange={(e) => set("name", e.target.value)} />
             <select value={form.provider} onChange={(e) => set("provider", e.target.value as Provider)} aria-label="Anbieter">
               {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -90,7 +102,7 @@ export function AgentsView() {
               <input type="range" min={0} max={1} step={0.1} value={form.temperature} onChange={(e) => set("temperature", Number(e.target.value))} disabled={!showTemp} />
             </label>
             <textarea rows={3} placeholder="Rolle: Was macht dieser Agent, und worauf achtet er?" value={form.role} onChange={(e) => set("role", e.target.value)} />
-            <button>Agent anlegen</button>
+            <button>{editingId ? "Änderungen speichern" : "Agent anlegen"}</button>
             {error && <p className="error">{error}</p>}
           </form>
         )}
@@ -102,7 +114,10 @@ export function AgentsView() {
               <div className="job-head"><b>{p.name}</b><span className="muted">{PROVIDERS.find((x) => x.id === p.provider)?.label}</span></div>
               <p className="muted">{p.model} · Temperatur {p.temperature.toFixed(1)}</p>
               {p.role && <p className="agent-role">{p.role}</p>}
-              <button className="danger" onClick={() => store(list.filter((x) => x.id !== p.id))}>Entfernen</button>
+              <div className="job-actions">
+                <button onClick={() => startEdit(p)}>Bearbeiten</button>
+                <button className="danger" onClick={() => { if (editingId === p.id) closeForm(); store(list.filter((x) => x.id !== p.id)); }}>Entfernen</button>
+              </div>
             </li>
           ))}
         </ul>
