@@ -27,6 +27,9 @@ pub struct McpServer {
     /// IDs der Agenten, die den Server bekommen. Leer = alle.
     #[serde(default)]
     pub agents: Vec<String>,
+    /// Anmeldung im Browser (OAuth, oauth.rs). Der Schlüssel liegt im Schlüsselbund, nicht in dieser Datei.
+    #[serde(default)]
+    pub oauth: bool,
 }
 fn yes() -> bool { true }
 
@@ -75,11 +78,17 @@ pub fn mcp_save(app: AppHandle, servers: Vec<McpServer>) -> Result<(), String> {
 }
 
 /// Konfiguration im Format von Claude Code (--mcp-config) für die genannten, eingeschalteten Server
-fn config_for(servers: &[McpServer], names: &[String]) -> Option<Value> {
+/// `token` liefert den Schlüssel für Server mit Anmeldung; ohne Schlüssel bleibt so ein Server weg.
+fn config_for(servers: &[McpServer], names: &[String], token: impl Fn(&str) -> Option<String>) -> Option<Value> {
     let mut map = Map::new();
     for s in servers.iter().filter(|s| s.enabled && names.contains(&s.name) && check(s).is_ok()) {
         let v = if s.kind == "http" {
-            json!({ "type": "http", "url": s.url.trim(), "headers": s.headers })
+            let mut headers = s.headers.clone();
+            if s.oauth {
+                let Some(t) = token(&s.name) else { continue };
+                headers.insert("Authorization".into(), format!("Bearer {t}"));
+            }
+            json!({ "type": "http", "url": s.url.trim(), "headers": headers })
         } else {
             json!({ "type": "stdio", "command": s.command.trim(), "args": s.args, "env": s.env })
         };
@@ -90,7 +99,7 @@ fn config_for(servers: &[McpServer], names: &[String]) -> Option<Value> {
 
 /// Schreibt die Konfiguration für eine Sitzung und gibt ihren Pfad zurück (None, wenn kein Server passt)
 pub fn session_config(app: &AppHandle, session: u32, names: &[String]) -> Result<Option<PathBuf>, String> {
-    let Some(cfg) = config_for(&load(app), names) else { return Ok(None) };
+    let Some(cfg) = config_for(&load(app), names, crate::oauth::ensure_token) else { return Ok(None) };
     let path = app.path().app_data_dir().map_err(|e| e.to_string())?.join(format!("mcp-session-{session}.json"));
     fs::write(&path, cfg.to_string()).map_err(|e| e.to_string())?;
     Ok(Some(path))
@@ -101,7 +110,7 @@ mod tests {
     use super::*;
 
     fn stdio(name: &str) -> McpServer {
-        McpServer { name: name.into(), kind: "stdio".into(), command: "npx".into(), args: vec!["@playwright/mcp@latest".into()], url: String::new(), env: BTreeMap::new(), headers: BTreeMap::new(), enabled: true, agents: vec![] }
+        McpServer { name: name.into(), kind: "stdio".into(), command: "npx".into(), args: vec!["@playwright/mcp@latest".into()], url: String::new(), env: BTreeMap::new(), headers: BTreeMap::new(), enabled: true, agents: vec![], oauth: false }
     }
 
     #[test]
@@ -124,9 +133,17 @@ mod tests {
     fn config_only_has_chosen_enabled_servers() {
         let mut off = stdio("aus");
         off.enabled = false;
-        let cfg = config_for(&[stdio("playwright"), off, stdio("context7")], &["playwright".into(), "aus".into()]).unwrap();
+        let cfg = config_for(&[stdio("playwright"), off, stdio("context7")], &["playwright".into(), "aus".into()], |_| None).unwrap();
         let servers = cfg["mcpServers"].as_object().unwrap();
         assert_eq!(servers.keys().collect::<Vec<_>>(), ["playwright"]);
-        assert!(config_for(&[stdio("a")], &[]).is_none());
+        assert!(config_for(&[stdio("a")], &[], |_| None).is_none());
+        // Server mit Anmeldung: mit Schlüssel als Header dabei, ohne Schlüssel weggelassen
+        let mut notion = stdio("notion");
+        notion.kind = "http".into();
+        notion.url = "https://mcp.notion.com/mcp".into();
+        notion.oauth = true;
+        let with = config_for(&[notion.clone()], &["notion".into()], |_| Some("abc".into())).unwrap();
+        assert_eq!(with["mcpServers"]["notion"]["headers"]["Authorization"], "Bearer abc");
+        assert!(config_for(&[notion], &["notion".into()], |_| None).is_none());
     }
 }

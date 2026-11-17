@@ -44,13 +44,17 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Eingabe als grosse Bubble mit «+» und Senden, Logo in der Seitenleiste
 - Git-Reiter: Änderungen mit Diff, Branch anlegen und wechseln, Commit (auch mit KI-Nachricht), Push (nie auf main), Pull Request
 - GitHub: Anmeldung im Browser per Code (Device Flow), Client-ID in den Einstellungen, Repos klonen («Von GitHub»)
+- Verbindungen per Klick (Einstellungen → Verbindungen): Notion, Linear, Jira/Confluence, Sentry, Supabase, Vercel, Stripe.
+  Anmeldung nach dem MCP-Standard (Discovery, Registrierung, PKCE, Antwort auf 127.0.0.1), Schlüssel im Schlüsselbund, wird erneuert
+- Kalender über den privaten iCal-Link (nur lesen): Knopf im Chat, {termine} in Aufträgen und Routinen
 
 ## Als Nächstes (Reihenfolge)
 
 1. **GitHub ausprobieren.** Fertig gebaut, braucht noch die Client-ID einer GitHub-OAuth-App mit eingeschaltetem
    Device Flow (Einstellungen → GitHub erklärt die Schritte). Danach im echten Konto testen.
-2. **Verbindungen per Klick:** Kalender (Google, Outlook), Mail, Notion, Slack, Linear. Braucht eine Anmeldung im
-   Browser, die Claude Code im Modus `-p` nicht selbst macht. Lenzo muss die Anmeldung übernehmen.
+2. **Verbindungen testen und erweitern:** die Anmeldung mit einem echten Konto ausprobieren. Danach Kalender mit
+   Schreibzugriff und Mail (Google und Microsoft erlauben keine Registrierung per Klick, das braucht eigene App-Zugänge),
+   Slack (offizieller MCP-Server mit Anmeldung prüfen), Asana (ohne Registrierung per Klick).
 3. **Lenzo vom Handy** (Telegram-Bot für Freigaben und Aufträge).
 4. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
 5. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.

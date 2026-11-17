@@ -5,7 +5,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
-import { ArrowUp, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
+import { ArrowUp, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { installSkills } from "./skillInstall";
@@ -14,6 +14,7 @@ import { blockedTools, classify, codexSandbox, decide, describe, permsOf } from 
 import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
+import { agenda } from "./calendar";
 import { parseDelegations, teamBrief } from "./delegation";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
@@ -360,6 +361,16 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     send(next.text, next);
   }, [busy, locked, queued, items]);
 
+  // Kalender verbunden? Dann gibt es in der Eingabe einen Knopf, der die Termine der nächsten 7 Tage einfügt
+  const [hasCalendar, setHasCalendar] = useState(false);
+  useEffect(() => { invoke<boolean>("calendar_status").then(setHasCalendar, () => setHasCalendar(false)); }, [visible]);
+  const insertAgenda = async () => {
+    try {
+      const list = agenda(await invoke<string>("calendar_fetch"));
+      setInput((t) => `${t ? `${t}\n\n` : ""}Meine Termine der nächsten 7 Tage:\n${list}\n`);
+      inputRef.current?.focus();
+    } catch (err) { push({ kind: "error", text: String(err) }); }
+  };
   // Angehängte Dateien: Pfade relativ zum Projekt (Dateien von ausserhalb kopiert attach_file nach .lenzo/anhaenge)
   const [files, setFiles] = useState<string[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -595,6 +606,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           />
           <div className="composer-bar">
             <button className="composer-plus" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
+            {hasCalendar && <button className="composer-plus" title="Termine der nächsten 7 Tage einfügen" aria-label="Termine einfügen" disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
             <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
               {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
             </select>
