@@ -1,0 +1,73 @@
+// Anbieter: Claude Code und Codex (lokales CLI, keine Schlüssel nötig) und API-Schlüssel für die Anbieter-APIs.
+// Schlüssel werden nur im Schlüsselbund gespeichert. Die Oberfläche bekommt nie den Wert zurück.
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+
+type CliState = { name: string; installed: boolean; version: string };
+const API_PROVIDERS: { id: "anthropic" | "openai"; label: string; hint: string }[] = [
+  { id: "anthropic", label: "Anthropic (Claude)", hint: "Schlüssel aus der Anthropic-Konsole" },
+  { id: "openai", label: "OpenAI", hint: "Schlüssel aus dem OpenAI-Dashboard" },
+];
+
+function ApiKeyRow({ id, label, hint }: { id: string; label: string; hint: string }) {
+  const [present, setPresent] = useState<boolean | null>(null);
+  const [value, setValue] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const load = () => invoke<boolean>("key_present", { provider: id }).then(setPresent, (e) => setError(String(e)));
+  useEffect(() => { void load(); }, [id]);
+
+  const save = async () => {
+    setError(""); setMessage("");
+    try { await invoke("key_save", { provider: id, key: value }); setValue(""); setMessage("Gespeichert."); await load(); }
+    catch (e) { setError(String(e)); }
+  };
+  const test = async () => {
+    setError(""); setMessage("Prüfe…");
+    try { setMessage(await invoke<string>("key_test", { provider: id })); }
+    catch (e) { setMessage(""); setError(String(e)); }
+  };
+  const remove = async () => {
+    setError(""); setMessage("");
+    try { await invoke("key_delete", { provider: id }); setMessage("Entfernt."); await load(); }
+    catch (e) { setError(String(e)); }
+  };
+
+  return (
+    <div className="prov">
+      <div className="prov-head"><b>{label}</b><span className="muted">{present === null ? "" : present ? "Schlüssel gespeichert" : "kein Schlüssel"}</span></div>
+      <p className="muted">{hint}</p>
+      <form className="prov-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <input type="password" autoComplete="off" spellCheck={false} placeholder={present ? "Neuer Schlüssel (ersetzt den alten)" : "API-Schlüssel einfügen"} value={value} onChange={(e) => setValue(e.target.value)} />
+        <button disabled={!value.trim()}>Speichern</button>
+      </form>
+      <div className="prov-actions">
+        <button disabled={!present} onClick={() => void test()}>Prüfen</button>
+        <button className="danger" disabled={!present} onClick={() => void remove()}>Entfernen</button>
+      </div>
+      {message && <p className="ok-msg">{message}</p>}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+export function Providers() {
+  const [cli, setCli] = useState<CliState[]>([]);
+  useEffect(() => { invoke<CliState[]>("agent_status").then(setCli, () => setCli([])); }, []);
+  const cliLabel: Record<string, string> = { claude: "Claude Code (CLI)", codex: "Codex (CLI)" };
+
+  return (
+    <div className="providers">
+      <h2>Anbieter</h2>
+      <p className="muted">Entweder das lokale CLI nutzen, das du schon angemeldet hast, oder einen API-Schlüssel hinterlegen. Beides geht nebeneinander.</p>
+      {cli.map((c) => (
+        <div key={c.name} className="prov">
+          <div className="prov-head"><b>{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || "bereit") : "nicht gefunden"}</span></div>
+          {!c.installed && <p className="muted">Installiere das CLI und melde dich einmal darin an.</p>}
+        </div>
+      ))}
+      {API_PROVIDERS.map((p) => <ApiKeyRow key={p.id} id={p.id} label={`${p.label} (API)`} hint={p.hint} />)}
+    </div>
+  );
+}

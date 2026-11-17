@@ -2,6 +2,7 @@ mod agents;
 mod claude;
 mod codex;
 mod files;
+mod keys;
 mod lenzo;
 mod proc;
 mod term;
@@ -20,6 +21,10 @@ pub fn run() {
             files::write_file,
             files::create_dir,
             agents::agent_status,
+            keys::key_present,
+            keys::key_save,
+            keys::key_delete,
+            keys::key_test,
             claude::chat_start,
             claude::chat_send,
             claude::chat_stop,
