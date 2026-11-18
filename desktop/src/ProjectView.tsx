@@ -27,6 +27,7 @@ import { loadUser } from "./teammate";
 import { AGENDA_TOKEN, agenda } from "./calendar";
 import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./jobs";
 import { areas, type Area, type Usage } from "./usage";
+import { LiveTeamButton, LiveTeamPanel, useLiveTeam } from "./LiveTeamPanel";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
@@ -296,6 +297,13 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     navRef.current?.querySelector<HTMLElement>("button.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
   }, [projectTab, active]);
 
+  // Live-Team: andere arbeiten am gleichen Projekt mit (LiveTeamPanel.tsx)
+  const live = useLiveTeam(root);
+  const [liveOpen, setLiveOpen] = useState(false);
+  // Neue Beitrittsanfrage: Fenster gleich zeigen, wenn dieses Projekt vorne ist
+  const requests = live.team?.requests.size ?? 0;
+  useEffect(() => { if (requests > 0 && active) setLiveOpen(true); }, [requests]);
+
   // Menü «Mehr»: schliesst bei Klick daneben oder Escape
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -359,11 +367,13 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
             </div>, document.body)}
           <div className="head-right">
             {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
+            {!draft && <LiveTeamButton live={live} onClick={() => setLiveOpen(true)} />}
             <button className="icon-btn head-new" onClick={props.onNewProject} title="Neues Projekt (Strg+N)" aria-label="Neues Projekt"><Plus size={17} aria-hidden="true" /></button>
             <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
           </div>
         </header>
 
+        {liveOpen && <LiveTeamPanel live={live} projectName={folderName(root)} onClose={() => setLiveOpen(false)} />}
         {/* Der Chat bleibt offen, auch wenn ein anderer Reiter aktiv ist: so läuft die Sitzung weiter */}
         <div className="project-body" hidden={projectTab !== "chat"}>
           <div key={chatGen[""] ?? 0} className="chat-wrap">

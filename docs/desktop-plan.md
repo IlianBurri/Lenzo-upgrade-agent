@@ -68,6 +68,10 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Einrichtung beim ersten Start (Onboarding.tsx) wie bei einem neuen Mac: Nutzungsart (Programmieren, Recherche und
   Schreiben, Business), Aussehen mit Live-Vorschau, Name, Anbieter, Arbeitsweise, Buddy und vorgeschlagenes Team.
   Alles überspringbar; die Nutzungsart bestimmt die vier sichtbaren Bereiche im Projektkopf (usage.ts)
+- Live-Team, Teil 1 (liveTeam.ts, LiveTeamPanel.tsx, desktop/relay): Team gründen, Einladungslink, Beitritt
+  bestätigen, Mitglieder mit online/offline, Entfernen mit neuem Team-Schlüssel. Ende-zu-Ende verschlüsselt
+  (ECDH P-256, AES-GCM), Schlüssel im Schlüsselbund, eigenes Relay ohne Speicher. Teil 2–4: Agenten und Chats der
+  anderen live, Änderungen pro Person und Branch, gemeinsam bearbeiten (Plan, Gedächtnis, geteilte Dateien)
 
 ## Als Nächstes (Reihenfolge)
 

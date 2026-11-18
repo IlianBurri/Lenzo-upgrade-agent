@@ -41,6 +41,38 @@ pub fn key_delete(provider: String) -> Result<(), String> {
     }
 }
 
+// Live-Teams (liveTeam.ts): eigenes Schlüsselpaar und Team-Schlüssel. Anders als die API-Schlüssel braucht die
+// Oberfläche diese Werte selbst (Verschlüsselung läuft dort), deshalb eigene Befehle nur für Einträge «team-…».
+fn team_entry(room: &str) -> Result<Entry, String> {
+    if room.len() < 16 || room.len() > 64 || !room.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("Ungültiges Team.".into());
+    }
+    entry(&format!("team-{}", room.to_ascii_lowercase()))
+}
+
+#[tauri::command]
+pub fn team_secret_get(room: String) -> Result<Option<String>, String> {
+    match team_entry(&room)?.get_password() {
+        Ok(v) => Ok(Some(v)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(format!("Schlüsselbund nicht erreichbar: {e}")),
+    }
+}
+
+#[tauri::command]
+pub fn team_secret_save(room: String, value: String) -> Result<(), String> {
+    if value.len() > 64_000 { return Err("Zu gross.".into()); }
+    team_entry(&room)?.set_password(&value).map_err(|e| format!("Konnte nicht gespeichert werden: {e}"))
+}
+
+#[tauri::command]
+pub fn team_secret_delete(room: String) -> Result<(), String> {
+    match team_entry(&room)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 /// Prüft einen gespeicherten Schlüssel mit einer harmlosen Anfrage (Modellliste). Gibt eine Meldung für die Oberfläche zurück.
 #[tauri::command]
 pub async fn key_test(provider: String) -> Result<String, String> {

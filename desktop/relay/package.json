@@ -1,0 +1,15 @@
+{
+  "name": "lenzo-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Leitet verschlüsselte Nachrichten zwischen den Mitgliedern eines Lenzo-Live-Teams weiter. Speichert nichts.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "8.18.3"
+  }
+}

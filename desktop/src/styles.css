@@ -1251,3 +1251,35 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 :root[data-glass="liquid"] .setup-choice, :root[data-glass="liquid"] .setup-look { border-radius: 18px; }
 :root[data-glass="liquid"] .setup-walls button { border-radius: 9px; }
 :root[data-glass="liquid"] .setup-accents button { border-radius: 50%; }
+
+/* ---------------------------------------------------------------- Live-Team */
+.live-btn { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.live-btn.on { color: var(--accent); }
+.live-count { font-size: 12px; font-weight: 600; }
+.live-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; }
+.live-panel { width: min(620px, calc(100vw - 48px)); max-height: min(720px, calc(100vh - 56px)); display: flex; flex-direction: column; }
+.live-head { display: flex; align-items: center; gap: 9px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.live-head .spacer, .live-request .spacer { flex: 1; }
+.live-status { font-size: 12px; color: var(--muted); }
+.live-status.st-verbunden::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 5px; }
+.live-body { padding: 16px; overflow: auto; display: grid; gap: 12px; }
+.live-body p { margin: 0; }
+.live-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.live-card { display: grid; gap: 10px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.live-card b { display: flex; align-items: center; gap: 7px; }
+.live-card details { display: grid; gap: 6px; font-size: 12.5px; }
+.live-card details input { width: 100%; margin: 6px 0 4px; }
+.live-wait { display: grid; justify-items: center; gap: 10px; padding: 24px 0; text-align: center; }
+.live-request { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
+.live-invite { display: grid; gap: 6px; }
+.live-invite-row { display: flex; gap: 6px; }
+.live-invite-row input { flex: 1; min-width: 0; font: 12px var(--mono, monospace); }
+.live-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.live-members li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+.live-members li:hover { background: var(--hover); }
+.live-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--text); font-weight: 600; font-size: 13px; }
+.live-name { flex: 1; display: grid; font-size: 13.5px; }
+.live-online { font-size: 12px; color: var(--muted); }
+.live-online.on { color: #34c759; }
+.live-foot { display: flex; justify-content: flex-end; padding-top: 4px; }
+.live-panel { height: auto; }
