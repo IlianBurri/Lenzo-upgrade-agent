@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowLeft, ArrowRight, Briefcase, Check, Code2, Dices, PenLine, type LucideIcon } from "lucide-react";
 import { LogoMark } from "./LogoMark";
+import { ProviderMark } from "./providerLogos";
 import { AgentAvatar } from "./AgentAvatar";
 import { Providers } from "./Providers";
 import { ASSISTANT } from "./TeammateWizard";
@@ -194,7 +195,7 @@ export function Onboarding({ look, onLook, onFinish }: { look: Appearance; onLoo
                 const c = cli?.find((x) => x.name === a);
                 return (
                   <button key={a} className={`setup-choice ${agent === a ? "on" : ""}`} aria-pressed={agent === a} onClick={() => setAgent(a)}>
-                    <span className={`model-badge badge-${a}`} aria-hidden="true">{a === "codex" ? "X" : "C"}</span>
+                    <ProviderMark agent={a} size={34} />
                     <b>{a === "codex" ? "Codex" : "Claude Code"}</b>
                     <small className={c?.installed ? "ok-msg" : "muted"}>{cli === null ? "Prüfe…" : c?.installed ? `Installiert${c.version ? ` · ${c.version}` : ""}` : "Nicht gefunden: installieren und einmal anmelden"}</small>
                   </button>

@@ -216,11 +216,11 @@ export class LiveTeam {
       } else if (msg.k === "bye") {
         this.seen.delete(msg.from);
         this.emit({ type: "changed" });
-      } else if (msg.k === "hello" && isOwner(s)) {
-        // Wer neu da ist, bekommt die aktuelle Liste
-        await this.post({ k: "members", from: s.me.id, members: s.members, name: s.name });
-        this.emit({ type: "changed" });
-      } else if (msg.k === "hello" || msg.k === "here") {
+      } else if (msg.k === "hello") {
+        // Wer neu da ist, bekommt die aktuelle Liste (vom Gründer) und von allen den eigenen Stand (Teil 2: Agenten)
+        if (isOwner(s)) await this.post({ k: "members", from: s.me.id, members: s.members, name: s.name });
+        this.emit({ type: "message", msg });
+      } else if (msg.k === "here") {
         this.emit({ type: "changed" });
       } else {
         this.emit({ type: "message", msg });

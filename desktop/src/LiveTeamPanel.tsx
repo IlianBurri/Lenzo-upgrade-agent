@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, Copy, Link2, LogOut, RefreshCw, UserPlus, Users, X } from "lucide-react";
-import { LiveTeam, createTeam, inviteLink, isMember, isOwner, joinState, parseInvite, type TeamEvent, type TeamState } from "./liveTeam";
+import { LiveTeam, createTeam, inviteLink, isMember, isOwner, joinState, parseInvite, type TeamEvent, type TeamMessage, type TeamState } from "./liveTeam";
 import { loadUser } from "./teammate";
 
 const roomKey = (root: string) => `lenzo.live:${root}`;
@@ -12,7 +12,10 @@ const loadRelay = () => { try { return localStorage.getItem("lenzo.relay") || DE
 
 export type LiveStatus = "aus" | "verbinde" | "verbunden" | "getrennt";
 
-export function useLiveTeam(root: string) {
+/** `onMessage`: Team-Nachrichten, die nicht zur Mitgliederverwaltung gehören (Agenten, Chats, Änderungen) */
+export function useLiveTeam(root: string, onMessage?: (msg: TeamMessage) => void) {
+  const onMessageRef = useRef(onMessage);
+  onMessageRef.current = onMessage;
   const [team, setTeam] = useState<LiveTeam | null>(null);
   const [status, setStatus] = useState<LiveStatus>("aus");
   const [note, setNote] = useState("");
@@ -41,6 +44,7 @@ export function useLiveTeam(root: string) {
       if (e.type === "welcomed") setNote(`Du bist jetzt im Team «${t.state.name}».`);
       if (e.type === "rejected") { setNote("Der Beitritt wurde abgelehnt."); void forget(t.state.room); return; }
       if (e.type === "removed") { setNote("Du wurdest aus dem Team entfernt."); void forget(t.state.room); return; }
+      if (e.type === "message") onMessageRef.current?.(e.msg);
       bump();
     };
     t = new LiveTeam(state, (text) => { if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(text); }, save, onEvent);
@@ -80,6 +84,11 @@ export function useLiveTeam(root: string) {
   const myName = () => loadUser().name.trim() || "Ich";
   return {
     team, status, note, setNote, refresh: bump,
+    /** Verschlüsselt an alle im Team (nur wenn verbunden und Mitglied) */
+    post: (msg: TeamMessage) => {
+      const t = teamRef.current;
+      return t && isMember(t.state) && ws.current?.readyState === WebSocket.OPEN ? t.post(msg).catch(() => {}) : Promise.resolve();
+    },
     create: async (name: string, relay: string) => {
       try { localStorage.setItem("lenzo.relay", relay); } catch { /* egal */ }
       start(await createTeam(name, myName(), relay));

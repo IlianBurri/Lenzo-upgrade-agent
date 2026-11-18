@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { defaultModel, isApi, type AgentKind as Agent } from "./agentProfiles";
+import { ProviderMark } from "./providerLogos";
 interface Option { value: string; label: string; note: string }
 
 const OPTIONS: Record<Agent, Option[]> = {
@@ -55,19 +56,19 @@ export function ModelPicker({ agent, value, onChange }: { agent: Agent; value: s
   return (
     <div className="model-picker" ref={box}>
       <button type="button" className="model-button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)} title={`${badge.name}: ${shown}`}>
-        <span className={`model-badge badge-${agent}`} aria-hidden="true">{badge.letter}</span>
+        <ProviderMark agent={agent} size={20} />
         <span className="model-name">{shown}</span>
         <span aria-hidden="true" className="muted">▾</span>
       </button>
       {open && (
         <div className="model-menu" role="listbox" aria-label="Modell">
           {!needsModel && <button type="button" role="option" aria-selected={value === ""} className="model-item" onClick={() => pick("")}>
-            <span className={`model-badge badge-${agent}`} aria-hidden="true">{badge.letter}</span>
+            <ProviderMark agent={agent} size={20} />
             <span><b>Standard</b><small className="muted">{fallback ? fallback : "Das Modell, das das CLI von sich aus nimmt"}</small></span>
           </button>}
           {OPTIONS[agent].map((o) => (
             <button key={o.value} type="button" role="option" aria-selected={value === o.value} className="model-item" onClick={() => pick(o.value)}>
-              <span className={`model-badge badge-${agent}`} aria-hidden="true">{badge.letter}</span>
+              <ProviderMark agent={agent} size={20} />
               <span><b>{o.label}</b><small className="muted">{o.note}</small></span>
             </button>
           ))}

@@ -5,6 +5,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
+import { ProviderMark } from "./providerLogos";
 import { ArrowUp, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
@@ -58,7 +59,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team }: { root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, onItems }: { onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -487,7 +488,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     };
   }, [root, mode, lenzo, agent, model, profileId, gen, permsKey]);
 
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [items, approvals]);
+  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [items, approvals]);
+  // Live-Team: der Verlauf geht (verschlüsselt) an die anderen, die mitlesen (liveShare.ts)
+  const onItemsRef = useRef(onItems);
+  onItemsRef.current = onItems;
+  useEffect(() => { onItemsRef.current?.(items); }, [items]);
 
   // Jobs warten in einer Schlange, wenn der Agent gerade arbeitet, und laufen nacheinander
   // Die App gibt Aufträge ab, der Chat übernimmt sie und meldet das (so geht beim Öffnen eines Fensters nichts verloren)
@@ -608,7 +613,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title="Agent, Modell und Verbindung">
           {profile
             ? <AgentAvatar name={profile.name} size={28} />
-            : <span className={`model-badge badge-${agent}`} aria-hidden="true">{agent === "codex" ? "X" : isApi(agent) ? agent[0].toUpperCase() : "C"}</span>}
+            : <ProviderMark agent={agent} size={26} />}
           {/* Nur das Nötige: Name und was der Agent gerade tut. Modell, Rechte und Kosten stehen im Feld darunter. */}
           <span className="agent-chip-text">
             <b>{profile?.name ?? agentLabel}</b>
@@ -714,7 +719,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         ))}
         {busy && approvals.length === 0 && status !== "schreibt" && (
           <div className="msg thinking" aria-live="polite">
-            {profile ? <AgentAvatar name={profile.name} size={22} /> : <span className={`model-badge badge-${agent}`} aria-hidden="true">{agent === "codex" ? "X" : isApi(agent) ? agent[0].toUpperCase() : "C"}</span>}
+            {profile ? <AgentAvatar name={profile.name} size={22} /> : <ProviderMark agent={agent} size={26} />}
             <span className="thinking-text">{status === "arbeitet" ? "arbeitet" : "denkt nach"}</span>
             <span className="dots" aria-hidden="true"><i /><i /><i /></span>
           </div>
