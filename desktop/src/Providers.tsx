@@ -54,16 +54,17 @@ function ApiKeyRow({ id, label, hint }: { id: string; label: string; hint: strin
   );
 }
 
-export function Providers() {
+/** `keysOnly`: nur die Schlüssel (z. B. in der Einrichtung, wo die CLIs schon oben stehen) */
+export function Providers({ keysOnly = false }: { keysOnly?: boolean }) {
   const [cli, setCli] = useState<CliState[]>([]);
   useEffect(() => { invoke<CliState[]>("agent_status").then(setCli, () => setCli([])); }, []);
   const cliLabel: Record<string, string> = { claude: "Claude Code (CLI)", codex: "Codex (CLI)" };
 
   return (
     <div className="providers">
-      <h2>Anbieter</h2>
-      <p className="muted">Entweder das lokale CLI nutzen, das du schon angemeldet hast, oder einen API-Schlüssel hinterlegen. Beides geht nebeneinander.</p>
-      {cli.map((c) => (
+      {!keysOnly && <h2>Anbieter</h2>}
+      {!keysOnly && <p className="muted">Entweder das lokale CLI nutzen, das du schon angemeldet hast, oder einen API-Schlüssel hinterlegen. Beides geht nebeneinander.</p>}
+      {!keysOnly && cli.map((c) => (
         <div key={c.name} className="prov">
           <div className="prov-head"><b>{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || "bereit") : "nicht gefunden"}</span></div>
           {!c.installed && <p className="muted">Installiere das CLI und melde dich einmal darin an.</p>}

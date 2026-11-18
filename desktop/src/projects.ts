@@ -13,7 +13,13 @@ const readList = (raw: string | null): string[] => {
 export const loadOpenProjects = (s: Pick<Storage, "getItem"> = localStorage) => readList(s.getItem(OPEN_KEY));
 export const saveOpenProjects = (roots: string[], s: Store = localStorage) => s.setItem(OPEN_KEY, JSON.stringify([...new Set(roots)]));
 
-export const loadTeam = (root: string, s: Pick<Storage, "getItem"> = localStorage) => readList(s.getItem(teamKey(root)));
+const DEFAULT_TEAM_KEY = "lenzo.defaultTeam";
+/** Standard-Team aus der Einrichtung: gilt für jedes Projekt, das noch kein eigenes Team hat */
+export const saveDefaultTeam = (ids: string[], s: Store = localStorage) => s.setItem(DEFAULT_TEAM_KEY, JSON.stringify([...new Set(ids)]));
+export const loadTeam = (root: string, s: Pick<Storage, "getItem"> = localStorage) => {
+  const own = s.getItem(teamKey(root));
+  return readList(own === null ? s.getItem(DEFAULT_TEAM_KEY) : own);
+};
 export const saveTeam = (root: string, ids: string[], s: Store = localStorage) => s.setItem(teamKey(root), JSON.stringify([...new Set(ids)]));
 
 export function addToTeam(root: string, id: string, s: Store = localStorage): string[] {

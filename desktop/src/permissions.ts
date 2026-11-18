@@ -45,8 +45,21 @@ const CRITICAL = [
 
 export type Kind = "lesen" | Area | "kritisch";
 
+/** Browser-Steuerung (browsectl.rs). Klicks und Eingaben, die kaufen, senden, anmelden oder löschen, fragen immer. */
+export const BROWSER = "mcp__lenzo-browser__";
+const BROWSER_CRITICAL = /(kauf|bestell|bezahl|zahlung|kasse|checkout|buy|order|pay|purchase|senden|absenden|send|submit|post(en)?\b|veröffentlich|publish|teilen|share|anmelden|einloggen|log ?in|sign ?in|registrier|sign ?up|konto erstellen|lösch|delete|entfern|remove|kündig|cancel|bestätig|confirm|abonnier|subscribe|überweis|transfer)/i;
+/** Ist dieser Klick oder diese Eingabe kritisch? `el` kommt aus browser_agent «describe». */
+export function browserCritical(action: string, el: { label?: string; submits?: boolean; password?: boolean } | undefined, submit = false): boolean {
+  if (action !== "browser_click" && action !== "browser_type") return false;
+  if (!el) return true;
+  if (el.password && (el.submits || submit)) return true;
+  if (action === "browser_type") return submit && BROWSER_CRITICAL.test(el.label ?? "");
+  return BROWSER_CRITICAL.test(el.label ?? "") || (!!el.submits && BROWSER_CRITICAL.test(el.label ?? "senden"));
+}
+
 export function classify(tool: string, input: unknown): Kind {
   if (SAFE.has(tool) || tool.startsWith("mcp__lenzo__")) return "lesen";
+  if (tool.startsWith(BROWSER)) return (input as { _critical?: boolean })?._critical ? "kritisch" : "web";
   if (FILES.has(tool)) return "dateien";
   if (WEB.has(tool)) return "web";
   if (tool === "Bash" || tool === "BashOutput" || tool === "KillShell" || tool === "Monitor") {
@@ -75,6 +88,12 @@ export function describe(tool: string, input: any): { title: string; detail: str
   if (FILES.has(tool)) return { title: tool === "Write" ? "Datei schreiben" : "Datei ändern", detail: String(input?.file_path ?? input?.notebook_path ?? "") };
   if (tool === "WebFetch") return { title: "Webseite abrufen", detail: String(input?.url ?? "") };
   if (tool === "WebSearch") return { title: "Im Web suchen", detail: String(input?.query ?? "") };
+  if (tool.startsWith(BROWSER)) {
+    const what: Record<string, string> = { browser_open: "Browser: Seite öffnen", browser_read: "Browser: Seite lesen", browser_click: "Browser: klicken", browser_type: "Browser: eintippen", browser_scroll: "Browser: scrollen", browser_back: "Browser: zurück" };
+    const name = tool.slice(BROWSER.length);
+    const detail = name === "browser_open" ? String(input?.url ?? "") : name === "browser_type" ? `«${input?._label ?? input?.ref}»: ${String(input?.text ?? "").slice(0, 120)}${input?.submit ? " (und abschicken)" : ""}` : name === "browser_click" ? `«${input?._label ?? input?.ref}»` : "";
+    return { title: kind === "kritisch" ? `${what[name] ?? name} (wichtig)` : what[name] ?? name, detail };
+  }
   if (tool.startsWith("mcp__")) {
     const [, server, name] = tool.split("__");
     return { title: `${server}: ${name ?? ""}`.trim(), detail: JSON.stringify(input ?? {}).slice(0, 300) };

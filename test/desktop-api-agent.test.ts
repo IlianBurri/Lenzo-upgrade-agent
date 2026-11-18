@@ -18,7 +18,7 @@ test("Anthropic-Format: Werkzeug-Ergebnisse in einer Nachricht, System getrennt"
   assert.deepEqual(b.messages[1].content.map((x: any) => x.type), ["text", "tool_use", "tool_use"]);
   assert.deepEqual(b.messages[2].content.map((x: any) => x.tool_use_id), ["t1", "t2"]);
   assert.equal(b.messages[2].content[1].is_error, true);
-  assert.equal(b.tools.length, 7);
+  assert.equal(b.tools.length, 13);
 });
 
 test("OpenAI-Format (auch OpenRouter, Gemini, Ollama)", () => {

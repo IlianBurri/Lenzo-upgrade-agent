@@ -1,14 +1,13 @@
 // Profilbild: flacher farbiger Kreis mit Symbol, oder das eigene Bild des Agenten.
 import {
   BookOpen, Bot, Brain, Cat, Coffee, Compass, Eye, FlaskConical, Heart, LayoutTemplate, Leaf, Megaphone, Music, Palette, Rocket, Search,
-  Server, ShieldCheck, Sparkles, Star, Zap, type LucideIcon,
-} from "lucide-react";
+  Server, ShieldCheck, Sparkles, Star, Zap, CalendarCheck, ChartColumn, PenLine, type LucideIcon } from "lucide-react";
 import { resolveAvatar, type AvatarChoice, type AvatarIcon } from "./avatar";
 import { profileByName } from "./agentProfiles";
 
 export const AVATAR_ICON_COMPONENTS: Record<AvatarIcon, LucideIcon> = {
   manager: Compass, backend: Server, frontend: LayoutTemplate, research: Search, testing: FlaskConical,
-  security: ShieldCheck, reviewer: Eye, devops: Rocket, docs: BookOpen, marketing: Megaphone, bot: Bot,
+  security: ShieldCheck, reviewer: Eye, devops: Rocket, docs: BookOpen, marketing: Megaphone, writer: PenLine, organizer: CalendarCheck, analyst: ChartColumn, bot: Bot,
   brain: Brain, sparkles: Sparkles, zap: Zap, coffee: Coffee, cat: Cat, leaf: Leaf, star: Star, palette: Palette, heart: Heart, music: Music,
 };
 

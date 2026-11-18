@@ -17,13 +17,14 @@ mod model;
 mod proc;
 mod reader;
 mod skills;
+mod browsectl;
 mod telegram;
 mod term;
 mod workspace;
 mod wstools;
 
 /// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft» (ohne Fenster)
-pub fn mcp_stdio(provider: &str) { wstools::run_stdio(provider) }
+pub fn mcp_stdio(provider: &str) { if provider == "browser" { browsectl::run_stdio() } else { wstools::run_stdio(provider) } }
 
 pub fn run() {
     tauri::Builder::default()
@@ -33,6 +34,7 @@ pub fn run() {
         .manage(codex::Sessions::default())
         .manage(term::Terms::default())
         .manage(telegram::Bot::default())
+        .setup(|app| { browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             files::set_root,
             files::close_root,
@@ -44,6 +46,9 @@ pub fn run() {
             llm::llm_request,
             llm::run_command,
             llm::search_files,
+            browsectl::browser_agent,
+            browsectl::browser_pause,
+            browsectl::browser_paused,
             git::git_status,
             git::git_init,
             git::git_diff,

@@ -21,13 +21,22 @@ export const TOOLS: ToolSpec[] = [
   { name: "search", description: "Text in allen Dateien des Projekts suchen (Datei und Zeile).", params: { query: str("Suchbegriff") }, required: ["query"] },
   { name: "run_command", description: "Einen Befehl im Projektordner ausführen (z. B. npm test). Gibt Ausgabe und Exit-Code zurück.", params: { command: str("Befehl"), timeout: { type: "integer", description: "Sekunden, Standard 120" } }, required: ["command"] },
   { name: "fetch_url", description: "Eine Webseite als Text lesen.", params: { url: str("https://…") }, required: ["url"] },
+  // Browser steuern (browsectl.rs): der Nutzer sieht zu und kann übernehmen
+  { name: "browser_open", description: "Eine Webseite im Lenzo-Browser öffnen (der Nutzer sieht zu). Gibt Text und nummerierte Bedienelemente zurück.", params: { url: str("https://…") }, required: ["url"] },
+  { name: "browser_read", description: "Die offene Seite neu lesen: Text und nummerierte Bedienelemente.", params: {}, required: [] },
+  { name: "browser_click", description: "Auf ein Element klicken (Nummer aus browser_read).", params: { ref: { type: "integer", description: "Nummer des Elements" } }, required: ["ref"] },
+  { name: "browser_type", description: "Text in ein Feld schreiben, optional abschicken. Passwörter und Zahlungsdaten gibt nur der Nutzer ein.", params: { ref: { type: "integer", description: "Nummer des Elements" }, text: str("Text"), submit: { type: "boolean", description: "Danach abschicken" } }, required: ["ref", "text"] },
+  { name: "browser_scroll", description: "Die Seite scrollen.", params: { direction: { type: "string", enum: ["down", "up"] } }, required: [] },
+  { name: "browser_back", description: "Eine Seite zurück.", params: {}, required: [] },
 ];
+/** Werkzeuge, die Web-Zugriff brauchen (fehlen, wenn das Recht «Browser und Web» aus ist) */
+export const WEB_TOOLS = TOOLS.filter((t) => t.name === "fetch_url" || t.name.startsWith("browser_")).map((t) => t.name);
 
 /** OpenAIs Denk-Modelle nehmen keine Temperatur an */
 const noTemperature = (provider: ApiProvider, model: string) => provider === "openai" && /^(o\d|gpt-5)/i.test(model);
 
 /** Anfrage im Format des Anbieters */
-export function buildBody(provider: ApiProvider, model: string, system: string, msgs: Msg[], temperature?: number, maxTokens = 8192): Record<string, unknown> {
+export function buildBody(provider: ApiProvider, model: string, system: string, msgs: Msg[], temperature?: number, maxTokens = 8192, tools: ToolSpec[] = TOOLS): Record<string, unknown> {
   if (provider === "anthropic") {
     const messages: { role: string; content: unknown }[] = [];
     for (const m of msgs) {
@@ -48,7 +57,7 @@ export function buildBody(provider: ApiProvider, model: string, system: string, 
     return {
       model, max_tokens: maxTokens, system, messages,
       ...(temperature !== undefined ? { temperature } : {}),
-      tools: TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: { type: "object", properties: t.params, required: t.required } })),
+      tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: { type: "object", properties: t.params, required: t.required } })),
     };
   }
   const messages: Record<string, unknown>[] = [{ role: "system", content: system }];
@@ -64,7 +73,7 @@ export function buildBody(provider: ApiProvider, model: string, system: string, 
   return {
     model, messages,
     ...(temperature !== undefined && !noTemperature(provider, model) ? { temperature } : {}),
-    tools: TOOLS.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: { type: "object", properties: t.params, required: t.required } } })),
+    tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: { type: "object", properties: t.params, required: t.required } } })),
   };
 }
 
@@ -116,6 +125,8 @@ export function permissionView(call: ToolCall): { tool: string; input: Record<st
     case "edit_file": return { tool: "Edit", input: { file_path: i.path } };
     case "run_command": return { tool: "Bash", input: { command: i.command } };
     case "fetch_url": return { tool: "WebFetch", input: { url: i.url } };
+    case "browser_open": case "browser_read": case "browser_click": case "browser_type": case "browser_scroll": case "browser_back":
+      return { tool: `mcp__lenzo-browser__${call.name}`, input: i };
     default: return { tool: call.name, input: i };
   }
 }
@@ -131,7 +142,9 @@ export interface TurnOptions {
   /** Werkzeug ausführen, gibt Text zurück oder wirft einen Fehler */
   exec: (call: ToolCall) => Promise<string>;
   /** Rechte: erlauben, sperren oder fragen */
-  decide: (view: { tool: string; input: Record<string, unknown> }) => "allow" | "deny" | "ask";
+  decide: (view: { tool: string; input: Record<string, unknown> }) => "allow" | "deny" | "ask" | Promise<"allow" | "deny" | "ask">;
+  /** Nur diese Werkzeuge anbieten (Standard: alle) */
+  tools?: string[];
   /** Freigabe-Karte zeigen und auf deine Entscheidung warten */
   ask: (call: ToolCall, view: { tool: string; input: Record<string, unknown> }) => Promise<boolean>;
   onText?: (text: string) => void;
@@ -151,7 +164,7 @@ export async function runTurn(o: TurnOptions): Promise<{ history: Msg[]; text: s
   const max = o.maxSteps ?? 30;
   for (let step = 1; step <= max; step++) {
     if (o.stopped?.()) break;
-    const p = parseResponse(o.provider, await o.llm(o.provider, buildBody(o.provider, o.model, o.system, history, o.temperature)));
+    const p = parseResponse(o.provider, await o.llm(o.provider, buildBody(o.provider, o.model, o.system, history, o.temperature, 8192, o.tools ? TOOLS.filter((t) => o.tools!.includes(t.name)) : TOOLS)));
     usage.input += p.usage.input; usage.output += p.usage.output;
     history.push({ role: "assistant", content: p.text, calls: p.calls.length ? p.calls : undefined });
     if (p.text.trim()) { last = p.text; o.onText?.(p.text); }
@@ -159,7 +172,7 @@ export async function runTurn(o: TurnOptions): Promise<{ history: Msg[]; text: s
     for (const call of p.calls) {
       if (o.stopped?.()) { history.push({ role: "tool", id: call.id, name: call.name, content: "Vom Nutzer gestoppt.", isError: true }); continue; }
       const view = permissionView(call);
-      const d = o.decide(view);
+      const d = await o.decide(view);
       const allowed = d === "allow" || (d === "ask" && await o.ask(call, view));
       if (!allowed) {
         const msg = d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst.";

@@ -2,7 +2,7 @@
 // Ohne Auswahl wird es aus dem Namen erzeugt: gleicher Name ergibt immer dasselbe Bild. Kein Bilddienst, keine Datei.
 
 export type AvatarIcon =
-  | "manager" | "backend" | "frontend" | "research" | "testing" | "security" | "reviewer" | "devops" | "docs" | "marketing" | "bot"
+  | "manager" | "backend" | "frontend" | "research" | "testing" | "security" | "reviewer" | "devops" | "docs" | "marketing" | "writer" | "organizer" | "analyst" | "bot"
   | "brain" | "sparkles" | "zap" | "coffee" | "cat" | "leaf" | "star" | "palette" | "heart" | "music";
 
 /** Was im Assistenten gewählt wurde. `image` ist ein kleines Bild als data:-URL (max. 128 px). */
@@ -19,12 +19,15 @@ const KEYWORDS: [AvatarIcon, RegExp][] = [
   ["devops", /devops|deploy|infra|ops/i],
   ["docs", /doku|docs|dokumentation|schreib/i],
   ["marketing", /marketing|text|social/i],
+  ["writer", /autor|writer|lektor/i],
+  ["organizer", /organis|assistenz|termin/i],
+  ["analyst", /analy|zahlen|finanz/i],
 ];
 
 // Harmonische Farben, alle hell genug für ein dunkles Symbol darauf
 export const AVATAR_COLORS = ["#d9a866", "#7fc4c8", "#a99bf0", "#e88fa3", "#8fd18f", "#f0b072", "#7fb1f0", "#c9b28f"];
 export const AVATAR_ICONS: AvatarIcon[] = ["bot", "brain", "sparkles", "zap", "coffee", "cat", "leaf", "star", "palette", "heart", "music",
-  "manager", "backend", "frontend", "research", "testing", "security", "reviewer", "devops", "docs", "marketing"];
+  "manager", "backend", "frontend", "research", "testing", "security", "reviewer", "devops", "docs", "marketing", "writer", "organizer", "analyst"];
 
 export function avatarIcon(name: string): AvatarIcon {
   return KEYWORDS.find(([, re]) => re.test(name))?.[0] ?? "bot";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blockedTools, classify, codexSandbox, decide, permsOf, DEFAULT_PERMS, OWN_PERMS } from "../desktop/src/permissions.ts";
+import { blockedTools, browserCritical, classify, codexSandbox, decide, describe, permsOf, DEFAULT_PERMS, OWN_PERMS } from "../desktop/src/permissions.ts";
 import { PRESETS, toProfile } from "../desktop/src/agentPresets.ts";
 
 const frei = { dateien: "frei", befehle: "frei", web: "frei", apps: "frei" } as const;
@@ -40,4 +40,19 @@ test("gesperrte Werkzeuge und Codex-Sandbox", () => {
   assert.equal(codexSandbox(frei), "full");
   assert.equal(codexSandbox({ ...frei, befehle: "fragen" }), "workspace-write");
   assert.equal(codexSandbox(DEFAULT_PERMS), "read-only");
+});
+
+test("Browser: Lesen nach Rechten, Kaufen, Senden und Anmelden fragen immer", () => {
+  const perms = { ...OWN_PERMS, web: "frei" as const };
+  const B = "mcp__lenzo-browser__";
+  assert.equal(decide(perms, `${B}browser_read`, {}), "allow");
+  assert.equal(decide({ ...perms, web: "aus" }, `${B}browser_open`, { url: "https://x.ch" }), "deny");
+  assert.equal(browserCritical("browser_click", { label: "Weiter lesen" }), false);
+  assert.equal(browserCritical("browser_click", { label: "Jetzt kaufen" }), true);
+  assert.equal(browserCritical("browser_click", { label: "Sign in" }), true);
+  assert.equal(browserCritical("browser_click", undefined), true);
+  assert.equal(browserCritical("browser_type", { label: "Suche" }, true), false);
+  assert.equal(browserCritical("browser_type", { label: "Nachricht", password: true }, true), true);
+  assert.equal(decide(perms, `${B}browser_click`, { ref: 3, _critical: true }), "ask");
+  assert.match(describe(`${B}browser_click`, { ref: 3, _label: "Bestellen", _critical: true }).title, /wichtig/);
 });

@@ -10,8 +10,8 @@ import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { installSkills } from "./skillInstall";
 import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
-import { applyEdit, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
-import { blockedTools, classify, codexSandbox, decide, describe, permsOf } from "./permissions";
+import { TOOLS, WEB_TOOLS, applyEdit, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
+import { BROWSER, blockedTools, browserCritical, classify, codexSandbox, decide, describe, permsOf } from "./permissions";
 import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
@@ -135,11 +135,21 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow, input: a.input, message: allow ? "" : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst." })
       .catch((err) => push({ kind: "error", text: String(err) }));
   };
-  const onPermissionRequest = (e: any) => {
+  // Browser-Klicks und -Eingaben: erst nachsehen, was das Element ist (Kaufen, Senden, Anmelden fragt immer)
+  const enrichBrowser = async (tool: string, input: any) => {
+    const name = tool.slice(BROWSER.length);
+    if (!tool.startsWith(BROWSER) || (name !== "browser_click" && name !== "browser_type")) return input;
+    let el: { label?: string; submits?: boolean; password?: boolean } | undefined;
+    try { el = JSON.parse(await invoke<string>("browser_agent", { action: "describe", args: { ref: input?.ref } })); } catch { el = undefined; }
+    return { ...input, _label: el?.label, _critical: browserCritical(name, el, !!input?.submit) };
+  };
+  const onPermissionRequest = async (e: any) => {
     const req = e.request ?? {};
     const tool = String(req.tool_name ?? "");
-    const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, req.input), critical: classify(tool, req.input) === "kritisch" };
-    const d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, req.input);
+    // Zurück an Claude Code geht die Eingabe unverändert, die Prüfung sieht die ergänzte
+    const view = await enrichBrowser(tool, req.input ?? {});
+    const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, view), critical: classify(tool, view) === "kritisch" };
+    const d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, view);
     if (d === "ask") {
       setApprovals((list) => [...list, a]);
       remoteIds.current.add(a.requestId);
@@ -165,7 +175,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
     if (e.type === "control_request" && e.request?.subtype === "can_use_tool") {
-      onPermissionRequest(e);
+      void onPermissionRequest(e);
     } else if (e.type === "control_cancel_request") {
       withdrawApproval(e.request_id);
       setApprovals((list) => list.filter((x) => x.requestId !== e.request_id));
@@ -178,7 +188,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         push({ kind: "tool", text: `${b.name}  ${short(b.input)}` });
         log("werkzeug", `${b.name} ${short(b.input)}`);
         // Ruft der Agent eine Webseite ab, zeigt der Browser-Reiter sie mit
-        if ((b.name === "WebFetch" || /browser_navigate$/.test(b.name)) && typeof b.input?.url === "string") onBrowseRef.current?.(b.input.url);
+        if ((b.name === "WebFetch" || /browser_(navigate|open)$/.test(b.name)) && typeof b.input?.url === "string") onBrowseRef.current?.(b.input.url);
       }
     } else if (e.type === "result") {
       closeText();
@@ -304,36 +314,43 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         const page = await invoke<{ title: string; text: string }>("web_read", { url });
         return `${page.title}\n\n${page.text}`;
       }
-      default: throw new Error(`Unbekanntes Werkzeug: ${call.name}`);
+      default:
+        if (call.name.startsWith("browser_")) {
+          if (call.name === "browser_open" && typeof i.url === "string") onBrowseRef.current?.(i.url);
+          return await invoke<string>("browser_agent", { action: call.name.slice("browser_".length), args: i });
+        }
+        throw new Error(`Unbekanntes Werkzeug: ${call.name}`);
     }
   };
   const runApi = async (provider: ApiProvider, text: string) => {
     const run = apiRun.current;
     const name = profileRef.current?.name ?? "Agent";
-    const system = `Du bist ${name}, ein Agent in Lenzo Desktop. Du arbeitest im Projektordner ${root} mit den Werkzeugen, die du hast. Lies Dateien, bevor du sie änderst, und prüfe deine Arbeit (z. B. Tests). Antworte kurz und klar.${mode === "plan" ? " Modus «Nur planen»: lies und plane, ändere nichts." : ""}`;
+    const system = `Du bist ${name}, ein Agent in Lenzo Desktop. Du arbeitest im Projektordner ${root} mit den Werkzeugen, die du hast. Lies Dateien, bevor du sie änderst, und prüfe deine Arbeit (z. B. Tests).${permsRef.current.web !== "aus" ? " Für Webseiten, die man bedienen muss, nimmst du die browser_-Werkzeuge; der Nutzer sieht zu. Passwörter und Zahlungen überlässt du ihm." : ""} Antworte kurz und klar.${mode === "plan" ? " Modus «Nur planen»: lies und plane, ändere nichts." : ""}`;
     try {
       const r = await runTurn({
         provider, model: model || defaultModel(provider), system, temperature: profileRef.current?.temperature,
         history: [...apiHistory.current, { role: "user", content: text }],
         llm: (p, body) => invoke("llm_request", { provider: p, body }),
         exec: execTool,
-        decide: (v) => {
+        tools: permsRef.current.web === "aus" ? TOOLS.map((t) => t.name).filter((n) => !WEB_TOOLS.includes(n)) : undefined,
+        decide: async (raw) => {
+          const v = { ...raw, input: await enrichBrowser(raw.tool, raw.input) };
           const a = describe(v.tool, v.input);
           const critical = classify(v.tool, v.input) === "kritisch";
           let d = sessionAllowed.current.has(v.tool) && !critical ? "allow" as const : decide(permsRef.current, v.tool, v.input);
-          if (mode === "plan" && v.tool !== "Read" && v.tool !== "Grep") d = "deny";
+          if (mode === "plan" && v.tool !== "Read" && v.tool !== "Grep" && v.tool !== `${BROWSER}browser_read`) d = "deny";
           if (d === "deny") push({ kind: "denied", text: `Gesperrt${mode === "plan" ? " (nur planen)" : " durch die Rechte"}: ${a.title}  ${a.detail}` });
           if (d !== "ask") log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(v.tool) ? "für diese Sitzung erlaubt" : "nach den Rechten"}`);
           return d;
         },
-        ask: (call, v) => new Promise<boolean>((resolve) => {
+        ask: (call, raw) => enrichBrowser(raw.tool, raw.input).then((input) => ({ ...raw, input })).then((v) => new Promise<boolean>((resolve) => {
           if (run.stopped) return resolve(false);
           const a: Approval = { requestId: `api-${call.id}-${Date.now()}`, tool: v.tool, input: v.input, ...describe(v.tool, v.input), critical: classify(v.tool, v.input) === "kritisch" };
           apiAsk.current.set(a.requestId, resolve);
           setApprovals((list) => [...list, a]);
           remoteIds.current.add(a.requestId);
           announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical }, (allow) => respond(a, allow));
-        }),
+        })),
         onText: (t) => { if (!run.stopped) { push({ kind: "assistant", text: t }); lastAnswer.current = t; } },
         onTool: (call, _result, ok) => {
           if (run.stopped) return;
@@ -457,7 +474,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
       ? Promise.resolve({ dir: root, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms) })
-      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId) }));
+      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus" }));
     startArgs().then((args) => invoke<number>(cmd.start, args))
       .then((n) => { if (cancelled) invoke(cmd.stop, { id: n }); else { id = n; sid.current = n; } })
       .catch((err) => push({ kind: "error", text: String(err) }));
@@ -592,16 +609,14 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           {profile
             ? <AgentAvatar name={profile.name} size={28} />
             : <span className={`model-badge badge-${agent}`} aria-hidden="true">{agent === "codex" ? "X" : isApi(agent) ? agent[0].toUpperCase() : "C"}</span>}
+          {/* Nur das Nötige: Name und was der Agent gerade tut. Modell, Rechte und Kosten stehen im Feld darunter. */}
           <span className="agent-chip-text">
             <b>{profile?.name ?? agentLabel}</b>
-            <small>{model || "Standard-Modell"}{profile ? ` · ${agentLabel}` : ""}</small>
+            <small className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}</small>
           </span>
-          <span className={`status-dot ${isApi(agent) ? "ok" : info === undefined ? "" : info.installed ? "ok" : "bad"}`} title={cliStatus} />
-          <ChevronDown size={14} aria-hidden="true" />
+          {!isApi(agent) && info && !info.installed && <span className="status-dot bad" title={cliStatus} />}
+          <ChevronDown size={14} aria-hidden="true" className="chip-caret" />
         </button>
-        <span className="chat-perms" title="Rechte dieses Agenten. Ändern unter Agenten → Bearbeiten."><PermsChips value={perms} /></span>
-        <span className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}</span>
-        <span className="muted chat-cost">{cost > 0 ? `${cost.toFixed(3)}` : ""}</span>
       </div>
 
       {panel && (
@@ -625,6 +640,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             <span>Modell</span>
             <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v); }} />
           </div>
+          <div className="panel-row">
+            <span>Modus</span>
+            <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
+              {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+            </select>
+          </div>
+          <div className="panel-row" title="Ändern unter Agenten → Bearbeiten">
+            <span>Rechte</span>
+            <PermsChips value={perms} />
+          </div>
+          {cost > 0 && <div className="panel-row"><span>Kosten</span><span>{formatUsd(cost)} in dieser Sitzung</span></div>}
           <div className="panel-row">
             <span>Status</span>
             <span className={`agent-state ${isApi(agent) || info?.installed ? "ok" : ""}`}>{cliStatus}</span>
@@ -736,9 +762,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           <div className="composer-bar">
             <button className="composer-plus" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
             {hasCalendar && <button className="composer-plus" title="Termine der nächsten 7 Tage einfügen" aria-label="Termine einfügen" disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
-            <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
-              {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
-            </select>
+            {mode === "plan" && <button className="mode-pill" title="Nur planen: liest, ändert nichts. Klick schaltet zurück." onClick={() => setMode("default")}>Nur planen</button>}
             <span className="spacer" />
             {busy ? (
               <button className="send-btn stop" aria-label="Stoppen" title="Stoppen" onClick={stop}><Square size={13} fill="currentColor" /></button>
@@ -749,7 +773,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             )}
           </div>
         </div>
-        <span className="muted hint">Enter sendet · Umschalt+Enter neue Zeile · Dateien auch ins Fenster ziehen</span>
       </div>
     </div>
   );

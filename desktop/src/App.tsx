@@ -1,6 +1,7 @@
 // Aufbau wie ein schlichter Agent-Harness: links Projekte, Buddy, Chats, Team und das Konto, in der Mitte das Projekt.
 // Mehrere Projekte können gleichzeitig offen sein (ProjectView), jedes mit eigenem Team und eigenen laufenden Agenten.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X } from "lucide-react";
@@ -12,6 +13,8 @@ import { AgentsView } from "./AgentsView";
 import { Settings } from "./Settings";
 import { AgentAvatar } from "./AgentAvatar";
 import { LogoMark } from "./LogoMark";
+import { Onboarding } from "./Onboarding";
+import { loadUsage, saveUsage, type Usage } from "./usage";
 import { wallpaperUrl } from "./wallpapers";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
@@ -56,11 +59,25 @@ export function App() {
   const [pendingAgent, setPendingAgent] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   // Teamkollegen-Assistent: beim ersten Start mit «Wer bist du?», sonst zum Einrichten oder Bearbeiten eines Agenten
-  const [wizard, setWizard] = useState<{ welcome?: boolean; personal?: boolean; edit?: AgentProfile } | null>(() => (isOnboarded() ? null : { welcome: true }));
+  const [wizard, setWizard] = useState<{ welcome?: boolean; personal?: boolean; edit?: AgentProfile } | null>(null);
+  // Erster Start: Einrichtung im Vollbild (Onboarding.tsx), danach passt sich Lenzo der Nutzungsart an
+  const [setup, setSetup] = useState(() => !isOnboarded());
+  const [usage, setUsage] = useState<Usage>(() => loadUsage());
+  const changeUsage = (u: Usage) => { saveUsage(u); setUsage(u); };
   const [profilesVersion, setProfilesVersion] = useState(0);
   // Einstellungen: eigenes Fenster über Lenzo
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
+  // «+» neben dem Logo: ein Menü statt drei grosser Knöpfe (Neu, Lokaler Ordner, Von GitHub)
+  const [newMenu, setNewMenu] = useState(false);
+  const newRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!newMenu) return;
+    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !newRef.current?.contains(e.target as Node)) setNewMenu(false); };
+    addEventListener("mousedown", close);
+    addEventListener("keydown", close);
+    return () => { removeEventListener("mousedown", close); removeEventListener("keydown", close); };
+  }, [newMenu]);
   const openSettings = (section?: string) => { if (section) localStorage.setItem("lenzo.settingsSection", section); setSettingsOpen(true); };
   useEffect(() => {
     if (!settingsOpen) return;
@@ -298,15 +315,21 @@ export function App() {
       {/* Hintergrundbild hinter dem Glas (wie der Schreibtisch bei macOS), steht still */}
       {look.glass !== "flach" && wallpaperUrl(look.wallpaper) && <div className="wallpaper" aria-hidden="true" style={{ backgroundImage: `url("${wallpaperUrl(look.wallpaper)}")` }} />}
       <aside className="sidebar">
-        <div className="brand"><LogoMark size={24} /><span>Lenzo</span></div>
-        <div className="new-actions">
-          <button className="new-btn" onClick={() => void pickFolder(true)} title="Neues Projekt (Strg+N)"><Sparkles size={16} aria-hidden="true" /><span>Neues Projekt</span><kbd>Strg N</kbd></button>
-          <button className="open-btn" onClick={() => void pickFolder(false)} title="Einen Ordner auf deinem Rechner öffnen (Strg+O)"><FolderOpen size={16} aria-hidden="true" /><span>Lokaler Ordner</span><kbd>Strg O</kbd></button>
-          <button className="open-btn" onClick={() => setCloneOpen(true)} title="Repo von GitHub klonen und öffnen"><Github size={16} aria-hidden="true" /><span>Von GitHub</span></button>
+        <div className="brand">
+          <LogoMark size={24} /><span>Lenzo</span>
+          <button ref={newRef} className="icon-btn brand-new" aria-haspopup="menu" aria-expanded={newMenu} title="Neues Projekt oder Ordner öffnen" aria-label="Neu" onClick={() => setNewMenu(!newMenu)}><Plus size={18} aria-hidden="true" /></button>
         </div>
+        {/* Ins body gehängt: in Glasflächen (backdrop-filter) würde «fixed» sonst an der Fläche kleben und abgeschnitten */}
+        {newMenu && createPortal(
+          <div className="more-menu" role="menu" onMouseDown={(e) => e.stopPropagation()}
+            style={(() => { const r = newRef.current?.getBoundingClientRect(); return r ? { top: r.bottom + 6, left: Math.max(8, r.right - 220) } : {}; })()}>
+            <button role="menuitem" onClick={() => { setNewMenu(false); void pickFolder(true); }}><Sparkles size={15} aria-hidden="true" />Neues Projekt<kbd>Strg N</kbd></button>
+            <button role="menuitem" onClick={() => { setNewMenu(false); void pickFolder(false); }}><FolderOpen size={15} aria-hidden="true" />Lokaler Ordner…<kbd>Strg O</kbd></button>
+            <button role="menuitem" onClick={() => { setNewMenu(false); setCloneOpen(true); }}><Github size={15} aria-hidden="true" />Von GitHub…</button>
+          </div>, document.body)}
 
         <nav className="side-section" aria-label="Offene Projekte">
-          <div className="side-title"><span><Folder size={13} aria-hidden="true" /> Offene Projekte</span>{projects.length > 1 && <kbd className="side-kbd" title="Zwischen Projekten wechseln">Strg Tab</kbd>}</div>
+          <div className="side-title"><span>Projekte</span></div>
           {projects.length === 0 && <p className="muted side-empty">Keins offen.</p>}
           {projects.map((p) => {
             const s = snaps[p.id];
@@ -356,7 +379,7 @@ export function App() {
 
         {waiting.length > 0 && (
           <nav className="side-section approvals-box" aria-label="Freigaben">
-            <div className="side-title"><span><ShieldAlert size={13} aria-hidden="true" /> Freigaben</span><span className="badge">{waiting.length}</span></div>
+            <div className="side-title"><span>Freigaben</span><span className="badge">{waiting.length}</span></div>
             {waiting.map(({ project, chat }) => (
               <button key={`${project.id}:${chat}`} className="side-item" title="Öffnen und entscheiden"
                 onClick={() => { activate(project); if (chat) handles.current[project.id]?.openChat(chat); else handles.current[project.id]?.showGeneral(); }}>
@@ -369,7 +392,7 @@ export function App() {
 
         {active && (
           <nav className="side-section" aria-label="Chats">
-            <div className="side-title"><span><MessageSquare size={13} aria-hidden="true" /> Chats</span></div>
+            <div className="side-title"><span>Chats</span></div>
             <button className={`side-item ${!snap?.win && page === "project" && snap?.tab === "chat" ? "on" : ""}`} onClick={() => { setPage("project"); handle()?.showGeneral(); }}>
               <MessageSquare size={15} aria-hidden="true" className="side-icon" /><span className="side-label">Allgemein</span>
               <StatusMark st={snap?.statuses[""] ?? "bereit"} />
@@ -393,7 +416,7 @@ export function App() {
 
         <nav className="side-section" aria-label="Team" onMouseEnter={() => setProfiles(loadProfiles())}>
           <div className="side-title">
-            <span><Bot size={13} aria-hidden="true" /> {active ? "Team im Projekt" : "Agenten"}</span>
+            <span>{active ? "Team" : "Agenten"}</span>
             <button className="icon-btn" title="Teamkollegen einrichten" aria-label="Teamkollegen einrichten" onClick={() => setWizard({})}><Plus size={15} /></button>
           </div>
           {(active ? team : profiles.filter((p) => !p.personal)).map((p) => (
@@ -460,7 +483,7 @@ export function App() {
         {projects.map((p) => (
           <ProjectView key={p.id} ref={(h) => { handles.current[p.id] = h; }}
             root={p.root} active={p.id === activeId && page === "project"} initialAgent={p.initialAgent}
-            profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} theme={resolved}
+            profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} theme={resolved} usage={usage}
             onSnapshot={(s) => setSnaps((m) => ({ ...m, [p.id]: s }))}
             onMenu={(x, y, id) => setMenu({ x, y, id })} onClose={() => closeProject(p.id)} onNewProject={() => void newProject()}
             onMoved={(r) => moved(p.id, r)} onError={setError} onOpenSettings={openSettings} />
@@ -472,7 +495,8 @@ export function App() {
           <div className="agent-backdrop" onClick={() => setSettingsOpen(false)} />
           <section className="agent-window settings-window" role="dialog" aria-modal="true" aria-label="Einstellungen">
             <button className="icon-btn settings-close" title="Schliessen (Esc)" aria-label="Einstellungen schliessen" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
-            <Settings onAccountChange={() => void loadAccount()} look={look} onLook={setLook} onWelcome={() => setWizard({ welcome: true })} />
+            <Settings onAccountChange={() => void loadAccount()} look={look} onLook={setLook} usage={usage} onUsage={changeUsage}
+              onWelcome={() => { setSettingsOpen(false); setSetup(true); }} />
           </section>
         </div>
       )}
@@ -487,6 +511,15 @@ export function App() {
             setWizard(null);
             if (!wizard.edit) pickAgent(p.id);
           }} />
+      )}
+      {setup && (
+        <Onboarding look={look} onLook={setLook} onFinish={(r) => {
+          setOnboarded();
+          setSetup(false);
+          setUsage(r.usage);
+          setProfiles(loadProfiles());
+          setProfilesVersion((v) => v + 1);
+        }} />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={agentMenu(menu.id)} onClose={() => setMenu(null)} />}
     </div>
