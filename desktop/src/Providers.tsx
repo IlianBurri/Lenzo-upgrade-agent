@@ -2,6 +2,7 @@
 // Schlüssel werden nur im Schlüsselbund gespeichert. Die Oberfläche bekommt nie den Wert zurück.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { ProviderMark } from "./providerLogos";
 
 type CliState = { name: string; installed: boolean; version: string };
 const API_PROVIDERS: { id: "anthropic" | "openai" | "openrouter" | "gemini"; label: string; hint: string }[] = [
@@ -11,7 +12,7 @@ const API_PROVIDERS: { id: "anthropic" | "openai" | "openrouter" | "gemini"; lab
   { id: "gemini", label: "Google Gemini", hint: "Schlüssel aus Google AI Studio" },
 ];
 
-function ApiKeyRow({ id, label, hint }: { id: string; label: string; hint: string }) {
+function ApiKeyRow({ id, label, hint }: { id: "anthropic" | "openai" | "openrouter" | "gemini"; label: string; hint: string }) {
   const [present, setPresent] = useState<boolean | null>(null);
   const [value, setValue] = useState("");
   const [message, setMessage] = useState("");
@@ -38,7 +39,7 @@ function ApiKeyRow({ id, label, hint }: { id: string; label: string; hint: strin
 
   return (
     <div className="prov">
-      <div className="prov-head"><b>{label}</b><span className="muted">{present === null ? "" : present ? "Schlüssel gespeichert" : "kein Schlüssel"}</span></div>
+      <div className="prov-head"><b className="prov-title"><ProviderMark agent={id} size={24} />{label}</b><span className="muted">{present === null ? "" : present ? "Schlüssel gespeichert" : "kein Schlüssel"}</span></div>
       <p className="muted">{hint}</p>
       <form className="prov-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <input type="password" autoComplete="off" spellCheck={false} placeholder={present ? "Neuer Schlüssel (ersetzt den alten)" : "API-Schlüssel einfügen"} value={value} onChange={(e) => setValue(e.target.value)} />
@@ -62,17 +63,16 @@ export function Providers({ keysOnly = false }: { keysOnly?: boolean }) {
 
   return (
     <div className="providers">
-      {!keysOnly && <h2>Anbieter</h2>}
       {!keysOnly && <p className="muted">Entweder das lokale CLI nutzen, das du schon angemeldet hast, oder einen API-Schlüssel hinterlegen. Beides geht nebeneinander.</p>}
       {!keysOnly && cli.map((c) => (
         <div key={c.name} className="prov">
-          <div className="prov-head"><b>{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || "bereit") : "nicht gefunden"}</span></div>
+          <div className="prov-head"><b className="prov-title"><ProviderMark agent={c.name === "codex" ? "codex" : "claude"} size={24} />{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || "bereit") : "nicht gefunden"}</span></div>
           {!c.installed && <p className="muted">Installiere das CLI und melde dich einmal darin an.</p>}
         </div>
       ))}
       {API_PROVIDERS.map((p) => <ApiKeyRow key={p.id} id={p.id} label={`${p.label} (API)`} hint={p.hint} />)}
       <div className="prov">
-        <div className="prov-head"><b>Ollama (lokal)</b><span className="muted">kein Schlüssel nötig</span></div>
+        <div className="prov-head"><b className="prov-title"><ProviderMark agent="ollama" size={24} />Ollama (lokal)</b><span className="muted">kein Schlüssel nötig</span></div>
         <p className="muted">Läuft auf deinem Rechner (http://localhost:11434). Modell mit «ollama pull» laden und im Agenten eintragen. Für Werkzeuge braucht es ein Modell, das Tool-Aufrufe kann.</p>
       </div>
     </div>

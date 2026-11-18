@@ -13,6 +13,7 @@ import { AgentsView } from "./AgentsView";
 import { Settings } from "./Settings";
 import { AgentAvatar } from "./AgentAvatar";
 import { LogoMark } from "./LogoMark";
+import type { AvatarIcon } from "./avatar";
 import { Onboarding } from "./Onboarding";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { wallpaperUrl } from "./wallpapers";
@@ -409,6 +410,27 @@ export function App() {
                 </span>
                 <StatusMark st={snap?.statuses[id] ?? "bereit"} />
                 <button className="side-x" aria-label={`Chat mit ${chatName(id)} beenden`} title="Chat beenden" onClick={(e) => { e.stopPropagation(); handle()?.closeChat(id); }}><X size={12} aria-hidden="true" /></button>
+              </div>
+            ))}
+          </nav>
+        )}
+
+        {/* Live-Team: Agenten der anderen, Klick öffnet ihren Chat zum Mitlesen */}
+        {active && (snap?.remote.length ?? 0) > 0 && (
+          <nav className="side-section" aria-label="Live-Team">
+            <div className="side-title"><span>Live</span></div>
+            {snap!.remote.map((r) => (
+              <div key={r.member}>
+                <div className="side-member"><span className={`live-online-dot ${r.online ? "on" : ""}`} aria-hidden="true" />{r.name}{r.online ? "" : " · offline"}</div>
+                {r.agents.map((a) => (
+                  <button key={a.id} className={`side-item ${snap!.remoteWin?.member === r.member && snap!.remoteWin.agent === a.id ? "on" : ""}`}
+                    title={`Chat von ${a.name} mitlesen`} onClick={() => handle()?.openRemote(r.member, a.id)}>
+                    <AgentAvatar name={a.name} avatar={a.avatar ? { icon: a.avatar.icon as AvatarIcon | undefined, color: a.avatar.color } : undefined} size={20} />
+                    <span className="side-label side-two">{a.name}{a.workingFor ? <small>arbeitet für {a.workingFor}</small> : a.title ? <small className="muted-small">{a.title}</small> : null}</span>
+                    <StatusMark st={a.status} />
+                  </button>
+                ))}
+                {r.agents.length === 0 && <p className="muted side-empty">Keine Agenten offen.</p>}
               </div>
             ))}
           </nav>

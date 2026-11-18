@@ -1,7 +1,7 @@
 // Ein offenes Projekt: Kopf mit Reitern (Chat, Plan, Jobs, Code, Browser), seine Chats und Agenten-Fenster.
 // Mehrere Projekte können gleichzeitig offen sein. Nicht sichtbare bleiben geladen, ihre Agenten arbeiten weiter.
 // Die Seitenleiste (App) bekommt den Zustand über `onSnapshot` und steuert über die Methoden des Handles.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
@@ -28,6 +28,9 @@ import { AGENDA_TOKEN, agenda } from "./calendar";
 import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./jobs";
 import { areas, type Area, type Usage } from "./usage";
 import { LiveTeamButton, LiveTeamPanel, useLiveTeam } from "./LiveTeamPanel";
+import { isMember } from "./liveTeam";
+import { Mirror, Outbox, chatLog, type RemoteAgent, type ShareMsg, type SharedItem } from "./liveShare";
+import { RemoteChat } from "./RemoteChat";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
@@ -49,6 +52,9 @@ export interface ProjectSnapshot {
   workingFor: Record<string, string>;
   win: string | null;
   tab: ProjectTab;
+  /** Live-Team: die anderen Mitglieder mit ihren Agenten */
+  remote: { member: string; name: string; online: boolean; agents: RemoteAgent[] }[];
+  remoteWin: { member: string; agent: string } | null;
 }
 
 export interface ProjectHandle {
@@ -60,6 +66,8 @@ export interface ProjectHandle {
   showGeneral(): void;
   /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
   confirmClose(): boolean;
+  /** Live-Team: Chat eines Agenten von jemand anderem mitlesen */
+  openRemote(member: string, agent: string): void;
   /** Auftrag von aussen (Handy) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
   ask(agentId: string, text: string, from: string): void;
 }
@@ -122,6 +130,69 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   const fail = (e: unknown) => onError(String(e));
   const chatName = (id: string) => (id ? profiles.find((p) => p.id === id)?.name ?? "Agent" : "Allgemein");
+
+  // Live-Team: andere arbeiten am gleichen Projekt mit (LiveTeamPanel.tsx). Eigene Agenten und Chats gehen an sie,
+  // ihre kommen hierher (liveShare.ts). «lenzo.liveShare» = "0" schaltet das Teilen der eigenen Chats ab.
+  const mirror = useRef(new Mirror());
+  const [mirrorV, bumpMirror] = useReducer((x: number) => x + 1, 0);
+  const outbox = useRef(new Outbox());
+  const itemsRef = useRef<Record<string, SharedItem[]>>({});
+  const sharing = () => { try { return localStorage.getItem("lenzo.liveShare") !== "0"; } catch { return true; } };
+  const live = useLiveTeam(root, (msg) => {
+    const t = liveRef.current.team;
+    if (!t) return;
+    const me = t.state.me.id, m = msg as ShareMsg;
+    // Jemand ist neu verbunden: eigene Agenten gleich schicken, nicht erst beim nächsten Takt
+    if ((msg as { k: string }).k === "hello") { void liveRef.current.post(agentsRef.current()); return; }
+    if (m.k === "chat-req" && m.to === me) {
+      if (sharing()) void liveRef.current.post(chatLog(me, m.from, m.agent, itemsRef.current[m.agent] ?? []));
+      return;
+    }
+    if (mirror.current.apply(m, me)) bumpMirror();
+  });
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const meId = live.team?.state.me.id ?? "";
+  const member = !!live.team && isMember(live.team.state);
+  const shareItems = (id: string, items: SharedItem[]) => {
+    itemsRef.current[id] = items;
+    if (!member || !sharing()) return;
+    for (const c of outbox.current.changes(id, items)) void live.post({ k: "chat", from: meId, agent: id, index: c.index, item: c.item });
+  };
+  // Eigene Agenten mit Status: bei jeder Änderung, nach dem Verbinden und alle 20 Sekunden
+  const agentsMsg = (): ShareMsg => ({
+    k: "agents", from: meId,
+    agents: sharing() ? chats.map((id) => {
+      const p = profiles.find((x) => x.id === id);
+      return { id, name: chatName(id), title: p?.title, avatar: p?.avatar ? { icon: p.avatar.icon, color: p.avatar.color } : undefined, status: statuses[id] ?? "bereit", workingFor: workingFor[id] ? chatName(workingFor[id]) : undefined };
+    }) : [],
+  });
+  const agentsRef = useRef(agentsMsg);
+  agentsRef.current = agentsMsg;
+  useEffect(() => { if (member && live.status === "verbunden") void live.post(agentsMsg()); }, [member, live.status, chats, statuses, workingFor]);
+  useEffect(() => {
+    if (live.status !== "verbunden") return;
+    // Neu verbunden: alles noch einmal schicken, damit niemand Lücken hat
+    outbox.current.reset();
+    for (const [id, items] of Object.entries(itemsRef.current)) shareItems(id, items);
+    const beat = setInterval(() => { if (liveRef.current.team && isMember(liveRef.current.team.state)) void liveRef.current.post(agentsRef.current()); }, 20_000);
+    return () => clearInterval(beat);
+  }, [live.status, member]);
+  // Mitlese-Fenster
+  const [remoteWin, setRemoteWin] = useState<{ member: string; agent: string } | null>(null);
+  const openRemote = (memberId: string, agent: string) => {
+    setRemoteWin({ member: memberId, agent });
+    void live.post({ k: "chat-req", from: meId, to: memberId, agent });
+  };
+  const remote = live.team && member
+    ? live.team.state.members.filter((m) => m.id !== meId).map((m) => ({ member: m.id, name: m.name, online: live.team!.online(m.id), agents: mirror.current.members.get(m.id)?.agents ?? [] }))
+    : [];
+  const remoteKey = JSON.stringify(remote.map((r) => [r.member, r.online, r.agents.map((a) => [a.id, a.status, a.name])]));
+  const [liveOpen, setLiveOpen] = useState(false);
+  // Neue Beitrittsanfrage: Fenster gleich zeigen, wenn dieses Projekt vorne ist
+  const requests = live.team?.requests.size ?? 0;
+  useEffect(() => { if (requests > 0 && active) setLiveOpen(true); }, [requests]);
+
 
   // Beim Öffnen und nach «Speichern unter»: Dateibaum, Plan und ob es ein Entwurf ist
   useEffect(() => {
@@ -271,6 +342,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       giveTask(id, { text, fromName: from });
     },
     showGeneral: () => { setWin(null); setProjectTab("chat"); },
+    openRemote,
     confirmClose: () => {
       if (tabsRef.current.some((t) => t.dirty) && !confirm(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`)) return false;
       if (Object.values(statuses).some((st) => BUSY.includes(st)) && !confirm(`In «${folderName(root)}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?`)) return false;
@@ -280,8 +352,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   // Die Seitenleiste zeigt Chats, Status und Freigaben dieses Projekts
   useEffect(() => {
-    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, chats, statuses, workingFor, win, tab: projectTab });
-  }, [root, draft, chats, statuses, workingFor, win, projectTab]);
+    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, chats, statuses, workingFor, win, tab: projectTab, remote, remoteWin });
+  }, [root, draft, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin]);
 
   // Esc legt das Agenten-Fenster weg, der Agent arbeitet weiter
   useEffect(() => {
@@ -296,13 +368,6 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   useEffect(() => {
     navRef.current?.querySelector<HTMLElement>("button.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
   }, [projectTab, active]);
-
-  // Live-Team: andere arbeiten am gleichen Projekt mit (LiveTeamPanel.tsx)
-  const live = useLiveTeam(root);
-  const [liveOpen, setLiveOpen] = useState(false);
-  // Neue Beitrittsanfrage: Fenster gleich zeigen, wenn dieses Projekt vorne ist
-  const requests = live.team?.requests.size ?? 0;
-  useEffect(() => { if (requests > 0 && active) setLiveOpen(true); }, [requests]);
 
   // Menü «Mehr»: schliesst bei Klick daneben oder Escape
   const [moreOpen, setMoreOpen] = useState(false);
@@ -373,11 +438,18 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           </div>
         </header>
 
+        {remoteWin && active && (() => {
+          const r = remote.find((x) => x.member === remoteWin.member);
+          const agent = r?.agents.find((a) => a.id === remoteWin.agent);
+          return <RemoteChat key={`${remoteWin.member}:${remoteWin.agent}:${mirrorV}`} owner={r?.name ?? "Teammitglied"} online={r?.online ?? false}
+            agent={agent ?? { id: remoteWin.agent, name: remoteWin.agent ? "Agent" : "Allgemein", status: "bereit" }}
+            items={mirror.current.chat(remoteWin.member, remoteWin.agent)} onClose={() => setRemoteWin(null)} />;
+        })()}
         {liveOpen && <LiveTeamPanel live={live} projectName={folderName(root)} onClose={() => setLiveOpen(false)} />}
         {/* Der Chat bleibt offen, auch wenn ein anderer Reiter aktiv ist: so läuft die Sitzung weiter */}
         <div className="project-body" hidden={projectTab !== "chat"}>
           <div key={chatGen[""] ?? 0} className="chat-wrap">
-            <Chat {...chatProps} runRequest={tasks[""]} onRunTaken={() => takeTask("")}
+            <Chat {...chatProps} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)}
               visible={active && !win && projectTab === "chat"} onStatus={(st) => setStatus("", st)}
               onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
           </div>
@@ -496,7 +568,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
                   <Chat {...chatProps}
                     runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
                     visible={active && win === id} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
-                    fixedProfile={id} stopRequest={stops[id] ?? 0} onOpenPlan={() => { setWin(null); setProjectTab("plan"); }} />
+                    fixedProfile={id} stopRequest={stops[id] ?? 0} onOpenPlan={() => { setWin(null); setProjectTab("plan"); }} onItems={(it) => shareItems(id, it)} />
                   {split && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
                 </div>
               </section>
