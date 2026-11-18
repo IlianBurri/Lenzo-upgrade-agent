@@ -75,7 +75,10 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
   ihre Chats live mitlesen (nur lesen, ganzer Verlauf auf Anfrage)
 - Live-Team, Teil 3 (liveChanges.ts, ChangesView.tsx): Branch und geänderte Dateien jeder Person live (mit dem Agenten,
   der sie geändert hat), Diffs auf Klick, Warnung oben im Projekt bei gleicher Datei, eigener Branch lenzo/<name> per
-  Klick. Teil 4: gemeinsam bearbeiten (Plan, Gedächtnis, geteilte Dateien)
+  Klick
+- Live-Team, Teil 4 (coDoc.ts, CoEditor.tsx, Yjs): Plan, Gedächtnis und jede Datei im Code-Editor gemeinsam
+  bearbeiten, mit Cursorn und Namen der anderen. Wer startet, ist Gastgeber und speichert automatisch (JSON nur, wenn
+  gültig); wer mitmacht, übernimmt den Stand per Klick in die eigene Datei. Einladung erscheint in der Seitenleiste
 
 ## Als Nächstes (Reihenfolge)
 

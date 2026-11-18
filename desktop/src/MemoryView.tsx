@@ -1,11 +1,11 @@
 // Gedächtnis-Reiter: was die Agenten über dieses Projekt und über dich wissen. Selbst ergänzen, ändern, löschen.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Brain, Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Brain, Check, Pencil, Plus, Trash2, X, Users } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { MEMORY_PATH, addMemory, parseMemory, serializeMemory, type Memory } from "./memory";
 
-export function MemoryView({ root, agents, visible }: { root: string; agents: { id: string; name: string }[]; visible: boolean }) {
+export function MemoryView({ root, agents, visible, onShare }: { root: string; agents: { id: string; name: string }[]; visible: boolean; onShare?: () => void }) {
   const [list, setList] = useState<Memory[]>([]);
   const [text, setText] = useState("");
   const [scope, setScope] = useState("projekt");
@@ -29,7 +29,9 @@ export function MemoryView({ root, agents, visible }: { root: string; agents: { 
 
   return (
     <div className="memview">
-      <h2><Brain size={18} aria-hidden="true" /> Gedächtnis</h2>
+      <h2><Brain size={18} aria-hidden="true" /> Gedächtnis
+        {onShare && <button className="with-icon mem-share" onClick={onShare} title="Die Gedächtnis-Datei mit dem Live-Team gleichzeitig bearbeiten"><Users size={14} aria-hidden="true" />Gemeinsam bearbeiten</button>}
+      </h2>
       <p className="muted">Was deine Agenten in diesem Projekt wissen. Sie lesen es zu Beginn jeder Sitzung und merken sich Neues selbst. Alles hier kannst du ändern oder löschen. Es liegt in <code>{MEMORY_PATH}</code>.</p>
 
       <form className="mem-add" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { void save(addMemory(list, scope, text, "du")); setText(""); } }}>
