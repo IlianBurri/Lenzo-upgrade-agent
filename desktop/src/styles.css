@@ -1330,3 +1330,15 @@ pre.diff .dl.add { background: color-mix(in srgb, #34c759 14%, transparent); }
 pre.diff .dl.del { background: color-mix(in srgb, #ff3b30 13%, transparent); }
 pre.diff .dl.hunk { color: var(--muted); background: var(--hover); }
 pre.diff .dl.meta { color: var(--muted); }
+/* Live-Team, Teil 4: gemeinsam bearbeiten */
+.co-window { width: min(1100px, calc(100vw - 48px)); height: min(780px, calc(100vh - 56px)); display: flex; flex-direction: column; }
+.co-title { display: grid; line-height: 1.25; }
+.co-title small { font-size: 11.5px; }
+.co-peers { display: flex; align-items: center; gap: 4px; }
+.co-peer { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; }
+.co-note { margin: 0; padding: 6px 16px; }
+.co-editor { flex: 1; min-height: 0; }
+.tab-share { margin-left: auto; align-self: center; padding: 3px 10px; font-size: 12px; }
+.mem-share { margin-left: auto; font-size: 12.5px; padding: 4px 10px; }
+.memory h2, .memview h2 { display: flex; align-items: center; gap: 8px; }
+.side-co .side-icon { color: var(--accent); }

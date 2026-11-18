@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, LayoutList, MessageSquare, Save, Sparkles, Undo2 } from "lucide-react";
+import { Check, LayoutList, MessageSquare, Save, Sparkles, Undo2, Users } from "lucide-react";
 import { BAUPLAN_PATH, extractMarkdown, revisePrompt } from "./bauplan";
 
 const IDEAS = ["Mach den Plan kürzer und klarer", "Ergänze einen Abschnitt mit den ersten 5 Schritten", "Schreib ihn für Anfänger verständlich", "Ergänze Risiken und offene Fragen"];
 
-export function PlanDoc({ root, theme, fresh, onSaved, onForm, onChat }: { root: string; theme: "light" | "dark"; fresh?: boolean; onSaved: (md: string) => void; onForm: () => void; onChat: () => void }) {
+export function PlanDoc({ root, theme, fresh, onSaved, onForm, onChat, onShare }: { root: string; theme: "light" | "dark"; fresh?: boolean; onSaved: (md: string) => void; onForm: () => void; onChat: () => void; onShare?: () => void }) {
   const path = `${root}/${BAUPLAN_PATH}`;
   const [text, setText] = useState<string | null>(null);
   const [savedText, setSavedText] = useState("");
@@ -59,6 +59,7 @@ export function PlanDoc({ root, theme, fresh, onSaved, onForm, onChat }: { root:
         {dirty && <span className="draft-badge small">Nicht gespeichert</span>}
         <span className="spacer" />
         {undo !== null && <button className="with-icon" onClick={() => { setText(undo); setUndo(null); setMsg(""); }}><Undo2 size={15} aria-hidden="true" />Rückgängig</button>}
+        {onShare && <button className="with-icon" onClick={() => { if (!dirty || confirm("Ungespeicherte Änderungen zuerst speichern?")) { if (dirty) void save(); onShare(); } }} title="Mit dem Live-Team gleichzeitig bearbeiten"><Users size={15} aria-hidden="true" />Gemeinsam bearbeiten</button>}
         <button className="with-icon" onClick={onForm} title="Zurück zu den Knöpfen. Freier Text ausserhalb der Felder geht dabei verloren."><LayoutList size={15} aria-hidden="true" />Formular</button>
         <button className="primary-btn with-icon" disabled={!dirty} onClick={() => void save()}><Save size={15} aria-hidden="true" />Speichern</button>
       </div>

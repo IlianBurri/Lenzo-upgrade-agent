@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X } from "lucide-react";
+import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
@@ -433,7 +433,12 @@ export function App() {
                     <StatusMark st={a.status} />
                   </button>
                 ))}
-                {r.agents.length === 0 && <p className="muted side-empty">Keine Agenten offen.</p>}
+                {r.sessions.map((s) => (
+                  <button key={s.doc} className="side-item side-co" title={`${r.name} bearbeitet «${s.title}» gemeinsam. Klick zum Mitmachen.`} onClick={() => handle()?.joinCo(s.doc)}>
+                    <Users size={15} aria-hidden="true" className="side-icon" /><span className="side-label side-two">{s.title}<small>gemeinsam bearbeiten · mitmachen</small></span>
+                  </button>
+                ))}
+                {r.agents.length === 0 && r.sessions.length === 0 && <p className="muted side-empty">Keine Agenten offen.</p>}
               </div>
             ))}
           </nav>

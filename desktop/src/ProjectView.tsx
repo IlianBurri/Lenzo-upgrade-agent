@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -32,6 +32,9 @@ import { isMember } from "./liveTeam";
 import { Mirror, Outbox, chatLog, type RemoteAgent, type ShareMsg, type SharedItem } from "./liveShare";
 import { RemoteChat } from "./RemoteChat";
 import { ChangesView } from "./ChangesView";
+import { CoEditor } from "./CoEditor";
+import { CoDoc, colorFor, isCoMsg, type CoMsg } from "./coDoc";
+import { MEMORY_PATH } from "./memory";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
 import type { GitStatus } from "./git";
 import { AlertTriangle } from "lucide-react";
@@ -57,7 +60,7 @@ export interface ProjectSnapshot {
   win: string | null;
   tab: ProjectTab;
   /** Live-Team: die anderen Mitglieder mit ihren Agenten */
-  remote: { member: string; name: string; online: boolean; agents: RemoteAgent[]; branch?: string; files: number; conflicts: number }[];
+  remote: { member: string; name: string; online: boolean; agents: RemoteAgent[]; branch?: string; files: number; conflicts: number; sessions: { doc: string; title: string }[] }[];
   remoteWin: { member: string; agent: string } | null;
 }
 
@@ -70,6 +73,8 @@ export interface ProjectHandle {
   showGeneral(): void;
   /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
   confirmClose(): boolean;
+  /** Live-Team: bei einem gemeinsamen Dokument mitmachen */
+  joinCo(doc: string): void;
   /** Live-Team: Änderungen aller im Team zeigen */
   openChanges(): void;
   /** Live-Team: Chat eines Agenten von jemand anderem mitlesen */
@@ -154,6 +159,15 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       if (sharing()) void liveRef.current.post(chatLog(me, m.from, m.agent, itemsRef.current[m.agent] ?? []));
       return;
     }
+    // Teil 4: gemeinsam bearbeiten (Einladungen merken, Updates ans offene Dokument)
+    if (isCoMsg(msg as { k: string })) {
+      const co = msg as CoMsg;
+      if (co.from === me) return;
+      if (co.k === "co-open") { sessionsRef.current.set(co.doc, { title: co.title, host: co.from }); bumpMirror(); }
+      else if (co.k === "co-close") { if (sessionsRef.current.get(co.doc)?.host === co.from) { sessionsRef.current.delete(co.doc); bumpMirror(); } }
+      else coRef.current?.co.receive(co);
+      return;
+    }
     // Teil 3: Änderungen der anderen und Diffs auf Anfrage
     const c = msg as ChangeMsg;
     if (c.k === "changes" && c.from !== me && Array.isArray(c.files)) { changesRef.current.set(c.from, { branch: String(c.branch ?? ""), files: c.files.slice(0, 300) }); bumpMirror(); return; }
@@ -232,6 +246,59 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     setGitNow(await invoke<GitStatus>("git_status", { dir: root }));
   };
 
+  // Teil 4: gemeinsam bearbeiten. Höchstens ein offenes Dokument; der Gastgeber speichert automatisch in seine Datei.
+  const sessionsRef = useRef(new Map<string, { title: string; host: string }>());
+  const coRef = useRef<{ co: CoDoc; path: string; title: string; host: string; isHost: boolean } | null>(null);
+  const [coOpen, setCoOpen] = useState<{ path: string; title: string; host: string; isHost: boolean } | null>(null);
+  const [coSaved, setCoSaved] = useState("");
+  const newCo = (path: string) => new CoDoc(path, meId, (m) => void liveRef.current.post(m), { name: loadUser().name.trim() || "Ich", color: colorFor(meId) });
+  const closeCo = () => {
+    const c = coRef.current;
+    if (!c) return;
+    if (c.isHost) void live.post({ k: "co-close", from: meId, doc: c.path });
+    c.co.close();
+    coRef.current = null;
+    setCoOpen(null);
+  };
+  const shareCo = async (path: string, title: string) => {
+    if (!member) { setLiveOpen(true); return; }
+    closeCo();
+    const content = await invoke<string>("read_file", { path: `${root}/${path}` }).catch(() => "");
+    const co = newCo(path);
+    co.seed(content);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    co.text.observe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const content = co.text.toString();
+        // JSON (z. B. das Gedächtnis) nur speichern, wenn es gültig ist: halb getippt würde es die Datei zerstören
+        if (path.endsWith(".json")) { try { JSON.parse(content); } catch { setCoSaved("nicht gespeichert, JSON ist gerade unvollständig"); return; } }
+        void invoke("write_file", { path: `${root}/${path}`, content })
+          .then(() => setCoSaved(`gespeichert ${new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`), (e) => setCoSaved(String(e)));
+      }, 1200);
+    });
+    coRef.current = { co, path, title, host: loadUser().name.trim() || "Ich", isHost: true };
+    setCoOpen({ path, title, host: coRef.current.host, isHost: true });
+    void live.post({ k: "co-open", from: meId, doc: path, title, host: coRef.current.host });
+  };
+  const joinCo = (path: string) => {
+    const s = sessionsRef.current.get(path);
+    if (!s || !member) return;
+    closeCo();
+    const co = newCo(path);
+    const host = live.team?.state.members.find((m) => m.id === s.host)?.name ?? "Teammitglied";
+    coRef.current = { co, path, title: s.title, host, isHost: false };
+    setCoOpen({ path, title: s.title, host, isHost: false });
+    co.requestSync();
+  };
+  // Gastgeber: Einladung regelmässig wiederholen, damit auch Neue sie sehen
+  useEffect(() => {
+    if (!coOpen?.isHost || live.status !== "verbunden") return;
+    const t = setInterval(() => void liveRef.current.post({ k: "co-open", from: meId, doc: coOpen.path, title: coOpen.title, host: coOpen.host }), 20_000);
+    return () => clearInterval(t);
+  }, [coOpen, live.status]);
+  useEffect(() => () => closeCo(), []);
+
   // Mitlese-Fenster
   const [remoteWin, setRemoteWin] = useState<{ member: string; agent: string } | null>(null);
   const openRemote = (memberId: string, agent: string) => {
@@ -241,10 +308,11 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const remote = live.team && member
     ? live.team.state.members.filter((m) => m.id !== meId).map((m) => {
         const ch = changesRef.current.get(m.id);
-        return { member: m.id, name: m.name, online: live.team!.online(m.id), agents: mirror.current.members.get(m.id)?.agents ?? [], branch: ch?.branch, files: ch?.files.length ?? 0, conflicts: overlap.filter((o) => o.others.some((x) => x.member === m.id)).length };
+        const sessions = [...sessionsRef.current.entries()].filter(([, s]) => s.host === m.id).map(([doc, s]) => ({ doc, title: s.title }));
+        return { member: m.id, name: m.name, online: live.team!.online(m.id), agents: mirror.current.members.get(m.id)?.agents ?? [], branch: ch?.branch, files: ch?.files.length ?? 0, conflicts: overlap.filter((o) => o.others.some((x) => x.member === m.id)).length, sessions };
       })
     : [];
-  const remoteKey = JSON.stringify(remote.map((r) => [r.member, r.online, r.branch, r.files, r.conflicts, r.agents.map((a) => [a.id, a.status, a.name])]));
+  const remoteKey = JSON.stringify(remote.map((r) => [r.member, r.online, r.branch, r.files, r.conflicts, r.sessions, r.agents.map((a) => [a.id, a.status, a.name])]));
   const [liveOpen, setLiveOpen] = useState(false);
   // Neue Beitrittsanfrage: Fenster gleich zeigen, wenn dieses Projekt vorne ist
   const requests = live.team?.requests.size ?? 0;
@@ -401,6 +469,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     showGeneral: () => { setWin(null); setProjectTab("chat"); },
     openRemote,
     openChanges: () => setChangesOpen(true),
+    joinCo,
     confirmClose: () => {
       if (tabsRef.current.some((t) => t.dirty) && !confirm(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`)) return false;
       if (Object.values(statuses).some((st) => BUSY.includes(st)) && !confirm(`In «${folderName(root)}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?`)) return false;
@@ -504,6 +573,14 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
             {overlap.length > 1 ? ` und ${overlap.length - 1} weitere` : ""}
           </button>
         )}
+        {coOpen && coRef.current && active && (
+          <CoEditor key={coOpen.path} co={coRef.current.co} title={coOpen.title} path={coOpen.path} host={coOpen.host} isHost={coOpen.isHost} theme={theme}
+            saved={coSaved} onClose={closeCo}
+            onSaveMine={async (text) => {
+              if (coOpen.path.endsWith(".json")) { try { JSON.parse(text); } catch { throw new Error("Das JSON ist gerade unvollständig. Kurz warten, dann nochmal."); } }
+              await invoke("write_file", { path: `${root}/${coOpen.path}`, content: text });
+            }} />
+        )}
         {changesOpen && active && (
           <ChangesView myName={loadUser().name} mine={gitNow?.isRepo ? { branch: gitNow.branch, files: myFiles } : null} others={teamChanges}
             overlaps={overlap} diff={diff} onDiff={askDiff} onBranch={ownBranch} onClose={() => setChangesOpen(false)} />
@@ -528,7 +605,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         {projectTab === "plan" && (
           <div className="project-body">
             {bauplan && isComplete(bauplan) && planView === "doc"
-              ? <PlanDoc key={root} root={root} theme={theme} fresh={planFresh}
+              ? <PlanDoc key={root} root={root} theme={theme} fresh={planFresh} onShare={member ? () => void shareCo(BAUPLAN_PATH, "Plan") : undefined}
                   onSaved={(md) => setBauplan(parse(md))} onForm={() => { setPlanFresh(false); setPlanView("form"); }}
                   onChat={() => { setPlanFresh(false); setProjectTab("chat"); }} />
               : <BauplanForm initial={bauplan ?? emptyBauplan()} onSave={async (bp) => {
@@ -556,7 +633,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
         {projectTab === "gedaechtnis" && (
           <div className="project-body">
-            <MemoryView root={root} visible={active} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))} />
+            <MemoryView root={root} visible={active} onShare={member ? () => void shareCo(MEMORY_PATH, "Gedächtnis") : undefined} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))} />
           </div>
         )}
 
@@ -594,6 +671,12 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
                     </div>
                   );
                 })}
+                {member && tab && tab.path.startsWith(root) && (
+                  <button className="tab-share with-icon" title="Diese Datei mit dem Live-Team gleichzeitig bearbeiten"
+                    onClick={() => { if (tab.dirty && !confirm("Die Datei hat ungespeicherte Änderungen. Trotzdem den gespeicherten Stand teilen?")) return; void shareCo(tab.path.slice(root.replace(/[\\/]+$/, "").length + 1), tab.name); }}>
+                    <Users size={13} aria-hidden="true" />Gemeinsam
+                  </button>
+                )}
               </div>
               <div className="editor">
                 {tab ? (
