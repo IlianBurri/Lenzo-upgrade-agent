@@ -79,6 +79,10 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Live-Team, Teil 4 (coDoc.ts, CoEditor.tsx, Yjs): Plan, Gedächtnis und jede Datei im Code-Editor gemeinsam
   bearbeiten, mit Cursorn und Namen der anderen. Wer startet, ist Gastgeber und speichert automatisch (JSON nur, wenn
   gültig); wer mitmacht, übernimmt den Stand per Klick in die eigene Datei. Einladung erscheint in der Seitenleiste
+- Routinen (routine.rs, routine.ts, Routines.tsx): im Lenzo-Browser aufzeichnen (Seiten, Klicks, Eingaben, Auswahl),
+  Schritte prüfen, Eingaben zu Feldern machen ({monat}), speichern, abspielen. Agenten haben browser_routines und
+  browser_routine (Abspielen fragt immer). Passwörter und Kartendaten werden nie aufgezeichnet: beim Abspielen wartet
+  Lenzo, bis du sie selbst eingegeben und zurückgegeben hast
 
 ## Als Nächstes (Reihenfolge)
 
@@ -86,9 +90,8 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
    Device Flow (Einstellungen → GitHub erklärt die Schritte). Danach im echten Konto testen.
 2. **Lenzos eigene App-Zugänge anlegen** (GitHub, Google, Microsoft) und in oauthApps.ts eintragen, dann mit echten Konten testen.
    Ohne Registrierung per Klick und deshalb noch draussen: Slack, Discord, HubSpot, Box, Asana.
-3. **Aufzeichnen und als Routine abspielen.**
-4. **Mehr Messenger:** Discord, Slack, Signal, WhatsApp (nur offiziell), iMessage später.
-5. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
+3. **Mehr Messenger:** Discord, Slack, Signal, WhatsApp (nur offiziell), iMessage später.
+4. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
 
 ## Offene Fragen
 

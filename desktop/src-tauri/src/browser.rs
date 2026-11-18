@@ -29,6 +29,7 @@ pub fn browser_open(app: AppHandle, url: String) -> Result<(), String> {
         .on_navigation(|u| matches!(u.scheme(), "http" | "https" | "about"))
         .on_page_load(move |_, p| {
             let _ = a.emit("browser", json!({ "url": p.url().as_str(), "loading": p.event() == PageLoadEvent::Started }));
+            if p.event() == PageLoadEvent::Finished { crate::routine::page_loaded(&a, p.url().as_str()); }
         });
     if let Some(main) = app.get_webview_window("main") {
         builder = builder.parent(&main).map_err(|e| e.to_string())?;

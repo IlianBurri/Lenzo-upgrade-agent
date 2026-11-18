@@ -18,6 +18,7 @@ mod proc;
 mod reader;
 mod skills;
 mod browsectl;
+mod routine;
 mod telegram;
 mod term;
 mod workspace;
@@ -52,6 +53,12 @@ pub fn run() {
             keys::team_secret_delete,
             browsectl::browser_pause,
             browsectl::browser_paused,
+            routine::browser_record_start,
+            routine::browser_record_stop,
+            routine::routines_list,
+            routine::routines_save,
+            routine::browser_routine_run,
+            routine::browser_routine_stop,
             git::git_status,
             git::git_init,
             git::git_diff,

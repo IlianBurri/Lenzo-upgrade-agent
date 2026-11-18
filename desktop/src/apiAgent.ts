@@ -28,6 +28,8 @@ export const TOOLS: ToolSpec[] = [
   { name: "browser_type", description: "Text in ein Feld schreiben, optional abschicken. Passwörter und Zahlungsdaten gibt nur der Nutzer ein.", params: { ref: { type: "integer", description: "Nummer des Elements" }, text: str("Text"), submit: { type: "boolean", description: "Danach abschicken" } }, required: ["ref", "text"] },
   { name: "browser_scroll", description: "Die Seite scrollen.", params: { direction: { type: "string", enum: ["down", "up"] } }, required: [] },
   { name: "browser_back", description: "Eine Seite zurück.", params: {}, required: [] },
+  { name: "browser_routines", description: "Gespeicherte Routinen des Nutzers auflisten (aufgezeichnete Abläufe im Browser) mit ihren Feldern.", params: {}, required: [] },
+  { name: "browser_routine", description: "Eine gespeicherte Routine abspielen. Werte für die Felder in «values».", params: { name: str("Name der Routine"), values: { type: "object", description: "Feld → Wert", additionalProperties: { type: "string" } } }, required: ["name"] },
 ];
 /** Werkzeuge, die Web-Zugriff brauchen (fehlen, wenn das Recht «Browser und Web» aus ist) */
 export const WEB_TOOLS = TOOLS.filter((t) => t.name === "fetch_url" || t.name.startsWith("browser_")).map((t) => t.name);
@@ -126,6 +128,7 @@ export function permissionView(call: ToolCall): { tool: string; input: Record<st
     case "run_command": return { tool: "Bash", input: { command: i.command } };
     case "fetch_url": return { tool: "WebFetch", input: { url: i.url } };
     case "browser_open": case "browser_read": case "browser_click": case "browser_type": case "browser_scroll": case "browser_back":
+    case "browser_routines": case "browser_routine":
       return { tool: `mcp__lenzo-browser__${call.name}`, input: i };
     default: return { tool: call.name, input: i };
   }

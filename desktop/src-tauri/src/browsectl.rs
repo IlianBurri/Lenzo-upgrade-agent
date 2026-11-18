@@ -15,15 +15,15 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager};
 
-const LABEL: &str = "browser";
-static PAUSED: AtomicBool = AtomicBool::new(false);
+pub(crate) const LABEL: &str = "browser";
+pub(crate) static PAUSED: AtomicBool = AtomicBool::new(false);
 static BRIDGE: OnceLock<(u16, String)> = OnceLock::new();
 
 /// Adresse und Schlüssel der Brücke, für die MCP-Konfiguration einer Claude-Sitzung
 pub fn bridge() -> Option<(u16, String)> { BRIDGE.get().cloned() }
 
 /// JavaScript im Browserfenster ausführen. Die Skripte geben immer einen JSON-Text zurück.
-fn eval(app: &AppHandle, js: &str, wait: Duration) -> Result<Value, String> {
+pub(crate) fn eval(app: &AppHandle, js: &str, wait: Duration) -> Result<Value, String> {
     let w = app.get_webview_window(LABEL).ok_or("Der Browser ist nicht offen. Öffne zuerst eine Seite (browser_open).")?;
     let (tx, rx) = mpsc::channel::<String>();
     w.eval_with_callback(js, move |r| { let _ = tx.send(r); }).map_err(|e| e.to_string())?;
@@ -40,11 +40,11 @@ fn state(app: &AppHandle) -> Option<(String, String)> {
         .map(|v| (v["s"].as_str().unwrap_or("").to_string(), v["u"].as_str().unwrap_or("").to_string()))
 }
 
-fn current_url(app: &AppHandle) -> String { state(app).map(|s| s.1).unwrap_or_default() }
+pub(crate) fn current_url(app: &AppHandle) -> String { state(app).map(|s| s.1).unwrap_or_default() }
 
 /// Warten, bis die Seite geladen ist (höchstens `max`). Mit `from`: erst kurz warten, ob ein Seitenwechsel beginnt,
 /// sonst liest man nach einem Klick noch die alte Seite.
-fn settle(app: &AppHandle, max: Duration, from: Option<&str>) {
+pub(crate) fn settle(app: &AppHandle, max: Duration, from: Option<&str>) {
     let start = Instant::now();
     if let Some(prev) = from {
         while start.elapsed() < Duration::from_millis(1500) {
@@ -110,13 +110,13 @@ fn page_summary(v: &Value, with_text: bool) -> String {
     out
 }
 
-fn emit(app: &AppHandle, action: &str, detail: &str) {
+pub(crate) fn emit(app: &AppHandle, action: &str, detail: &str) {
     let _ = app.emit("browser-agent", json!({ "action": action, "detail": detail, "paused": PAUSED.load(Ordering::Relaxed) }));
 }
 
 /// Eine Aktion eines Agenten. Während du übernommen hast, wartet sie (höchstens 15 Minuten).
 pub fn act(app: &AppHandle, action: &str, args: &Value) -> Result<String, String> {
-    if action != "describe" && PAUSED.load(Ordering::Relaxed) {
+    if action != "describe" && action != "resume" && PAUSED.load(Ordering::Relaxed) {
         emit(app, "wartet", "Du hast übernommen. Der Agent wartet, bis du zurückgibst.");
         let start = Instant::now();
         while PAUSED.load(Ordering::Relaxed) {
@@ -153,6 +153,7 @@ pub fn act(app: &AppHandle, action: &str, args: &Value) -> Result<String, String
             let text = serde_json::to_string(args["text"].as_str().unwrap_or("")).unwrap_or_default();
             let submit = args["submit"].as_bool().unwrap_or(false);
             let body = format!(r#"if (secret) return JSON.stringify({{ error: 'Passwörter und Zahlungsdaten gibt der Nutzer selbst ein. Bitte ihn darum (er kann den Browser übernehmen).' }});
+  if (!['input', 'textarea', 'select'].includes(tag) && !el.isContentEditable) return JSON.stringify({{ error: 'Das ist kein Eingabefeld (' + tag + ' «' + label + '»). Nimm die Nummer eines Felds aus browser_read.' }});
   const t = {text};
   el.focus();
   if (tag === 'select') {{
@@ -190,6 +191,15 @@ pub fn act(app: &AppHandle, action: &str, args: &Value) -> Result<String, String
             settle(app, Duration::from_secs(10), Some(&before));
             Ok(page_summary(&eval(app, SNAPSHOT, short)?, true))
         }
+        "routines" => Ok(crate::routine::describe_all(app)),
+        // Nur in Entwickler-Builds: Aufnahme von aussen steuern (Tests über die Brücke)
+        #[cfg(debug_assertions)]
+        "resume" => { PAUSED.store(false, Ordering::Relaxed); Ok("zurückgegeben".into()) }
+        #[cfg(debug_assertions)]
+        "record_start" => tauri::async_runtime::block_on(crate::routine::browser_record_start(app.clone())).map(|_| "Aufnahme läuft".into()),
+        #[cfg(debug_assertions)]
+        "record_stop" => tauri::async_runtime::block_on(crate::routine::browser_record_stop(app.clone())).map(|s| serde_json::to_string(&s).unwrap_or_default()),
+        "routine" => crate::routine::run_named(app, args),
         _ => Err(format!("Unbekannte Browser-Aktion: {action}")),
     }
 }
@@ -268,6 +278,8 @@ pub fn tools() -> Vec<Value> {
         json!({ "name": "browser_type", "description": "Text in ein Feld schreiben, optional abschicken. Passwörter und Zahlungsdaten gibt nur der Nutzer ein.", "inputSchema": { "type": "object", "properties": { "ref": r, "text": { "type": "string" }, "submit": { "type": "boolean", "description": "Danach abschicken (Enter)" } }, "required": ["ref", "text"] } }),
         json!({ "name": "browser_scroll", "description": "Die Seite nach unten oder oben scrollen.", "inputSchema": { "type": "object", "properties": { "direction": { "type": "string", "enum": ["down", "up"] } } } }),
         json!({ "name": "browser_back", "description": "Eine Seite zurück.", "inputSchema": { "type": "object", "properties": {} } }),
+        json!({ "name": "browser_routines", "description": "Gespeicherte Routinen des Nutzers auflisten (im Browser aufgezeichnete Abläufe) mit ihren Feldern.", "inputSchema": { "type": "object", "properties": {} } }),
+        json!({ "name": "browser_routine", "description": "Eine gespeicherte Routine im Lenzo-Browser abspielen. Werte für die Felder in «values». Passwörter gibt der Nutzer selbst ein.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "values": { "type": "object", "additionalProperties": { "type": "string" } } }, "required": ["name"] } }),
     ]
 }
 
@@ -317,7 +329,7 @@ mod tests {
     #[test]
     fn mcp_lists_tools_and_refs() {
         let r = handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).unwrap();
-        assert_eq!(r["result"]["tools"].as_array().unwrap().len(), 6);
+        assert_eq!(r["result"]["tools"].as_array().unwrap().len(), 8);
         assert!(handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none());
         assert_eq!(reference(&json!({ "ref": "[12]" })).unwrap(), 12);
         assert_eq!(reference(&json!({ "ref": 3 })).unwrap(), 3);
