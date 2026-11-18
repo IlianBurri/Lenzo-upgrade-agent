@@ -231,7 +231,7 @@ button:disabled { opacity: .5; cursor: default; }
 .plan-top h2 { margin: 0 0 4px; }
 .choice-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .choice { padding: 5px 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); color: var(--text); font-size: 12px; }
-.choice.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.choice.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .ai-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--radius-lg); border: 1px solid var(--accent); color: var(--accent); background: var(--accent-soft); white-space: nowrap; }
 .primary-btn { background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; padding: 8px 14px; }
 .primary-btn:hover:not(:disabled) { background: var(--accent-hover); }
@@ -925,7 +925,7 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
   box-shadow: inset 0 1px 0 var(--lg-hl-soft);
 }
 :root[data-glass="liquid"] .msg.user { background: var(--raised); border: 1px solid var(--lg-border); border-radius: 20px 20px 6px 20px; box-shadow: inset 0 1px 0 var(--lg-hl-soft); padding: 8px 14px; }
-:root[data-glass="liquid"] .chip, :root[data-glass="liquid"] .choice { border-radius: 999px; background: var(--raised); border-color: var(--lg-border); }
+:root[data-glass="liquid"] .chip:not(.on), :root[data-glass="liquid"] .choice:not(.on) { border-radius: 999px; background: var(--raised); border-color: var(--lg-border); }
 :root[data-glass="liquid"] input, :root[data-glass="liquid"] select, :root[data-glass="liquid"] textarea:not(.composer textarea) { background: var(--raised); border-color: var(--lg-border); border-radius: 14px; }
 :root[data-glass="liquid"] .composer textarea { background: transparent; }
 
