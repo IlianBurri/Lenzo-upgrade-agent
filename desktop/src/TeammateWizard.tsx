@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Dices, PartyPopper, Upload, UserRound, X 
 import { AgentAvatar, AVATAR_ICON_COMPONENTS } from "./AgentAvatar";
 import { AVATAR_COLORS, AVATAR_ICONS, type AvatarChoice, type AvatarIcon } from "./avatar";
 import { PRESETS, type Preset } from "./agentPresets";
-import { loadProfiles, saveProfiles, validate, type AgentProfile, type Prefs, type Provider } from "./agentProfiles";
+import { AGENT_KINDS, agentOf, defaultModel, loadProfiles, providerOf, saveProfiles, validate, type AgentKind, type AgentProfile, type Prefs, type Provider } from "./agentProfiles";
 import { ModelPicker } from "./ModelPicker";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, permsOf, type Perms } from "./permissions";
@@ -106,7 +106,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
     if (welcome) saveUser({ name: user.name.trim(), about: user.about.trim() });
     const profile: AgentProfile = {
       ...(edit ?? { id: newId(), temperature: preset?.temperature ?? 0.5, skills: preset?.skills }),
-      name: name.trim(), title: title.trim() || undefined, role: role.trim(), provider, model: model.trim() || "sonnet",
+      name: name.trim(), title: title.trim() || undefined, role: role.trim(), provider, model: model.trim() || (agentKind === "claude" ? "sonnet" : defaultModel(agentKind)),
       avatar, prefs, perms, browser: undefined, budget: Number(budget) > 0 ? Math.round(Number(budget) * 100) / 100 : undefined, personal: isPersonal || undefined,
     };
     const invalid = validate(profile);
@@ -123,7 +123,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
     try { setAvatar({ ...avatar, image: await shrinkImage(f) }); } catch (e) { setError(String(e)); }
   };
 
-  const agentKind = provider === "codex-cli" ? "codex" : "claude";
+  const agentKind = agentOf(provider);
   const displayName = name.trim() || "Dein Teamkollege";
 
   return (
@@ -248,11 +248,9 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
               <h3>Was darf {displayName}?</h3>
               <div className="pref-row">
                 <span>Agent</span>
-                <div className="segmented">
-                  {(["claude-cli", "codex-cli"] as Provider[]).map((pv) => (
-                    <button key={pv} className={provider === pv ? "on" : ""} onClick={() => { setProvider(pv); setModel(pv === "codex-cli" ? "" : "sonnet"); }}>{pv === "codex-cli" ? "Codex" : "Claude Code"}</button>
-                  ))}
-                </div>
+                <select value={agentKind} aria-label="Agent" onChange={(e) => { const a = e.target.value as AgentKind; setProvider(providerOf(a)); setModel(a === "claude" ? "sonnet" : defaultModel(a)); }}>
+                  {AGENT_KINDS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
+                </select>
               </div>
               <div className="pref-row"><span>Modell</span><ModelPicker agent={agentKind} value={model} onChange={setModel} /></div>
               <PermsEditor value={perms} onChange={setPerms} codex={provider === "codex-cli"} />

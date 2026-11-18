@@ -2,6 +2,7 @@
 // Keine Schlüssel hier: die liegen im Schlüsselbund.
 import { permsOf, type Perms } from "./permissions";
 import type { AvatarChoice } from "./avatar";
+import type { ApiProvider } from "./apiAgent";
 
 /** Wie der Agent mit dir arbeitet: im Assistenten gewählt, geht mit dem ersten Auftrag jeder Sitzung mit (teammate.ts) */
 export interface Prefs {
@@ -13,14 +14,30 @@ export interface Prefs {
   about: string;
 }
 
-export type Provider = "claude-cli" | "codex-cli" | "anthropic-api" | "openai-api";
+export type Provider = "claude-cli" | "codex-cli" | "anthropic-api" | "openai-api" | "openrouter-api" | "gemini-api" | "ollama-api";
 
 export const PROVIDERS: { id: Provider; label: string; usesKey: boolean; temperature: boolean }[] = [
   { id: "claude-cli", label: "Claude Code (CLI)", usesKey: false, temperature: false },
   { id: "codex-cli", label: "Codex (CLI)", usesKey: false, temperature: false },
   { id: "anthropic-api", label: "Anthropic (API)", usesKey: true, temperature: true },
   { id: "openai-api", label: "OpenAI (API)", usesKey: true, temperature: true },
+  { id: "openrouter-api", label: "OpenRouter (API, viele Modelle)", usesKey: true, temperature: true },
+  { id: "gemini-api", label: "Google Gemini (API)", usesKey: true, temperature: true },
+  { id: "ollama-api", label: "Ollama (lokal, ohne Schlüssel)", usesKey: false, temperature: true },
 ];
+
+/** Wer im Chat arbeitet: eines der CLIs oder Lenzos eigene Schleife über die API eines Anbieters (apiAgent.ts) */
+export type AgentKind = "claude" | "codex" | ApiProvider;
+export const agentOf = (p: Provider | undefined): AgentKind =>
+  p === "codex-cli" ? "codex" : !p || p === "claude-cli" ? "claude" : (p.slice(0, -4) as ApiProvider);
+export const providerOf = (a: AgentKind): Provider => (a === "claude" ? "claude-cli" : a === "codex" ? "codex-cli" : `${a}-api`);
+export const isApi = (a: AgentKind): a is ApiProvider => a !== "claude" && a !== "codex";
+export const AGENT_KINDS: [AgentKind, string][] = [
+  ["claude", "Claude Code"], ["codex", "Codex"], ["anthropic", "Anthropic (API)"], ["openai", "OpenAI (API)"],
+  ["openrouter", "OpenRouter (API)"], ["gemini", "Gemini (API)"], ["ollama", "Ollama (lokal)"],
+];
+/** Modell, wenn keins gewählt ist. Bei den anderen API-Anbietern muss eins gewählt sein. */
+export const defaultModel = (a: AgentKind): string => (a === "anthropic" ? "claude-sonnet-5-5" : "");
 
 export interface AgentProfile {
   id: string;

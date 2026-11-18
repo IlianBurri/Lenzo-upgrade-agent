@@ -274,7 +274,7 @@ export function App() {
       const { projects: list, activeId: cur, profiles: ps } = tgRef.current;
       const p = list.find((x) => x.id === cur) ?? list[list.length - 1];
       if (!p) return null;
-      const buddy = ps.find((x) => x.personal && !x.provider.endsWith("-api"));
+      const buddy = ps.find((x) => x.personal);
       handles.current[p.id]?.ask(buddy?.id ?? "", text, "Handy");
       return `${buddy?.name ?? "Der allgemeine Chat"} in ${tgRef.current.snaps[p.id]?.name ?? folderName(p.root)}`;
     },
@@ -340,7 +340,7 @@ export function App() {
 
         <section className="personal" aria-label="Dein Buddy">
           {personal ? (
-            <button className={`personal-card ${snap?.win === personal.id ? "on" : ""}`} disabled={personal.provider.endsWith("-api")} onClick={() => pickAgent(personal.id)}
+            <button className={`personal-card ${snap?.win === personal.id ? "on" : ""}`} onClick={() => pickAgent(personal.id)}
               onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: personal.id }); }} title={`Mit ${personal.name} sprechen · Rechtsklick für mehr`}>
               <AgentAvatar name={personal.name} size={38} />
               <span className="personal-text"><small>{waitingOn(personal.id).length ? `wartet auf ${waitingOn(personal.id).join(", ")}` : "Dein Buddy"}</small><b>{personal.name}</b></span>
@@ -397,8 +397,8 @@ export function App() {
             <button className="icon-btn" title="Teamkollegen einrichten" aria-label="Teamkollegen einrichten" onClick={() => setWizard({})}><Plus size={15} /></button>
           </div>
           {(active ? team : profiles.filter((p) => !p.personal)).map((p) => (
-            <button key={p.id} className={`side-item ${snap?.win === p.id ? "on" : ""}`} disabled={p.provider.endsWith("-api")}
-              title={p.provider.endsWith("-api") ? "API-Agenten folgen" : `Fenster von ${p.name} öffnen · Rechtsklick für mehr`} onClick={() => pickAgent(p.id)}
+            <button key={p.id} className={`side-item ${snap?.win === p.id ? "on" : ""}`}
+              title={`Fenster von ${p.name} öffnen · Rechtsklick für mehr`} onClick={() => pickAgent(p.id)}
               onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: p.id }); }}>
               <AgentAvatar name={p.name} size={22} /><span className="side-label side-two">{p.name}{p.title && <small className="muted-small">{p.title}</small>}</span>
             </button>

@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 type CliState = { name: string; installed: boolean; version: string };
-const API_PROVIDERS: { id: "anthropic" | "openai"; label: string; hint: string }[] = [
+const API_PROVIDERS: { id: "anthropic" | "openai" | "openrouter" | "gemini"; label: string; hint: string }[] = [
   { id: "anthropic", label: "Anthropic (Claude)", hint: "Schlüssel aus der Anthropic-Konsole" },
   { id: "openai", label: "OpenAI", hint: "Schlüssel aus dem OpenAI-Dashboard" },
+  { id: "openrouter", label: "OpenRouter", hint: "Ein Schlüssel für viele Modelle (openrouter.ai → Keys)" },
+  { id: "gemini", label: "Google Gemini", hint: "Schlüssel aus Google AI Studio" },
 ];
 
 function ApiKeyRow({ id, label, hint }: { id: string; label: string; hint: string }) {
@@ -68,6 +70,10 @@ export function Providers() {
         </div>
       ))}
       {API_PROVIDERS.map((p) => <ApiKeyRow key={p.id} id={p.id} label={`${p.label} (API)`} hint={p.hint} />)}
+      <div className="prov">
+        <div className="prov-head"><b>Ollama (lokal)</b><span className="muted">kein Schlüssel nötig</span></div>
+        <p className="muted">Läuft auf deinem Rechner (http://localhost:11434). Modell mit «ollama pull» laden und im Agenten eintragen. Für Werkzeuge braucht es ein Modell, das Tool-Aufrufe kann.</p>
+      </div>
     </div>
   );
 }
