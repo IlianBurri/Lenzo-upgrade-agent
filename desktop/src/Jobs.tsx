@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CalendarClock, Check, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
-import { JOBS_PATH, SCHEDULES, WEEKDAYS, finishJob, newJob, nextDue, parseJobs, serializeJobs, startJob, type Job, type Schedule } from "./jobs";
+import { JOBS_PATH, SCHEDULES, WEEKDAYS, finishJob, newJob, nextDue, parseJobs, serializeJobs, startJob, type Job, type Schedule } from "./job-store";
 
 const SCHEDULE_LABEL: Record<Schedule, string> = { einmalig: "Einmalig", täglich: "Täglich", wöchentlich: "Wöchentlich" };
 const IDEAS: { title: string; prompt: string; schedule: Schedule; time?: string; weekday?: number }[] = [

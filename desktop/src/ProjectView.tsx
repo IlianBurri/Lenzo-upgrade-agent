@@ -25,7 +25,7 @@ import { fileIcon } from "./fileIcons";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
 import { AGENDA_TOKEN, agenda } from "./calendar";
-import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./jobs";
+import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
 import { areas, type Area, type Usage } from "./usage";
 import { LiveTeamButton, LiveTeamPanel, useLiveTeam } from "./LiveTeamPanel";
 import { isMember } from "./liveTeam";
