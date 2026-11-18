@@ -12,8 +12,10 @@ import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, permsOf, type Perms } from "./permissions";
 import { AUTONOMY, DEFAULT_PREFS, LANGUAGES, LENGTHS, TONES, loadUser, permsForAutonomy, saveUser, suggestNames, type UserProfile } from "./teammate";
 
-type Step = "du" | "rolle" | "name" | "art" | "rechte";
-const STEP_LABEL: Record<Step, string> = { du: "Du", rolle: "Rolle", name: "Name und Bild", art: "Persönlichkeit", rechte: "Rechte" };
+// Wie bei Apple: nur wenige grosse Schritte. Persönlichkeit, Agent, Modell, Rechte und Budget liegen unter «Erweitert»
+// und haben gute Standards aus der Rolle.
+type Step = "du" | "rolle" | "name" | "erweitert";
+const STEP_LABEL: Record<Step, string> = { du: "Du", rolle: "Rolle", name: "Name und Bild", erweitert: "Erweitert" };
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 /** Bild verkleinern (128 px, quadratisch zugeschnitten), damit es klein im Speicher der App liegt */
@@ -34,7 +36,7 @@ function shrinkImage(file: File): Promise<string> {
 }
 
 /** Rolle von «Dein Buddy»: persönlicher Manager und erste Ansprechperson, verteilt an Spezialisten */
-const ASSISTANT = {
+export const ASSISTANT = {
   id: "assistent", name: "AI Buddy", summary: "Dein persönlicher Manager. Plant mit dir, behält den Überblick, verteilt ans Team.",
   role: "Du bist mein AI Buddy: mein persönlicher Manager und meine erste Ansprechperson. Du hilfst bei allem rund um meine Projekte, planst mit mir, behältst den Überblick und sagst mir, welcher Spezialist im Team eine Aufgabe am besten übernimmt.",
   perms: { dateien: "fragen", befehle: "fragen", web: "fragen", apps: "fragen" } as Perms,
@@ -42,7 +44,9 @@ const ASSISTANT = {
 
 export function TeammateWizard({ welcome = false, personal = false, edit, onDone, onClose }: { welcome?: boolean; personal?: boolean; edit?: AgentProfile; onDone: (p: AgentProfile) => void; onClose: () => void }) {
   const isPersonal = personal || welcome || !!edit?.personal;
-  const steps: Step[] = welcome ? ["du", "rolle", "name", "art", "rechte"] : ["rolle", "name", "art", "rechte"];
+  const steps: Step[] = welcome ? ["du", "rolle", "name"] : ["rolle", "name"];
+  // Beim Bearbeiten ist «Erweitert» ein normaler Schritt, beim Anlegen nur auf Wunsch
+  const navSteps: Step[] = edit ? ["rolle", "name", "erweitert"] : steps;
   const [step, setStep] = useState<Step>(edit ? "name" : steps[0]);
   const [user, setUser] = useState<UserProfile>(() => loadUser());
   const [presetId, setPresetId] = useState<string>(() => (edit ? (edit.role === ASSISTANT.role ? ASSISTANT.id : PRESETS.find((p) => p.name === edit.title || p.role === edit.role)?.id ?? "eigene") : isPersonal ? ASSISTANT.id : ""));
@@ -140,7 +144,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
         </header>
 
         <nav className="wizard-steps" aria-label="Schritte">
-          {steps.map((s, n) => (
+          {navSteps.map((s, n) => (
             <button key={s} className={`${s === step ? "on" : ""} ${n < i ? "done" : ""}`} disabled={!edit && n > i} onClick={() => setStep(s)}>
               <span className="wizard-dot">{n < i && !edit ? <Check size={11} /> : n + 1}</span>{STEP_LABEL[s]}
             </button>
@@ -225,7 +229,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
             </>
           )}
 
-          {step === "art" && (
+          {step === "erweitert" && (
             <>
               <h3>Wie arbeitet {displayName} mit dir?</h3>
               <div className="pref-row"><span>Ton</span><Seg value={prefs.tone} options={TONES} onChange={(tone) => setPrefs({ ...prefs, tone })} /></div>
@@ -243,9 +247,9 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
             </>
           )}
 
-          {step === "rechte" && (
+          {step === "erweitert" && (
             <>
-              <h3>Was darf {displayName}?</h3>
+              <h3 className="wizard-sub">Was darf {displayName}?</h3>
               <div className="pref-row">
                 <span>Agent</span>
                 <select value={agentKind} aria-label="Agent" onChange={(e) => { const a = e.target.value as AgentKind; setProvider(providerOf(a)); setModel(a === "claude" ? "sonnet" : defaultModel(a)); }}>
@@ -266,11 +270,12 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
 
         <footer className="wizard-foot">
           {welcome && step === "du" && <button className="link-btn" onClick={onClose}>Später</button>}
-          {i > 0 && !edit && <button className="with-icon" onClick={() => { setError(""); setStep(steps[i - 1]); }}><ArrowLeft size={15} aria-hidden="true" />Zurück</button>}
+          {!edit && (i > 0 || step === "erweitert") && <button className="with-icon" onClick={() => { setError(""); setStep(step === "erweitert" ? "name" : steps[i - 1]); }}><ArrowLeft size={15} aria-hidden="true" />Zurück</button>}
           <span className="spacer" />
+          {!edit && step === "name" && <button className="link-btn" onClick={() => { const p = problem("name"); if (p) setError(p); else { setError(""); setStep("erweitert"); } }}>Erweitert…</button>}
           {edit
             ? <button className="primary-btn with-icon" onClick={finish}><Check size={15} aria-hidden="true" />Speichern</button>
-            : i < steps.length - 1
+            : i >= 0 && i < steps.length - 1
               ? <button className="primary-btn with-icon" onClick={next}>Weiter<ArrowRight size={15} aria-hidden="true" /></button>
               : <button className="primary-btn with-icon" onClick={finish}><PartyPopper size={15} aria-hidden="true" />{displayName} ins Team holen</button>}
         </footer>

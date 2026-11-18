@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AppWindow, Globe, LoaderCircle, PanelRightClose, RotateCw } from "lucide-react";
+import { BrowserLive } from "./BrowserLive";
 
 interface Page { url: string; title: string; text: string }
 
@@ -33,6 +34,7 @@ export function AgentReader({ urls, onHide }: { urls: string[]; onHide: () => vo
         <button className="icon-btn" title="Im Browserfenster öffnen" aria-label="Im Browserfenster öffnen" onClick={() => void invoke("browser_open", { url: current })}><AppWindow size={14} /></button>
         <button className="icon-btn" title="Seitenleiste ausblenden" aria-label="Seitenleiste ausblenden" onClick={onHide}><PanelRightClose size={15} /></button>
       </div>
+      <BrowserLive compact />
       <div className="reader-body">
         {page === "laden" || page === undefined ? <div className="empty muted"><LoaderCircle size={20} className="spin" aria-hidden="true" />Seite lädt…</div>
           : "error" in page ? <p className="error">{page.error}</p>

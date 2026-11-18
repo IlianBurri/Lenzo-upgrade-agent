@@ -2,10 +2,11 @@
 // Mehrere Projekte können gleichzeitig offen sein. Nicht sichtbare bleiben geladen, ihre Agenten arbeiten weiter.
 // Die Seitenleiste (App) bekommt den Zustand über `onSnapshot` und steuert über die Methoden des Handles.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ClipboardList, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -25,10 +26,16 @@ import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
 import { AGENDA_TOKEN, agenda } from "./calendar";
 import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./jobs";
+import { areas, type Area, type Usage } from "./usage";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
-const PROJECT_TABS: [ProjectTab, string, LucideIcon][] = [["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["jobs", "Jobs", ListChecks], ["code", "Code", Code2], ["git", "Git", GitBranch], ["browser", "Browser", Globe], ["protokoll", "Protokoll", ScrollText], ["gedaechtnis", "Gedächtnis", Brain]];
+// Wie bei Apple: vier Bereiche immer sichtbar, der Rest im Menü «Mehr». Welche vier, hängt von der Nutzungsart ab (usage.ts).
+const AREA_META: Record<Area, [string, LucideIcon]> = {
+  chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks],
+  git: ["Git", GitBranch], terminal: ["Terminal", SquareTerminal], protokoll: ["Protokoll", ScrollText], gedaechtnis: ["Gedächtnis", Brain],
+};
+const withMeta = (list: Area[]) => list.map((a) => [a, ...AREA_META[a]] as [Area, string, LucideIcon]);
 export const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "freigabe"];
 
@@ -71,6 +78,7 @@ interface Props {
   onMoved: (newRoot: string) => void;
   onError: (msg: string) => void;
   onOpenSettings?: (section: string) => void;
+  usage?: Usage;
 }
 
 export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView(props, ref) {
@@ -288,6 +296,26 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     navRef.current?.querySelector<HTMLElement>("button.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
   }, [projectTab, active]);
 
+  // Menü «Mehr»: schliesst bei Klick daneben oder Escape
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !moreRef.current?.contains(e.target as Node)) setMoreOpen(false); };
+    addEventListener("mousedown", close);
+    addEventListener("keydown", close);
+    return () => { removeEventListener("mousedown", close); removeEventListener("keydown", close); };
+  }, [moreOpen]);
+  const { main, more } = areas(props.usage ?? "code");
+  const PROJECT_TABS = withMeta(main);
+  const MORE_TABS = withMeta(more);
+  const moreActive = MORE_TABS.find(([id]) => (id === "terminal" ? projectTab === "code" && showTerm : projectTab === id));
+  const pickMore = (id: Area) => {
+    setMoreOpen(false);
+    if (id !== "terminal") return setProjectTab(id);
+    if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); }
+  };
+
   const tab = tabs.find((t) => t.path === activeFile);
   const agentChats = chats.filter(Boolean);
   const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
@@ -306,20 +334,32 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
             onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY; }}>
             <div className="tabs-track" role="tablist">
               {PROJECT_TABS.map(([id, label, Icon]) => (
-                <button key={id} role="tab" aria-selected={projectTab === id} className={projectTab === id ? "on" : ""} onClick={() => setProjectTab(id)}>
+                <button key={id} role="tab" aria-selected={projectTab === id && !moreActive} className={projectTab === id && !moreActive ? "on" : ""} onClick={() => { if (id === "terminal") return pickMore(id); setProjectTab(id); if (id === "code") setShowTerm(false); }}>
                   <Icon size={15} aria-hidden="true" />{label}{id === "plan" && planMissing && <span className="tab-dot" aria-hidden="true" />}
                 </button>
               ))}
-              {/* Terminal direkt aus dem Kopf: öffnet den Code-Reiter mit Terminal, oder blendet es dort wieder aus */}
-              <button className={projectTab === "code" && showTerm ? "on" : ""} aria-pressed={projectTab === "code" && showTerm} title="Terminal im Projektordner"
-                onClick={() => { if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); } }}>
-                <SquareTerminal size={15} aria-hidden="true" />Terminal
-              </button>
+              {/* Mehr: zeigt den gewählten Bereich, sobald einer davon offen ist */}
+              <div className="more-wrap" ref={moreRef}>
+                <button className={moreActive ? "on" : ""} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
+                  {moreActive ? (() => { const Icon = moreActive[2]; return <><Icon size={15} aria-hidden="true" />{moreActive[1]}</>; })() : <><Ellipsis size={15} aria-hidden="true" />Mehr</>}
+                  <ChevronDown size={13} aria-hidden="true" className="more-caret" />
+                </button>
+              </div>
             </div>
           </nav>
+          {moreOpen && createPortal(
+            <div className="more-menu" role="menu" style={(() => { const r = moreRef.current?.getBoundingClientRect(); return r ? { top: r.bottom + 6, left: r.left } : {}; })()}
+              onMouseDown={(e) => e.stopPropagation()}>
+              {MORE_TABS.map(([id, label, Icon]) => (
+                <button key={id} role="menuitem" className={moreActive?.[0] === id ? "on" : ""} onClick={() => pickMore(id)}>
+                  <Icon size={15} aria-hidden="true" />{label}
+                  {moreActive?.[0] === id && <span className="more-check" aria-hidden="true">✓</span>}
+                </button>
+              ))}
+            </div>, document.body)}
           <div className="head-right">
             {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
-            <button className="head-new" onClick={props.onNewProject} title="Neues Projekt (Strg+N)"><Plus size={15} aria-hidden="true" /><span>Neues Projekt</span></button>
+            <button className="icon-btn head-new" onClick={props.onNewProject} title="Neues Projekt (Strg+N)" aria-label="Neues Projekt"><Plus size={17} aria-hidden="true" /></button>
             <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
           </div>
         </header>

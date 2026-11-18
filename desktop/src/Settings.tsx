@@ -2,7 +2,7 @@
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Github, Info, Link2, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
@@ -11,6 +11,7 @@ import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
 import { loadUser, saveUser } from "./teammate";
+import { USAGES, type Usage } from "./usage";
 import { WALLPAPERS, loadOwnWallpaper, previewColors, saveOwnWallpaper, shrinkWallpaper } from "./wallpapers";
 import {
   ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, GLASSES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
@@ -18,16 +19,25 @@ import {
 } from "./appearance";
 
 type Section = "allgemein" | "aussehen" | "konto" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
-const SECTIONS: [Section, string, LucideIcon][] = [
-  ["allgemein", "Allgemein", UserRound], ["aussehen", "Aussehen", Palette], ["konto", "Lenzo-Konto", Users], ["verbindungen", "Verbindungen", Link2], ["handy", "Handy", Smartphone], ["github", "GitHub", Github], ["anbieter", "Anbieter", Plug],
-  ["skills", "Skills", BookOpen], ["rechte", "Rechte", ShieldCheck], ["tasten", "Tastenkürzel", Keyboard], ["info", "Über Lenzo", Info],
+// Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
+const SECTIONS: [Section, string, LucideIcon, string][] = [
+  ["allgemein", "Allgemein", UserRound, "#8e8e93"], ["aussehen", "Aussehen", Palette, "#007aff"], ["tasten", "Tastenkürzel", Keyboard, "#8e8e93"],
+  ["konto", "Lenzo-Konto", Users, "#5856d6"], ["anbieter", "Anbieter", Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
+  ["verbindungen", "Verbindungen", Link2, "#007aff"], ["handy", "Handy", Smartphone, "#34c759"], ["skills", "Skills", BookOpen, "#ff9500"], ["rechte", "Rechte", ShieldCheck, "#ff3b30"],
+  ["info", "Über Lenzo", Info, "#8e8e93"],
 ];
+const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
+/** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
+const KEYWORDS: Partial<Record<Section, string>> = {
+  allgemein: "name profil willkommen", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
+  verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram freigaben", rechte: "freigaben erlauben", skills: "claude skills importieren",
+};
 const SHORTCUTS: [string, string][] = [
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
   ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Agenten-Fenster weglegen, Menüs schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
 ];
 
-export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccountChange: () => void; look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void }) {
+export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUsage }: { onAccountChange: () => void; look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void; usage?: Usage; onUsage?: (u: Usage) => void }) {
   // Alte Bereiche (z. B. «mcp», jetzt Teil von Verbindungen) auf den neuen umbiegen
   const [section, setSection] = useState<Section>(() => {
     const saved = localStorage.getItem("lenzo.settingsSection");
@@ -36,18 +46,28 @@ export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccou
   });
   useEffect(() => { localStorage.setItem("lenzo.settingsSection", section); }, [section]);
   const title = SECTIONS.find(([s]) => s === section)![1];
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = SECTIONS.filter(([s, label]) => !q || label.toLowerCase().includes(q) || (KEYWORDS[s] ?? "").includes(q));
 
   return (
     <div className="settings">
       <nav className="settings-nav" aria-label="Bereiche der Einstellungen">
-        <h2>Einstellungen</h2>
-        {SECTIONS.map(([s, label, Icon]) => (
-          <button key={s} className={section === s ? "on" : ""} aria-current={section === s} onClick={() => setSection(s)}><Icon size={15} aria-hidden="true" />{label}</button>
+        <label className="settings-search">
+          <Search size={14} aria-hidden="true" />
+          <input value={query} placeholder="Suchen" aria-label="Einstellungen durchsuchen" onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) setSection(shown[0][0]); }} />
+        </label>
+        {shown.map(([s, label, Icon, color]) => (
+          <button key={s} className={`${section === s ? "on" : ""} ${!q && GROUP_STARTS.has(s) ? "group-start" : ""}`} aria-current={section === s} onClick={() => setSection(s)}>
+            <span className="settings-tile" style={{ background: color }} aria-hidden="true"><Icon size={13} strokeWidth={2.2} /></span>{label}
+          </button>
         ))}
+        {shown.length === 0 && <p className="muted settings-none">Nichts gefunden.</p>}
       </nav>
       <div className="settings-main" key={section}>
         <h3>{title}</h3>
-        {section === "allgemein" && <General onWelcome={onWelcome} />}
+        {section === "allgemein" && <General onWelcome={onWelcome} usage={usage} onUsage={onUsage} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "konto" && <Account onAccountChange={onAccountChange} />}
         {section === "handy" && <TelegramSettings />}
@@ -75,7 +95,7 @@ export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccou
   );
 }
 
-function General({ onWelcome }: { onWelcome?: () => void }) {
+function General({ onWelcome, usage, onUsage }: { onWelcome?: () => void; usage?: Usage; onUsage?: (u: Usage) => void }) {
   const [user, setUser] = useState(() => loadUser());
   const [saved, setSaved] = useState(false);
   return (
@@ -86,7 +106,15 @@ function General({ onWelcome }: { onWelcome?: () => void }) {
         {saved && <span className="ok-msg">Gespeichert.</span>}
         <button className="primary-btn" onClick={() => { saveUser({ name: user.name.trim(), about: user.about.trim() }); setSaved(true); }}>Speichern</button>
       </div>
-      {onWelcome && <div className="settings-card"><div><b>Willkommen noch einmal zeigen</b><p className="muted">Richtet deinen AI Buddy neu ein.</p></div><button onClick={onWelcome}>Starten</button></div>}
+      {usage && onUsage && (
+        <div className="look-row">
+          <span className="muted">Nutzung</span>
+          <div className="segmented" role="radiogroup" aria-label="Wofür du Lenzo nutzt">
+            {USAGES.map((u) => <button key={u.id} role="radio" aria-checked={usage === u.id} className={usage === u.id ? "on" : ""} title={u.hint} onClick={() => onUsage(u.id)}>{u.label}</button>)}
+          </div>
+        </div>
+      )}
+      {onWelcome && <div className="settings-card"><div><b>Einrichtung noch einmal</b><p className="muted">Aussehen, Nutzung, Anbieter, Arbeitsweise und Buddy neu wählen.</p></div><button onClick={onWelcome}>Starten</button></div>}
     </div>
   );
 }

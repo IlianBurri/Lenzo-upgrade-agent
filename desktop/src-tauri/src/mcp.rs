@@ -106,12 +106,18 @@ fn config_for(servers: &[McpServer], names: &[String], token: impl Fn(&str) -> O
 }
 
 /// Schreibt die Konfiguration für eine Sitzung und gibt ihren Pfad zurück (None, wenn kein Server passt)
-pub fn session_config(app: &AppHandle, session: u32, names: &[String]) -> Result<Option<PathBuf>, String> {
+pub fn session_config(app: &AppHandle, session: u32, names: &[String], browser: bool) -> Result<Option<PathBuf>, String> {
     let token = |name: &str| match name.strip_prefix("github:") {
         Some(_) => crate::keys::get("github").ok().flatten(),
         None => crate::oauth::ensure_token(name),
     };
-    let Some(cfg) = config_for(&load(app), names, token) else { return Ok(None) };
+    let mut cfg = config_for(&load(app), names, token).unwrap_or_else(|| json!({ "mcpServers": {} }));
+    // Browser-Steuerung (browsectl.rs): Lenzo selbst als MCP-Server, spricht über die lokale Brücke mit dem offenen Fenster
+    if let (true, Some((port, key)), Ok(exe)) = (browser, crate::browsectl::bridge(), std::env::current_exe()) {
+        cfg["mcpServers"]["lenzo-browser"] = json!({ "type": "stdio", "command": exe.to_string_lossy(), "args": ["--mcp", "browser"],
+            "env": { "LENZO_BROWSER_PORT": port.to_string(), "LENZO_BROWSER_TOKEN": key } });
+    }
+    if cfg["mcpServers"].as_object().map_or(true, |m| m.is_empty()) { return Ok(None); }
     let path = app.path().app_data_dir().map_err(|e| e.to_string())?.join(format!("mcp-session-{session}.json"));
     fs::write(&path, cfg.to_string()).map_err(|e| e.to_string())?;
     Ok(Some(path))

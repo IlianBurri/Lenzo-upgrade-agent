@@ -57,6 +57,17 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
   Werkzeuge Dateien lesen/schreiben/ändern, suchen, Befehle (mit Zeitgrenze), Webseiten. Gleiche Rechte, Freigaben,
   Protokoll und Gedächtnis wie bei Claude Code; Schlüssel bleiben im Schlüsselbund. Aufrufe, die kleine lokale Modelle
   als Text schreiben, werden erkannt
+- Browser steuern (browsectl.rs): öffnen, lesen mit nummerierten Elementen, klicken, tippen, scrollen, zurück.
+  Für API-Agenten als Werkzeuge, für Claude Code als MCP-Server «lenzo-browser» über eine lokale Brücke
+  (nur 127.0.0.1, Schlüssel pro App-Start), läuft also über das Claude-Abo. Live-Leiste neben dem Chat mit
+  «Übernehmen»/«Zurückgeben»; Kaufen, Senden, Anmelden und Löschen fragen immer, Passwort- und Kartenfelder nie
+- 13 weitere Liquid-Glass-Hintergründe
+- Einfach wie Apple: im Projektkopf vier Bereiche (Chat, Plan, Code, Browser), der Rest unter «Mehr»; Liquid Glass ist
+  der Standard; Seitenleiste mit einem «+» statt drei Knöpfen; Chat-Kopf nur Name und Status (Modus, Rechte, Kosten
+  beim Klick); Einstellungen wie die Systemeinstellungen mit Suche; Agent anlegen in zwei Schritten, Rest unter «Erweitert»
+- Einrichtung beim ersten Start (Onboarding.tsx) wie bei einem neuen Mac: Nutzungsart (Programmieren, Recherche und
+  Schreiben, Business), Aussehen mit Live-Vorschau, Name, Anbieter, Arbeitsweise, Buddy und vorgeschlagenes Team.
+  Alles überspringbar; die Nutzungsart bestimmt die vier sichtbaren Bereiche im Projektkopf (usage.ts)
 
 ## Als Nächstes (Reihenfolge)
 
@@ -64,10 +75,9 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
    Device Flow (Einstellungen → GitHub erklärt die Schritte). Danach im echten Konto testen.
 2. **Lenzos eigene App-Zugänge anlegen** (GitHub, Google, Microsoft) und in oauthApps.ts eintragen, dann mit echten Konten testen.
    Ohne Registrierung per Klick und deshalb noch draussen: Slack, Discord, HubSpot, Box, Asana.
-3. **Browser steuern** mit Live-Ansicht und Übernehmen.
-4. **Aufzeichnen und als Routine abspielen.**
-5. **Mehr Messenger:** Discord, Slack, Signal, WhatsApp (nur offiziell), iMessage später.
-6. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
+3. **Aufzeichnen und als Routine abspielen.**
+4. **Mehr Messenger:** Discord, Slack, Signal, WhatsApp (nur offiziell), iMessage später.
+5. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
 
 ## Offene Fragen
 

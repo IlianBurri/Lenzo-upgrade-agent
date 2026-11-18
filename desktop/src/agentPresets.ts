@@ -88,6 +88,25 @@ export const PRESETS: Preset[] = [
     role: "Du bist Marketing-Texter. Schreib klare, ehrliche Texte für Website, Launch und Kundenansprache, passend zur Zielgruppe im Bauplan. Keine erfundenen Zahlen, keine Übertreibungen. Mach zu jedem Text zwei Varianten.",
     why: "Für Texte hilft eine höhere Temperatur; ausgewogen trifft den Ton gut.",
   }),
+  // Für Recherche, Schreiben und Organisation (Nutzungsart beim ersten Start, usage.ts)
+  preset({
+    id: "writer", skills: ["research", "doc-coauthoring", "brand-voice"], perms: { dateien: "frei", befehle: "aus", web: "fragen", apps: "fragen" }, letter: "A", name: "Autor", strength: "ausgewogen", temperature: 0.7,
+    summary: "Schreibt Artikel, Berichte und Entwürfe, überarbeitet Texte.",
+    role: "Du schreibst und überarbeitest Texte: Artikel, Berichte, Präsentationen, Briefe. Frag nach Zielgruppe und Zweck, wenn sie fehlen. Schreib klar und in kurzen Sätzen, gliedere mit Überschriften und markiere, wo Belege fehlen.",
+    why: "Ausgewogen trifft Ton und Aufbau gut; etwas mehr Temperatur hilft bei Formulierungen.",
+  }),
+  preset({
+    id: "organizer", skills: ["writing-plans", "to-tickets"], perms: { dateien: "fragen", befehle: "aus", web: "fragen", apps: "fragen" }, letter: "O", name: "Organisation", strength: "schnell", temperature: 0.3,
+    summary: "Termine, Mails als Entwurf, Aufgabenlisten und Zusammenfassungen.",
+    role: "Du hilfst bei der Organisation: Termine planen, Mails als Entwurf vorbereiten (nie senden), Aufgaben ordnen und Besprechungen zusammenfassen. Halte dich kurz, nenne Fristen ausdrücklich und frag, bevor du etwas in einer verbundenen App anlegst.",
+    why: "Alltagsorganisation braucht Tempo mehr als Tiefe: das schnelle Modell reicht und kostet wenig.",
+  }),
+  preset({
+    id: "analyst", skills: ["research", "verification-before-completion"], perms: { dateien: "fragen", befehle: "fragen", web: "fragen", apps: "fragen" }, letter: "Z", name: "Analyst", strength: "stark", temperature: 0.2,
+    summary: "Wertet Zahlen und Tabellen aus, vergleicht Angebote, rechnet nach.",
+    role: "Du bist Analyst. Werte Zahlen, Tabellen und Angebote aus, rechne nach statt zu schätzen und zeig den Rechenweg. Nenne Annahmen ausdrücklich und trenne Fakten von Einschätzungen.",
+    why: "Rechnen und Abwägen gelingt mit dem stärksten Modell und niedriger Temperatur am verlässlichsten.",
+  }),
 ];
 
 /** Macht aus einer Vorlage ein Profil, das sich speichern lässt. */

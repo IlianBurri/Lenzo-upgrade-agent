@@ -52,6 +52,7 @@ pub fn browser_go(app: AppHandle, action: String) -> Result<(), String> {
         "forward" => w.eval("history.forward()"),
         "reload" => w.reload(),
         "close" => w.close(),
+        "show" => w.show().and_then(|_| w.set_focus()),
         _ => return Err("Unbekannte Aktion.".into()),
     };
     r.map_err(|e| e.to_string())

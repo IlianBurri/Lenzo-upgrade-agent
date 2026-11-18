@@ -22,9 +22,10 @@ export interface Appearance {
   wallpaper: Wallpaper;
 }
 
+// Standard wie bei Apple: Liquid Glass, hell, Systemschrift und Systemblau über dem Hintergrund «Bucht»
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: "dunkel", accent: "messing", fontSize: "normal",
-  palette: "lenzo", customAccent: "#d9a866", font: "geist", radius: "normal", density: "normal", glass: "flach", sidebar: "normal", motion: "an", wallpaper: "keiner",
+  theme: "hell", accent: "systemblau", fontSize: "normal",
+  palette: "apple", customAccent: "#007aff", font: "apple", radius: "rund", density: "normal", glass: "liquid", sidebar: "normal", motion: "an", wallpaper: "bucht",
 };
 
 // Je Akzent eine Farbe für dunkle und eine dunklere für helle Flächen (Kontrast für Text)

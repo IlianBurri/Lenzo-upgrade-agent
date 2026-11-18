@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AppWindow, ArrowLeft, ArrowRight, Bot, ExternalLink, Globe, House, LoaderCircle, RotateCw, X } from "lucide-react";
 import { HOME_URL, toUrl } from "./browserUrl";
+import { BrowserLive } from "./BrowserLive";
 
 interface Visit { url: string; by: string; at: number }
 
@@ -68,6 +69,7 @@ export function Browser({ follow }: { follow?: { url: string; by: string; n: num
       {error && <p className="error">{error}</p>}
 
       <div className="browser-body">
+        <BrowserLive />
         <div className={`browser-state ${open ? "on" : ""}`}>
           <AppWindow size={30} strokeWidth={1.4} aria-hidden="true" />
           <div>
