@@ -2,11 +2,12 @@
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Github, Info, Link2, Keyboard, Palette, Plug, Server, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Github, Info, Link2, Smartphone, Keyboard, Palette, Plug, Server, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { McpSettings } from "./McpSettings";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
+import { TelegramSettings } from "./TelegramSettings";
 import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
@@ -16,9 +17,9 @@ import {
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
 
-type Section = "allgemein" | "aussehen" | "konto" | "verbindungen" | "github" | "anbieter" | "mcp" | "skills" | "rechte" | "tasten" | "info";
+type Section = "allgemein" | "aussehen" | "konto" | "verbindungen" | "handy" | "github" | "anbieter" | "mcp" | "skills" | "rechte" | "tasten" | "info";
 const SECTIONS: [Section, string, LucideIcon][] = [
-  ["allgemein", "Allgemein", UserRound], ["aussehen", "Aussehen", Palette], ["konto", "Lenzo-Konto", Users], ["verbindungen", "Verbindungen", Link2], ["github", "GitHub", Github], ["anbieter", "Anbieter", Plug],
+  ["allgemein", "Allgemein", UserRound], ["aussehen", "Aussehen", Palette], ["konto", "Lenzo-Konto", Users], ["verbindungen", "Verbindungen", Link2], ["handy", "Handy", Smartphone], ["github", "GitHub", Github], ["anbieter", "Anbieter", Plug],
   ["mcp", "MCP-Server", Server], ["skills", "Skills", BookOpen], ["rechte", "Rechte", ShieldCheck], ["tasten", "Tastenkürzel", Keyboard], ["info", "Über Lenzo", Info],
 ];
 const SHORTCUTS: [string, string][] = [
@@ -44,6 +45,7 @@ export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccou
         {section === "allgemein" && <General onWelcome={onWelcome} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "konto" && <Account onAccountChange={onAccountChange} />}
+        {section === "handy" && <TelegramSettings />}
         {section === "verbindungen" && <Connections onGoMcp={() => setSection("mcp")} />}
         {section === "github" && (
           <div className="settings-stack">

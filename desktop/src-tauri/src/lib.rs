@@ -16,6 +16,7 @@ mod model;
 mod proc;
 mod reader;
 mod skills;
+mod telegram;
 mod term;
 
 pub fn run() {
@@ -25,6 +26,7 @@ pub fn run() {
         .manage(claude::Sessions::default())
         .manage(codex::Sessions::default())
         .manage(term::Terms::default())
+        .manage(telegram::Bot::default())
         .invoke_handler(tauri::generate_handler![
             files::set_root,
             files::close_root,
@@ -73,6 +75,13 @@ pub fn run() {
             skills::install_claude_skill,
             mcp::mcp_list,
             mcp::mcp_save,
+            telegram::tg_set_token,
+            telegram::tg_status,
+            telegram::tg_pair_start,
+            telegram::tg_send,
+            telegram::tg_answer,
+            telegram::tg_clear,
+            telegram::tg_resume,
             calendar::calendar_set,
             calendar::calendar_status,
             calendar::calendar_clear,

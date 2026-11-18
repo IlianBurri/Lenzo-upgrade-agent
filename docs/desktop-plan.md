@@ -47,6 +47,8 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Verbindungen per Klick (Einstellungen → Verbindungen): Notion, Linear, Jira/Confluence, Sentry, Supabase, Vercel, Stripe.
   Anmeldung nach dem MCP-Standard (Discovery, Registrierung, PKCE, Antwort auf 127.0.0.1), Schlüssel im Schlüsselbund, wird erneuert
 - Kalender über den privaten iCal-Link (nur lesen): Knopf im Chat, {termine} in Aufträgen und Routinen
+- Lenzo vom Handy (Einstellungen → Handy): eigener Telegram-Bot, gekoppelt mit Einmal-Code, nur dein Chat zählt.
+  Freigaben mit Knöpfen, Ergebnisse (wenn Lenzo im Hintergrund ist), Aufträge an den Buddy, /status
 
 ## Als Nächstes (Reihenfolge)
 
@@ -55,9 +57,8 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 2. **Verbindungen testen und erweitern:** die Anmeldung mit einem echten Konto ausprobieren. Danach Kalender mit
    Schreibzugriff und Mail (Google und Microsoft erlauben keine Registrierung per Klick, das braucht eigene App-Zugänge),
    Slack (offizieller MCP-Server mit Anmeldung prüfen), Asana (ohne Registrierung per Klick).
-3. **Lenzo vom Handy** (Telegram-Bot für Freigaben und Aufträge).
-4. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
-5. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
+3. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
+4. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
 
 ## Offene Fragen
 

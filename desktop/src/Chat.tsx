@@ -15,6 +15,7 @@ import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
+import { announceApproval, announceDone, withdrawApproval } from "./remote";
 import { parseDelegations, teamBrief } from "./delegation";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
@@ -109,7 +110,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const sessionAllowed = useRef(new Set<string>());
   const permsRef = useRef(permsOf(undefined));
+  // Offene Freigaben, die auch das Handy kennt (remote.ts)
+  const remoteIds = useRef(new Set<string>());
+  const projectName = () => root.split(/[\\/]/).filter(Boolean).pop() ?? root;
   const respond = (a: Approval, allow: boolean, always = false) => {
+    withdrawApproval(a.requestId);
+    remoteIds.current.delete(a.requestId);
     if (always && !a.critical) sessionAllowed.current.add(a.tool);
     setApprovals((list) => list.filter((x) => x.requestId !== a.requestId));
     push({ kind: allow ? "granted" : "denied", text: `${allow ? "Erlaubt" : "Abgelehnt"}${always && !a.critical ? " (für diese Sitzung)" : ""}: ${a.title}  ${a.detail}` });
@@ -123,7 +129,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const tool = String(req.tool_name ?? "");
     const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, req.input), critical: classify(tool, req.input) === "kritisch" };
     const d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, req.input);
-    if (d === "ask") setApprovals((list) => [...list, a]);
+    if (d === "ask") {
+      setApprovals((list) => [...list, a]);
+      remoteIds.current.add(a.requestId);
+      announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical }, (allow) => respond(a, allow));
+    }
     else {
       if (d === "deny") push({ kind: "denied", text: `Gesperrt durch die Rechte: ${a.title}  ${a.detail}` });
       log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(tool) ? "für diese Sitzung erlaubt" : "nach den Rechten"}`);
@@ -146,6 +156,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (e.type === "control_request" && e.request?.subtype === "can_use_tool") {
       onPermissionRequest(e);
     } else if (e.type === "control_cancel_request") {
+      withdrawApproval(e.request_id);
       setApprovals((list) => list.filter((x) => x.requestId !== e.request_id));
     } else if (e.type === "stream_event" && e.event?.type === "content_block_delta" && e.event.delta?.type === "text_delta") {
       appendText(e.event.delta.text);
@@ -201,6 +212,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       if (r.notes.length) void remember(r.notes);
     }
     log(ok ? "fertig" : "fehler", answer || (ok ? "Antwort ohne Text" : "Fehler"), cost);
+    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: answer, ok, visible: visibleRef.current && document.hasFocus() });
     if (cost > 0) addSpend(agentKey() || "own", cost);
     if (currentTask.current) {
       onTaskDoneRef.current?.({ ...currentTask.current, result: answer, ok });
@@ -341,6 +353,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       briefed.current = false;
       setBusy(false);
       setApprovals([]);
+      for (const id of remoteIds.current) withdrawApproval(id);
+      remoteIds.current.clear();
       sessionAllowed.current.clear();
     };
   }, [root, mode, lenzo, agent, model, profileId, gen, permsKey]);
