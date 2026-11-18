@@ -52,6 +52,8 @@ export interface ProjectHandle {
   showGeneral(): void;
   /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
   confirmClose(): boolean;
+  /** Auftrag von aussen (Handy) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
+  ask(agentId: string, text: string, from: string): void;
 }
 
 interface Props {
@@ -255,6 +257,10 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     stop: (id) => setStops((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 })),
     newChat: (id) => { setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); if (id) openChat(id); },
     setWin,
+    ask: (id, text, from) => {
+      if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
+      giveTask(id, { text, fromName: from });
+    },
     showGeneral: () => { setWin(null); setProjectTab("chat"); },
     confirmClose: () => {
       if (tabsRef.current.some((t) => t.dirty) && !confirm(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`)) return false;

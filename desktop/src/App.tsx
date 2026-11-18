@@ -16,6 +16,7 @@ import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { CloneDialog } from "./CloneDialog";
 import { ProjectView, folderName, type ProjectHandle, type ProjectSnapshot } from "./ProjectView";
+import { useTelegram } from "./useTelegram";
 import { addToTeam, loadOpenProjects, loadTeam, moveProject, removeFromTeam, saveOpenProjects } from "./projects";
 
 interface Recent { path: string; name: string; draft?: boolean }
@@ -256,6 +257,30 @@ export function App() {
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, []);
+
+  // Lenzo vom Handy: Aufträge gehen an deinen Buddy im aktiven Projekt (sonst an den allgemeinen Chat)
+  const tgRef = useRef({ projects, activeId, snaps, profiles });
+  tgRef.current = { projects, activeId, snaps, profiles };
+  useTelegram({
+    ask: (text) => {
+      const { projects: list, activeId: cur, profiles: ps } = tgRef.current;
+      const p = list.find((x) => x.id === cur) ?? list[list.length - 1];
+      if (!p) return null;
+      const buddy = ps.find((x) => x.personal && !x.provider.endsWith("-api"));
+      handles.current[p.id]?.ask(buddy?.id ?? "", text, "Handy");
+      return `${buddy?.name ?? "Der allgemeine Chat"} in ${tgRef.current.snaps[p.id]?.name ?? folderName(p.root)}`;
+    },
+    status: () => {
+      const { projects: list, snaps: s, profiles: ps } = tgRef.current;
+      if (!list.length) return "Kein Projekt offen.";
+      const name = (id: string) => (id ? ps.find((x) => x.id === id)?.name ?? "Agent" : "Allgemein");
+      return list.map((p) => {
+        const sn = s[p.id];
+        const rows = (sn?.chats ?? [""]).map((c) => `  - ${name(c)}: ${STATUS_LABEL[sn?.statuses[c] ?? "bereit"]}`);
+        return `${sn?.name ?? folderName(p.root)}\n${rows.join("\n")}`;
+      }).join("\n\n");
+    },
+  });
 
   const openRoots = new Set(projects.map((p) => p.root));
   const recentClosed = recent.filter((r) => !openRoots.has(r.path));
