@@ -72,8 +72,10 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
   bestätigen, Mitglieder mit online/offline, Entfernen mit neuem Team-Schlüssel. Ende-zu-Ende verschlüsselt
   (ECDH P-256, AES-GCM), Schlüssel im Schlüsselbund, eigenes Relay ohne Speicher
 - Live-Team, Teil 2 (liveShare.ts, RemoteChat.tsx): Agenten der anderen mit Status in der Seitenleiste («Live»),
-  ihre Chats live mitlesen (nur lesen, ganzer Verlauf auf Anfrage). Teil 3–4: Änderungen pro Person und Branch,
-  gemeinsam bearbeiten (Plan, Gedächtnis, geteilte Dateien)
+  ihre Chats live mitlesen (nur lesen, ganzer Verlauf auf Anfrage)
+- Live-Team, Teil 3 (liveChanges.ts, ChangesView.tsx): Branch und geänderte Dateien jeder Person live (mit dem Agenten,
+  der sie geändert hat), Diffs auf Klick, Warnung oben im Projekt bei gleicher Datei, eigener Branch lenzo/<name> per
+  Klick. Teil 4: gemeinsam bearbeiten (Plan, Gedächtnis, geteilte Dateien)
 
 ## Als Nächstes (Reihenfolge)
 

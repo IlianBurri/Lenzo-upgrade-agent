@@ -1293,3 +1293,40 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 /* Logos der KI-Anbieter (providerLogos.tsx): kleine helle Kachel, einfarbige Logos folgen der Textfarbe */
 .provider-mark { display: inline-grid; place-items: center; flex: none; border-radius: 28%; background: var(--raised); border: 1px solid var(--line); color: var(--text); }
 .prov-title { display: inline-flex; align-items: center; gap: 8px; }
+/* Live-Team, Teil 3: Änderungen */
+.side-member { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 8px; }
+.side-member:hover { background: var(--hover); color: var(--text); }
+.side-member-files { margin-left: auto; font-size: 11px; }
+.side-member.hot .side-member-files { color: #ff9500; font-weight: 600; }
+.live-conflict { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 7; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid #ff9500; border-radius: 999px; background: var(--panel); color: var(--text); font-size: 12.5px; box-shadow: 0 4px 14px rgba(0, 0, 0, .14); }
+.live-conflict svg { color: #ff9500; }
+.live-conflict code, .live-conflict-box code { font-size: 12px; }
+.changes-window { width: min(1080px, calc(100vw - 48px)); height: min(720px, calc(100vh - 56px)); display: flex; flex-direction: column; }
+.changes-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); }
+.changes-list { overflow: auto; padding: 12px; display: grid; gap: 12px; align-content: start; border-right: 1px solid var(--line); }
+.changes-member { display: grid; gap: 6px; }
+.changes-head { display: flex; align-items: center; gap: 7px; font-size: 13.5px; }
+.changes-branch { margin-left: auto; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--hover); }
+.changes-hint { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: var(--accent-soft); font-size: 12.5px; }
+.changes-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.changes-files li > button, .changes-files li > div { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--text); text-align: left; font-size: 12.5px; }
+.changes-files li > button:hover { background: var(--hover); }
+.changes-files li > button.on { background: var(--accent-soft); }
+.changes-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); }
+.changes-status { width: 16px; text-align: center; font-weight: 700; font-size: 11px; color: #ff9500; }
+.changes-status.s-A, .changes-status.s-\? { color: #34c759; }
+.changes-status.s-D { color: #ff3b30; }
+.changes-hot { color: #ff9500; flex: none; }
+.changes-none { margin: 0; font-size: 12.5px; padding-left: 8px; }
+.live-conflict-box { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid #ff9500; border-radius: 12px; font-size: 12.5px; }
+.live-conflict-box svg { color: #ff9500; flex: none; margin-top: 2px; }
+.live-conflict-box p { margin: 4px 0; }
+.changes-diff { overflow: auto; min-width: 0; }
+.changes-diff-head { position: sticky; top: 0; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.changes-empty { padding: 20px; display: flex; gap: 8px; align-items: center; }
+pre.diff { margin: 0; padding: 8px 0; font: 12px/1.5 var(--mono, ui-monospace, monospace); }
+pre.diff .dl { display: block; padding: 0 12px; white-space: pre-wrap; }
+pre.diff .dl.add { background: color-mix(in srgb, #34c759 14%, transparent); }
+pre.diff .dl.del { background: color-mix(in srgb, #ff3b30 13%, transparent); }
+pre.diff .dl.hunk { color: var(--muted); background: var(--hover); }
+pre.diff .dl.meta { color: var(--muted); }

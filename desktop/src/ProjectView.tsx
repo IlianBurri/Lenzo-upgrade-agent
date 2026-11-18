@@ -31,6 +31,10 @@ import { LiveTeamButton, LiveTeamPanel, useLiveTeam } from "./LiveTeamPanel";
 import { isMember } from "./liveTeam";
 import { Mirror, Outbox, chatLog, type RemoteAgent, type ShareMsg, type SharedItem } from "./liveShare";
 import { RemoteChat } from "./RemoteChat";
+import { ChangesView } from "./ChangesView";
+import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
+import type { GitStatus } from "./git";
+import { AlertTriangle } from "lucide-react";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
@@ -53,7 +57,7 @@ export interface ProjectSnapshot {
   win: string | null;
   tab: ProjectTab;
   /** Live-Team: die anderen Mitglieder mit ihren Agenten */
-  remote: { member: string; name: string; online: boolean; agents: RemoteAgent[] }[];
+  remote: { member: string; name: string; online: boolean; agents: RemoteAgent[]; branch?: string; files: number; conflicts: number }[];
   remoteWin: { member: string; agent: string } | null;
 }
 
@@ -66,6 +70,8 @@ export interface ProjectHandle {
   showGeneral(): void;
   /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
   confirmClose(): boolean;
+  /** Live-Team: Änderungen aller im Team zeigen */
+  openChanges(): void;
   /** Live-Team: Chat eines Agenten von jemand anderem mitlesen */
   openRemote(member: string, agent: string): void;
   /** Auftrag von aussen (Handy) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
@@ -148,6 +154,16 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       if (sharing()) void liveRef.current.post(chatLog(me, m.from, m.agent, itemsRef.current[m.agent] ?? []));
       return;
     }
+    // Teil 3: Änderungen der anderen und Diffs auf Anfrage
+    const c = msg as ChangeMsg;
+    if (c.k === "changes" && c.from !== me && Array.isArray(c.files)) { changesRef.current.set(c.from, { branch: String(c.branch ?? ""), files: c.files.slice(0, 300) }); bumpMirror(); return; }
+    if (c.k === "diff-req" && c.to === me) {
+      // Nur Dateien, die ich wirklich geändert habe
+      if (!gitRef.current?.files.some((f) => f.path === c.path)) return;
+      void invoke<string>("git_diff", { dir: root, path: c.path }).then((d) => liveRef.current.post(diffMsg(me, c.from, c.path, d)), () => {});
+      return;
+    }
+    if (c.k === "diff" && c.to === me) { setDiff({ member: c.from, path: c.path, diff: c.diff }); return; }
     if (mirror.current.apply(m, me)) bumpMirror();
   });
   const liveRef = useRef(live);
@@ -156,6 +172,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const member = !!live.team && isMember(live.team.state);
   const shareItems = (id: string, items: SharedItem[]) => {
     itemsRef.current[id] = items;
+    // Welcher Agent welche Datei geändert hat (für «Mila ändert src/api.ts»)
+    for (const it of items) if (it.kind === "tool") { const p = touchedPath(it.text, root); if (p) touchedBy.current[p] = chatName(id); }
     if (!member || !sharing()) return;
     for (const c of outbox.current.changes(id, items)) void live.post({ k: "chat", from: meId, agent: id, index: c.index, item: c.item });
   };
@@ -178,6 +196,42 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     const beat = setInterval(() => { if (liveRef.current.team && isMember(liveRef.current.team.state)) void liveRef.current.post(agentsRef.current()); }, 20_000);
     return () => clearInterval(beat);
   }, [live.status, member]);
+  // Teil 3: eigener Git-Stand (alle 4 Sekunden), die Stände der anderen, Diffs und gleiche Dateien
+  const changesRef = useRef(new Map<string, MemberChanges>());
+  const touchedBy = useRef<Record<string, string>>({});
+  const [gitNow, setGitNow] = useState<GitStatus | null>(null);
+  const gitRef = useRef(gitNow);
+  gitRef.current = gitNow;
+  const [diff, setDiff] = useState<{ member: string; path: string; diff: string } | null>(null);
+  const [changesOpen, setChangesOpen] = useState(false);
+  useEffect(() => {
+    if (!member || live.status !== "verbunden" || draft) return;
+    let last = "", lastAt = 0;
+    const poll = async () => {
+      const s = await invoke<GitStatus>("git_status", { dir: root }).catch(() => null);
+      if (!s) return;
+      setGitNow(s);
+      if (!s.isRepo) return;
+      const msg = changesMsg(liveRef.current.team!.state.me.id, s.branch, s.files, touchedBy.current);
+      const sig = JSON.stringify(msg);
+      // Bei Änderung sofort, sonst alle 20 Sekunden (für alle, die neu dazukommen)
+      if (sig !== last || Date.now() - lastAt > 20_000) { last = sig; lastAt = Date.now(); void liveRef.current.post(msg); }
+    };
+    void poll();
+    const t = setInterval(() => void poll(), 4000);
+    return () => clearInterval(t);
+  }, [member, live.status, root, draft]);
+  const myFiles = (gitNow?.files ?? []).map((f) => ({ path: f.path, status: f.status, ...(touchedBy.current[f.path] ? { by: touchedBy.current[f.path] } : {}) }));
+  const teamChanges = live.team && member ? live.team.state.members.filter((m) => m.id !== meId).map((m) => ({ member: m.id, name: m.name, online: live.team!.online(m.id), changes: changesRef.current.get(m.id) })) : [];
+  const overlap = overlaps(myFiles, teamChanges.filter((t) => t.changes).map((t) => ({ member: t.member, name: t.name, changes: t.changes! })));
+  const askDiff = (memberId: string, path: string) => { setDiff(null); void live.post({ k: "diff-req", from: meId, to: memberId, path }); };
+  const ownBranch = async () => {
+    const name = personalBranch(loadUser().name);
+    const branches = await invoke<string[]>("git_branches", { dir: root }).catch(() => [] as string[]);
+    await invoke("git_switch", { dir: root, name, create: !branches.includes(name) });
+    setGitNow(await invoke<GitStatus>("git_status", { dir: root }));
+  };
+
   // Mitlese-Fenster
   const [remoteWin, setRemoteWin] = useState<{ member: string; agent: string } | null>(null);
   const openRemote = (memberId: string, agent: string) => {
@@ -185,9 +239,12 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     void live.post({ k: "chat-req", from: meId, to: memberId, agent });
   };
   const remote = live.team && member
-    ? live.team.state.members.filter((m) => m.id !== meId).map((m) => ({ member: m.id, name: m.name, online: live.team!.online(m.id), agents: mirror.current.members.get(m.id)?.agents ?? [] }))
+    ? live.team.state.members.filter((m) => m.id !== meId).map((m) => {
+        const ch = changesRef.current.get(m.id);
+        return { member: m.id, name: m.name, online: live.team!.online(m.id), agents: mirror.current.members.get(m.id)?.agents ?? [], branch: ch?.branch, files: ch?.files.length ?? 0, conflicts: overlap.filter((o) => o.others.some((x) => x.member === m.id)).length };
+      })
     : [];
-  const remoteKey = JSON.stringify(remote.map((r) => [r.member, r.online, r.agents.map((a) => [a.id, a.status, a.name])]));
+  const remoteKey = JSON.stringify(remote.map((r) => [r.member, r.online, r.branch, r.files, r.conflicts, r.agents.map((a) => [a.id, a.status, a.name])]));
   const [liveOpen, setLiveOpen] = useState(false);
   // Neue Beitrittsanfrage: Fenster gleich zeigen, wenn dieses Projekt vorne ist
   const requests = live.team?.requests.size ?? 0;
@@ -343,6 +400,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     },
     showGeneral: () => { setWin(null); setProjectTab("chat"); },
     openRemote,
+    openChanges: () => setChangesOpen(true),
     confirmClose: () => {
       if (tabsRef.current.some((t) => t.dirty) && !confirm(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`)) return false;
       if (Object.values(statuses).some((st) => BUSY.includes(st)) && !confirm(`In «${folderName(root)}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?`)) return false;
@@ -438,6 +496,18 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           </div>
         </header>
 
+        {/* Gleiche Dateien wie jemand anders im Team: kleine Warnung oben, Klick zeigt die Änderungen */}
+        {overlap.length > 0 && !changesOpen && (
+          <button className="live-conflict" onClick={() => setChangesOpen(true)} title="Änderungen im Team ansehen">
+            <AlertTriangle size={14} aria-hidden="true" />
+            {overlap[0].others[0].name}{overlap[0].others[0].by ? ` (${overlap[0].others[0].by})` : ""} ändert auch <code>{overlap[0].path}</code>
+            {overlap.length > 1 ? ` und ${overlap.length - 1} weitere` : ""}
+          </button>
+        )}
+        {changesOpen && active && (
+          <ChangesView myName={loadUser().name} mine={gitNow?.isRepo ? { branch: gitNow.branch, files: myFiles } : null} others={teamChanges}
+            overlaps={overlap} diff={diff} onDiff={askDiff} onBranch={ownBranch} onClose={() => setChangesOpen(false)} />
+        )}
         {remoteWin && active && (() => {
           const r = remote.find((x) => x.member === remoteWin.member);
           const agent = r?.agents.find((a) => a.id === remoteWin.agent);
