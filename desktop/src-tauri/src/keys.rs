@@ -52,6 +52,8 @@ pub async fn key_test(provider: String) -> Result<String, String> {
             .header("x-api-key", key)
             .header("anthropic-version", "2023-06-01"),
         "openai" => client.get("https://api.openai.com/v1/models").bearer_auth(key),
+        "openrouter" => client.get("https://openrouter.ai/api/v1/key").bearer_auth(key),
+        "gemini" => client.get("https://generativelanguage.googleapis.com/v1beta/openai/models").bearer_auth(key),
         _ => return Err("Für diesen Anbieter gibt es noch keine Prüfung.".into()),
     };
     let res = res.send().await.map_err(|e| format!("Anbieter nicht erreichbar: {e}"))?;

@@ -10,6 +10,7 @@ mod git;
 mod github;
 mod keys;
 mod lenzo;
+mod llm;
 mod mcp;
 mod oauth;
 mod model;
@@ -40,6 +41,9 @@ pub fn run() {
             files::write_file,
             files::create_dir,
             files::append_line,
+            llm::llm_request,
+            llm::run_command,
+            llm::search_files,
             git::git_status,
             git::git_init,
             git::git_diff,

@@ -53,6 +53,10 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Kalender über den privaten iCal-Link (nur lesen): Knopf im Chat, {termine} in Aufträgen und Routinen
 - Lenzo vom Handy (Einstellungen → Handy): eigener Telegram-Bot, gekoppelt mit Einmal-Code, nur dein Chat zählt.
   Freigaben mit Knöpfen, Ergebnisse (wenn Lenzo im Hintergrund ist), Aufträge an den Buddy, /status
+- Eigene Agenten-Schleife über die API (apiAgent.ts, llm.rs): Anthropic, OpenAI, OpenRouter, Gemini und Ollama lokal.
+  Werkzeuge Dateien lesen/schreiben/ändern, suchen, Befehle (mit Zeitgrenze), Webseiten. Gleiche Rechte, Freigaben,
+  Protokoll und Gedächtnis wie bei Claude Code; Schlüssel bleiben im Schlüsselbund. Aufrufe, die kleine lokale Modelle
+  als Text schreiben, werden erkannt
 
 ## Als Nächstes (Reihenfolge)
 
@@ -60,8 +64,10 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
    Device Flow (Einstellungen → GitHub erklärt die Schritte). Danach im echten Konto testen.
 2. **Lenzos eigene App-Zugänge anlegen** (GitHub, Google, Microsoft) und in oauthApps.ts eintragen, dann mit echten Konten testen.
    Ohne Registrierung per Klick und deshalb noch draussen: Slack, Discord, HubSpot, Box, Asana.
-3. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
-4. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
+3. **Browser steuern** mit Live-Ansicht und Übernehmen.
+4. **Aufzeichnen und als Routine abspielen.**
+5. **Mehr Messenger:** Discord, Slack, Signal, WhatsApp (nur offiziell), iMessage später.
+6. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
 
 ## Offene Fragen
 
