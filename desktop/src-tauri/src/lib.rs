@@ -18,6 +18,11 @@ mod reader;
 mod skills;
 mod telegram;
 mod term;
+mod workspace;
+mod wstools;
+
+/// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft» (ohne Fenster)
+pub fn mcp_stdio(provider: &str) { wstools::run_stdio(provider) }
 
 pub fn run() {
     tauri::Builder::default()
@@ -82,6 +87,10 @@ pub fn run() {
             telegram::tg_answer,
             telegram::tg_clear,
             telegram::tg_resume,
+            workspace::ws_connect,
+            workspace::ws_status,
+            workspace::ws_disconnect,
+            workspace::self_exe,
             calendar::calendar_set,
             calendar::calendar_status,
             calendar::calendar_clear,

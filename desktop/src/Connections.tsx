@@ -1,17 +1,27 @@
-// Einstellungen → Verbindungen: Dienste per Klick verbinden (Anmeldung im Browser, oauth.rs) und den Kalender über den iCal-Link.
-// Verbundene Dienste erscheinen als MCP-Server; welche Agenten sie bekommen, steht unter MCP-Server.
-// Ob ein Agent sie ohne Rückfrage nutzt, bestimmen seine Rechte («Verbundene Apps»).
+// Einstellungen → Verbindungen: alles, was deinen Agenten neue Werkzeuge gibt, an einem Ort.
+// Oben der Katalog (Suche, Kategorien, Verbinden per Klick), darunter der Kalender, dann deine Verbindungen mit
+// Agenten-Zuweisung und ganz unten «Eigener Server» (McpSettings). Technisch ist jede Verbindung ein MCP-Server.
+// Ob ein Agent eine Verbindung ohne Rückfrage nutzt, bestimmen seine Rechte («Verbundene Apps»).
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CalendarDays, Check, Link2, LoaderCircle, Plug, Unplug } from "lucide-react";
-import { CONNECTORS, emptyServer, type McpServer } from "./mcp";
+import { CalendarDays, Check, Github, Globe, Laptop, Link2, LoaderCircle, Plug, Search, Unplug } from "lucide-react";
+import { CATEGORIES, CONNECTORS, filterConnectors, toServer, type Category, type Connector } from "./connectors";
+import { emptyServer, type McpServer } from "./mcp";
+import { McpSettings } from "./McpSettings";
+import { WorkspaceCards } from "./WorkspaceCards";
 import { agenda } from "./calendar";
 
-export function Connections({ onGoMcp }: { onGoMcp?: () => void }) {
+const AUTH_LABEL: Record<Connector["auth"], string> = { klick: "Anmeldung im Browser", offen: "ohne Anmeldung", github: "über deine GitHub-Anmeldung", lokal: "auf deinem Rechner" };
+
+export function Connections({ onGoGithub }: { onGoGithub?: () => void }) {
   const [servers, setServers] = useState<McpServer[]>([]);
   const [connected, setConnected] = useState<string[]>([]);
+  const [github, setGithub] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<Category | "alle">("alle");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [version, setVersion] = useState(0);
   const [cal, setCal] = useState<boolean | null>(null);
   const [calUrl, setCalUrl] = useState("");
   const [preview, setPreview] = useState("");
@@ -21,30 +31,34 @@ export function Connections({ onGoMcp }: { onGoMcp?: () => void }) {
     setServers(list);
     setConnected(await invoke<string[]>("mcp_oauth_status", { names: list.filter((s) => s.oauth).map((s) => s.name) }).catch(() => []));
     setCal(await invoke<boolean>("calendar_status").catch(() => false));
+    setGithub(await invoke<string | null>("gh_user").catch(() => null));
   };
   useEffect(() => { void load(); }, []);
 
-  const connect = async (c: (typeof CONNECTORS)[number]) => {
+  const isOn = (c: Connector) => servers.some((s) => s.name === c.id) && (c.auth !== "klick" || connected.includes(c.id));
+  const add = async (c: Connector) => {
+    if (servers.some((s) => s.name === c.id)) return;
+    const next = [...servers, toServer(c, emptyServer())];
+    await invoke("mcp_save", { servers: next });
+    setServers(next);
+  };
+  const connect = async (c: Connector) => {
     setBusy(c.id); setError("");
     try {
-      // Als MCP-Server mit Anmeldung eintragen (falls noch nicht da), dann im Browser anmelden
-      if (!servers.some((s) => s.name === c.id)) {
-        const next = [...servers, { ...emptyServer(), name: c.id, kind: "http" as const, url: c.url, oauth: true }];
-        await invoke("mcp_save", { servers: next });
-        setServers(next);
-      }
-      await invoke("mcp_oauth_connect", { name: c.id });
+      await add(c);
+      if (c.auth === "klick") await invoke("mcp_oauth_connect", { name: c.id });
       await load();
+      setVersion((v) => v + 1);
     } catch (e) { setError(String(e)); }
     setBusy("");
   };
-  const disconnect = async (id: string) => {
-    setBusy(id); setError("");
+  const disconnect = async (c: Connector) => {
+    setBusy(c.id); setError("");
     try {
-      await invoke("mcp_oauth_disconnect", { name: id });
-      const next = servers.filter((s) => s.name !== id);
-      await invoke("mcp_save", { servers: next });
+      if (c.auth === "klick") await invoke("mcp_oauth_disconnect", { name: c.id });
+      await invoke("mcp_save", { servers: servers.filter((s) => s.name !== c.id) });
       await load();
+      setVersion((v) => v + 1);
     } catch (e) { setError(String(e)); }
     setBusy("");
   };
@@ -58,31 +72,57 @@ export function Connections({ onGoMcp }: { onGoMcp?: () => void }) {
     try { setPreview(agenda(await invoke<string>("calendar_fetch"))); } catch (e) { setError(String(e)); }
   };
 
+  const shown = filterConnectors(CONNECTORS, query, category);
+  const onCount = CONNECTORS.filter(isOn).length;
+
   return (
     <div className="settings-stack">
-      <p className="muted">Verbinde Dienste per Klick. Du meldest dich im Browser an, der Schlüssel landet im Schlüsselbund deines Systems. Welche Agenten einen Dienst bekommen, legst du unter <button className="link-btn" onClick={onGoMcp}>MCP-Server</button> fest, was sie ohne Rückfrage dürfen, in ihren Rechten.</p>
+      <p className="muted">Verbindungen geben deinen Agenten neue Werkzeuge: Apps, Daten, Suche. Du meldest dich im Browser an, der Schlüssel landet im Schlüsselbund. Welche Agenten eine Verbindung bekommen, legst du unten fest, was sie ohne Rückfrage dürfen, in ihren Rechten («Verbundene Apps»). Zurzeit bekommt sie nur Claude Code.</p>
 
-      <h4>Dienste</h4>
+      <div className="conn-filter">
+        <label className="catalog-search"><Search size={13} aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`${CONNECTORS.length} Apps durchsuchen`} /></label>
+        <div className="choice-row">
+          <button className={`choice small ${category === "alle" ? "on" : ""}`} onClick={() => setCategory("alle")}>Alle</button>
+          {CATEGORIES.map(([id, label]) => <button key={id} className={`choice small ${category === id ? "on" : ""}`} onClick={() => setCategory(id)}>{label}</button>)}
+        </div>
+        {onCount > 0 && <small className="muted">{onCount} verbunden</small>}
+      </div>
+
       <div className="conn-grid">
-        {CONNECTORS.map((c) => {
-          const on = connected.includes(c.id);
+        {shown.map((c) => {
+          const on = isOn(c);
+          const needsGithub = c.auth === "github" && !github;
+          const Icon = c.auth === "github" ? Github : c.auth === "lokal" ? Laptop : c.auth === "offen" ? Globe : Plug;
           return (
             <div key={c.id} className={`conn-card ${on ? "on" : ""}`}>
-              <div className="conn-head"><Plug size={16} aria-hidden="true" /><b>{c.title}</b>{on && <span className="conn-ok"><Check size={12} />verbunden</span>}</div>
+              <div className="conn-head"><Icon size={16} aria-hidden="true" /><b>{c.title}</b>{on && <span className="conn-ok"><Check size={12} />verbunden</span>}</div>
               <small className="muted">{c.description}</small>
-              {on
-                ? <button className="with-icon" disabled={!!busy} onClick={() => void disconnect(c.id)}><Unplug size={14} aria-hidden="true" />Trennen</button>
-                : <button className="primary-btn with-icon" disabled={!!busy} onClick={() => void connect(c)}>{busy === c.id ? <><LoaderCircle size={14} className="spin" />Warte auf Browser…</> : <><Link2 size={14} aria-hidden="true" />Verbinden</>}</button>}
+              <small className="conn-auth">{AUTH_LABEL[c.auth]}</small>
+              {c.warning && !on && <small className="conn-warn">{c.warning}</small>}
+              {on ? (
+                <button className="with-icon" disabled={!!busy} onClick={() => void disconnect(c)}><Unplug size={14} aria-hidden="true" />Trennen</button>
+              ) : needsGithub ? (
+                <button className="with-icon" onClick={onGoGithub}><Github size={14} aria-hidden="true" />Erst bei GitHub anmelden</button>
+              ) : (
+                <button className="primary-btn with-icon" disabled={!!busy} onClick={() => void connect(c)}>
+                  {busy === c.id ? <><LoaderCircle size={14} className="spin" />{c.auth === "klick" ? "Warte auf Browser…" : "Verbinde…"}</> : <><Link2 size={14} aria-hidden="true" />Verbinden</>}
+                </button>
+              )}
             </div>
           );
         })}
+        {shown.length === 0 && <p className="muted">Nichts gefunden. Unten kannst du einen eigenen Server eintragen.</p>}
       </div>
-      {busy && busy !== "kalender" && <p className="muted small">Im Browser hat sich die Anmeldung geöffnet. Nach dem Bestätigen geht es hier von selbst weiter (bis 5 Minuten).</p>}
+      {busy && CONNECTORS.find((c) => c.id === busy)?.auth === "klick" && <p className="muted small">Im Browser hat sich die Anmeldung geöffnet. Nach dem Bestätigen geht es hier von selbst weiter (bis 5 Minuten).</p>}
+      {error && <p className="error">{error}</p>}
 
-      <h4>Kalender</h4>
+      <h4>Google und Microsoft</h4>
+      <WorkspaceCards onChange={() => { void load(); setVersion((v) => v + 1); }} />
+
+      <h4>Kalender ohne Anmeldung (nur lesen)</h4>
       <div className="conn-card wide">
-        <div className="conn-head"><CalendarDays size={16} aria-hidden="true" /><b>Kalender (Google, Outlook, Apple)</b>{cal && <span className="conn-ok"><Check size={12} />verbunden</span>}</div>
-        <small className="muted">Über den privaten iCal-Link deines Kalenders, nur lesen. Deine Agenten bekommen damit deine Termine, zum Beispiel im Morgenbericht. Schreib dazu {"{termine}"} in einen Auftrag oder eine Routine, oder füg sie im Chat mit dem Kalender-Knopf ein.</small>
+        <div className="conn-head"><CalendarDays size={16} aria-hidden="true" /><b>Kalender über iCal-Link (Google, Outlook, Apple)</b>{cal && <span className="conn-ok"><Check size={12} />verbunden</span>}</div>
+        <small className="muted">Nur lesen. Deine Agenten bekommen damit deine Termine, zum Beispiel im Morgenbericht. Schreib dazu {"{termine}"} in einen Auftrag oder eine Routine, oder füg sie im Chat mit dem Kalender-Knopf ein.</small>
         {cal ? (
           <div className="git-actions" style={{ justifyContent: "flex-start" }}>
             <button className="with-icon" onClick={() => void showPreview()}><CalendarDays size={14} aria-hidden="true" />Nächste 7 Tage zeigen</button>
@@ -106,7 +146,8 @@ export function Connections({ onGoMcp }: { onGoMcp?: () => void }) {
         )}
         {preview && <pre className="cal-preview">{preview}</pre>}
       </div>
-      {error && <p className="error">{error}</p>}
+
+      <McpSettings version={version} connected={connected} onChange={() => void load()} />
     </div>
   );
 }

@@ -760,7 +760,6 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 .project-tabs::-webkit-scrollbar { display: none; }
 .project-tabs button { white-space: nowrap; }
 .project-head { min-width: 0; }
-@media (max-width: 1180px) { .project-tabs button { font-size: 0; gap: 0; padding: 6px 9px; } .project-tabs button svg { font-size: initial; } }
 @media (max-width: 900px) { .start-cards { grid-template-columns: minmax(0, 300px); } }
 
 /* Git */
@@ -822,3 +821,311 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 .cal-preview { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raised); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; }
 .tg-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; }
 .ok-icon { color: var(--ok); }
+.outdated { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid color-mix(in srgb, #e5c15c 40%, transparent); background: color-mix(in srgb, #e5c15c 12%, transparent); font-size: 13px; }
+.outdated .icon-btn { margin-left: auto; }
+.conn-filter { display: grid; gap: 8px; }
+.conn-auth { font-size: 11px; color: var(--muted); }
+.conn-warn { font-size: 11.5px; color: #d3ab3b; }
+.conn-chip-ok { color: var(--ok); }
+.conn-chip-off { color: #d3ab3b; }
+
+/* ================================================================ Liquid Glass (Apple-Gefühl)
+   Schwebende, durchscheinende Flächen wie bei macOS: Kopf und Eingabe schweben über dem Inhalt, der darunter durchläuft.
+   Das Glas zeichnet weich und hat oben eine feine helle Kante. Keine Farbverläufe, kein farbiges Leuchten, keine
+   Deko-Formen: Licht nur weiss an den Kanten, Schatten nur neutral. */
+:root[data-glass="liquid"] {
+  --lg-tint: color-mix(in srgb, var(--panel) 40%, transparent);
+  --lg-tint-strong: color-mix(in srgb, var(--panel) 62%, transparent);
+  --lg-border: rgba(255, 255, 255, .13);
+  --lg-hl: rgba(255, 255, 255, .38);
+  --lg-hl-soft: rgba(255, 255, 255, .07);
+  --lg-blur: blur(26px) saturate(1.9) brightness(1.04);
+  --lg-shadow: 0 12px 40px rgba(0, 0, 0, .30), 0 1px 3px rgba(0, 0, 0, .20);
+  --lg-edge: inset 0 1px 0 var(--lg-hl), inset 0 -1px 0 var(--lg-hl-soft), inset 1px 0 0 var(--lg-hl-soft), inset -1px 0 0 var(--lg-hl-soft);
+  --lg-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --hover: rgba(255, 255, 255, .08);
+  --raised: rgba(255, 255, 255, .07);
+  --line: rgba(255, 255, 255, .10);
+}
+:root[data-glass="liquid"][data-theme="light"] {
+  --lg-tint: rgba(255, 255, 255, .38);
+  --lg-tint-strong: rgba(255, 255, 255, .62);
+  --lg-border: rgba(255, 255, 255, .75);
+  --lg-hl: rgba(255, 255, 255, .95);
+  --lg-hl-soft: rgba(255, 255, 255, .45);
+  --lg-shadow: 0 12px 40px rgba(30, 40, 70, .16), 0 1px 3px rgba(30, 40, 70, .10);
+  --hover: rgba(255, 255, 255, .45);
+  --raised: rgba(255, 255, 255, .40);
+  --line: rgba(20, 30, 60, .10);
+}
+
+/* Aufbau: alles schwebt mit Abstand über dem Hintergrund */
+:root[data-glass="liquid"] body { background: var(--bg); }
+:root[data-glass="liquid"] .shell { position: relative; z-index: 1; gap: 10px; padding: 10px; background: transparent; }
+:root[data-glass="liquid"] .main { background: transparent; gap: 10px; }
+:root[data-glass="liquid"] .project { gap: 10px; }
+
+/* Das Glas */
+:root[data-glass="liquid"] .sidebar,
+:root[data-glass="liquid"] .project-head,
+:root[data-glass="liquid"] .composer,
+:root[data-glass="liquid"] .agent-window,
+:root[data-glass="liquid"] .ctx-menu,
+:root[data-glass="liquid"] .model-menu,
+:root[data-glass="liquid"] .code-tree,
+:root[data-glass="liquid"] .reader,
+:root[data-glass="liquid"] .approval,
+:root[data-glass="liquid"] .proposal,
+:root[data-glass="liquid"] .budget-note {
+  background: var(--lg-tint);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-edge), var(--lg-shadow);
+}
+:root[data-glass="liquid"] .sidebar { border-radius: 26px; }
+:root[data-glass="liquid"] .project-head { border-radius: 22px; padding: 8px 10px 8px 16px; }
+:root[data-glass="liquid"] .composer { border-radius: 28px; }
+:root[data-glass="liquid"] .agent-window { background: var(--lg-tint-strong); border-radius: 30px; }
+:root[data-glass="liquid"] .agent-window-head, :root[data-glass="liquid"] .wizard-head { background: transparent; }
+:root[data-glass="liquid"] .ctx-menu, :root[data-glass="liquid"] .model-menu { background: var(--lg-tint-strong); border-radius: 18px; }
+:root[data-glass="liquid"] .code-tree, :root[data-glass="liquid"] .reader { border-radius: 20px; }
+:root[data-glass="liquid"] .code { gap: 10px; }
+:root[data-glass="liquid"] .chat-log, :root[data-glass="liquid"] .chat, :root[data-glass="liquid"] .project-body { background: transparent; }
+:root[data-glass="liquid"] .agent-backdrop { background: color-mix(in srgb, var(--bg) 25%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+/* Kapseln und Glas-Tropfen statt Kästchen */
+:root[data-glass="liquid"] .project-tabs { gap: 4px; }
+:root[data-glass="liquid"] .project-tabs button { border-radius: 999px; transition: background .2s, color .2s, transform .35s var(--lg-spring); }
+:root[data-glass="liquid"] .project-tabs button.on,
+:root[data-glass="liquid"] .side-item.on,
+:root[data-glass="liquid"] .segmented button.on,
+:root[data-glass="liquid"] .settings-nav button.on,
+:root[data-glass="liquid"] .chat-chip.on {
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 var(--lg-hl), inset 0 0 0 1px var(--lg-border), 0 2px 8px rgba(0, 0, 0, .12);
+  color: var(--text);
+}
+:root[data-glass="liquid"] .side-item { border-radius: 14px; }
+:root[data-glass="liquid"] .segmented { border-radius: 999px; background: var(--raised); border-color: var(--lg-border); }
+:root[data-glass="liquid"] .segmented button { border-radius: 999px; }
+:root[data-glass="liquid"] .personal-card,
+:root[data-glass="liquid"] .start-card,
+:root[data-glass="liquid"] .conn-card,
+:root[data-glass="liquid"] .role-card,
+:root[data-glass="liquid"] .style-card,
+:root[data-glass="liquid"] .mcp-item,
+:root[data-glass="liquid"] .skill-item,
+:root[data-glass="liquid"] .settings-card,
+:root[data-glass="liquid"] .agent-card,
+:root[data-glass="liquid"] .job {
+  background: var(--raised);
+  border: 1px solid var(--lg-border);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 var(--lg-hl-soft);
+}
+:root[data-glass="liquid"] .msg.user { background: var(--raised); border: 1px solid var(--lg-border); border-radius: 20px 20px 6px 20px; box-shadow: inset 0 1px 0 var(--lg-hl-soft); padding: 8px 14px; }
+:root[data-glass="liquid"] .chip, :root[data-glass="liquid"] .choice { border-radius: 999px; background: var(--raised); border-color: var(--lg-border); }
+:root[data-glass="liquid"] input, :root[data-glass="liquid"] select, :root[data-glass="liquid"] textarea:not(.composer textarea) { background: var(--raised); border-color: var(--lg-border); border-radius: 14px; }
+:root[data-glass="liquid"] .composer textarea { background: transparent; }
+
+/* Knöpfe: Kapseln mit Lichtkante, beim Drücken geben sie nach und federn zurück */
+:root[data-glass="liquid"] button { border-radius: 999px; transition: transform .35s var(--lg-spring), background .2s, box-shadow .2s, color .2s; }
+:root[data-glass="liquid"] button:active:not(:disabled) { transform: scale(.95); transition-duration: .08s; }
+:root[data-glass="liquid"] .primary-btn,
+:root[data-glass="liquid"] .new-btn,
+:root[data-glass="liquid"] .send-btn:not(.stop) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 4px 14px rgba(0, 0, 0, .18);
+}
+:root[data-glass="liquid"] .open-btn, :root[data-glass="liquid"] .composer-plus, :root[data-glass="liquid"] .head-new {
+  background: var(--raised); border: 1px solid var(--lg-border); box-shadow: inset 0 1px 0 var(--lg-hl-soft);
+}
+:root[data-glass="liquid"] .icon-btn { border-radius: 999px; }
+:root[data-glass="liquid"] .new-btn, :root[data-glass="liquid"] .open-btn { border-radius: 18px; }
+:root[data-glass="liquid"] .account { border-radius: 18px; }
+
+/* Karten auf dem Hintergrund (Startseite, Agenten, Jobs) sind selbst Glas, sonst wirken sie wie Kästen */
+:root[data-glass="liquid"] .start-card,
+:root[data-glass="liquid"] .agent-card,
+:root[data-glass="liquid"] .job,
+:root[data-glass="liquid"] .logview,
+:root[data-glass="liquid"] .memview,
+:root[data-glass="liquid"] .gitview,
+:root[data-glass="liquid"] .plan,
+:root[data-glass="liquid"] .plan-doc,
+:root[data-glass="liquid"] .jobs,
+:root[data-glass="liquid"] .agents,
+:root[data-glass="liquid"] .browser-body {
+  background: var(--lg-tint);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-edge), var(--lg-shadow);
+}
+:root[data-glass="liquid"] .start-card { border-radius: 24px; }
+:root[data-glass="liquid"] .start-card:hover { transform: translateY(-3px) scale(1.01); border-color: var(--lg-hl); }
+:root[data-glass="liquid"] .logview, :root[data-glass="liquid"] .memview, :root[data-glass="liquid"] .gitview, :root[data-glass="liquid"] .plan,
+:root[data-glass="liquid"] .plan-doc, :root[data-glass="liquid"] .jobs, :root[data-glass="liquid"] .agents, :root[data-glass="liquid"] .browser-body { border-radius: 26px; margin-top: 2px; margin-bottom: 2px; }
+
+/* Navigationsleiste: genug Platz → Reiter genau in der Mitte; zu wenig → seitlich schiebbar (Wischen, Mausrad) */
+.project-head { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); align-items: center; gap: 12px; }
+.head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.head-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.head-right .head-new, .head-right .head-save { margin-left: 0; }
+.project-name { min-width: 0; max-width: 220px; }
+.project-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-tabs { display: block; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.project-tabs::-webkit-scrollbar { display: none; }
+.tabs-track { display: flex; gap: 2px; width: max-content; margin: 0 auto; padding: 2px; }
+.tabs-track button { scroll-snap-align: center; }
+/* Schmal: Knöpfe rechts nur noch als Symbol, damit die Reiter mehr Platz haben */
+@media (max-width: 1100px) { .head-right .head-new span, .head-right .head-save span { display: none; } .head-right .head-new, .head-right .head-save { padding: 6px 9px; } }
+@media (max-width: 820px) { .project-name { max-width: 120px; } .head-left .draft-badge { display: none; } }
+
+/* ---------------------------------------------------------------- Apple-Feinschliff für Liquid Glass */
+:root[data-glass="liquid"] {
+  --lg-tint: color-mix(in srgb, var(--panel) 66%, transparent);
+  --lg-tint-strong: color-mix(in srgb, var(--panel) 80%, transparent);
+  --lg-border: rgba(255, 255, 255, .09);
+  --lg-hl: rgba(255, 255, 255, .16);
+  --lg-hl-soft: rgba(255, 255, 255, .04);
+  --lg-blur: blur(30px) saturate(1.8);
+  --lg-shadow: 0 8px 28px rgba(0, 0, 0, .34), 0 0 0 .5px rgba(0, 0, 0, .4);
+  --line: rgba(255, 255, 255, .08);
+  --ok: #30d158;
+}
+:root[data-glass="liquid"][data-theme="light"] {
+  --lg-tint: rgba(255, 255, 255, .68);
+  --lg-tint-strong: rgba(255, 255, 255, .82);
+  --lg-border: rgba(0, 0, 0, .06);
+  --lg-hl: rgba(255, 255, 255, .9);
+  --lg-hl-soft: rgba(255, 255, 255, .6);
+  --lg-shadow: 0 8px 28px rgba(0, 0, 0, .08), 0 0 0 .5px rgba(0, 0, 0, .07);
+  --line: rgba(0, 0, 0, .08);
+  --raised: rgba(118, 118, 128, .10);
+  --hover: rgba(118, 118, 128, .14);
+  --ok: #34c759;
+}
+:root[data-glass="liquid"] body { -webkit-font-smoothing: antialiased; letter-spacing: -.003em; }
+:root[data-glass="liquid"] h1, :root[data-glass="liquid"] h2, :root[data-glass="liquid"] h3 { letter-spacing: -.022em; font-weight: 650; }
+
+/* Kopf schwebt über dem Inhalt, der darunter durchläuft und durch das Glas scheint */
+:root[data-glass="liquid"] .project { position: relative; gap: 0; }
+:root[data-glass="liquid"] .project-head { position: absolute; top: 0; left: 0; right: 0; z-index: 6; }
+:root[data-glass="liquid"] .project > .project-body,
+:root[data-glass="liquid"] .project > .code { padding-top: 64px; }
+:root[data-glass="liquid"] .project > .project-body:has(> .chat-wrap) { padding-top: 0; }
+:root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat-log { padding-top: 76px; }
+
+/* Segmente wie bei macOS: graue Spur, weisse Kachel mit weichem Schatten */
+:root[data-glass="liquid"] .segmented { background: rgba(118, 118, 128, .14); border: 0; padding: 2px; }
+:root[data-glass="liquid"] .segmented button { color: var(--text); padding: 4px 12px; }
+:root[data-glass="liquid"] .segmented button.on { background: var(--panel); box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04); }
+:root[data-glass="liquid"][data-theme="dark"] .segmented { background: rgba(118, 118, 128, .24); }
+:root[data-glass="liquid"][data-theme="dark"] .segmented button.on { background: #636366; }
+
+/* Reiter: ruhige Kapseln, die aktive als Glastropfen */
+:root[data-glass="liquid"] .project-tabs button { color: var(--text); opacity: .72; font-weight: 500; }
+:root[data-glass="liquid"] .project-tabs button:hover { opacity: 1; background: var(--hover); }
+:root[data-glass="liquid"] .project-tabs button.on { opacity: 1; }
+
+/* Seitenleiste wie in macOS: kleine graue Überschriften, Symbole in der Akzentfarbe */
+:root[data-glass="liquid"] .side-title { text-transform: none; letter-spacing: 0; font-size: 11.5px; font-weight: 600; opacity: .7; }
+:root[data-glass="liquid"] .side-item .side-icon, :root[data-glass="liquid"] .side-section .side-title svg { color: var(--accent); }
+:root[data-glass="liquid"] .side-item.on { box-shadow: none; background: var(--hover); }
+
+/* Schalter wie bei Apple */
+:root[data-glass="liquid"] .switch { width: 42px; height: 25px; }
+:root[data-glass="liquid"] .switch span::after { width: 21px; height: 21px; top: 2px; left: 2px; box-shadow: 0 2px 4px rgba(0, 0, 0, .2); }
+:root[data-glass="liquid"] .switch input:checked + span::after { transform: translateX(17px); }
+
+/* Knöpfe: Systemblau, ohne Linien, nur feine Kante */
+:root[data-glass="liquid"] .primary-btn, :root[data-glass="liquid"] .new-btn, :root[data-glass="liquid"] .send-btn:not(.stop) { box-shadow: 0 1px 2px rgba(0, 0, 0, .14); font-weight: 600; }
+:root[data-glass="liquid"] .new-btn kbd, :root[data-glass="liquid"] .open-btn kbd { border: 0; background: rgba(255, 255, 255, .18); }
+:root[data-glass="liquid"] .open-btn kbd { background: var(--hover); }
+
+/* Hintergrundbild hinter dem Glas */
+.wallpaper { position: fixed; inset: 0; z-index: -1; background-size: cover; background-position: center; pointer-events: none; }
+:root[data-wallpaper="on"] body { background: #000; }
+:root[data-wallpaper="on"] .main { background: transparent; }
+:root[data-wallpaper="on"][data-glass="glas"] .main, :root[data-wallpaper="on"][data-glass="glas"] .sidebar { background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); }
+/* Liquid Glass mit Bild: das Projekt ist eine kräftigere Glasscheibe, die Seitenleiste lässt mehr durch */
+:root[data-glass="liquid"][data-wallpaper="on"] .project {
+  background: var(--lg-tint-strong);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-border);
+  border-radius: 26px;
+  box-shadow: var(--lg-edge), var(--lg-shadow);
+  overflow: hidden;
+}
+:root[data-glass="liquid"][data-wallpaper="on"] .project-head { top: 8px; left: 8px; right: 8px; }
+:root[data-glass="liquid"][data-wallpaper="on"] .project .logview,
+:root[data-glass="liquid"][data-wallpaper="on"] .project .memview,
+:root[data-glass="liquid"][data-wallpaper="on"] .project .gitview,
+:root[data-glass="liquid"][data-wallpaper="on"] .project .plan,
+:root[data-glass="liquid"][data-wallpaper="on"] .project .plan-doc,
+:root[data-glass="liquid"][data-wallpaper="on"] .project .jobs,
+:root[data-glass="liquid"][data-wallpaper="on"] .project .browser-body { background: transparent; box-shadow: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-glass="liquid"][data-wallpaper="on"] .sidebar { background: color-mix(in srgb, var(--panel) 48%, transparent); }
+:root[data-glass="liquid"][data-wallpaper="on"][data-theme="light"] .sidebar { background: rgba(255, 255, 255, .5); }
+
+/* Auswahl in den Einstellungen */
+.wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.wp-card { display: grid; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: transparent; text-align: left; font-size: 12px; }
+.wp-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.wp-preview { position: relative; display: block; height: 58px; border-radius: 9px; overflow: hidden; background-size: cover; background-position: center; border: 1px solid rgba(127, 127, 127, .2); }
+.wp-preview i { position: absolute; width: 46%; height: 70%; border-radius: 50%; filter: blur(10px); opacity: .9; }
+.wp-preview i:nth-child(1) { left: -8%; top: -10%; }
+.wp-preview i:nth-child(2) { right: -8%; top: -6%; }
+.wp-preview i:nth-child(3) { left: 26%; bottom: -30%; }
+.wp-preview i:nth-child(4) { right: 6%; bottom: -24%; width: 30%; }
+
+/* Liquid Glass: die Eingabe schwebt über dem Chat, Nachrichten laufen darunter durch und scheinen durch das Glas */
+:root[data-glass="liquid"] .chat { position: relative; }
+:root[data-glass="liquid"] .chat-input { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none; padding-bottom: 10px; }
+:root[data-glass="liquid"] .chat-input > * { pointer-events: auto; }
+:root[data-glass="liquid"] .chat-log { padding-bottom: 200px; scroll-padding-bottom: 200px; }
+:root[data-glass="liquid"] .chat-lock, :root[data-glass="liquid"] .budget-note { margin-bottom: 176px; position: relative; z-index: 4; }
+:root[data-glass="liquid"] .chat-input .hint { text-shadow: none; opacity: .75; }
+:root[data-glass="liquid"] .wp-card, :root[data-glass="liquid"] .style-card { border-radius: 16px; }
+.wp-preview em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 22px; color: var(--muted); }
+
+/* Liquid Glass ohne Hintergrundbild: Grundfläche wie ein macOS-Fenster, Glas als erhabene Scheiben darauf.
+   Helle Kante rundum, feine Lichtlinie oben, weicher Schatten. Inhalt läuft weiter unter Kopf und Eingabe durch. */
+:root[data-glass="liquid"][data-wallpaper="off"][data-theme="light"] {
+  --bg: #e6e6eb;
+  --lg-tint: rgba(255, 255, 255, .62);
+  --lg-tint-strong: rgba(255, 255, 255, .78);
+  --lg-border: rgba(255, 255, 255, .95);
+  --lg-hl: #ffffff;
+  --lg-hl-soft: rgba(255, 255, 255, .7);
+  --lg-shadow: 0 1px 1px rgba(0, 0, 0, .04), 0 6px 16px rgba(0, 0, 0, .06), 0 18px 44px rgba(0, 0, 0, .08), 0 0 0 .5px rgba(0, 0, 0, .10);
+  --raised: rgba(255, 255, 255, .55);
+  --hover: rgba(255, 255, 255, .8);
+}
+:root[data-glass="liquid"][data-wallpaper="off"][data-theme="dark"] {
+  --bg: #0c0c0e;
+  --lg-tint: rgba(255, 255, 255, .055);
+  --lg-tint-strong: rgba(36, 36, 40, .82);
+  --lg-border: rgba(255, 255, 255, .11);
+  --lg-hl: rgba(255, 255, 255, .26);
+  --lg-hl-soft: rgba(255, 255, 255, .06);
+  --lg-shadow: 0 1px 1px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(0, 0, 0, .6);
+  --raised: rgba(255, 255, 255, .07);
+  --hover: rgba(255, 255, 255, .11);
+}
+:root[data-glass="liquid"][data-wallpaper="off"] body { background: var(--bg); }
+/* Doppelte Kante wie geschliffenes Glas: innen hell, aussen fein dunkel */
+:root[data-glass="liquid"][data-wallpaper="off"] .sidebar,
+:root[data-glass="liquid"][data-wallpaper="off"] .project-head,
+:root[data-glass="liquid"][data-wallpaper="off"] .composer,
+:root[data-glass="liquid"][data-wallpaper="off"] .start-card,
+:root[data-glass="liquid"][data-wallpaper="off"] .agent-window {
+  box-shadow: inset 0 1px 0 var(--lg-hl), inset 0 0 0 1px var(--lg-hl-soft), var(--lg-shadow);
+}
+/* Kopf und Eingabe zeigen den durchlaufenden Inhalt etwas klarer, damit man sieht, dass es Glas ist */
+:root[data-glass="liquid"][data-wallpaper="off"] .project-head,
+:root[data-glass="liquid"][data-wallpaper="off"] .composer { background: color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter: blur(18px) saturate(2); backdrop-filter: blur(18px) saturate(2); }
+:root[data-glass="liquid"][data-wallpaper="off"][data-theme="dark"] .project-head,
+:root[data-glass="liquid"][data-wallpaper="off"][data-theme="dark"] .composer { background: rgba(40, 40, 44, .55); }

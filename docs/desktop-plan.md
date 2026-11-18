@@ -44,8 +44,12 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - Eingabe als grosse Bubble mit «+» und Senden, Logo in der Seitenleiste
 - Git-Reiter: Änderungen mit Diff, Branch anlegen und wechseln, Commit (auch mit KI-Nachricht), Push (nie auf main), Pull Request
 - GitHub: Anmeldung im Browser per Code (Device Flow), Client-ID in den Einstellungen, Repos klonen («Von GitHub»)
-- Verbindungen per Klick (Einstellungen → Verbindungen): Notion, Linear, Jira/Confluence, Sentry, Supabase, Vercel, Stripe.
-  Anmeldung nach dem MCP-Standard (Discovery, Registrierung, PKCE, Antwort auf 127.0.0.1), Schlüssel im Schlüsselbund, wird erneuert
+- Verbindungen und MCP-Server in einem Bereich (Einstellungen → Verbindungen): Katalog mit 53 geprüften Apps nach Kategorien
+  und Suche (Anmeldung per Klick nach dem MCP-Standard oder ohne Anmeldung), GitHub über die GitHub-Anmeldung,
+  darunter deine Verbindungen mit Agenten-Zuweisung und «Eigener Server»
+- Google (Gmail, Kalender, Drive) und Microsoft 365 (Outlook, Kalender, OneDrive) mit eigenem App-Zugang:
+  Lenzo ist dafür selbst ein MCP-Server (lenzo-desktop --mcp google|microsoft), Mails nur als Entwurf, nie gesendet.
+  Lenzos eigene App-IDs gehören nach desktop/src/oauthApps.ts, dann verbindet man mit einem Klick
 - Kalender über den privaten iCal-Link (nur lesen): Knopf im Chat, {termine} in Aufträgen und Routinen
 - Lenzo vom Handy (Einstellungen → Handy): eigener Telegram-Bot, gekoppelt mit Einmal-Code, nur dein Chat zählt.
   Freigaben mit Knöpfen, Ergebnisse (wenn Lenzo im Hintergrund ist), Aufträge an den Buddy, /status
@@ -54,9 +58,8 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 
 1. **GitHub ausprobieren.** Fertig gebaut, braucht noch die Client-ID einer GitHub-OAuth-App mit eingeschaltetem
    Device Flow (Einstellungen → GitHub erklärt die Schritte). Danach im echten Konto testen.
-2. **Verbindungen testen und erweitern:** die Anmeldung mit einem echten Konto ausprobieren. Danach Kalender mit
-   Schreibzugriff und Mail (Google und Microsoft erlauben keine Registrierung per Klick, das braucht eigene App-Zugänge),
-   Slack (offizieller MCP-Server mit Anmeldung prüfen), Asana (ohne Registrierung per Klick).
+2. **Lenzos eigene App-Zugänge anlegen** (GitHub, Google, Microsoft) und in oauthApps.ts eintragen, dann mit echten Konten testen.
+   Ohne Registrierung per Klick und deshalb noch draussen: Slack, Discord, HubSpot, Box, Asana.
 3. **API-Agenten** mit eigener Werkzeug-Schleife (dort wirkt die Temperatur), OpenRouter, lokale Modelle.
 4. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.
 

@@ -1,10 +1,9 @@
-// Einstellungen mit eigenen Bereichen links: Allgemein, Aussehen, Konto, Anbieter, MCP-Server, Skills, Rechte, Tastenkürzel.
+// Einstellungen mit eigenen Bereichen links: Allgemein, Aussehen, Konto, Verbindungen, Handy, GitHub, Anbieter, Skills, Rechte, Tastenkürzel.
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Github, Info, Link2, Smartphone, Keyboard, Palette, Plug, Server, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Github, Info, Link2, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
-import { McpSettings } from "./McpSettings";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
 import { TelegramSettings } from "./TelegramSettings";
@@ -12,23 +11,29 @@ import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
 import { loadUser, saveUser } from "./teammate";
+import { WALLPAPERS, loadOwnWallpaper, previewColors, saveOwnWallpaper, shrinkWallpaper } from "./wallpapers";
 import {
   ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, GLASSES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
 
-type Section = "allgemein" | "aussehen" | "konto" | "verbindungen" | "handy" | "github" | "anbieter" | "mcp" | "skills" | "rechte" | "tasten" | "info";
+type Section = "allgemein" | "aussehen" | "konto" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 const SECTIONS: [Section, string, LucideIcon][] = [
   ["allgemein", "Allgemein", UserRound], ["aussehen", "Aussehen", Palette], ["konto", "Lenzo-Konto", Users], ["verbindungen", "Verbindungen", Link2], ["handy", "Handy", Smartphone], ["github", "GitHub", Github], ["anbieter", "Anbieter", Plug],
-  ["mcp", "MCP-Server", Server], ["skills", "Skills", BookOpen], ["rechte", "Rechte", ShieldCheck], ["tasten", "Tastenkürzel", Keyboard], ["info", "Über Lenzo", Info],
+  ["skills", "Skills", BookOpen], ["rechte", "Rechte", ShieldCheck], ["tasten", "Tastenkürzel", Keyboard], ["info", "Über Lenzo", Info],
 ];
 const SHORTCUTS: [string, string][] = [
-  ["Strg N", "Neues Projekt"], ["Strg O", "Projekt öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
+  ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
   ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Agenten-Fenster weglegen, Menüs schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
 ];
 
 export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccountChange: () => void; look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void }) {
-  const [section, setSection] = useState<Section>(() => (localStorage.getItem("lenzo.settingsSection") as Section) || "allgemein");
+  // Alte Bereiche (z. B. «mcp», jetzt Teil von Verbindungen) auf den neuen umbiegen
+  const [section, setSection] = useState<Section>(() => {
+    const saved = localStorage.getItem("lenzo.settingsSection");
+    if (saved === "mcp") return "verbindungen";
+    return SECTIONS.some(([s]) => s === saved) ? (saved as Section) : "allgemein";
+  });
   useEffect(() => { localStorage.setItem("lenzo.settingsSection", section); }, [section]);
   const title = SECTIONS.find(([s]) => s === section)![1];
 
@@ -46,7 +51,7 @@ export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccou
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "konto" && <Account onAccountChange={onAccountChange} />}
         {section === "handy" && <TelegramSettings />}
-        {section === "verbindungen" && <Connections onGoMcp={() => setSection("mcp")} />}
+        {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
         {section === "github" && (
           <div className="settings-stack">
             <p className="muted">Mit GitHub klonst du Repos direkt in Lenzo, pushst eigene Branches und öffnest Pull Requests. Auf main pusht Lenzo nie direkt.</p>
@@ -54,7 +59,6 @@ export function Settings({ onAccountChange, look, onLook, onWelcome }: { onAccou
           </div>
         )}
         {section === "anbieter" && <Providers />}
-        {section === "mcp" && <McpSettings />}
         {section === "skills" && <SkillsSettings />}
         {section === "rechte" && <DefaultRights />}
         {section === "tasten" && (
@@ -151,6 +155,37 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
       <Seg label="Seitenleiste" value={look.sidebar} options={(Object.keys(SIDEBARS) as SidebarWidth[]).map((w) => [w, SIDEBARS[w].label])} onPick={(sidebar) => set({ sidebar })} />
       <Seg label="Oberfläche" value={look.glass} options={GLASSES} onPick={(glass) => set({ glass })} />
       <Seg label="Bewegung" value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
+
+      <h4>Hintergrund</h4>
+      <p className="muted small">Was hinter dem Glas liegt, wie der Schreibtisch bei macOS. Gilt bei der Oberfläche «Glas» und «Liquid Glass». Ohne Bild läuft der Inhalt hinter dem Glas durch.</p>
+      <div className="wp-grid">
+        {WALLPAPERS.map(([w, label]) => {
+          const own = w === "eigenes" ? loadOwnWallpaper() : null;
+          return (
+            <button key={w} className={`wp-card ${look.wallpaper === w ? "on" : ""}`} aria-pressed={look.wallpaper === w}
+              onClick={() => { if (w === "eigenes" && !own) document.getElementById("wp-file")?.click(); else set({ wallpaper: w, ...(look.glass === "flach" && w !== "keiner" ? { glass: "liquid" as const } : {}) }); }}>
+              <span className="wp-preview" style={own ? { backgroundImage: `url("${own}")` } : { background: previewColors(w)[0] ?? "var(--bg)" }}>
+                {!own && previewColors(w).slice(1).map((c, i) => <i key={i} style={{ background: c }} />)}
+                {w === "eigenes" && !own && <em aria-hidden="true">+</em>}
+              </span>
+              <b>{label}</b>
+            </button>
+          );
+        })}
+      </div>
+      <input id="wp-file" type="file" accept="image/*" hidden onChange={async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try { saveOwnWallpaper(await shrinkWallpaper(f)); set({ wallpaper: "eigenes", ...(look.glass === "flach" ? { glass: "liquid" as const } : {}) }); }
+        catch (err) { alert(String(err)); }
+        e.target.value = "";
+      }} />
+      {look.wallpaper === "eigenes" && loadOwnWallpaper() && (
+        <div className="settings-row-end">
+          <button onClick={() => document.getElementById("wp-file")?.click()}>Anderes Bild</button>
+          <button onClick={() => { saveOwnWallpaper(null); set({ wallpaper: "keiner" }); }}>Eigenes Bild entfernen</button>
+        </div>
+      )}
 
       <div className="settings-row-end"><button onClick={() => onLook({ ...DEFAULT_APPEARANCE })}>Zurücksetzen</button></div>
     </div>
