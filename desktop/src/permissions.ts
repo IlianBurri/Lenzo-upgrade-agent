@@ -59,6 +59,8 @@ export function browserCritical(action: string, el: { label?: string; submits?: 
 
 export function classify(tool: string, input: unknown): Kind {
   if (SAFE.has(tool) || tool.startsWith("mcp__lenzo__")) return "lesen";
+  // Eine Routine kann alles anklicken, was aufgezeichnet wurde: immer mit Rückfrage
+  if (tool === `${BROWSER}browser_routine`) return "kritisch";
   if (tool.startsWith(BROWSER)) return (input as { _critical?: boolean })?._critical ? "kritisch" : "web";
   if (FILES.has(tool)) return "dateien";
   if (WEB.has(tool)) return "web";
@@ -89,9 +91,9 @@ export function describe(tool: string, input: any): { title: string; detail: str
   if (tool === "WebFetch") return { title: "Webseite abrufen", detail: String(input?.url ?? "") };
   if (tool === "WebSearch") return { title: "Im Web suchen", detail: String(input?.query ?? "") };
   if (tool.startsWith(BROWSER)) {
-    const what: Record<string, string> = { browser_open: "Browser: Seite öffnen", browser_read: "Browser: Seite lesen", browser_click: "Browser: klicken", browser_type: "Browser: eintippen", browser_scroll: "Browser: scrollen", browser_back: "Browser: zurück" };
+    const what: Record<string, string> = { browser_routine: "Browser: Routine abspielen", browser_routines: "Browser: Routinen ansehen", browser_open: "Browser: Seite öffnen", browser_read: "Browser: Seite lesen", browser_click: "Browser: klicken", browser_type: "Browser: eintippen", browser_scroll: "Browser: scrollen", browser_back: "Browser: zurück" };
     const name = tool.slice(BROWSER.length);
-    const detail = name === "browser_open" ? String(input?.url ?? "") : name === "browser_type" ? `«${input?._label ?? input?.ref}»: ${String(input?.text ?? "").slice(0, 120)}${input?.submit ? " (und abschicken)" : ""}` : name === "browser_click" ? `«${input?._label ?? input?.ref}»` : "";
+    const detail = name === "browser_routine" ? `«${input?.name ?? ""}»${input?.values && Object.keys(input.values).length ? ` mit ${Object.entries(input.values).map(([k, v]) => `${k}: ${v}`).join(", ")}` : ""}` : name === "browser_open" ? String(input?.url ?? "") : name === "browser_type" ? `«${input?._label ?? input?.ref}»: ${String(input?.text ?? "").slice(0, 120)}${input?.submit ? " (und abschicken)" : ""}` : name === "browser_click" ? `«${input?._label ?? input?.ref}»` : "";
     return { title: kind === "kritisch" ? `${what[name] ?? name} (wichtig)` : what[name] ?? name, detail };
   }
   if (tool.startsWith("mcp__")) {

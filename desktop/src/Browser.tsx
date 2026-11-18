@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { AppWindow, ArrowLeft, ArrowRight, Bot, ExternalLink, Globe, House, LoaderCircle, RotateCw, X } from "lucide-react";
 import { HOME_URL, toUrl } from "./browserUrl";
 import { BrowserLive } from "./BrowserLive";
+import { Routines } from "./Routines";
 
 interface Visit { url: string; by: string; at: number }
 
@@ -77,6 +78,8 @@ export function Browser({ follow }: { follow?: { url: string; by: string; n: num
             <p className="muted">{open ? current || "Lädt…" : "Gib oben eine Adresse oder einen Suchbegriff ein. Agenten mit Browser-Zugriff zeigen hier, welche Seiten sie gelesen haben."}</p>
           </div>
         </div>
+
+        <Routines browserOpen={open} />
 
         <h3 className="browser-h">Verlauf</h3>
         {visits.length === 0 && <p className="muted">Noch keine Seiten.</p>}

@@ -1342,3 +1342,21 @@ pre.diff .dl.meta { color: var(--muted); }
 .mem-share { margin-left: auto; font-size: 12.5px; padding: 4px 10px; }
 .memory h2, .memview h2 { display: flex; align-items: center; gap: 8px; }
 .side-co .side-icon { color: var(--accent); }
+/* Routinen im Browser-Reiter */
+.routines { display: grid; gap: 8px; margin: 8px 0 14px; }
+.routines-head { display: flex; align-items: center; gap: 8px; }
+.routines-head .spacer { flex: 1; }
+.routines-head h3 { margin: 0; }
+.routines-note { margin: 0; font-size: 12.5px; }
+.routine-draft { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--raised); }
+.routine-draft-fields { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.routine-steps { margin: 0; padding-left: 22px; display: grid; gap: 3px; font-size: 13px; }
+.routine-steps li > * { vertical-align: middle; }
+.routine-steps li span { margin-right: 6px; }
+.routine-field { display: inline-flex; gap: 4px; }
+.routine-field input { width: 150px; padding: 2px 8px; }
+.routine-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.routine-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.routine-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+.routine-info { flex: 1; display: grid; min-width: 0; }
+.routine-ask { flex-basis: 100%; display: grid; gap: 8px; padding-top: 6px; }

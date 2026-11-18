@@ -56,3 +56,10 @@ test("Browser: Lesen nach Rechten, Kaufen, Senden und Anmelden fragen immer", ()
   assert.equal(decide(perms, `${B}browser_click`, { ref: 3, _critical: true }), "ask");
   assert.match(describe(`${B}browser_click`, { ref: 3, _label: "Bestellen", _critical: true }).title, /wichtig/);
 });
+
+test("Routine abspielen fragt immer, auflisten nicht", () => {
+  const perms = { ...OWN_PERMS, web: "frei" as const };
+  assert.equal(decide(perms, "mcp__lenzo-browser__browser_routine", { name: "Bericht" }), "ask");
+  assert.equal(decide(perms, "mcp__lenzo-browser__browser_routines", {}), "allow");
+  assert.match(describe("mcp__lenzo-browser__browser_routine", { name: "Bericht", values: { monat: "November" } }).detail, /Bericht.*monat: November/);
+});
