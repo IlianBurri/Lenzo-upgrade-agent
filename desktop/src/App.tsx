@@ -421,7 +421,10 @@ export function App() {
             <div className="side-title"><span>Live</span></div>
             {snap!.remote.map((r) => (
               <div key={r.member}>
-                <div className="side-member"><span className={`live-online-dot ${r.online ? "on" : ""}`} aria-hidden="true" />{r.name}{r.online ? "" : " · offline"}</div>
+                <button className={`side-member ${r.conflicts ? "hot" : ""}`} title="Änderungen im Team ansehen" onClick={() => handle()?.openChanges()}>
+                  <span className={`live-online-dot ${r.online ? "on" : ""}`} aria-hidden="true" />{r.name}{r.online ? "" : " · offline"}
+                  {r.files > 0 && <span className="side-member-files">{r.files} {r.files === 1 ? "Datei" : "Dateien"}{r.conflicts ? ` · ${r.conflicts} gleich` : ""}</span>}
+                </button>
                 {r.agents.map((a) => (
                   <button key={a.id} className={`side-item ${snap!.remoteWin?.member === r.member && snap!.remoteWin.agent === a.id ? "on" : ""}`}
                     title={`Chat von ${a.name} mitlesen`} onClick={() => handle()?.openRemote(r.member, a.id)}>
