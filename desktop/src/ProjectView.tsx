@@ -282,6 +282,12 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     return () => removeEventListener("keydown", key);
   }, [win, active]);
 
+  // Aktiver Reiter rutscht ins Bild, wenn die Leiste geschoben werden muss
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector<HTMLElement>("button.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+  }, [projectTab, active]);
+
   const tab = tabs.find((t) => t.path === activeFile);
   const agentChats = chats.filter(Boolean);
   const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
@@ -289,24 +295,33 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   return (
     <>
       <div className="project" hidden={!active}>
+        {/* Kopf in drei Teilen: links das Projekt, in der Mitte die Reiter (genau zentriert, bei zu wenig Platz
+            seitlich schiebbar), rechts die Knöpfe */}
         <header className="project-head">
-          <b title={draft ? "Noch nicht gespeichert" : root} className="project-name"><Folder size={15} aria-hidden="true" />{draft ? "Neues Projekt" : folderName(root)}</b>
-          {draft && <span className="draft-badge" title="Liegt im Datenordner von Lenzo, bis du es speicherst">Entwurf</span>}
-          <div className="project-tabs" role="tablist">
-            {PROJECT_TABS.map(([id, label, Icon]) => (
-              <button key={id} role="tab" aria-selected={projectTab === id} className={projectTab === id ? "on" : ""} onClick={() => setProjectTab(id)}>
-                <Icon size={15} aria-hidden="true" />{label}{id === "plan" && planMissing && <span className="tab-dot" aria-hidden="true" />}
-              </button>
-            ))}
-            {/* Terminal direkt aus dem Kopf: öffnet den Code-Reiter mit Terminal, oder blendet es dort wieder aus */}
-            <button className={projectTab === "code" && showTerm ? "on" : ""} aria-pressed={projectTab === "code" && showTerm} title="Terminal im Projektordner"
-              onClick={() => { if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); } }}>
-              <SquareTerminal size={15} aria-hidden="true" />Terminal
-            </button>
+          <div className="head-left">
+            <b title={draft ? "Noch nicht gespeichert" : root} className="project-name"><Folder size={15} aria-hidden="true" /><span>{draft ? "Neues Projekt" : folderName(root)}</span></b>
+            {draft && <span className="draft-badge" title="Liegt im Datenordner von Lenzo, bis du es speicherst">Entwurf</span>}
           </div>
-          {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" />Speichern unter…</button>}
-          <button className={`head-new ${draft ? "" : "push"}`} onClick={props.onNewProject} title="Neues Projekt (Strg+N)"><Plus size={15} aria-hidden="true" />Neues Projekt</button>
-          <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
+          <nav className="project-tabs" ref={navRef} aria-label="Bereiche des Projekts"
+            onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY; }}>
+            <div className="tabs-track" role="tablist">
+              {PROJECT_TABS.map(([id, label, Icon]) => (
+                <button key={id} role="tab" aria-selected={projectTab === id} className={projectTab === id ? "on" : ""} onClick={() => setProjectTab(id)}>
+                  <Icon size={15} aria-hidden="true" />{label}{id === "plan" && planMissing && <span className="tab-dot" aria-hidden="true" />}
+                </button>
+              ))}
+              {/* Terminal direkt aus dem Kopf: öffnet den Code-Reiter mit Terminal, oder blendet es dort wieder aus */}
+              <button className={projectTab === "code" && showTerm ? "on" : ""} aria-pressed={projectTab === "code" && showTerm} title="Terminal im Projektordner"
+                onClick={() => { if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); } }}>
+                <SquareTerminal size={15} aria-hidden="true" />Terminal
+              </button>
+            </div>
+          </nav>
+          <div className="head-right">
+            {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
+            <button className="head-new" onClick={props.onNewProject} title="Neues Projekt (Strg+N)"><Plus size={15} aria-hidden="true" /><span>Neues Projekt</span></button>
+            <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
+          </div>
         </header>
 
         {/* Der Chat bleibt offen, auch wenn ein anderer Reiter aktiv ist: so läuft die Sitzung weiter */}

@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, Copy, ExternalLink, Github, LoaderCircle, LogOut } from "lucide-react";
+import { BUILTIN } from "./oauthApps";
 
 const CLIENT_KEY = "lenzo.githubClientId";
-export const loadClientId = () => { try { return localStorage.getItem(CLIENT_KEY) ?? ""; } catch { return ""; } };
+// Mit Lenzos eigener GitHub-App (oauthApps.ts) braucht es keine eigene Client-ID: ein Klick genügt
+export const loadClientId = () => { if (BUILTIN.githubClientId) return BUILTIN.githubClientId; try { return localStorage.getItem(CLIENT_KEY) ?? ""; } catch { return ""; } };
 
 interface Device { deviceCode: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
 
@@ -22,7 +24,7 @@ export function GitHubConnect({ onChange }: { onChange?: (login: string | null) 
 
   const start = async () => {
     setError("");
-    localStorage.setItem(CLIENT_KEY, clientId.trim());
+    if (!BUILTIN.githubClientId) localStorage.setItem(CLIENT_KEY, clientId.trim());
     try {
       const d = await invoke<Device>("gh_device_start", { clientId });
       setDevice(d);
@@ -69,6 +71,7 @@ export function GitHubConnect({ onChange }: { onChange?: (login: string | null) 
         </div>
       ) : (
         <>
+          {!BUILTIN.githubClientId && <>
           <label className="field">Client-ID deiner GitHub-OAuth-App
             <input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="z. B. Ov23li…" spellCheck={false} />
           </label>
@@ -81,6 +84,7 @@ export function GitHubConnect({ onChange }: { onChange?: (login: string | null) 
               <li>Die angezeigte Client-ID hier einfügen. Ein Client-Secret braucht Lenzo nicht.</li>
             </ol>
           </details>
+          </>}
           <div><button className="primary-btn with-icon" disabled={clientId.trim().length < 10} onClick={() => void start()}><Github size={15} aria-hidden="true" />Mit GitHub anmelden</button></div>
         </>
       )}

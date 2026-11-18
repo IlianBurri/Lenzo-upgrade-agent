@@ -14,4 +14,21 @@ loader.config({ monaco });
 // Aussehen vor dem ersten Bild setzen, damit nichts aufblitzt
 applyAppearance(loadAppearance());
 
+// Kennt die laufende App einen Befehl nicht, ist die Oberfläche neuer als die App (z. B. nach einem Update im
+// Entwicklungsmodus). Dann zeigt die App oben einen Hinweis zum Neustart (Ereignis «lenzo-outdated»).
+// Darf nie den Start verhindern: Ist das Objekt der App gesperrt, bleibt es beim zweiten Weg (nicht abgefangene Fehler).
+const isMissingCommand = (e: unknown) => typeof e === "string" && /^Command \S+ not found$/.test(e);
+const reportOutdated = (e: unknown) => { if (isMissingCommand(e)) dispatchEvent(new CustomEvent("lenzo-outdated", { detail: e })); };
+addEventListener("unhandledrejection", (ev) => reportOutdated(ev.reason));
+try {
+  const internals = (window as unknown as { __TAURI_INTERNALS__?: { invoke: (...a: unknown[]) => Promise<unknown> } }).__TAURI_INTERNALS__;
+  if (internals?.invoke) {
+    const original = internals.invoke.bind(internals);
+    const wrapped = async (...args: unknown[]) => {
+      try { return await original(...args); } catch (e) { reportOutdated(e); throw e; }
+    };
+    internals.invoke = wrapped;
+  }
+} catch { /* gesperrt: dann eben nur über unhandledrejection */ }
+
 createRoot(document.getElementById("root")!).render(<App />);

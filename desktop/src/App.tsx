@@ -12,6 +12,7 @@ import { AgentsView } from "./AgentsView";
 import { Settings } from "./Settings";
 import { AgentAvatar } from "./AgentAvatar";
 import { LogoMark } from "./LogoMark";
+import { wallpaperUrl } from "./wallpapers";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { CloneDialog } from "./CloneDialog";
@@ -39,6 +40,13 @@ export function App() {
   const handles = useRef<Record<string, ProjectHandle | null>>({});
   const [teams, setTeams] = useState<Record<string, string[]>>({});
   const [error, setError] = useState("");
+  // Die laufende App ist älter als die Oberfläche (main.tsx meldet das): Hinweis zum Neustart statt kryptischer Fehler
+  const [outdated, setOutdated] = useState(false);
+  useEffect(() => {
+    const on = () => setOutdated(true);
+    addEventListener("lenzo-outdated", on);
+    return () => removeEventListener("lenzo-outdated", on);
+  }, []);
   const [page, setPage] = useState<Page>("project");
   const [recent, setRecent] = useState<Recent[]>(() => loadRecent());
   const [showRecent, setShowRecent] = useState(true);
@@ -235,7 +243,7 @@ export function App() {
     return st.includes("freigabe") ? "freigabe" : st.some((s) => BUSY.includes(s)) ? "arbeitet" : st.includes("fertig") ? "fertig" : "bereit";
   };
 
-  // Strg+N neues Projekt, Strg+O Projekt öffnen, Strg+Tab nächstes offenes Projekt. Im Terminal nicht: dort gehören die Tasten der Shell.
+  // Strg+N neues Projekt, Strg+O lokaler Ordner, Strg+Tab nächstes offenes Projekt. Im Terminal nicht: dort gehören die Tasten der Shell.
   const keyRef = useRef({ pickFolder, projects, activeId, activate });
   keyRef.current = { pickFolder, projects, activeId, activate };
   useEffect(() => {
@@ -287,11 +295,13 @@ export function App() {
 
   return (
     <div className="shell">
+      {/* Hintergrundbild hinter dem Glas (wie der Schreibtisch bei macOS), steht still */}
+      {look.glass !== "flach" && wallpaperUrl(look.wallpaper) && <div className="wallpaper" aria-hidden="true" style={{ backgroundImage: `url("${wallpaperUrl(look.wallpaper)}")` }} />}
       <aside className="sidebar">
         <div className="brand"><LogoMark size={24} /><span>Lenzo</span></div>
         <div className="new-actions">
           <button className="new-btn" onClick={() => void pickFolder(true)} title="Neues Projekt (Strg+N)"><Sparkles size={16} aria-hidden="true" /><span>Neues Projekt</span><kbd>Strg N</kbd></button>
-          <button className="open-btn" onClick={() => void pickFolder(false)} title="Bestehendes Projekt öffnen (Strg+O)"><FolderOpen size={16} aria-hidden="true" /><span>Projekt öffnen</span><kbd>Strg O</kbd></button>
+          <button className="open-btn" onClick={() => void pickFolder(false)} title="Einen Ordner auf deinem Rechner öffnen (Strg+O)"><FolderOpen size={16} aria-hidden="true" /><span>Lokaler Ordner</span><kbd>Strg O</kbd></button>
           <button className="open-btn" onClick={() => setCloneOpen(true)} title="Repo von GitHub klonen und öffnen"><Github size={16} aria-hidden="true" /><span>Von GitHub</span></button>
         </div>
 
@@ -418,7 +428,13 @@ export function App() {
       </aside>
 
       <main className="main">
-        {error && <div className="error" role="alert">{error}<button className="icon-btn" aria-label="Meldung schliessen" onClick={() => setError("")}><X size={14} /></button></div>}
+        {outdated && (
+          <div className="outdated" role="alert">
+            <b>Lenzo braucht einen Neustart.</b> Die Oberfläche ist neuer als die laufende App, deshalb fehlen ihr ein paar Befehle. Schliess Lenzo und starte es neu.
+            <button className="icon-btn" aria-label="Hinweis schliessen" onClick={() => setOutdated(false)}><X size={14} /></button>
+          </div>
+        )}
+        {error && !(outdated && /^Command \S+ not found$/.test(error)) && <div className="error" role="alert">{error}<button className="icon-btn" aria-label="Meldung schliessen" onClick={() => setError("")}><X size={14} /></button></div>}
 
         {page === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
 
@@ -432,7 +448,7 @@ export function App() {
                 <Sparkles size={22} className="start-icon" aria-hidden="true" /><b>Neues Projekt</b><span className="muted">Sofort loslegen: erst planen, dann baut dein Agent. Wo es gespeichert wird, wählst du später.</span>
               </button>
               <button className="start-card" onClick={() => void pickFolder(false)}>
-                <FolderOpen size={22} className="start-icon" aria-hidden="true" /><b>Repo öffnen</b><span className="muted">An einem bestehenden Projekt direkt weiterarbeiten.</span>
+                <FolderOpen size={22} className="start-icon" aria-hidden="true" /><b>Lokaler Ordner</b><span className="muted">Einen Ordner auf deinem Rechner öffnen und direkt weiterarbeiten.</span>
               </button>
               <button className="start-card" onClick={() => setCloneOpen(true)}>
                 <Github size={22} className="start-icon" aria-hidden="true" /><b>Von GitHub</b><span className="muted">Eins deiner Repos klonen und gleich damit arbeiten.</span>

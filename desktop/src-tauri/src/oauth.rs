@@ -17,18 +17,20 @@ const UA: &str = "Lenzo-Desktop";
 const WAIT: Duration = Duration::from_secs(300);
 
 #[derive(Serialize, Deserialize, Clone)]
-struct Saved {
-    access_token: String,
+pub(crate) struct Saved {
+    pub access_token: String,
     #[serde(default)]
-    refresh_token: Option<String>,
+    pub refresh_token: Option<String>,
     /// Sekunden seit 1970, 0 = unbekannt
     #[serde(default)]
-    expires_at: u64,
-    token_endpoint: String,
-    client_id: String,
+    pub expires_at: u64,
+    pub token_endpoint: String,
+    pub client_id: String,
     #[serde(default)]
-    client_secret: Option<String>,
-    resource: String,
+    pub client_secret: Option<String>,
+    /// MCP-Adresse (Pflicht beim MCP-Standard), leer bei Google und Microsoft
+    #[serde(default)]
+    pub resource: String,
 }
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
@@ -41,7 +43,7 @@ fn http() -> reqwest::blocking::Client {
 pub fn b64url(bytes: &[u8]) -> String {
     crate::git::b64(bytes).replace('+', "-").replace('/', "_").trim_end_matches('=').to_string()
 }
-fn random(n: usize) -> Result<String, String> {
+pub(crate) fn random(n: usize) -> Result<String, String> {
     let mut buf = vec![0u8; n];
     getrandom::getrandom(&mut buf).map_err(|e| e.to_string())?;
     Ok(b64url(&buf))
@@ -109,7 +111,7 @@ fn discover(mcp_url: &str) -> Result<AuthServer, String> {
 }
 
 /// Öffnet eine https-Adresse im Standard-Browser des Systems
-fn open_external(url: &str) -> Result<(), String> {
+pub(crate) fn open_external(url: &str) -> Result<(), String> {
     if !url.starts_with("https://") { return Err("Nur https-Adressen.".into()); }
     #[cfg(target_os = "linux")]
     let r = std::process::Command::new("xdg-open").arg(url).spawn();
@@ -120,16 +122,32 @@ fn open_external(url: &str) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| format!("Browser konnte nicht geöffnet werden: {e}"))
 }
 
-/// Wartet auf GET /callback?code=…&state=… und antwortet mit einer kurzen Seite
-fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, String> {
-    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+/// Kurzer Empfänger für die Antwort der Anmeldung: 127.0.0.1 und, wenn möglich, [::1] auf demselben Port
+/// (Microsoft verlangt «localhost», das der Browser auch als IPv6 auflösen kann).
+pub(crate) struct Loopback { v4: TcpListener, v6: Option<TcpListener>, pub port: u16 }
+
+pub(crate) fn loopback() -> Result<Loopback, String> {
+    let v4 = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = v4.local_addr().map_err(|e| e.to_string())?.port();
+    let v6 = TcpListener::bind(("::1", port)).ok();
+    for l in std::iter::once(&v4).chain(v6.iter()) { l.set_nonblocking(true).map_err(|e| e.to_string())?; }
+    Ok(Loopback { v4, v6, port })
+}
+
+/// Wartet auf GET /callback?code=…&state=… (oder / bei Microsoft) und antwortet mit einer kurzen Seite
+pub(crate) fn wait_for_code(listener: Loopback, state: &str) -> Result<String, String> {
     let start = Instant::now();
     loop {
         if start.elapsed() > WAIT { return Err("Die Anmeldung hat zu lange gedauert. Bitte nochmal.".into()); }
-        let (mut stream, _) = match listener.accept() {
-            Ok(s) => s,
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => { std::thread::sleep(Duration::from_millis(200)); continue; }
-            Err(e) => return Err(e.to_string()),
+        let accepted = std::iter::once(&listener.v4).chain(listener.v6.iter()).find_map(|l| match l.accept() {
+            Ok(s) => Some(Ok(s)),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => None,
+            Err(e) => Some(Err(e)),
+        });
+        let (mut stream, _) = match accepted {
+            Some(Ok(s)) => s,
+            Some(Err(e)) => return Err(e.to_string()),
+            None => { std::thread::sleep(Duration::from_millis(200)); continue; }
         };
         let _ = stream.set_nonblocking(false);
         let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
@@ -138,7 +156,7 @@ fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, String> {
         let req = String::from_utf8_lossy(&buf[..n]);
         let path = req.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
         let Ok(u) = Url::parse(&format!("http://127.0.0.1{path}")) else { continue };
-        if u.path() != "/callback" { let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"); continue; }
+        if u.path() != "/callback" && u.path() != "/" { let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"); continue; }
         let q: std::collections::HashMap<_, _> = u.query_pairs().into_owned().collect();
         let (ok, text) = match (q.get("state"), q.get("code"), q.get("error")) {
             (Some(s), Some(code), _) if s == state => (Some(code.clone()), "Verbunden. Du kannst dieses Fenster schliessen und zu Lenzo zurück."),
@@ -151,12 +169,14 @@ fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, String> {
     }
 }
 
-fn store(server: &str, s: &Saved) -> Result<(), String> {
-    keys::entry(&key_name(server))?.set_password(&serde_json::to_string(s).map_err(|e| e.to_string())?).map_err(|e| format!("Schlüssel konnte nicht gespeichert werden: {e}"))
+fn store(server: &str, s: &Saved) -> Result<(), String> { store_key(&key_name(server), s) }
+fn load(server: &str) -> Option<Saved> { load_key(&key_name(server)) }
+pub(crate) fn store_key(key: &str, s: &Saved) -> Result<(), String> {
+    keys::entry(key)?.set_password(&serde_json::to_string(s).map_err(|e| e.to_string())?).map_err(|e| format!("Schlüssel konnte nicht gespeichert werden: {e}"))
 }
-fn load(server: &str) -> Option<Saved> { serde_json::from_str(&keys::get(&key_name(server)).ok()??).ok() }
+pub(crate) fn load_key(key: &str) -> Option<Saved> { serde_json::from_str(&keys::get(key).ok()??).ok() }
 
-fn token_request(endpoint: &str, form: &[(&str, &str)]) -> Result<Value, String> {
+pub(crate) fn token_request(endpoint: &str, form: &[(&str, &str)]) -> Result<Value, String> {
     let r = http().post(endpoint).header("Accept", "application/json").form(form).send().map_err(|e| format!("Schlüsselstelle nicht erreichbar: {e}"))?;
     let ok = r.status().is_success();
     let v: Value = r.json().unwrap_or(Value::Null);
@@ -165,13 +185,13 @@ fn token_request(endpoint: &str, form: &[(&str, &str)]) -> Result<Value, String>
     }
 }
 
-fn expires(v: &Value) -> u64 { v["expires_in"].as_u64().map(|s| now() + s).unwrap_or(0) }
+pub(crate) fn expires(v: &Value) -> u64 { v["expires_in"].as_u64().map(|s| now() + s).unwrap_or(0) }
 
 /// Ganze Anmeldung für einen Server
 fn connect(server: &str, mcp_url: &str) -> Result<(), String> {
     let auth = discover(mcp_url)?;
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-    let redirect = format!("http://127.0.0.1:{}/callback", listener.local_addr().map_err(|e| e.to_string())?.port());
+    let listener = loopback()?;
+    let redirect = format!("http://127.0.0.1:{}/callback", listener.port);
     // Lenzo als App beim Dienst registrieren (für diese Anmeldung)
     let reg = http().post(&auth.register).header("Accept", "application/json")
         .json(&json!({ "client_name": "Lenzo", "redirect_uris": [redirect], "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"], "token_endpoint_auth_method": "none" }))
@@ -206,17 +226,21 @@ fn connect(server: &str, mcp_url: &str) -> Result<(), String> {
 }
 
 /// Gültiger Schlüssel für einen verbundenen Server, bei Bedarf erneuert. None = nicht (mehr) verbunden.
-pub fn ensure_token(server: &str) -> Option<String> {
-    let mut s = load(server)?;
+pub fn ensure_token(server: &str) -> Option<String> { ensure_token_key(&key_name(server)) }
+
+/// Wie ensure_token, aber für einen beliebigen Eintrag im Schlüsselbund (auch Google und Microsoft)
+pub(crate) fn ensure_token_key(key: &str) -> Option<String> {
+    let mut s = load_key(key)?;
     if s.expires_at == 0 || s.expires_at > now() + 60 { return Some(s.access_token); }
     let refresh = s.refresh_token.clone()?;
-    let mut form = vec![("grant_type", "refresh_token"), ("refresh_token", refresh.as_str()), ("client_id", s.client_id.as_str()), ("resource", s.resource.as_str())];
+    let mut form = vec![("grant_type", "refresh_token"), ("refresh_token", refresh.as_str()), ("client_id", s.client_id.as_str())];
+    if !s.resource.is_empty() { form.push(("resource", s.resource.as_str())); }
     if let Some(sec) = &s.client_secret { form.push(("client_secret", sec.as_str())); }
     let v = token_request(&s.token_endpoint, &form).ok()?;
     s.access_token = v["access_token"].as_str()?.into();
     if let Some(r) = v["refresh_token"].as_str() { s.refresh_token = Some(r.into()); }
     s.expires_at = expires(&v);
-    store(server, &s).ok()?;
+    store_key(key, &s).ok()?;
     Some(s.access_token)
 }
 

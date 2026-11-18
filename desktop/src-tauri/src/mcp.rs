@@ -30,6 +30,9 @@ pub struct McpServer {
     /// Anmeldung im Browser (OAuth, oauth.rs). Der Schlüssel liegt im Schlüsselbund, nicht in dieser Datei.
     #[serde(default)]
     pub oauth: bool,
+    /// Schlüssel einer anderen Anmeldung benutzen. Erlaubt ist nur "github" (Einstellungen → GitHub).
+    #[serde(default)]
+    pub token_from: Option<String>,
 }
 fn yes() -> bool { true }
 
@@ -43,6 +46,9 @@ fn check(s: &McpServer) -> Result<(), String> {
     if s.name == "lenzo" { return Err("Der Name «lenzo» ist für die Lenzo-Verbindung reserviert.".into()); }
     let ok_key = |k: &String| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
     if !s.env.keys().all(ok_key) || !s.headers.keys().all(ok_key) { return Err(format!("{}: ungültiger Name einer Variable oder eines Headers.", s.name)); }
+    if let Some(t) = &s.token_from {
+        if t != "github" { return Err(format!("{}: unbekannte Anmeldung «{t}».", s.name)); }
+    }
     match s.kind.as_str() {
         "stdio" => {
             if s.command.trim().is_empty() { return Err(format!("{}: Befehl fehlt.", s.name)); }
@@ -84,8 +90,10 @@ fn config_for(servers: &[McpServer], names: &[String], token: impl Fn(&str) -> O
     for s in servers.iter().filter(|s| s.enabled && names.contains(&s.name) && check(s).is_ok()) {
         let v = if s.kind == "http" {
             let mut headers = s.headers.clone();
-            if s.oauth {
-                let Some(t) = token(&s.name) else { continue };
+            if s.oauth || s.token_from.is_some() {
+                // Eigene Anmeldung (oauth) oder die von GitHub; ohne Schlüssel bleibt der Server weg
+                let key = if s.token_from.as_deref() == Some("github") { "github:" } else { "" };
+                let Some(t) = token(&format!("{key}{}", s.name)) else { continue };
                 headers.insert("Authorization".into(), format!("Bearer {t}"));
             }
             json!({ "type": "http", "url": s.url.trim(), "headers": headers })
@@ -99,7 +107,11 @@ fn config_for(servers: &[McpServer], names: &[String], token: impl Fn(&str) -> O
 
 /// Schreibt die Konfiguration für eine Sitzung und gibt ihren Pfad zurück (None, wenn kein Server passt)
 pub fn session_config(app: &AppHandle, session: u32, names: &[String]) -> Result<Option<PathBuf>, String> {
-    let Some(cfg) = config_for(&load(app), names, crate::oauth::ensure_token) else { return Ok(None) };
+    let token = |name: &str| match name.strip_prefix("github:") {
+        Some(_) => crate::keys::get("github").ok().flatten(),
+        None => crate::oauth::ensure_token(name),
+    };
+    let Some(cfg) = config_for(&load(app), names, token) else { return Ok(None) };
     let path = app.path().app_data_dir().map_err(|e| e.to_string())?.join(format!("mcp-session-{session}.json"));
     fs::write(&path, cfg.to_string()).map_err(|e| e.to_string())?;
     Ok(Some(path))
@@ -110,7 +122,7 @@ mod tests {
     use super::*;
 
     fn stdio(name: &str) -> McpServer {
-        McpServer { name: name.into(), kind: "stdio".into(), command: "npx".into(), args: vec!["@playwright/mcp@latest".into()], url: String::new(), env: BTreeMap::new(), headers: BTreeMap::new(), enabled: true, agents: vec![], oauth: false }
+        McpServer { name: name.into(), kind: "stdio".into(), command: "npx".into(), args: vec!["@playwright/mcp@latest".into()], url: String::new(), env: BTreeMap::new(), headers: BTreeMap::new(), enabled: true, agents: vec![], oauth: false, token_from: None }
     }
 
     #[test]
@@ -145,5 +157,14 @@ mod tests {
         let with = config_for(&[notion.clone()], &["notion".into()], |_| Some("abc".into())).unwrap();
         assert_eq!(with["mcpServers"]["notion"]["headers"]["Authorization"], "Bearer abc");
         assert!(config_for(&[notion], &["notion".into()], |_| None).is_none());
+        // GitHub: Schlüssel der GitHub-Anmeldung, nur diese Quelle erlaubt
+        let mut gh = stdio("github");
+        gh.kind = "http".into();
+        gh.url = "https://api.githubcopilot.com/mcp/".into();
+        gh.token_from = Some("github".into());
+        let cfg = config_for(&[gh.clone()], &["github".into()], |n| (n == "github:github").then(|| "gho_x".into())).unwrap();
+        assert_eq!(cfg["mcpServers"]["github"]["headers"]["Authorization"], "Bearer gho_x");
+        gh.token_from = Some("fremd".into());
+        assert!(check(&gh).is_err());
     }
 }
