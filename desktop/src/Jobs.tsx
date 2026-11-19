@@ -1,9 +1,10 @@
 // Jobs-Tab: Aufträge und Routinen anlegen. Routinen laufen zur eingestellten Zeit beim gewählten Agenten (ProjectView prüft das).
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CalendarClock, Check, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Check, ListChecks, LoaderCircle, Pause, Play, Plus, Square, Trash2 } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
-import { JOBS_PATH, SCHEDULES, WEEKDAYS, finishJob, newJob, nextDue, parseJobs, serializeJobs, startJob, type Job, type Schedule } from "./job-store";
+import { JOBS_PATH, SCHEDULES, WEEKDAYS, finishJob, newJob, nextDue, parseJobs, parsePlanTasks, planTasksPrompt, replacePlanJobs, serializeJobs, startJob, type Job, type Schedule } from "./job-store";
+import { BAUPLAN_PATH } from "./bauplan";
 
 const SCHEDULE_LABEL: Record<Schedule, string> = { einmalig: "Einmalig", täglich: "Täglich", wöchentlich: "Wöchentlich" };
 const IDEAS: { title: string; prompt: string; schedule: Schedule; time?: string; weekday?: number }[] = [
@@ -13,7 +14,7 @@ const IDEAS: { title: string; prompt: string; schedule: Schedule; time?: string;
   { title: "Aufräumen", prompt: "Such nach totem Code, doppeltem Code und TODOs. Liste sie mit Datei und Zeile auf.", schedule: "wöchentlich", time: "16:00", weekday: 5 },
 ];
 
-export function Jobs({ root, locked, agents, version = 0, onRun }: { root: string; locked: boolean; agents: { id: string; name: string }[]; version?: number; onRun: (job: Job) => void }) {
+export function Jobs({ root, locked, agents, version = 0, onRun, planRunning = false, onPlanRun, onPlanStop }: { root: string; locked: boolean; agents: { id: string; name: string }[]; version?: number; onRun: (job: Job) => void; planRunning?: boolean; onPlanRun?: () => void; onPlanStop?: () => void }) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -22,6 +23,7 @@ export function Jobs({ root, locked, agents, version = 0, onRun }: { root: strin
   const [weekday, setWeekday] = useState(1);
   const [agent, setAgent] = useState("");
   const [error, setError] = useState("");
+  const [making, setMaking] = useState(false);
 
   useEffect(() => {
     invoke<string>("read_file", { path: `${root}/${JOBS_PATH}` }).then((text) => setJobs(parseJobs(text))).catch(() => setJobs([]));
@@ -40,6 +42,21 @@ export function Jobs({ root, locked, agents, version = 0, onRun }: { root: strin
     } catch (err) { setError(String(err)); }
   };
   const update = (id: string, fn: (j: Job) => Job) => save(jobs.map((j) => (j.id === id ? fn(j) : j)));
+  // Bauplan zu Aufgaben: die lokale KI zerlegt den Plan, erledigte Aufgaben bleiben stehen
+  const makePlanTasks = async () => {
+    setError("");
+    setMaking(true);
+    try {
+      const md = await invoke<string>("read_file", { path: `${root}/${BAUPLAN_PATH}` }).catch(() => "");
+      if (!md.trim()) throw new Error("Es gibt noch keinen Bauplan. Füll zuerst den Plan aus.");
+      const answer = await invoke<string>("ai_suggest", { prompt: planTasksPrompt(md, agents.map((a) => a.name)) });
+      const fresh = parsePlanTasks(answer, agents);
+      if (!fresh.length) throw new Error("Die KI hat keine brauchbaren Aufgaben geliefert. Versuch es nochmal.");
+      await save(replacePlanJobs(jobs, fresh));
+    } catch (err) { setError(String(err).replace(/^Error: /, "")); } finally { setMaking(false); }
+  };
+  const planJobs = jobs.filter((j) => j.plan);
+  const planDone = planJobs.filter((j) => j.status === "fertig").length;
   const run = async (job: Job) => { await update(job.id, (j) => startJob(j)); onRun(job); };
   const who = (id?: string) => agents.find((a) => a.id === id)?.name ?? "Allgemein";
   const when = (j: Job) => {
@@ -54,6 +71,26 @@ export function Jobs({ root, locked, agents, version = 0, onRun }: { root: strin
     <div className="jobs">
       <h2>Jobs und Routinen</h2>
       <p className="muted">Aufträge für dein Projekt. Routinen laufen zur eingestellten Zeit von selbst beim gewählten Agenten, solange die App offen ist. Verpasste Läufe holt Lenzo einmal nach. Mit {"{termine}"} im Auftrag bekommt der Agent deine Termine der nächsten 7 Tage (Kalender unter Einstellungen → Verbindungen).</p>
+
+      <section className="plan-tasks">
+        <div className="plan-tasks-head">
+          <div>
+            <b>Aufgaben aus dem Bauplan</b>
+            <p className="muted">{planJobs.length
+              ? `${planDone} von ${planJobs.length} erledigt. «Alle abarbeiten» gibt eine Aufgabe nach der anderen an den zuständigen Agenten und hält bei einem Fehler an.`
+              : "Die KI zerlegt deinen Plan in kleine Schritte und verteilt sie an dein Team."}</p>
+          </div>
+          <div className="plan-tasks-actions">
+            <button className="with-icon" disabled={making || locked || planRunning} onClick={() => void makePlanTasks()}>
+              {making ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <ListChecks size={14} aria-hidden="true" />}{planJobs.length ? "Neu erstellen" : "Aufgaben erstellen"}
+            </button>
+            {planRunning
+              ? <button className="with-icon" onClick={onPlanStop}><Square size={14} aria-hidden="true" />Anhalten</button>
+              : planDone < planJobs.length && <button className="primary-btn with-icon" disabled={locked} onClick={onPlanRun}><Play size={14} aria-hidden="true" />Alle abarbeiten</button>}
+          </div>
+        </div>
+        {planJobs.length > 0 && <progress className="plan-tasks-bar" max={planJobs.length} value={planDone} aria-label="Fortschritt der Bauplan-Aufgaben" />}
+      </section>
 
       <div className="job-ideas">
         {IDEAS.map((i) => (
@@ -88,7 +125,7 @@ export function Jobs({ root, locked, agents, version = 0, onRun }: { root: strin
         {jobs.map((j) => (
           <li key={j.id} className={`job job-${j.status === "läuft" ? "run" : j.status === "fertig" ? "done" : "open"} ${j.paused ? "paused" : ""}`}>
             <div className="job-head">
-              <b>{j.title}</b>
+              <b>{j.plan && <ListChecks size={13} aria-label="Aus dem Bauplan" />} {j.title}</b>
               <span className="job-agent">{j.agent ? <AgentAvatar name={who(j.agent)} size={16} /> : null}{who(j.agent)}</span>
             </div>
             <span className="muted job-when-text"><CalendarClock size={13} aria-hidden="true" />{when(j)}{j.lastRun ? ` · zuletzt ${new Date(j.lastRun).toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}</span>

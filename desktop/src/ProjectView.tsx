@@ -25,7 +25,7 @@ import { fileIcon } from "./fileIcons";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
 import { AGENDA_TOKEN, agenda } from "./calendar";
-import { JOBS_PATH, isDue, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
+import { JOBS_PATH, PLAN_FROM, finishJob, isDue, nextPlanJob, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
 import { areas, type Area, type Usage } from "./usage";
 import { LiveTeamButton, LiveTeamPanel, useLiveTeam } from "./LiveTeamPanel";
 import { isMember } from "./liveTeam";
@@ -414,6 +414,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   // Der Spezialist ist fertig (oder gestoppt): Ergebnis an den Auftraggeber
   const taskDone = (agentId: string, r: { from: string; task: string; result: string; ok: boolean }) => {
     setWorkingFor((w) => { const { [agentId]: _, ...rest } = w; return rest; });
+    if (r.from.startsWith(PLAN_FROM)) { void planTaskDone(r.from.slice(PLAN_FROM.length), r); return; }
     if (!chats.includes(r.from)) return;
     giveTask(r.from, { text: resultMessage(chatName(agentId), r.task, r.result, r.ok), fromName: chatName(agentId) });
   };
@@ -429,6 +430,28 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
     giveTask(id, { text: auto ? `Routine «${job.title}»:\n\n${prompt}` : prompt, fromName: auto ? "Routine" : undefined });
   };
+  // Bauplan-Aufgaben nacheinander: nächste offene starten, nach jeder fertigen die nächste, bei einem Fehler anhalten
+  const [planRunning, setPlanRunning] = useState(false);
+  const planRunningRef = useRef(false);
+  const stopPlan = () => { planRunningRef.current = false; setPlanRunning(false); };
+  const readJobs = () => invoke<string>("read_file", { path: `${root}/${JOBS_PATH}` }).then(parseJobs, () => [] as Job[]);
+  const writeJobs = async (jobs: Job[]) => { await invoke("write_file", { path: `${root}/${JOBS_PATH}`, content: serializeJobs(jobs) }); setJobsVersion((v) => v + 1); };
+  const runPlanNext = async () => {
+    const jobs = await readJobs();
+    const job = nextPlanJob(jobs);
+    if (!job) { stopPlan(); return; }
+    await writeJobs(jobs.map((j) => (j.id === job.id ? startJob(j) : j)));
+    const id = job.agent && profiles.some((p) => p.id === job.agent) ? job.agent : "";
+    if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
+    giveTask(id, { text: `Aufgabe aus dem Bauplan «${job.title}»:\n\n${job.prompt}`, fromName: "Bauplan", from: PLAN_FROM + job.id, task: job.title });
+  };
+  const planTaskDone = async (jobId: string, r: { task: string; ok: boolean }) => {
+    const jobs = await readJobs();
+    await writeJobs(jobs.map((j) => (j.id === jobId ? (r.ok ? finishJob(j) : { ...j, status: "offen" as const }) : j)));
+    if (!r.ok) { if (planRunningRef.current) onError(`Die Aufgabe «${r.task}» hat nicht geklappt. Das Abarbeiten ist angehalten.`); stopPlan(); return; }
+    if (planRunningRef.current) await runPlanNext();
+  };
+  const startPlan = () => { planRunningRef.current = true; setPlanRunning(true); void runPlanNext().catch((e) => { stopPlan(); fail(e); }); };
   // Routinen: alle 30 Sekunden prüfen, ob eine fällig ist (auch nachholen, was bei geschlossener App verpasst wurde)
   const [jobsVersion, setJobsVersion] = useState(0);
   const runJobRef = useRef(runJob);
@@ -596,7 +619,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         {/* Der Chat bleibt offen, auch wenn ein anderer Reiter aktiv ist: so läuft die Sitzung weiter */}
         <div className="project-body" hidden={projectTab !== "chat"}>
           <div key={chatGen[""] ?? 0} className="chat-wrap">
-            <Chat {...chatProps} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)}
+            <Chat {...chatProps} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
               visible={active && !win && projectTab === "chat"} onStatus={(st) => setStatus("", st)}
               onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
           </div>
@@ -621,7 +644,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         {projectTab === "jobs" && (
           <div className="project-body">
             <Jobs root={root} locked={planMissing} version={jobsVersion} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
-              onRun={(job) => { void runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }} />
+              onRun={(job) => { void runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }}
+              planRunning={planRunning} onPlanRun={startPlan} onPlanStop={stopPlan} />
           </div>
         )}
 
