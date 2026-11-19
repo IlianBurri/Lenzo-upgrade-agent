@@ -243,7 +243,7 @@ function Account({ onAccountChange }: { onAccountChange: () => void }) {
   return (
     <div className="settings-stack">
       <div className="prov-head"><span className={connected ? "agent-state ok" : "muted"}>{connected === null ? "" : connected ? "verbunden" : "nicht verbunden"}</span></div>
-      <p className="muted">Mit dem Konto holt der Agent deinen Bauplan von lenzo.fun. Die Anmeldung über den Browser kommt noch, bis dahin verbindest du dich mit dem Schlüssel aus Lenzo → Bauplan.</p>
+      <p className="muted">Mit dem Konto holt der Agent deinen Bauplan von lenzo.fun, du bekommst Updates per Knopfdruck, und Einstellungen und Agenten sind auf jedem Rechner gleich eingerichtet (ohne Schlüssel und Projektpfade). Die Anmeldung über den Browser kommt noch, bis dahin verbindest du dich mit dem Schlüssel aus Lenzo → Bauplan.</p>
       {connected ? (
         <div className="prov-actions"><button className="danger" onClick={() => void disconnect()}>Abmelden</button></div>
       ) : (

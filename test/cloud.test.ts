@@ -724,6 +724,21 @@ test("Bauplan: veralteter Stand überschreibt nicht, was der Agent gespeichert h
   assert.equal((await call("PUT", "/api/blueprint", { name: "C", updatedAt: "kaputt" })).status, 400);
 });
 
+test("Desktop-Sync: Einstellungen mit dem Lenzo-Schlüssel ablegen und holen", async () => {
+  const { key } = await ok("POST", "/api/mcp/key");
+  const auth = `Bearer ${key}`;
+  assert.equal((await call("GET", "/api/desktop/sync", undefined, OWNER)).status, 401, "nur mit Lenzo-Schlüssel");
+  assert.deepEqual((await call("GET", "/api/desktop/sync", undefined, auth)).body, { data: {}, updatedAt: "" });
+  const put = await call("PUT", "/api/desktop/sync", { data: { "lenzo.appearance": "{\"theme\":\"dunkel\"}", "lenzo.agents": "[]" } }, auth);
+  assert.equal(put.status, 200);
+  const got = (await call("GET", "/api/desktop/sync", undefined, auth)).body as any;
+  assert.equal(got.data["lenzo.appearance"], "{\"theme\":\"dunkel\"}");
+  assert.equal(got.updatedAt, (put.body as any).updatedAt);
+  assert.equal((await call("PUT", "/api/desktop/sync", { data: { "fremd": "x" } }, auth)).status, 400, "nur lenzo.-Schlüssel");
+  assert.equal((await call("PUT", "/api/desktop/sync", { data: { "lenzo.x": 5 } }, auth)).status, 400, "nur Text");
+  assert.equal((await call("PUT", "/api/desktop/sync", { data: { "lenzo.x": "a".repeat(600_000) } }, auth)).status, 413);
+});
+
 test("Bauplan über MCP: Schlüssel anlegen, Bauplan holen, widerrufen", async () => {
   await ok("PUT", "/api/blueprint", { name: "Coiffeur", answers: { idea: "Online-Termine" } });
   const { key } = await ok("POST", "/api/mcp/key");
