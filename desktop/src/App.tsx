@@ -18,6 +18,7 @@ import { Onboarding } from "./Onboarding";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { wallpaperUrl } from "./wallpapers";
 import { UpdateButton } from "./UpdateButton";
+import { LimitsMini } from "./AboLimits";
 import { applySleepless } from "./Sleepless";
 import { applyAppearance, loadAppearance, saveAppearance, seeThrough, type Appearance } from "./appearance";
 import { Effect, EffectState, getCurrentWindow } from "@tauri-apps/api/window";
@@ -480,6 +481,7 @@ export function App() {
           {!active && profiles.filter((p) => !p.personal).length === 0 && <button className="side-item muted" onClick={() => setWizard({})}><Plus size={15} aria-hidden="true" className="side-icon" />Teamkollegen einrichten</button>}
         </nav>
 
+        <LimitsMini onOpen={() => { localStorage.setItem("lenzo.settingsSection", "abo"); setSettingsOpen(true); }} />
         <UpdateButton connected={lenzo} />
         <button className={`account ${settingsOpen ? "on" : ""}`} onClick={() => setSettingsOpen(true)} title="Konto und Einstellungen">
           <span className="avatar" aria-hidden="true">L</span>
