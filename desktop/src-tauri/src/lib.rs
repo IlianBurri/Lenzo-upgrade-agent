@@ -91,6 +91,7 @@ pub fn run() {
             browser::browser_is_open,
             agents::agent_status,
             ai::ai_suggest,
+            ai::claude_limits,
             keys::key_present,
             keys::key_save,
             keys::key_delete,

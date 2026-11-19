@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { parseLimits, rememberLimits } from "./limits";
 import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from "./autoReview";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -206,6 +207,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const handleClaude = (line: string) => {
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
+    const limits = parseLimits(e);
+    if (limits) { rememberLimits(limits); return; }
     if (e.type === "control_request" && e.request?.subtype === "can_use_tool") {
       void onPermissionRequest(e);
     } else if (e.type === "control_cancel_request") {

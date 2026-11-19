@@ -26,11 +26,25 @@ pub async fn ai_suggest(root: State<'_, Root>, prompt: String, model: Option<Str
 }
 
 fn ask_claude(prompt: &str, dir: Option<PathBuf>, model: Option<String>) -> Result<String, String> {
+    let mut args: Vec<String> = ["-p", "--output-format", "text", "--permission-mode", "plan"].map(String::from).to_vec();
+    if let Some(m) = model { args.extend(["--model".into(), m]); }
+    args.push(prompt.into());
+    run_claude(&args, dir)
+}
+
+/// Abo-Verbrauch jetzt abfragen: eine winzige Anfrage an Haiku, Claude Code meldet dabei den Stand der Limits
+#[tauri::command]
+pub async fn claude_limits() -> Result<String, String> {
+    let args: Vec<String> = ["-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--permission-mode", "plan", "Antworte nur mit OK"].map(String::from).to_vec();
+    let out = tauri::async_runtime::spawn_blocking(move || run_claude(&args, None)).await.map_err(|e| e.to_string())??;
+    out.lines().find(|l| l.contains("\"rate_limit_event\"")).map(String::from)
+        .ok_or_else(|| "Claude Code hat keinen Verbrauch gemeldet. Das gibt es nur mit einem Claude-Abo (Pro oder Max).".into())
+}
+
+fn run_claude(args: &[String], dir: Option<PathBuf>) -> Result<String, String> {
     for program in ["claude", "claude.cmd"] {
         let mut cmd = Command::new(program);
-        cmd.args(["-p", "--output-format", "text", "--permission-mode", "plan"]);
-        if let Some(m) = &model { cmd.args(["--model", m]); }
-        cmd.arg(prompt)
+        cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

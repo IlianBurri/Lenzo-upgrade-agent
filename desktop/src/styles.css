@@ -1384,3 +1384,14 @@ pre.diff .dl.meta { color: var(--muted); }
 .update-btn:disabled { opacity: .7; cursor: default; }
 .update-box .error { font-size: 12px; }
 .settings-sub { margin: 18px 0 0; font-size: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+/* Abo & Limits */
+.limit-row { display: grid; gap: 6px; }
+.limit-head { display: flex; justify-content: space-between; gap: 12px; }
+.limit-bar { display: block; height: 8px; border-radius: 999px; background: var(--hover); overflow: hidden; }
+.limit-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .4s ease; }
+.limit-fill.warn { background: #ff9500; }
+.limit-fill.bad { background: #ff3b30; }
+.limits-mini { display: grid; gap: 4px; margin: 0 8px 6px; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; text-align: left; cursor: pointer; }
+.limits-mini:hover { background: var(--hover); }
+.limits-mini .limit-bar { height: 5px; }

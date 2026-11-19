@@ -2,13 +2,14 @@
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
 import { TelegramSettings } from "./TelegramSettings";
 import { DiscordSettings } from "./DiscordSettings";
 import { SleeplessSetting } from "./Sleepless";
+import { AboLimits } from "./AboLimits";
 import { loadAutoReview, saveAutoReview } from "./autoReview";
 import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
@@ -21,18 +22,18 @@ import {
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
 
-type Section = "allgemein" | "aussehen" | "konto" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
+type Section = "allgemein" | "aussehen" | "konto" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 // Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
 const SECTIONS: [Section, string, LucideIcon, string][] = [
   ["allgemein", "Allgemein", UserRound, "#8e8e93"], ["aussehen", "Aussehen", Palette, "#007aff"], ["tasten", "Tastenkürzel", Keyboard, "#8e8e93"],
-  ["konto", "Lenzo-Konto", Users, "#5856d6"], ["anbieter", "Anbieter", Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
+  ["konto", "Lenzo-Konto", Users, "#5856d6"], ["abo", "Abo & Limits", Gauge, "#ff9500"], ["anbieter", "Anbieter", Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
   ["verbindungen", "Verbindungen", Link2, "#007aff"], ["handy", "Handy", Smartphone, "#34c759"], ["skills", "Skills", BookOpen, "#ff9500"], ["rechte", "Rechte", ShieldCheck, "#ff3b30"],
   ["info", "Über Lenzo", Info, "#8e8e93"],
 ];
 const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
 const KEYWORDS: Partial<Record<Section, string>> = {
-  allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
+  abo: "abo limit woche verbrauch nutzung claude", allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
   verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
@@ -73,6 +74,7 @@ export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUs
         {section === "allgemein" && <General onWelcome={onWelcome} usage={usage} onUsage={onUsage} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "konto" && <Account onAccountChange={onAccountChange} />}
+        {section === "abo" && <AboLimits />}
         {section === "handy" && <><TelegramSettings /><DiscordSettings /></>}
         {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
         {section === "github" && (
