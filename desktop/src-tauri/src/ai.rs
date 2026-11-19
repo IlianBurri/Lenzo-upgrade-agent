@@ -13,20 +13,24 @@ use tauri::State;
 const LIMIT: Duration = Duration::from_secs(120);
 
 #[tauri::command]
-pub async fn ai_suggest(root: State<'_, Root>, prompt: String) -> Result<String, String> {
+pub async fn ai_suggest(root: State<'_, Root>, prompt: String, model: Option<String>) -> Result<String, String> {
     if prompt.trim().is_empty() || prompt.len() > 40_000 {
         return Err("Die Frage ist leer oder zu lang.".into());
     }
     let dir = root.get().ok();
-    tauri::async_runtime::spawn_blocking(move || ask_claude(&prompt, dir))
+    // Nur bekannte Kurznamen (z. B. «haiku» für die schnelle Prüfung bei Auto Review)
+    let model = model.filter(|m| matches!(m.as_str(), "haiku" | "sonnet" | "opus"));
+    tauri::async_runtime::spawn_blocking(move || ask_claude(&prompt, dir, model))
         .await
         .map_err(|e| e.to_string())?
 }
 
-fn ask_claude(prompt: &str, dir: Option<PathBuf>) -> Result<String, String> {
+fn ask_claude(prompt: &str, dir: Option<PathBuf>, model: Option<String>) -> Result<String, String> {
     for program in ["claude", "claude.cmd"] {
         let mut cmd = Command::new(program);
-        cmd.args(["-p", "--output-format", "text", "--permission-mode", "plan", prompt])
+        cmd.args(["-p", "--output-format", "text", "--permission-mode", "plan"]);
+        if let Some(m) = &model { cmd.args(["--model", m]); }
+        cmd.arg(prompt)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
