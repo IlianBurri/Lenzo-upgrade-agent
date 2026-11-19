@@ -33,6 +33,12 @@ pub fn lenzo_connected(app: AppHandle) -> bool {
     config_if_connected(&app).is_some()
 }
 
+/// Kopfzeile für lenzo.fun (Updater): nur mit verbundenem Konto
+#[tauri::command]
+pub fn lenzo_auth(app: AppHandle) -> Option<String> {
+    key(&app).map(|k| format!("Bearer {k}"))
+}
+
 #[tauri::command]
 pub fn lenzo_connect(app: AppHandle, key: String) -> Result<(), String> {
     let key = key.trim();

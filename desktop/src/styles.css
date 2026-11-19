@@ -1377,3 +1377,9 @@ pre.diff .dl.meta { color: var(--muted); }
 .manage-bump.bump-patch { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .manage-bump.bump-minor { color: var(--accent); border-color: var(--accent); }
 .manage-bump.bump-major { color: #d3ab3b; border-color: color-mix(in srgb, #e5c15c 55%, transparent); }
+
+/* Update-Knopf über dem Konto */
+.update-box { display: grid; gap: 4px; margin: 0 8px 6px; }
+.update-btn { display: flex; align-items: center; gap: 8px; justify-content: center; border: 0; border-radius: 999px; padding: 8px 12px; background: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+.update-btn:disabled { opacity: .7; cursor: default; }
+.update-box .error { font-size: 12px; }

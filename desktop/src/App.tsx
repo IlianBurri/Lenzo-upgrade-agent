@@ -17,6 +17,7 @@ import type { AvatarIcon } from "./avatar";
 import { Onboarding } from "./Onboarding";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { wallpaperUrl } from "./wallpapers";
+import { UpdateButton } from "./UpdateButton";
 import { applyAppearance, loadAppearance, saveAppearance, seeThrough, type Appearance } from "./appearance";
 import { Effect, EffectState, getCurrentWindow } from "@tauri-apps/api/window";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
@@ -477,6 +478,7 @@ export function App() {
           {!active && profiles.filter((p) => !p.personal).length === 0 && <button className="side-item muted" onClick={() => setWizard({})}><Plus size={15} aria-hidden="true" className="side-icon" />Teamkollegen einrichten</button>}
         </nav>
 
+        <UpdateButton connected={lenzo} />
         <button className={`account ${settingsOpen ? "on" : ""}`} onClick={() => setSettingsOpen(true)} title="Konto und Einstellungen">
           <span className="avatar" aria-hidden="true">L</span>
           <span className="account-text"><b>Lenzo-Konto</b><small>{lenzo === null ? "" : lenzo ? "verbunden" : "nicht angemeldet"}</small></span>

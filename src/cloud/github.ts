@@ -315,7 +315,7 @@ export function githubCodeExchange(clientId: string, clientSecret: string) {
   };
 }
 
-export interface DesktopRelease { version: string; publishedAt: string; notes: string; fileName: string; size: number; assetId: number }
+export interface DesktopRelease { version: string; publishedAt: string; notes: string; fileName: string; size: number; assetId: number; sigAssetId?: number }
 
 /** Desktop-App: neuestes Release mit Tag «desktop-v…» und einer .exe. Das Repo ist privat, darum mit dem Token des Besitzers. */
 export function desktopReleases(fullName: string) {
@@ -325,7 +325,9 @@ export function desktopReleases(fullName: string) {
       for (const r of list) {
         const exe = r.assets.find((a) => a.name.toLowerCase().endsWith(".exe"));
         if (r.draft || !r.tag_name.startsWith("desktop-v") || !exe) continue;
-        return { version: r.tag_name.slice("desktop-v".length), publishedAt: r.published_at, notes: (r.body ?? "").slice(0, 4000), fileName: exe.name, size: exe.size, assetId: exe.id };
+        // Signatur für den Updater der App: liegt als «<installer>.sig» im selben Release
+        const sig = r.assets.find((a) => a.name === `${exe.name}.sig`);
+        return { version: r.tag_name.slice("desktop-v".length), publishedAt: r.published_at, notes: (r.body ?? "").slice(0, 4000), fileName: exe.name, size: exe.size, assetId: exe.id, sigAssetId: sig?.id };
       }
       return null;
     },
@@ -337,6 +339,14 @@ export function desktopReleases(fullName: string) {
       const url = res.headers.get("location");
       if (!url) throw new Error(`GitHub antwortet ${res.status} auf den Download der Desktop-App.`);
       return url;
+    },
+    /** Kleine Textdatei aus dem Release, z. B. die Signatur des Installers */
+    async assetText(token: string, assetId: number): Promise<string> {
+      const res = await fetch(`https://api.github.com/repos/${fullName}/releases/assets/${assetId}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/octet-stream", "User-Agent": "Lenzo" },
+      });
+      if (!res.ok) throw new Error(`GitHub antwortet ${res.status} auf die Signatur der Desktop-App.`);
+      return (await res.text()).trim();
     },
   };
 }
