@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { finishJob, newJob, parseJobs, serializeJobs, startJob } from "../desktop/src/jobs.ts";
+import { finishJob, newJob, parseJobs, serializeJobs, startJob } from "../desktop/src/job-store.ts";
 
 const now = new Date("2026-11-17T09:00:00Z");
 
@@ -31,7 +31,7 @@ test("Speichern und Lesen ergeben dieselben Jobs", () => {
 });
 
 test("Routinen: fällig zur eingestellten Zeit, verpasste Läufe einmal nachholen", async () => {
-  const { isDue, lastDue, nextDue } = await import("../desktop/src/jobs.ts");
+  const { isDue, lastDue, nextDue } = await import("../desktop/src/job-store.ts");
   // Ortszeit: Montag, 17. November 2026
   const created = new Date(2026, 10, 17, 7, 0);
   const daily = newJob({ title: "Bericht", prompt: "Fass zusammen", schedule: "täglich", time: "08:00" }, created, "d");
