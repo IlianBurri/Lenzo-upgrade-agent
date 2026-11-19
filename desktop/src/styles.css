@@ -796,9 +796,6 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 .git-pr { display: grid; gap: 6px; flex: 1; min-width: 280px; }
 
 /* GitHub-Anmeldung und Repo-Liste */
-.gh-device { display: grid; gap: 10px; justify-items: start; }
-.gh-device p { margin: 0; }
-.gh-code { font: 600 28px/1 var(--mono); letter-spacing: .12em; padding: 12px 18px; border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--accent-soft); }
 .gh-device-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .gh-help ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 3px; font-size: 13px; }
 .gh-help summary { cursor: pointer; color: var(--accent); font-size: 13px; }

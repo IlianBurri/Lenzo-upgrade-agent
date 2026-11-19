@@ -3,7 +3,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createApp } from "../src/cloud/app.js";
 import { githubToken, identifyUser, verifyOwner } from "../src/cloud/auth.js";
 import { postgresDb } from "../src/cloud/db.js";
-import { github } from "../src/cloud/github.js";
+import { github, githubCodeExchange } from "../src/cloud/github.js";
 import { vercelSandbox } from "../src/cloud/sandbox.js";
 
 // Zeitpläne rechnen in Schweizer Zeit, nicht in der UTC-Zeit des Servers
@@ -23,6 +23,10 @@ function getApp() {
   app = createApp({
     db, github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
     publicUrl, cronSecret: CRON_SECRET,
+    // GitHub-OAuth-App der Desktop-App (Callback http://127.0.0.1/callback). Ohne beide Werte antwortet die Route mit 503.
+    desktopGithub: process.env.LENZO_DESKTOP_GITHUB_CLIENT_ID && process.env.LENZO_DESKTOP_GITHUB_CLIENT_SECRET
+      ? { clientId: process.env.LENZO_DESKTOP_GITHUB_CLIENT_ID, exchange: githubCodeExchange(process.env.LENZO_DESKTOP_GITHUB_CLIENT_ID, process.env.LENZO_DESKTOP_GITHUB_CLIENT_SECRET) }
+      : undefined,
     // Hiess früher Relvo: bestehende Workflows zeigen noch auf diese Adresse
     oldUrls: OLD_URLS.filter((u) => u !== publicUrl),
     env: {

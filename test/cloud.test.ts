@@ -756,3 +756,23 @@ test("Bauplan über MCP: Schlüssel anlegen, Bauplan holen, widerrufen", async (
   await ok("DELETE", "/api/mcp/key");
   assert.equal((await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, `Bearer ${second}`)).status, 401);
 });
+
+test("Desktop-GitHub: Client-ID ohne Konto, Code nur vom lokalen Empfänger, Secret bleibt beim Server", async () => {
+  const seen: Record<string, string>[] = [];
+  const make = (desktopGithub?: any) => createApp({
+    db, github: {} as never, sandbox: {} as never, verify: async () => null, githubToken: async () => "",
+    publicUrl: "https://x", env: { apiKey: false, openaiKey: false }, desktopGithub,
+  });
+  const req = (a: ReturnType<typeof createApp>, method: string, path: string, body: unknown = {}) => a({ method, path, query: new URLSearchParams(), body } as ApiRequest);
+  assert.equal((await req(make(), "GET", "/api/desktop/github/config")).status, 503);
+
+  const a = make({ clientId: "Ov23liTest", exchange: async (f: Record<string, string>) => { seen.push(f); return f.code === "gutercode1" ? { access_token: "gho_x" } : { error: "bad_verification_code" }; } });
+  assert.deepEqual((await req(a, "GET", "/api/desktop/github/config")).body, { clientId: "Ov23liTest" });
+  const ok = { code: "gutercode1", redirectUri: "http://127.0.0.1:53111/callback", codeVerifier: "v".repeat(43) };
+  assert.deepEqual((await req(a, "POST", "/api/desktop/github/token", ok)).body, { accessToken: "gho_x" });
+  assert.deepEqual(seen[0], { code: "gutercode1", redirect_uri: ok.redirectUri, code_verifier: ok.codeVerifier });
+  assert.equal((await req(a, "POST", "/api/desktop/github/token", { ...ok, redirectUri: "https://boese.example/callback" })).status, 400);
+  assert.equal((await req(a, "POST", "/api/desktop/github/token", { ...ok, codeVerifier: "kurz" })).status, 400);
+  assert.equal((await req(a, "POST", "/api/desktop/github/token", { ...ok, code: "falscher1" })).status, 400);
+  assert.equal(seen.length, 2, "ungültige Eingaben gehen gar nicht erst an GitHub");
+});
