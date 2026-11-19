@@ -71,6 +71,8 @@
 :where(.lp) h1 { font-size: clamp(2.75rem, 6vw + 1rem, 6rem); font-weight: 500; line-height: 1.02; letter-spacing: -.035em; }
 :where(.lp) h2 { font-size: clamp(2rem, 3vw + 1rem, 3.5rem); font-weight: 500; line-height: 1.06; letter-spacing: -.03em; }
 :where(.lp) :is(h1, h2) em { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -.02em; }
+/* Hero: «AI-Engineer» sticht über Gewicht und Akzentfarbe hervor, nicht kursiv */
+.lp-hero h1 em { font-family: inherit; font-style: normal; font-weight: 650; letter-spacing: -.04em; color: var(--accent-ink); }
 :where(.lp) h3 { font-size: 21px; line-height: 1.25; letter-spacing: -.42px; }
 @media (min-width: 900px) { :where(.lp) h1 { font-size: 56px; letter-spacing: -1.7px; } }
 :where(.lp) p { margin: 0; }
@@ -710,3 +712,17 @@ body:has(.lp-auth) { background: var(--page, #f5f5f7); }
 .lp-bar__signin.lz-reveal { background: transparent; box-shadow: none; padding: 0 12px; height: auto; color: var(--text); font-weight: 500; font-size: 15px; }
 .lp-bar__signin.lz-reveal .lz-reveal__badge, .lp-bar__signin.lz-reveal .lz-reveal__icon { display: none; }
 .lp-bar .lp-btn { height: 40px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+
+/* Docs: Inhaltsverzeichnis links, Text rechts */
+.lp-docs__body { display: grid; grid-template-columns: 200px minmax(0, 760px); gap: 48px; align-items: start; }
+.lp-docs__toc { position: sticky; top: 88px; font-size: 14px; }
+.lp-docs__toc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lp-docs__toc a { color: var(--ink-secondary); text-decoration: none; }
+.lp-docs__toc a:hover { color: var(--accent-ink); }
+.lp-docs section { scroll-margin-top: 88px; }
+.lp-docs h3 { font-size: 16px; margin: 20px 0 6px; }
+.lp-docs ul, .lp-docs ol { color: var(--ink-secondary); padding-left: 20px; margin: 0 0 12px; display: grid; gap: 6px; }
+.lp-docs dt { font-weight: 600; color: var(--ink-strong); margin-top: 14px; }
+.lp-docs dd { margin: 4px 0 0; color: var(--ink-secondary); }
+.lp-docs code { font-size: .9em; background: var(--surface); padding: 1px 6px; border-radius: 6px; }
+@media (max-width: 860px) { .lp-docs__body { grid-template-columns: 1fr; gap: 24px; } .lp-docs__toc { position: static; } }

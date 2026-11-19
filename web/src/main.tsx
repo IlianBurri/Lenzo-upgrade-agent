@@ -17,6 +17,7 @@ import { SettingsPage } from "./pages/Settings";
 import { NewRunDialog } from "./pages/NewRun";
 import { NewTaskDialog } from "./pages/NewTask";
 import { Legal, type LegalPage } from "./legal/Legal";
+import { Docs } from "./legal/Docs";
 import { rememberTheme, revealTheme } from "./theme";
 import { LogoMark } from "./landing/art";
 import { Usage } from "./pages/Usage";
@@ -35,6 +36,7 @@ import { api } from "./api";
 import type { Settings } from "./api";
 
 /** Impressum und Datenschutz sind eigene Seiten neben Startseite und Dashboard */
+const DOCS = window.location.pathname.replace(/\/$/, "") === "/docs";
 const LEGAL_PAGE = ({ "/impressum": "impressum", "/datenschutz": "datenschutz", "/nutzungsbedingungen": "nutzungsbedingungen" } as Record<string, LegalPage>)[window.location.pathname.replace(/\/$/, "")];
 
 addDict("en", { ...landingEn, ...builderEn, ...en });
@@ -220,6 +222,6 @@ class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><Crash><ToastProvider>{CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
+  <StrictMode><Crash><ToastProvider>{CLOUD && DOCS ? <Docs /> : CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
     : CLOUD ? <Suspense fallback={<Loader />}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></Crash></StrictMode>,
 );
