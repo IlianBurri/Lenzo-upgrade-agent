@@ -314,3 +314,29 @@ export function githubCodeExchange(clientId: string, clientSecret: string) {
     return (await res.json()) as { access_token?: string; error?: string; error_description?: string };
   };
 }
+
+export interface DesktopRelease { version: string; publishedAt: string; notes: string; fileName: string; size: number; assetId: number }
+
+/** Desktop-App: neuestes Release mit Tag «desktop-v…» und einer .exe. Das Repo ist privat, darum mit dem Token des Besitzers. */
+export function desktopReleases(fullName: string) {
+  return {
+    async latest(token: string): Promise<DesktopRelease | null> {
+      const list = await gh<{ tag_name: string; draft: boolean; published_at: string; body: string | null; assets: { id: number; name: string; size: number }[] }[]>(token, `/repos/${fullName}/releases?per_page=20`);
+      for (const r of list) {
+        const exe = r.assets.find((a) => a.name.toLowerCase().endsWith(".exe"));
+        if (r.draft || !r.tag_name.startsWith("desktop-v") || !exe) continue;
+        return { version: r.tag_name.slice("desktop-v".length), publishedAt: r.published_at, notes: (r.body ?? "").slice(0, 4000), fileName: exe.name, size: exe.size, assetId: exe.id };
+      }
+      return null;
+    },
+    /** GitHub antwortet mit einer Weiterleitung auf eine signierte Adresse, die nur wenige Minuten gilt */
+    async downloadUrl(token: string, assetId: number): Promise<string> {
+      const res = await fetch(`https://api.github.com/repos/${fullName}/releases/assets/${assetId}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/octet-stream", "User-Agent": "Lenzo" }, redirect: "manual",
+      });
+      const url = res.headers.get("location");
+      if (!url) throw new Error(`GitHub antwortet ${res.status} auf den Download der Desktop-App.`);
+      return url;
+    },
+  };
+}

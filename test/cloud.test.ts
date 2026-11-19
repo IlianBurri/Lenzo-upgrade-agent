@@ -776,3 +776,30 @@ test("Desktop-GitHub: Client-ID ohne Konto, Code nur vom lokalen Empfänger, Sec
   assert.equal((await req(a, "POST", "/api/desktop/github/token", { ...ok, code: "falscher1" })).status, 400);
   assert.equal(seen.length, 2, "ungültige Eingaben gehen gar nicht erst an GitHub");
 });
+
+test("Desktop-Download: nur freigeschaltete Konten, Link mit dem GitHub-Token des Besitzers", async () => {
+  const tokens: string[] = [];
+  const rel = { version: "0.2.0", publishedAt: "2026-11-19T12:00:00Z", notes: "Neu: Managen", fileName: "Lenzo Desktop_0.2.0_x64-setup.exe", size: 4_778_726, assetId: 7 };
+  const make = (desktopReleases?: any) => createApp({
+    db, github: {} as never, sandbox: {} as never, publicUrl: "https://x", env: { apiKey: false, openaiKey: false },
+    verify: async (a) => a === OWNER ? { userId: "user_1", login: "me" } : null,
+    identify: async (a) => a === MEMBER ? { userId: "user_2", email: "anna@example.com" } : null,
+    githubToken: async (id) => `gh-${id}`, desktopReleases,
+  });
+  const req = (a: ReturnType<typeof createApp>, path: string, auth: string) => a({ method: "GET", path, query: new URLSearchParams(), authorization: auth, body: {} } as ApiRequest);
+  const a = make({
+    latest: async (t: string) => { tokens.push(t); return rel; },
+    downloadUrl: async (t: string, id: number) => `https://objects.example/exe?id=${id}&t=${t}`,
+  });
+  assert.equal((await req(a, "/api/desktop/release", OWNER)).status, 200);
+  assert.equal((await req(a, "/api/desktop/release", MEMBER)).status, 403, "Warteliste lädt nichts");
+  await db.put("member", "user_2", { userId: "user_2", email: "anna@example.com", addedAt: "2026-11-19" });
+  const info = (await req(a, "/api/desktop/release", MEMBER)).body as any;
+  assert.equal(info.version, "0.2.0");
+  assert.equal(info.assetId, undefined, "interne ID bleibt auf dem Server");
+  assert.deepEqual((await req(a, "/api/desktop/download", MEMBER)).body, { url: "https://objects.example/exe?id=7&t=gh-user_1", fileName: rel.fileName });
+  assert.ok(tokens.every((t) => t === "gh-user_1"), "immer das Token des Besitzers, nie das des Mitglieds");
+
+  assert.equal((await req(make({ latest: async () => null, downloadUrl: async () => "" }), "/api/desktop/release", OWNER)).status, 404);
+  assert.equal((await req(make(), "/api/desktop/release", OWNER)).status, 503);
+});

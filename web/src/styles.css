@@ -727,3 +727,4 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .plan-chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .plan-note summary { cursor: pointer; color: var(--text-muted); }
 .plan-note textarea { margin-top: 8px; min-height: 0; width: 100%; }
+.desktop-dl { margin-bottom: 20px; }
