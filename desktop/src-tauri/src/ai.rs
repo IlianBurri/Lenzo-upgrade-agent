@@ -10,7 +10,8 @@ use std::{
 };
 use tauri::State;
 
-const LIMIT: Duration = Duration::from_secs(120);
+// PR-Reviews lesen Dateien und brauchen länger als ein Vorschlag
+const LIMIT: Duration = Duration::from_secs(300);
 
 #[tauri::command]
 pub async fn ai_suggest(root: State<'_, Root>, prompt: String, model: Option<String>) -> Result<String, String> {

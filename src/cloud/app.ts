@@ -1007,7 +1007,13 @@ export function createApp(deps: Deps) {
     const entries = Object.entries(data);
     // Nur Lenzo-Einstellungen als Text, damit hier nichts anderes landet
     if (entries.length > 200 || entries.some(([k, v]) => !/^lenzo\.[\w.-]{1,60}$/.test(k) || typeof v !== "string")) throw new HttpError(400, "Ungültige Einstellungen.");
+    if (entries.length === 0) throw new HttpError(400, "Leere Einstellungen werden nicht abgelegt.");
     if (JSON.stringify(data).length > 512_000) throw new HttpError(413, "Die Einstellungen sind zu gross (höchstens 500 KB).");
+    // Nur auf dem neuesten Stand aufbauen: sonst überschreibt ein Gerät mit altem Stand die Änderungen eines anderen.
+    // shortcut: Prüfen und Schreiben sind nicht atomar (Db kennt kein bedingtes Schreiben). Zwei Geräte im selben
+    // Augenblick können sich noch überschreiben. Bei einer Person mit wenigen Geräten selten, bei Teams ändern.
+    const stored = await db.get<{ data: Record<string, string>; updatedAt: string }>("settings", key);
+    if (stored && (req.body?.base ?? "") !== stored.updatedAt) return { status: 409, body: { error: "Ein anderes Gerät hat inzwischen abgelegt.", current: stored } };
     const updatedAt = now();
     await db.put("settings", key, { data, updatedAt });
     return { status: 200, body: { updatedAt } };
