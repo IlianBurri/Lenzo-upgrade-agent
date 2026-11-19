@@ -77,6 +77,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [input, setInput] = useState("");
   // Aufklappfeld unter dem Chat-Kopf: Profil, Agent, Modell, Status und Lenzo-Verbindung
   const [panel, setPanel] = useState(false);
+  // Das Feld schwebt über dem Chat: ein Klick daneben oder Esc schliesst es
+  useEffect(() => {
+    if (!panel) return;
+    const down = (e: MouseEvent) => { if (!(e.target as Element).closest?.(".chat-panel, .agent-chip, .model-menu")) setPanel(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(false); };
+    addEventListener("mousedown", down);
+    addEventListener("keydown", key);
+    return () => { removeEventListener("mousedown", down); removeEventListener("keydown", key); };
+  }, [panel]);
   // Mit lenzo.fun verbunden: Der Chat bekommt die Bauplan-Werkzeuge. null = noch unbekannt.
   const [lenzo, setLenzo] = useState<boolean | null>(null);
   const [keyInput, setKeyInput] = useState<string | null>(null);

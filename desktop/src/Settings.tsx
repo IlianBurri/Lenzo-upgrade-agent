@@ -185,7 +185,7 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
       <Seg label="Bewegung" value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
 
       <h4>Hintergrund</h4>
-      <p className="muted small">Was hinter dem Glas liegt, wie der Schreibtisch bei macOS. Gilt bei der Oberfläche «Glas» und «Liquid Glass». Ohne Bild läuft der Inhalt hinter dem Glas durch.</p>
+      <p className="muted small">Was hinter dem Glas liegt, wie der Schreibtisch bei macOS. Gilt bei der Oberfläche «Glas» und «Liquid Glass». Bei «Liquid Glass» ohne Bild wird das Fenster durchsichtig: Desktop und Apps dahinter scheinen verschwommen durch. Dafür müssen in Windows die Transparenzeffekte an sein (Einstellungen → Personalisierung → Farben).</p>
       <div className="wp-grid">
         {WALLPAPERS.map(([w, label]) => {
           const own = w === "eigenes" ? loadOwnWallpaper() : null;

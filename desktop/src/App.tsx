@@ -17,7 +17,8 @@ import type { AvatarIcon } from "./avatar";
 import { Onboarding } from "./Onboarding";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { wallpaperUrl } from "./wallpapers";
-import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
+import { applyAppearance, loadAppearance, saveAppearance, seeThrough, type Appearance } from "./appearance";
+import { Effect, EffectState, getCurrentWindow } from "@tauri-apps/api/window";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { CloneDialog } from "./CloneDialog";
 import { ProjectView, folderName, type ProjectHandle, type ProjectSnapshot } from "./ProjectView";
@@ -92,6 +93,9 @@ export function App() {
   useEffect(() => {
     saveAppearance(look);
     setResolved(applyAppearance(look));
+    // Acryl verwischt, was hinter dem Fenster liegt. Klappt es nicht (z. B. altes Windows), bleibt die Grundfläche
+    const win = getCurrentWindow();
+    (seeThrough(look) ? win.setEffects({ effects: [Effect.Acrylic], state: EffectState.Active }) : win.clearEffects()).catch(() => { document.documentElement.dataset.see = "off"; });
     if (look.theme !== "system") return;
     const mq = matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => setResolved(applyAppearance(look, mq.matches));

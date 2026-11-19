@@ -161,7 +161,9 @@ button:disabled { opacity: .5; cursor: default; }
 .status-dot.ok { background: var(--ok); }
 .status-dot.bad { background: var(--danger); }
 .chat-cost { font-variant-numeric: tabular-nums; }
-.chat-panel { display: grid; gap: 8px; padding: 10px 12px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+/* Schwebt über dem Chat statt ihn nach unten zu schieben */
+.chat { position: relative; }
+.chat-panel { position: absolute; top: 48px; left: 10px; z-index: 20; width: min(460px, calc(100% - 20px)); display: grid; gap: 8px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .45); }
 .panel-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .panel-row > span:first-child { width: 56px; color: var(--muted); font-size: 12px; flex: none; }
 .panel-row select { flex: 1; min-width: 0; }
@@ -858,6 +860,9 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 
 /* Aufbau: alles schwebt mit Abstand über dem Hintergrund */
 :root[data-glass="liquid"] body { background: var(--bg); }
+/* Durchsichtiges Fenster: nur ein leichter Schleier über dem Acryl, damit Text lesbar bleibt */
+:root[data-see="on"] body { background: rgba(12, 12, 14, .28); }
+:root[data-see="on"][data-theme="light"] body { background: rgba(240, 240, 245, .28); }
 :root[data-glass="liquid"] .shell { position: relative; z-index: 1; gap: 10px; padding: 10px; background: transparent; }
 :root[data-glass="liquid"] .main { background: transparent; gap: 10px; }
 :root[data-glass="liquid"] .project { gap: 10px; }
@@ -1193,7 +1198,7 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 :root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat { position: relative; }
 :root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat-head { position: absolute; top: 70px; left: 12px; z-index: 5; padding: 0; border: 0; background: transparent; }
 :root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat-head .agent-chip { background: var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); border: 1px solid var(--lg-border); box-shadow: var(--lg-edge); border-radius: 999px; }
-:root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat-panel { margin-top: 116px; }
+:root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat-panel { top: 116px; left: 12px; z-index: 6; border-radius: 20px; border: 1px solid var(--lg-border); background: var(--lg-tint-strong); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-shadow), var(--lg-edge); }
 :root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat-log { padding-top: 124px; }
 
 /* ---------------------------------------------------------------- Einrichtung beim ersten Start (wie ein neuer Mac) */
