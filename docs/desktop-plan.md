@@ -86,9 +86,10 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 
 ## Als Nächstes (Reihenfolge)
 
-1. **GitHub ausprobieren.** Fertig gebaut, braucht noch die Client-ID einer GitHub-OAuth-App mit eingeschaltetem
-   Device Flow (Einstellungen → GitHub erklärt die Schritte). Danach im echten Konto testen.
-2. **Lenzos eigene App-Zugänge anlegen** (GitHub, Google, Microsoft) und in oauthApps.ts eintragen, dann mit echten Konten testen.
+1. **GitHub ausprobieren.** Anmelden per Knopfdruck ist gebaut: Browser öffnet GitHub, nach «Authorize» ist Lenzo verbunden.
+   Braucht eine GitHub-OAuth-App (Callback-URL `http://127.0.0.1/callback`) und in Vercel
+   `LENZO_DESKTOP_GITHUB_CLIENT_ID` und `LENZO_DESKTOP_GITHUB_CLIENT_SECRET`. Danach im echten Konto testen.
+2. **Lenzos eigene App-Zugänge anlegen** (Google, Microsoft) und in oauthApps.ts eintragen, dann mit echten Konten testen.
    Ohne Registrierung per Klick und deshalb noch draussen: Slack, Discord, HubSpot, Box, Asana.
 3. **Mehr Messenger:** Discord, Slack, Signal, WhatsApp (nur offiziell), iMessage später.
 4. **Cloud** für Agenten, die bei geschlossener App weiterarbeiten.

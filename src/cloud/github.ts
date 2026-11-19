@@ -301,3 +301,16 @@ export const github: GithubApi = {
 export function fullNameFromUrl(url: string): string | undefined {
   return url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1];
 }
+
+/** Code aus dem Browser gegen einen GitHub-Schlüssel tauschen (Desktop-App). Das Secret bleibt auf dem Server. */
+export function githubCodeExchange(clientId: string, clientSecret: string) {
+  return async (form: Record<string, string>) => {
+    const res = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "Lenzo" },
+      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, ...form }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return (await res.json()) as { access_token?: string; error?: string; error_description?: string };
+  };
+}

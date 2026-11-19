@@ -77,6 +77,8 @@ export interface Deps {
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
   /** OIDC-Token eines Workflows prüfen; Standard: Signatur von GitHub, Zielgruppe publicUrl */
   verifyActions?: (token: string) => Promise<ActionsClaims | null>;
+  /** GitHub-Anmeldung der Desktop-App: Client-ID ist öffentlich, den Code tauscht der Server mit dem geheimen Schlüssel */
+  desktopGithub?: { clientId: string; exchange(form: Record<string, string>): Promise<{ access_token?: string; error?: string; error_description?: string }> };
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
@@ -957,9 +959,26 @@ export function createApp(deps: Deps) {
     return mcpHandle(req.body, () => db.get<Blueprint>("blueprint", owner), (bp) => db.put("blueprint", owner, { ...bp, updatedAt: now() }));
   };
 
+  /** Desktop-App: Client-ID holen und den Code aus dem Browser gegen einen GitHub-Schlüssel tauschen. Kein Lenzo-Konto nötig. */
+  const desktopGithub = async (req: ApiRequest): Promise<ApiResponse> => {
+    const gh = deps.desktopGithub;
+    if (!gh) return { status: 503, body: { error: "Die GitHub-Anmeldung ist auf lenzo.fun noch nicht eingerichtet." } };
+    if (req.path === "/api/desktop/github/config" && req.method === "GET") return { status: 200, body: { clientId: gh.clientId } };
+    if (req.path !== "/api/desktop/github/token" || req.method !== "POST") throw new HttpError(404, "Nicht gefunden.");
+    const { code, redirectUri, codeVerifier } = req.body ?? {};
+    // Nur der lokale Empfänger der App, damit niemand Codes für fremde Adressen tauscht
+    if (typeof code !== "string" || !/^[\w-]{8,100}$/.test(code)) throw new HttpError(400, "Ungültiger Code.");
+    if (typeof redirectUri !== "string" || !/^http:\/\/127\.0\.0\.1:\d{1,5}\/callback$/.test(redirectUri)) throw new HttpError(400, "Ungültige Rücksprung-Adresse.");
+    if (typeof codeVerifier !== "string" || !/^[\w.~-]{43,128}$/.test(codeVerifier)) throw new HttpError(400, "Ungültiger Prüfwert.");
+    const r = await gh.exchange({ code, redirect_uri: redirectUri, code_verifier: codeVerifier });
+    if (!r.access_token) throw new HttpError(400, `GitHub hat die Anmeldung abgelehnt: ${r.error_description ?? r.error ?? "unbekannter Fehler"}`);
+    return { status: 200, body: { accessToken: r.access_token } };
+  };
+
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     try {
       if (req.path === "/api/mcp") return await mcp(req);
+      if (req.path.startsWith("/api/desktop/github/")) return await desktopGithub(req);
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
       if (req.path === "/api/profile" && (req.method === "GET" || req.method === "POST")) return { status: 200, body: await profileRoute(req.method, req.authorization, req.body) };
       if (req.path === "/api/public/waitlist" && req.method === "POST") return { status: 200, body: await publicWaitlist(req.body, req.ip) };
