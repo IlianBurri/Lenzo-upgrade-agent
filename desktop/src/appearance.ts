@@ -176,6 +176,9 @@ export function appearanceVars(a: Appearance, resolved: "dark" | "light"): Recor
   return vars;
 }
 
+/** Liquid Glass ohne Hintergrundbild: durch das Fenster hindurchsehen */
+export const seeThrough = (a: Appearance) => a.glass === "liquid" && a.wallpaper === "keiner";
+
 export function applyAppearance(a: Appearance, prefersDark = matchMedia("(prefers-color-scheme: dark)").matches): "dark" | "light" {
   const resolved = resolveTheme(a.theme, prefersDark);
   const el = document.documentElement;
@@ -185,6 +188,8 @@ export function applyAppearance(a: Appearance, prefersDark = matchMedia("(prefer
   el.dataset.motion = a.motion;
   // Mit Hintergrundbild wird das Projektfenster selbst zur Glasscheibe, damit Text lesbar bleibt
   el.dataset.wallpaper = a.glass !== "flach" && wallpaperUrl(a.wallpaper) ? "on" : "off";
+  // Liquid Glass ohne Bild: das Fenster wird durchsichtig, dahinter liegen Desktop und andere Apps (Acryl in App.tsx)
+  el.dataset.see = seeThrough(a) ? "on" : "off";
   const vars = appearanceVars(a, resolved);
   // Werte, die diesmal fehlen (z. B. bei Liquid Glass), entfernen, damit das CSS greift
   for (const k of ["--raised", "--hover", "--line"]) if (!(k in vars)) el.style.removeProperty(k);

@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "label": "main", "title": "Lenzo", "width": 1280, "height": 800, "minWidth": 900, "minHeight": 600, "center": true }],
+    "windows": [{ "label": "main", "title": "Lenzo", "width": 1280, "height": 800, "minWidth": 900, "minHeight": 600, "center": true, "transparent": true }],
     "security": { "csp": null }
   },
   "bundle": {
