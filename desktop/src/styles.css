@@ -1383,3 +1383,4 @@ pre.diff .dl.meta { color: var(--muted); }
 .update-btn { display: flex; align-items: center; gap: 8px; justify-content: center; border: 0; border-radius: 999px; padding: 8px 12px; background: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
 .update-btn:disabled { opacity: .7; cursor: default; }
 .update-box .error { font-size: 12px; }
+.settings-sub { margin: 18px 0 0; font-size: 15px; padding-top: 14px; border-top: 1px solid var(--line); }

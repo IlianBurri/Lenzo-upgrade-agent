@@ -102,6 +102,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [queued, setQueued] = useState<RunRequest[]>([]);
   // Auftrag, an dem der Agent gerade für jemanden arbeitet, und seine letzte Antwort (geht danach zurück)
   const currentTask = useRef<{ from: string; task: string } | null>(null);
+  const routineRun = useRef(false);
   const lastAnswer = useRef("");
   // Team dieses Projekts (Agenten-IDs): nur sie kennt der Buddy und nur an sie vergibt er Aufträge
   const teamRef = useRef(team ?? []);
@@ -243,7 +244,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       if (r.notes.length) void remember(r.notes);
     }
     log(ok ? "fertig" : "fehler", answer || (ok ? "Antwort ohne Text" : "Fehler"), cost);
-    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: answer, ok, visible: visibleRef.current && document.hasFocus() });
+    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: answer, ok, visible: visibleRef.current && document.hasFocus(), routine: routineRun.current });
     if (cost > 0) addSpend(agentKey() || "own", cost);
     if (currentTask.current) {
       onTaskDoneRef.current?.({ ...currentTask.current, result: answer, ok });
@@ -576,6 +577,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (!preset) { setInput(""); setFiles([]); }
     setBusy(true);
     push({ kind: "user", text, from: req?.fromName });
+    routineRun.current = req?.fromName === "Routine";
     log("auftrag", req?.fromName ? `von ${req.fromName}: ${text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";

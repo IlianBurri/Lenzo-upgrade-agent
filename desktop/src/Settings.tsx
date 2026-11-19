@@ -7,6 +7,8 @@ import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
 import { TelegramSettings } from "./TelegramSettings";
+import { DiscordSettings } from "./DiscordSettings";
+import { SleeplessSetting } from "./Sleepless";
 import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
@@ -29,8 +31,8 @@ const SECTIONS: [Section, string, LucideIcon, string][] = [
 const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
 const KEYWORDS: Partial<Record<Section, string>> = {
-  allgemein: "name profil willkommen", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
-  verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram freigaben", rechte: "freigaben erlauben", skills: "claude skills importieren",
+  allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
+  verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord freigaben", rechte: "freigaben erlauben", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
@@ -70,7 +72,7 @@ export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUs
         {section === "allgemein" && <General onWelcome={onWelcome} usage={usage} onUsage={onUsage} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "konto" && <Account onAccountChange={onAccountChange} />}
-        {section === "handy" && <TelegramSettings />}
+        {section === "handy" && <><TelegramSettings /><DiscordSettings /></>}
         {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
         {section === "github" && (
           <div className="settings-stack">
@@ -114,6 +116,7 @@ function General({ onWelcome, usage, onUsage }: { onWelcome?: () => void; usage?
           </div>
         </div>
       )}
+      <SleeplessSetting />
       {onWelcome && <div className="settings-card"><div><b>Einrichtung noch einmal</b><p className="muted">Aussehen, Nutzung, Anbieter, Arbeitsweise und Buddy neu wählen.</p></div><button onClick={onWelcome}>Starten</button></div>}
     </div>
   );

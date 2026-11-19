@@ -18,6 +18,7 @@ import { Onboarding } from "./Onboarding";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { wallpaperUrl } from "./wallpapers";
 import { UpdateButton } from "./UpdateButton";
+import { applySleepless } from "./Sleepless";
 import { applyAppearance, loadAppearance, saveAppearance, seeThrough, type Appearance } from "./appearance";
 import { Effect, EffectState, getCurrentWindow } from "@tauri-apps/api/window";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
@@ -89,6 +90,7 @@ export function App() {
     return () => removeEventListener("keydown", key);
   }, [settingsOpen, wizard]);
   // Aussehen: wird gesetzt, gemerkt und bei «Wie das System» an das Betriebssystem angepasst
+  useEffect(() => { void applySleepless(); }, []);
   const [look, setLook] = useState<Appearance>(() => loadAppearance());
   const [resolved, setResolved] = useState<"dark" | "light">("dark");
   useEffect(() => {

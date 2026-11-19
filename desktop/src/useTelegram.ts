@@ -1,4 +1,4 @@
-// Brücke zum Handy (Telegram, telegram.rs): schickt Freigaben mit Knöpfen und fertige Antworten,
+// Brücke zum Handy (Telegram, telegram.rs, und Discord, discord.rs): schickt Freigaben mit Knöpfen und fertige Antworten,
 // nimmt Knopfdrücke und Aufträge entgegen. Läuft, solange die App offen ist.
 import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -18,6 +18,8 @@ const HELP = [
   "Lenzo muss dafür auf deinem Rechner offen sein.",
 ].join("\n");
 
+interface Incoming { kind: string; text?: string; data?: string; callbackId?: string; name?: string }
+
 interface Handlers {
   /** Auftrag vom Handy ausführen. Gibt zurück, wer ihn übernimmt («Noah in shop»), oder null ohne offenes Projekt. */
   ask: (text: string) => string | null;
@@ -29,7 +31,10 @@ export function useTelegram(h: Handlers) {
   ref.current = h;
 
   useEffect(() => {
-    const send = (text: string, buttons: [string, string][] = []) => invoke("tg_send", { text, buttons }).catch(() => {});
+    // An alle gekoppelten Messenger. Ist einer nicht gekoppelt, tut sein Befehl nichts.
+    const send = (text: string, buttons: [string, string][] = []) => {
+      for (const cmd of ["tg_send", "dc_send"]) void invoke(cmd, { text, buttons }).catch(() => {});
+    };
     // Freigaben und Ergebnisse aus den Chats
     const off = onRemote((e) => {
       if (e.type === "approval") {
@@ -39,16 +44,20 @@ export function useTelegram(h: Handlers) {
       } else {
         const d = e.done;
         const policy = loadPolicy();
-        if (policy === "nie" || (policy === "hintergrund" && d.visible)) return;
+        // Routinen (z. B. der Morgenbericht) kommen immer, ausser bei «Nie»
+        if (policy === "nie" || (policy === "hintergrund" && d.visible && !d.routine)) return;
+        if (d.routine) { void send(`${d.ok ? "" : "Problem: "}${d.agent} in ${d.project}
+
+${(d.text || "(keine Antwort)").slice(0, 3500)}`); return; }
         void send(`${d.ok ? "Fertig" : "Problem"}: ${d.agent} in ${d.project}\n\n${(d.text || "(keine Antwort)").slice(0, 1500)}`);
       }
     });
-    // Was vom Handy kommt (nur aus dem gekoppelten Chat, das prüft telegram.rs)
-    const un = listen<{ kind: string; text?: string; data?: string; callbackId?: string; name?: string }>("telegram", ({ payload: p }) => {
+    // Was vom Handy kommt (nur aus dem gekoppelten Chat, das prüfen telegram.rs und discord.rs)
+    const onMessage = (answerCmd: string) => ({ payload: p }: { payload: Incoming }) => {
       if (p.kind === "button" && p.data && p.callbackId) {
         const b = parseButton(p.data);
         const ok = b ? resolveRemote(b.id, b.allow) : false;
-        void invoke("tg_answer", { callbackId: p.callbackId, text: !ok ? "Schon entschieden oder abgelaufen." : b!.allow ? "Erlaubt" : "Abgelehnt" }).catch(() => {});
+        void invoke(answerCmd, { callbackId: p.callbackId, text: !ok ? "Schon entschieden oder abgelaufen." : b!.allow ? "Erlaubt" : "Abgelehnt" }).catch(() => {});
       } else if (p.kind === "text" && p.text) {
         const c = parseCommand(p.text);
         if (c.kind === "hilfe") void send(HELP);
@@ -58,8 +67,9 @@ export function useTelegram(h: Handlers) {
           void send(who ? `Angekommen. ${who} übernimmt.` : "Gerade ist kein Projekt offen. Öffne in Lenzo ein Projekt, dann geht es los.");
         }
       }
-    });
-    void invoke("tg_resume").catch(() => {});
-    return () => { off(); void un.then((f) => f()); };
+    };
+    const uns = [listen<Incoming>("telegram", onMessage("tg_answer")), listen<Incoming>("discord", onMessage("dc_answer"))];
+    for (const cmd of ["tg_resume", "dc_resume"]) void invoke(cmd).catch(() => {});
+    return () => { off(); for (const un of uns) void un.then((f) => f()); };
   }, []);
 }
