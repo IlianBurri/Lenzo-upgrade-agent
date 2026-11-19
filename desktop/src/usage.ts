@@ -1,7 +1,7 @@
 // Wofür jemand Lenzo nutzt (beim ersten Start gewählt, später unter Einstellungen → Allgemein änderbar).
 // Danach richtet sich, welche Bereiche im Projektkopf sofort sichtbar sind und welches Team vorgeschlagen wird.
 export type Usage = "code" | "schreiben" | "business";
-export type Area = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git" | "terminal";
+export type Area = "chat" | "plan" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git" | "terminal";
 
 export const USAGES: { id: Usage; label: string; hint: string }[] = [
   { id: "code", label: "Programmieren", hint: "Apps und Websites bauen, mit Code, Git und Terminal." },
@@ -24,7 +24,7 @@ const MAIN: Record<Usage, Area[]> = {
   schreiben: ["chat", "plan", "browser", "gedaechtnis"],
   business: ["chat", "plan", "jobs", "browser"],
 };
-const ALL: Area[] = ["chat", "plan", "code", "browser", "jobs", "git", "terminal", "protokoll", "gedaechtnis"];
+const ALL: Area[] = ["chat", "plan", "code", "browser", "jobs", "managen", "git", "terminal", "protokoll", "gedaechtnis"];
 export function areas(u: Usage): { main: Area[]; more: Area[] } {
   return { main: MAIN[u], more: ALL.filter((a) => !MAIN[u].includes(a)) };
 }

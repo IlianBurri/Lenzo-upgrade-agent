@@ -11,6 +11,7 @@ mod github;
 mod keys;
 mod lenzo;
 mod llm;
+mod manage;
 mod mcp;
 mod oauth;
 mod model;
@@ -68,6 +69,7 @@ pub fn run() {
             git::git_commit,
             git::git_push,
             github::gh_login_browser,
+            manage::pkg_outdated,
             github::gh_user,
             github::gh_logout,
             github::gh_repos,
