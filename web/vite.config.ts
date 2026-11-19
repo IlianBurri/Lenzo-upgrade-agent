@@ -7,7 +7,7 @@ const appRoutes = (): Plugin => ({
   name: "lenzo-app-routes",
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
-      if (/^\/(app|impressum|datenschutz|nutzungsbedingungen)(\/|$|\?)/.test(req.url ?? "")) req.url = "/app.html";
+      if (/^\/(app|docs|impressum|datenschutz|nutzungsbedingungen)(\/|$|\?)/.test(req.url ?? "")) req.url = "/app.html";
       next();
     });
   },

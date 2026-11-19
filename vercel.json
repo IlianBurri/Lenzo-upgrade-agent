@@ -25,6 +25,7 @@
     { "source": "/api/:path*", "destination": "/api/main?p=:path*" },
     { "source": "/app", "destination": "/app.html" },
     { "source": "/app/:path*", "destination": "/app.html" },
+    { "source": "/docs", "destination": "/app.html" },
     { "source": "/impressum", "destination": "/app.html" },
     { "source": "/datenschutz", "destination": "/app.html" },
     { "source": "/nutzungsbedingungen", "destination": "/app.html" },
