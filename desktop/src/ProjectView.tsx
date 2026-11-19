@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon } from "lucide-react";
+import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -16,6 +16,7 @@ import { BauplanForm } from "./BauplanForm";
 import { Browser } from "./Browser";
 import { Chat, STATUS_LABEL, type ChatStatus, type RunRequest } from "./Chat";
 import { Jobs } from "./Jobs";
+import { Manage } from "./Manage";
 import { PlanDoc } from "./PlanDoc";
 import { Terminal } from "./Terminal";
 import { Tree, type Entry } from "./Tree";
@@ -25,7 +26,7 @@ import { fileIcon } from "./fileIcons";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
 import { AGENDA_TOKEN, agenda } from "./calendar";
-import { JOBS_PATH, PLAN_FROM, finishJob, isDue, nextPlanJob, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
+import { JOBS_PATH, PLAN_FROM, finishJob, isDue, newJob, nextPlanJob, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
 import { areas, type Area, type Usage } from "./usage";
 import { LiveTeamButton, LiveTeamPanel, useLiveTeam } from "./LiveTeamPanel";
 import { isMember } from "./liveTeam";
@@ -40,10 +41,10 @@ import type { GitStatus } from "./git";
 import { AlertTriangle } from "lucide-react";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
-export type ProjectTab = "chat" | "plan" | "jobs" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
+export type ProjectTab = "chat" | "plan" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
 // Wie bei Apple: vier Bereiche immer sichtbar, der Rest im Menü «Mehr». Welche vier, hängt von der Nutzungsart ab (usage.ts).
 const AREA_META: Record<Area, [string, LucideIcon]> = {
-  chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks],
+  chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks], managen: ["Managen", PackageCheck],
   git: ["Git", GitBranch], terminal: ["Terminal", SquareTerminal], protokoll: ["Protokoll", ScrollText], gedaechtnis: ["Gedächtnis", Brain],
 };
 const withMeta = (list: Area[]) => list.map((a) => [a, ...AREA_META[a]] as [Area, string, LucideIcon]);
@@ -646,6 +647,13 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
             <Jobs root={root} locked={planMissing} version={jobsVersion} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
               onRun={(job) => { void runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }}
               planRunning={planRunning} onPlanRun={startPlan} onPlanStop={stopPlan} />
+          </div>
+        )}
+
+        {projectTab === "managen" && (
+          <div className="project-body">
+            <Manage root={root} locked={planMissing} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
+              onUpgrade={(t) => { void runJob(newJob({ ...t, schedule: "einmalig" })); if (t.agent) setWin(t.agent); else setProjectTab("chat"); }} />
           </div>
         )}
 

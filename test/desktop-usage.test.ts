@@ -7,7 +7,7 @@ test("Bereiche: vier sichtbar, der Rest unter Mehr, nichts fehlt doppelt", () =>
   for (const u of USAGES) {
     const { main, more } = areas(u.id);
     assert.equal(main.length, 4);
-    assert.equal(new Set([...main, ...more]).size, 9);
+    assert.equal(new Set([...main, ...more]).size, 10);
     assert.ok(main.includes("chat"));
   }
   assert.ok(areas("schreiben").more.includes("code"));
