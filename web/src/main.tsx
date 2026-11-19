@@ -21,6 +21,7 @@ import { rememberTheme, revealTheme } from "./theme";
 import { LogoMark } from "./landing/art";
 import { Usage } from "./pages/Usage";
 import { Plan } from "./pages/Plan";
+import { Today } from "./pages/Today";
 import { useMe } from "./me";
 import { Loader } from "./Loader";
 import { addDict, setLang, t } from "./i18n";
@@ -42,7 +43,7 @@ addDict("it", it);
 
 // Vier Bereiche in der Leiste, die übrigen Seiten sind Reiter darin (SubNav)
 const GROUP: Record<string, string> = {
-  plan: "build", builder: "build", upgrades: "upgrades", runs: "upgrades", jobs: "upgrades", repos: "upgrades",
+  "": "today", plan: "build", builder: "build", upgrades: "upgrades", runs: "upgrades", jobs: "upgrades", repos: "upgrades",
   settings: "settings", agents: "settings", usage: "settings",
 };
 const TITLES: Record<string, string> = {
@@ -112,15 +113,15 @@ function App() {
     <div className="card"><Empty title={t("Diese Seite gibt es im Dashboard nicht")}
       action={<a className="btn primary" href="#/">{t("Zur Übersicht")}</a>}>{t("Vielleicht ist der Link alt. Links in der Navigation findest du alle Bereiche.")}</Empty></div>
   );
-  // Startseite: in der Cloud der Bauplan, lokal die Übersicht der Upgrades
+  // Startseite: in der Cloud «Heute», lokal die Übersicht der Upgrades
   else if (CLOUD && !me) page = <Skeletons head />;
-  else page = showBuilder ? <Plan /> : <Overview />;
+  else page = showBuilder ? <Today /> : <Overview />;
 
   // Ohne Builder ist die Startseite die Upgrade-Übersicht
-  const group = GROUP[current] ?? (showBuilder ? "build" : "upgrades");
+  const group = showBuilder || current ? GROUP[current] ?? "upgrades" : "upgrades";
   const overview = showBuilder ? "upgrades" : "";
   const rail: [string, string, string, string][] = [
-    ...(showBuilder ? [["build", "", "Bauplan", "spark"] as [string, string, string, string]] : []),
+    ...(showBuilder ? [["today", "", "Heute", "home"], ["build", "plan", "Bauplan", "spark"]] as [string, string, string, string][] : []),
     ["upgrades", overview, "Managen", "runs"],
     ["settings", "settings", "Einstellungen", "settings"],
   ];
@@ -152,7 +153,7 @@ function App() {
               {/* Nur auf dem Handy: dort sitzt das Logo in der Kopfzeile, die Leiste ist unten */}
               <a className="topbar-logo" href={CLOUD ? "/" : "#/"}><LogoMark size={24} /><span>Lenzo</span></a>
               <span className="topbar-title">
-                {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span>{runPkg}</> : group === "build" ? "" : t(TITLES[current] ?? "Übersicht")}
+                {runPkg ? <><a href="#/runs">{t("Läufe")}</a><span className="sep">/</span>{runPkg}</> : group === "build" || group === "today" ? "" : t(TITLES[current] ?? "Übersicht")}
               </span>
               <div className="actions">
                 {!data.connected && <span className="conn-lost small">{t("Verbindung zum Server unterbrochen")}</span>}
