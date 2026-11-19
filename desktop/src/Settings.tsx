@@ -9,6 +9,7 @@ import { Connections } from "./Connections";
 import { TelegramSettings } from "./TelegramSettings";
 import { DiscordSettings } from "./DiscordSettings";
 import { SleeplessSetting } from "./Sleepless";
+import { loadAutoReview, saveAutoReview } from "./autoReview";
 import { SkillsSettings } from "./SkillsSettings";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
@@ -32,7 +33,7 @@ const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
 const KEYWORDS: Partial<Record<Section, string>> = {
   allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
-  verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord freigaben", rechte: "freigaben erlauben", skills: "claude skills importieren",
+  verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
@@ -256,10 +257,20 @@ function Account({ onAccountChange }: { onAccountChange: () => void }) {
 
 function DefaultRights() {
   const [perms, setPerms] = useState(() => loadDefaultPerms());
+  const [review, setReview] = useState(loadAutoReview);
   return (
     <div className="settings-stack">
       <p className="muted">Damit starten neue eigene Agenten. Vorlagen bringen ihre eigenen Rechte mit. Jeden Agenten kannst du danach einzeln anpassen.</p>
       <PermsEditor value={perms} onChange={(p) => { setPerms(p); saveDefaultPerms(p); }} />
+      <div className="settings-card">
+        <div>
+          <b>Auto Review</b>
+          <p className="muted">Bei «Fragen» prüft zuerst ein schnelles Modell (Haiku über dein Claude Code), ob der Schritt harmlos ist, zum Beispiel eine Code-Änderung im Projekt oder «npm test». Nur dann läuft er ohne Rückfrage, und im Chat steht, warum. Nie geprüft, also immer gefragt: Pushen, Löschen, Veröffentlichen, Web, Browser, Apps, Geheimnisse und Befehle mit Netz. Kostet ein wenig von deinem Abo.</p>
+        </div>
+        <label className="switch" title={review ? "Ausschalten" : "Einschalten"}>
+          <input type="checkbox" checked={review} onChange={() => { saveAutoReview(!review); setReview(!review); }} aria-label="Auto Review" /><span />
+        </label>
+      </div>
     </div>
   );
 }

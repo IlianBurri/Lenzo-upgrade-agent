@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from "./autoReview";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -154,13 +155,33 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     try { el = JSON.parse(await invoke<string>("browser_agent", { action: "describe", args: { ref: input?.ref } })); } catch { el = undefined; }
     return { ...input, _label: el?.label, _critical: browserCritical(name, el, !!input?.submit) };
   };
+  /** Auto Review: Grund, wenn der Prüfer den Schritt für harmlos hält, sonst null (dann fragt Lenzo wie gewohnt) */
+  const autoReview = async (tool: string, view: any): Promise<string | null> => {
+    if (!loadAutoReview() || !eligible(tool, view, root)) return null;
+    const a = describe(tool, view);
+    try {
+      const out = await Promise.race([
+        invoke<string>("ai_suggest", { prompt: reviewPrompt(a.title, a.detail, preview(view)), model: "haiku" }),
+        new Promise<string>((_, reject) => setTimeout(() => reject(new Error("zu langsam")), 45_000)),
+      ]);
+      const v = parseVerdict(out);
+      if (!v.safe) return null;
+      push({ kind: "tool", text: `Auto Review: erlaubt, ${a.title}  ${a.detail}${v.reason ? ` (${v.reason})` : ""}` });
+      log("erlaubt", `${a.title}: ${a.detail} · Auto Review${v.reason ? `: ${v.reason}` : ""}`);
+      return v.reason || "harmlos";
+    } catch { return null; }
+  };
   const onPermissionRequest = async (e: any) => {
     const req = e.request ?? {};
     const tool = String(req.tool_name ?? "");
     // Zurück an Claude Code geht die Eingabe unverändert, die Prüfung sieht die ergänzte
     const view = await enrichBrowser(tool, req.input ?? {});
     const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, view), critical: classify(tool, view) === "kritisch" };
-    const d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, view);
+    let d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, view);
+    if (d === "ask" && !a.critical && await autoReview(tool, view)) {
+      invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow: true, input: a.input, message: "" }).catch((err) => push({ kind: "error", text: String(err) }));
+      return;
+    }
     if (d === "ask") {
       setApprovals((list) => [...list, a]);
       remoteIds.current.add(a.requestId);
@@ -350,6 +371,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           const critical = classify(v.tool, v.input) === "kritisch";
           let d = sessionAllowed.current.has(v.tool) && !critical ? "allow" as const : decide(permsRef.current, v.tool, v.input);
           if (mode === "plan" && v.tool !== "Read" && v.tool !== "Grep" && v.tool !== `${BROWSER}browser_read`) d = "deny";
+          if (d === "ask" && !critical && await autoReview(v.tool, v.input)) return "allow";
           if (d === "deny") push({ kind: "denied", text: `Gesperrt${mode === "plan" ? " (nur planen)" : " durch die Rechte"}: ${a.title}  ${a.detail}` });
           if (d !== "ask") log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(v.tool) ? "für diese Sitzung erlaubt" : "nach den Rechten"}`);
           return d;
