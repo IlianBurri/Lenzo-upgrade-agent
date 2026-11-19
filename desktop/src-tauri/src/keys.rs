@@ -95,3 +95,17 @@ pub async fn key_test(provider: String) -> Result<String, String> {
         code => Err(format!("Der Anbieter antwortet mit {code}.")),
     }
 }
+
+#[cfg(test)]
+mod live {
+    /// Nur von Hand: cargo test keychain_roundtrip -- --ignored (schreibt kurz in den echten Schlüsselbund)
+    #[test]
+    #[ignore]
+    fn keychain_roundtrip() {
+        super::entry("selbsttest").unwrap().set_password("wert-123").unwrap();
+        // Neues Entry-Objekt: ohne echten Schlüsselbund (Mock) wäre der Wert hier weg
+        assert_eq!(super::get("selbsttest").unwrap().as_deref(), Some("wert-123"));
+        super::entry("selbsttest").unwrap().delete_credential().unwrap();
+        assert_eq!(super::get("selbsttest").unwrap(), None);
+    }
+}
