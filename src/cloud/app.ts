@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS, DEFAULT_TOOLS } from "../defaults.js";
 import { describeSchedule, nextRun, validSchedule } from "../server/schedule.js";
 import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from "../server/types.js";
 import type { Db, Kind } from "./db.js";
-import { fullNameFromUrl, type GithubApi, type RepoFacts } from "./github.js";
+import { fullNameFromUrl, type DesktopRelease, type GithubApi, type RepoFacts } from "./github.js";
 import { RUN_LIMIT_MS, sandboxName, type SandboxApi, type WorkerConfig } from "./sandbox.js";
 import type { Identity } from "./auth.js";
 import { verifyActionsToken, workflowYaml, type ActionsClaims } from "./actions.js";
@@ -79,6 +79,8 @@ export interface Deps {
   verifyActions?: (token: string) => Promise<ActionsClaims | null>;
   /** GitHub-Anmeldung der Desktop-App: Client-ID ist öffentlich, den Code tauscht der Server mit dem geheimen Schlüssel */
   desktopGithub?: { clientId: string; exchange(form: Record<string, string>): Promise<{ access_token?: string; error?: string; error_description?: string }> };
+  /** Installer der Desktop-App als GitHub-Release im privaten Repo (desktopReleases in github.ts) */
+  desktopReleases?: { latest(token: string): Promise<DesktopRelease | null>; downloadUrl(token: string, assetId: number): Promise<string> };
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
@@ -530,6 +532,16 @@ export function createApp(deps: Deps) {
       configured: true, connected: await deps.githubToken(c.identity.userId).then(() => true, () => false),
       login: c.identity.login, scopes: null, envToken: false,
     })],
+    // Desktop-App: nur für angemeldete, freigeschaltete Konten (authenticate lässt die Warteliste nicht durch)
+    ["GET", "/api/desktop/release", async () => {
+      const { info } = await desktopRelease();
+      const { assetId: _, ...rest } = info;
+      return rest;
+    }],
+    ["GET", "/api/desktop/download", async () => {
+      const { info, token, releases } = await desktopRelease();
+      return { url: await releases.downloadUrl(token, info.assetId), fileName: info.fileName };
+    }],
     ["GET", "/api/me", (c) => ({
       userId: c.identity.userId, login: c.identity.login, admin: !!c.identity.admin,
       limits: c.identity.admin ? null : MEMBER_LIMITS,
@@ -957,6 +969,15 @@ export function createApp(deps: Deps) {
       return { status: 401, body: { error: "Schlüssel fehlt oder ist ungültig. Leg in Lenzo unter «Bauplan» einen neuen an." } };
     }
     return mcpHandle(req.body, () => db.get<Blueprint>("blueprint", owner), (bp) => db.put("blueprint", owner, { ...bp, updatedAt: now() }));
+  };
+
+  const desktopRelease = async () => {
+    const releases = deps.desktopReleases;
+    if (!releases) throw new HttpError(503, "Der Download der Desktop-App ist auf diesem Server nicht eingerichtet.");
+    const token = await deps.githubToken(await adminId());
+    const info = await releases.latest(token);
+    if (!info) throw new HttpError(404, "Es gibt noch keine veröffentlichte Desktop-Version.");
+    return { info, token, releases };
   };
 
   /** Desktop-App: Client-ID holen und den Code aus dem Browser gegen einen GitHub-Schlüssel tauschen. Kein Lenzo-Konto nötig. */

@@ -1,6 +1,8 @@
 // Bauplan: Schritt für Schritt entscheiden, was gebaut wird, am Ende ein Skill für den eigenen Agent.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { DesktopDownload } from "../DesktopDownload";
+import { useMe } from "../me";
 import { clearDraft, readDraft } from "../draft";
 import { t } from "../i18n";
 import { Field, Segmented, Skeletons, useAction, useToast } from "../ui";
@@ -15,6 +17,7 @@ export function Plan() {
   const [error, setError] = useState("");
   const [step, setStep] = useState(0);
   const [saved, setSaved] = useState(true);
+  const me = useMe();
   const toast = useToast();
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -93,6 +96,8 @@ export function Plan() {
         <span className="sub">{t("Plane wie ein AI-Engineer: Du triffst die Entscheidungen, Lenzo zeigt dir Optionen und warum. Danach baut dein eigener Agent, und unter «Managen» hält Lenzo das Repo aktuell.")}</span>
         <span className="actions faint small" aria-live="polite">{saved ? t("Gespeichert") : t("Speichert …")}</span>
       </div>
+      {/* shortcut: liegt über dem Bauplan, bis es die Startseite «Heute» gibt */}
+      <DesktopDownload admin={!!me?.admin} />
       <div className="plan">
         <nav className="plan-steps" aria-label={t("Schritte")}>
           {[...STEPS.map((s) => s.label), "Skill"].map((label, i) => (
