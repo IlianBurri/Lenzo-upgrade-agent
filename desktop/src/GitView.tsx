@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, CloudUpload, GitBranch, GitCommitHorizontal, GitPullRequest, LoaderCircle, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { fileIcon } from "./fileIcons";
+import { PrReviews } from "./PrReviews";
 import { PROTECTED_BRANCHES, branchSlug, cleanCommitMessage, commitPrompt, diffKind, type GitStatus } from "./git";
 
 export function GitView({ root, visible, onOpenSettings }: { root: string; visible: boolean; onOpenSettings?: () => void }) {
@@ -145,6 +146,7 @@ export function GitView({ root, visible, onOpenSettings }: { root: string; visib
           ))}
       </div>
       {note && <p className="ok-msg">{note}</p>}
+      {isGithub && <PrReviews root={root} />}
       {error && <p className="error">{error}{/GitHub|Anmeldung|verbunden/.test(error) && onOpenSettings && <button className="link-btn" onClick={onOpenSettings}>GitHub verbinden</button>}</p>}
     </div>
   );

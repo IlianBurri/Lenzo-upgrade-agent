@@ -143,6 +143,57 @@ pub async fn gh_create_pr(root: State<'_, Root>, dir: String, title: String, bod
     }).await.map_err(|e| e.to_string())?
 }
 
+fn origin_repo(dir: &std::path::Path) -> Result<String, String> {
+    let remote = git(dir, &["remote", "get-url", "origin"], None)?;
+    repo_from_remote(&remote).ok_or_else(|| "origin zeigt nicht auf ein GitHub-Repo.".to_string())
+}
+
+#[derive(Serialize)]
+pub struct Pull { number: u64, title: String, author: String, branch: String, url: String }
+
+/// Offene Pull Requests des Repos (höchstens 30)
+#[tauri::command]
+pub async fn gh_pulls(root: State<'_, Root>, dir: String) -> Result<Vec<Pull>, String> {
+    let dir = root.project(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        let list = api(reqwest::Method::GET, &format!("/repos/{repo}/pulls?state=open&per_page=30"), None)?;
+        Ok(list.as_array().cloned().unwrap_or_default().iter().map(|p| Pull {
+            number: p["number"].as_u64().unwrap_or(0),
+            title: p["title"].as_str().unwrap_or("").into(),
+            author: p["user"]["login"].as_str().unwrap_or("").into(),
+            branch: p["head"]["ref"].as_str().unwrap_or("").into(),
+            url: p["html_url"].as_str().unwrap_or("").into(),
+        }).collect())
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Unterschiede eines Pull Requests als Text (für das Review). Gekürzt auf 150 000 Zeichen.
+#[tauri::command]
+pub async fn gh_pr_diff(root: State<'_, Root>, dir: String, number: u64) -> Result<String, String> {
+    let dir = root.project(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        let res = reqwest::blocking::Client::new().get(format!("https://api.github.com/repos/{repo}/pulls/{number}"))
+            .bearer_auth(token()?).header("User-Agent", UA).header("Accept", "application/vnd.github.diff").header("X-GitHub-Api-Version", "2022-11-28")
+            .send().map_err(|e| format!("GitHub nicht erreichbar: {e}"))?;
+        if !res.status().is_success() { return Err(format!("GitHub antwortet {} auf den Diff.", res.status())); }
+        Ok(res.text().map_err(|e| e.to_string())?.chars().take(150_000).collect())
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Review als Kommentar in den Pull Request schreiben (nur auf Knopfdruck). Gibt die Adresse des Kommentars zurück.
+#[tauri::command]
+pub async fn gh_pr_comment(root: State<'_, Root>, dir: String, number: u64, body: String) -> Result<String, String> {
+    let dir = root.project(&dir)?;
+    if body.trim().is_empty() || body.len() > 60_000 { return Err("Der Kommentar ist leer oder zu lang.".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        let c = api(reqwest::Method::POST, &format!("/repos/{repo}/issues/{number}/comments"), Some(json!({ "body": body })))?;
+        c["html_url"].as_str().map(String::from).ok_or_else(|| "GitHub hat keine Adresse zurückgegeben.".into())
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -734,6 +734,12 @@ test("Desktop-Sync: Einstellungen mit dem Lenzo-Schlüssel ablegen und holen", a
   const got = (await call("GET", "/api/desktop/sync", undefined, auth)).body as any;
   assert.equal(got.data["lenzo.appearance"], "{\"theme\":\"dunkel\"}");
   assert.equal(got.updatedAt, (put.body as any).updatedAt);
+  // Ohne den neuesten Stand als Basis: 409 mit dem aktuellen Stand, nichts überschrieben
+  const stale = await call("PUT", "/api/desktop/sync", { data: { "lenzo.agents": "[\"alt\"]" } }, auth);
+  assert.equal(stale.status, 409);
+  assert.equal((stale.body as any).current.data["lenzo.agents"], "[]");
+  assert.equal((await call("PUT", "/api/desktop/sync", { data: { "lenzo.agents": "[1]" }, base: got.updatedAt }, auth)).status, 200);
+  assert.equal((await call("PUT", "/api/desktop/sync", { data: {}, base: "" }, auth)).status, 400, "leer nie");
   assert.equal((await call("PUT", "/api/desktop/sync", { data: { "fremd": "x" } }, auth)).status, 400, "nur lenzo.-Schlüssel");
   assert.equal((await call("PUT", "/api/desktop/sync", { data: { "lenzo.x": 5 } }, auth)).status, 400, "nur Text");
   assert.equal((await call("PUT", "/api/desktop/sync", { data: { "lenzo.x": "a".repeat(600_000) } }, auth)).status, 413);

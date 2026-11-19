@@ -40,25 +40,27 @@ pub fn lenzo_auth(app: AppHandle) -> Option<String> {
 }
 
 /// Abgleich der Einstellungen über lenzo.fun (GET holt, PUT legt ab). Nur mit verbundenem Konto.
-fn sync_call(app: &AppHandle, body: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+/// Gibt Status und Antwort zurück: 409 heisst, ein anderes Gerät war schneller (Antwort enthält dessen Stand).
+fn sync_call(app: &AppHandle, body: Option<serde_json::Value>) -> Result<(u16, serde_json::Value), String> {
     let key = key(app).ok_or("Nicht mit dem Lenzo-Konto verbunden.")?;
     let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
     let url = "https://lenzo.fun/api/desktop/sync";
     let req = match body { Some(b) => client.put(url).json(&b), None => client.get(url) };
     let res = req.bearer_auth(key).send().map_err(|e| format!("lenzo.fun nicht erreichbar: {e}"))?;
-    let status = res.status();
+    let status = res.status().as_u16();
     let v: serde_json::Value = res.json().unwrap_or(serde_json::Value::Null);
-    if status.is_success() { Ok(v) } else { Err(v["error"].as_str().unwrap_or(status.as_str()).to_string()) }
+    if (200..300).contains(&status) || status == 409 { Ok((status, v)) } else { Err(v["error"].as_str().map(String::from).unwrap_or_else(|| format!("lenzo.fun antwortet {status}"))) }
 }
 
 #[tauri::command]
 pub async fn sync_get(app: AppHandle) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || sync_call(&app, None)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || sync_call(&app, None).map(|(_, v)| v)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub async fn sync_put(app: AppHandle, data: serde_json::Value) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || sync_call(&app, Some(json!({ "data": data })))).await.map_err(|e| e.to_string())?
+pub async fn sync_put(app: AppHandle, data: serde_json::Value, base: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || sync_call(&app, Some(json!({ "data": data, "base": base }))).map(|(s, v)| json!({ "status": s, "body": v })))
+        .await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

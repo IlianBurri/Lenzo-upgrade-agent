@@ -1395,3 +1395,12 @@ pre.diff .dl.meta { color: var(--muted); }
 .limits-mini { display: grid; gap: 4px; margin: 0 8px 6px; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; text-align: left; cursor: pointer; }
 .limits-mini:hover { background: var(--hover); }
 .limits-mini .limit-bar { height: 5px; }
+
+/* Git-Reiter: Pull Requests prüfen */
+.pr-reviews { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pr-head h3 { margin: 0; font-size: 15px; }
+.pr-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--raised); }
+.pr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pr-row b { flex: 1; min-width: 200px; }
+.pr-review { margin: 0; max-height: 420px; overflow: auto; white-space: pre-wrap; font: 13px/1.5 var(--font); padding: 10px 12px; border-radius: var(--radius); background: var(--hover); }
