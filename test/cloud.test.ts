@@ -802,4 +802,22 @@ test("Desktop-Download: nur freigeschaltete Konten, Link mit dem GitHub-Token de
 
   assert.equal((await req(make({ latest: async () => null, downloadUrl: async () => "" }), "/api/desktop/release", OWNER)).status, 404);
   assert.equal((await req(make(), "/api/desktop/release", OWNER)).status, 503);
+
+  // Updater der App: mit dem Lenzo-Schlüssel, Signatur aus dem Release
+  const sigs: number[] = [];
+  const u = make({
+    latest: async () => ({ ...rel, sigAssetId: 8 }),
+    downloadUrl: async (_t: string, id: number) => `https://objects.example/exe?id=${id}`,
+    assetText: async (_t: string, id: number) => { sigs.push(id); return "SIGNATUR"; },
+  });
+  const { key } = (await u({ method: "POST", path: "/api/mcp/key", query: new URLSearchParams(), authorization: OWNER, body: {} } as ApiRequest)).body as any;
+  assert.equal((await req(u, "/api/desktop/update", OWNER)).status, 401, "nur mit Lenzo-Schlüssel");
+  assert.equal((await req(u, "/api/desktop/update", "Bearer relvo_mcp_falschfalschfalschfalsch")).status, 401);
+  const upd = (await req(u, "/api/desktop/update", `Bearer ${key}`)).body as any;
+  assert.deepEqual(upd.platforms["windows-x86_64"], { signature: "SIGNATUR", url: "https://objects.example/exe?id=7" });
+  assert.equal(upd.version, "0.2.0");
+  assert.deepEqual(sigs, [8]);
+  const unsigned = make({ latest: async () => rel, downloadUrl: async () => "", assetText: async () => "" });
+  const { key: k2 } = (await unsigned({ method: "POST", path: "/api/mcp/key", query: new URLSearchParams(), authorization: OWNER, body: {} } as ApiRequest)).body as any;
+  assert.equal((await req(unsigned, "/api/desktop/update", `Bearer ${k2}`)).status, 204, "ohne Signatur kein Update");
 });

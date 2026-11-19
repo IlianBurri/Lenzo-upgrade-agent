@@ -80,7 +80,7 @@ export interface Deps {
   /** GitHub-Anmeldung der Desktop-App: Client-ID ist öffentlich, den Code tauscht der Server mit dem geheimen Schlüssel */
   desktopGithub?: { clientId: string; exchange(form: Record<string, string>): Promise<{ access_token?: string; error?: string; error_description?: string }> };
   /** Installer der Desktop-App als GitHub-Release im privaten Repo (desktopReleases in github.ts) */
-  desktopReleases?: { latest(token: string): Promise<DesktopRelease | null>; downloadUrl(token: string, assetId: number): Promise<string> };
+  desktopReleases?: { latest(token: string): Promise<DesktopRelease | null>; downloadUrl(token: string, assetId: number): Promise<string>; assetText(token: string, assetId: number): Promise<string> };
 }
 
 interface Ctx { params: Record<string, string>; body: any; query: URLSearchParams; identity: Identity }
@@ -960,12 +960,17 @@ export function createApp(deps: Deps) {
     if (old) await db.del("settings", `mcp:${old.hash}`);
     await db.del("settings", `mcpkey:${userId}`);
   };
+  /** Konto hinter einem persönlichen Schlüssel, nur solange es zugelassen ist */
+  const keyOwner = async (authorization: string | undefined) => {
+    const key = authorization?.match(/^Bearer (relvo_mcp_[\w-]{20,})$/)?.[1];
+    const owner = key ? (await db.get<{ userId: string }>("settings", `mcp:${sha256(key).toString("hex")}`))?.userId : undefined;
+    return owner && (owner === await adminId() || await db.get("member", owner)) ? owner : undefined;
+  };
   /** Agent mit persönlichem Schlüssel statt Clerk. Gilt nur, solange das Konto zugelassen ist. */
   const mcp = async (req: ApiRequest): Promise<ApiResponse> => {
     if (req.method !== "POST") return { status: 405, body: { error: "Dieser MCP-Server spricht nur POST (Streamable HTTP ohne SSE)." } };
-    const key = req.authorization?.match(/^Bearer (relvo_mcp_[\w-]{20,})$/)?.[1];
-    const owner = key ? (await db.get<{ userId: string }>("settings", `mcp:${sha256(key).toString("hex")}`))?.userId : undefined;
-    if (!owner || (owner !== await adminId() && !await db.get("member", owner))) {
+    const owner = await keyOwner(req.authorization);
+    if (!owner) {
       return { status: 401, body: { error: "Schlüssel fehlt oder ist ungültig. Leg in Lenzo unter «Bauplan» einen neuen an." } };
     }
     return mcpHandle(req.body, () => db.get<Blueprint>("blueprint", owner), (bp) => db.put("blueprint", owner, { ...bp, updatedAt: now() }));
@@ -978,6 +983,16 @@ export function createApp(deps: Deps) {
     const info = await releases.latest(token);
     if (!info) throw new HttpError(404, "Es gibt noch keine veröffentlichte Desktop-Version.");
     return { info, token, releases };
+  };
+
+  /** Updater der Desktop-App (Format von tauri-plugin-updater). Mit dem Lenzo-Schlüssel der App, also nur für zugelassene Konten. */
+  const desktopUpdate = async (req: ApiRequest): Promise<ApiResponse> => {
+    if (!await keyOwner(req.authorization)) return { status: 401, body: { error: "Für Updates die App mit deinem Lenzo-Konto verbinden." } };
+    const { info, token, releases } = await desktopRelease();
+    // Ohne Signatur kein Update: die App würde es ohnehin ablehnen
+    if (!info.sigAssetId) return { status: 204, body: null };
+    const [signature, url] = await Promise.all([releases.assetText(token, info.sigAssetId), releases.downloadUrl(token, info.assetId)]);
+    return { status: 200, body: { version: info.version, notes: info.notes, pub_date: info.publishedAt, platforms: { "windows-x86_64": { signature, url } } } };
   };
 
   /** Desktop-App: Client-ID holen und den Code aus dem Browser gegen einen GitHub-Schlüssel tauschen. Kein Lenzo-Konto nötig. */
@@ -1000,6 +1015,7 @@ export function createApp(deps: Deps) {
     try {
       if (req.path === "/api/mcp") return await mcp(req);
       if (req.path.startsWith("/api/desktop/github/")) return await desktopGithub(req);
+      if (req.path === "/api/desktop/update" && req.method === "GET") return await desktopUpdate(req);
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
       if (req.path === "/api/profile" && (req.method === "GET" || req.method === "POST")) return { status: 200, body: await profileRoute(req.method, req.authorization, req.body) };
       if (req.path === "/api/public/waitlist" && req.method === "POST") return { status: 200, body: await publicWaitlist(req.body, req.ip) };

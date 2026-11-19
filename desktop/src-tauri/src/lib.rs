@@ -31,6 +31,8 @@ pub fn mcp_stdio(provider: &str) { if provider == "browser" { browsectl::run_std
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(files::Root::default())
         .manage(claude::Sessions::default())
         .manage(codex::Sessions::default())
@@ -119,6 +121,7 @@ pub fn run() {
             oauth::mcp_oauth_status,
             oauth::mcp_oauth_disconnect,
             lenzo::lenzo_connected,
+            lenzo::lenzo_auth,
             lenzo::lenzo_connect,
             lenzo::lenzo_disconnect,
             term::term_start,
