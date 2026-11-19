@@ -23,6 +23,8 @@ export interface Job {
   agent?: string;
   /** Pausierte Routinen laufen nicht von selbst */
   paused?: boolean;
+  /** Aufgabe aus dem Bauplan: «Alle abarbeiten» nimmt sie in dieser Reihenfolge */
+  plan?: boolean;
 }
 
 export const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
@@ -100,3 +102,48 @@ export function parseJobs(text: string): Job[] {
   if (!Array.isArray(data.jobs)) throw new Error("jobs.json ist beschädigt.");
   return data.jobs as Job[];
 }
+
+// ------------------------------------------------------------------ Aufgaben aus dem Bauplan
+
+/** Absender-Kennung im Chat: so erkennt ProjectView, welche Bauplan-Aufgabe fertig ist */
+export const PLAN_FROM = "plan:";
+const MAX_PLAN_TASKS = 12;
+
+/** Auftrag an die lokale KI: den Bauplan in kleine, prüfbare Aufgaben mit zuständigem Agent zerlegen */
+export function planTasksPrompt(bauplanMd: string, agents: string[]): string {
+  return [
+    "Zerlege diesen Bauplan in 4 bis 12 kleine Aufgaben, die ein Coding-Agent nacheinander erledigt.",
+    "- Die erste Aufgabe baut das kleinste Stück, das das Problem für die ersten Kunden schon löst. Jede weitere baut darauf auf.",
+    "- Jede Aufgabe ist in einer Sitzung machbar und sagt am Ende, woran man erkennt, dass sie fertig ist.",
+    "- Halte dich an Stack, Hosting und Budget aus dem Bauplan.",
+    `- Gib jede Aufgabe genau einem Agenten: ${[...agents, "Allgemein"].join(", ")}.`,
+    'Antworte nur mit JSON, ohne Markdown: [{"titel": "...", "auftrag": "...", "an": "..."}]',
+    "",
+    "<bauplan>",
+    bauplanMd.slice(0, 20_000),
+    "</bauplan>",
+  ].join("\n");
+}
+
+/** Liest die Aufgaben aus der Antwort, auch mit Text drumherum. Unbekannte Agenten gehen an den allgemeinen Chat. */
+export function parsePlanTasks(text: string, agents: { id: string; name: string }[], now = new Date()): Job[] {
+  let raw: unknown;
+  try { raw = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)); } catch { return []; }
+  if (!Array.isArray(raw)) return [];
+  const out: Job[] = [];
+  for (const t of raw) {
+    const title = typeof t?.titel === "string" ? t.titel.trim().slice(0, 120) : "";
+    const prompt = typeof t?.auftrag === "string" ? t.auftrag.trim().slice(0, 4000) : "";
+    if (!title || !prompt) continue;
+    const agent = agents.find((a) => typeof t?.an === "string" && a.name.toLowerCase() === t.an.trim().toLowerCase())?.id;
+    out.push({ ...newJob({ title, prompt, schedule: "einmalig", agent }, now, `p${now.getTime().toString(36)}${out.length}`), plan: true });
+    if (out.length >= MAX_PLAN_TASKS) break;
+  }
+  return out;
+}
+
+/** Nächste offene Bauplan-Aufgabe in der gespeicherten Reihenfolge */
+export const nextPlanJob = (jobs: Job[]) => jobs.find((j) => j.plan && j.status === "offen");
+
+/** Neue Bauplan-Aufgaben ersetzen die noch nicht erledigten alten, erledigte bleiben stehen */
+export const replacePlanJobs = (jobs: Job[], fresh: Job[]) => [...jobs.filter((j) => !j.plan || j.status === "fertig"), ...fresh];
