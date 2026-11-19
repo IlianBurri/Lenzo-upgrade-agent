@@ -2,7 +2,7 @@
 // eine Entscheidung vom Handy geht über die Freigabe-Nummer an genau den wartenden Chat zurück.
 
 export interface RemoteApproval { id: string; agent: string; project: string; title: string; detail: string; critical: boolean }
-export interface RemoteDone { agent: string; project: string; text: string; ok: boolean; visible: boolean }
+export interface RemoteDone { agent: string; project: string; text: string; ok: boolean; visible: boolean; /** Ergebnis einer Routine, z. B. Morgenbericht */ routine?: boolean }
 export type RemoteEvent = { type: "approval"; approval: RemoteApproval } | { type: "done"; done: RemoteDone };
 
 const waiting = new Map<string, (allow: boolean) => void>();

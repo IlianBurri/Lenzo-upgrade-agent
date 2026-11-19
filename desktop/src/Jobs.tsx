@@ -70,7 +70,7 @@ export function Jobs({ root, locked, agents, version = 0, onRun, planRunning = f
   return (
     <div className="jobs">
       <h2>Jobs und Routinen</h2>
-      <p className="muted">Aufträge für dein Projekt. Routinen laufen zur eingestellten Zeit von selbst beim gewählten Agenten, solange die App offen ist. Verpasste Läufe holt Lenzo einmal nach. Mit {"{termine}"} im Auftrag bekommt der Agent deine Termine der nächsten 7 Tage (Kalender unter Einstellungen → Verbindungen).</p>
+      <p className="muted">Aufträge für dein Projekt. Routinen laufen zur eingestellten Zeit von selbst beim gewählten Agenten, solange die App offen ist. Verpasste Läufe holt Lenzo einmal nach. Ergebnisse von Routinen kommen aufs Handy, wenn Telegram oder Discord verbunden ist. Mit {"{termine}"} im Auftrag bekommt der Agent deine Termine der nächsten 7 Tage (Kalender unter Einstellungen → Verbindungen).</p>
 
       <section className="plan-tasks">
         <div className="plan-tasks-head">

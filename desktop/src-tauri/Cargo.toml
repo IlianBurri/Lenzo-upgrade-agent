@@ -22,8 +22,12 @@ sha2 = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
 
 [profile.release]
 lto = true
 codegen-units = 1
 strip = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Power"] }

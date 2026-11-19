@@ -22,6 +22,8 @@ mod browsectl;
 mod routine;
 mod telegram;
 mod term;
+mod discord;
+mod power;
 mod workspace;
 mod wstools;
 
@@ -38,6 +40,8 @@ pub fn run() {
         .manage(codex::Sessions::default())
         .manage(term::Terms::default())
         .manage(telegram::Bot::default())
+        .manage(discord::Bot::default())
+        .manage(power::Awake::default())
         .setup(|app| { browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             files::set_root,
@@ -109,6 +113,14 @@ pub fn run() {
             telegram::tg_answer,
             telegram::tg_clear,
             telegram::tg_resume,
+            discord::dc_set_token,
+            discord::dc_status,
+            discord::dc_pair_start,
+            discord::dc_send,
+            discord::dc_answer,
+            discord::dc_clear,
+            discord::dc_resume,
+            power::awake_set,
             workspace::ws_connect,
             workspace::ws_status,
             workspace::ws_disconnect,
@@ -129,6 +141,8 @@ pub fn run() {
             term::term_resize,
             term::term_stop,
         ])
-        .run(tauri::generate_context!())
-        .expect("Lenzo Desktop konnte nicht starten");
+        .build(tauri::generate_context!())
+        .expect("Lenzo Desktop konnte nicht starten")
+        // Sleepless: beim Beenden die Energieeinstellung zurückstellen
+        .run(|app, event| { if let tauri::RunEvent::Exit = event { let _ = power::restore(app); } });
 }
