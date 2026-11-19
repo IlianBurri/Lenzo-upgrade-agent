@@ -4,6 +4,7 @@ import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { loader } from "@monaco-editor/react";
 import { App } from "./App";
 import { applyAppearance, loadAppearance } from "./appearance";
+import { pullOnStart, startSync } from "./sync";
 import "@fontsource-variable/geist";
 import "./styles.css";
 
@@ -31,4 +32,9 @@ try {
   }
 } catch { /* gesperrt: dann eben nur über unhandledrejection */ }
 
-createRoot(document.getElementById("root")!).render(<App />);
+// Geräte-Sync: zuerst einen neueren Stand von lenzo.fun holen (höchstens 3 Sekunden), dann zeichnen
+void pullOnStart().finally(() => {
+  applyAppearance(loadAppearance());
+  createRoot(document.getElementById("root")!).render(<App />);
+  startSync();
+});

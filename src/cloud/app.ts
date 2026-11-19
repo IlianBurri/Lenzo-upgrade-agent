@@ -995,6 +995,24 @@ export function createApp(deps: Deps) {
     return { status: 200, body: { version: info.version, notes: info.notes, pub_date: info.publishedAt, platforms: { "windows-x86_64": { signature, url } } } };
   };
 
+  /** Einstellungen und Agenten der Desktop-App zwischen Geräten abgleichen. Mit dem Lenzo-Schlüssel, nur zugelassene Konten. */
+  const desktopSync = async (req: ApiRequest): Promise<ApiResponse> => {
+    const owner = await keyOwner(req.authorization);
+    if (!owner) return { status: 401, body: { error: "Für den Abgleich die App mit deinem Lenzo-Konto verbinden." } };
+    const key = `sync:${owner}`;
+    if (req.method === "GET") return { status: 200, body: (await db.get<{ data: Record<string, string>; updatedAt: string }>("settings", key)) ?? { data: {}, updatedAt: "" } };
+    if (req.method !== "PUT") throw new HttpError(405, "Nur GET und PUT.");
+    const data = req.body?.data;
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new HttpError(400, "data fehlt.");
+    const entries = Object.entries(data);
+    // Nur Lenzo-Einstellungen als Text, damit hier nichts anderes landet
+    if (entries.length > 200 || entries.some(([k, v]) => !/^lenzo\.[\w.-]{1,60}$/.test(k) || typeof v !== "string")) throw new HttpError(400, "Ungültige Einstellungen.");
+    if (JSON.stringify(data).length > 512_000) throw new HttpError(413, "Die Einstellungen sind zu gross (höchstens 500 KB).");
+    const updatedAt = now();
+    await db.put("settings", key, { data, updatedAt });
+    return { status: 200, body: { updatedAt } };
+  };
+
   /** Desktop-App: Client-ID holen und den Code aus dem Browser gegen einen GitHub-Schlüssel tauschen. Kein Lenzo-Konto nötig. */
   const desktopGithub = async (req: ApiRequest): Promise<ApiResponse> => {
     const gh = deps.desktopGithub;
@@ -1016,6 +1034,7 @@ export function createApp(deps: Deps) {
       if (req.path === "/api/mcp") return await mcp(req);
       if (req.path.startsWith("/api/desktop/github/")) return await desktopGithub(req);
       if (req.path === "/api/desktop/update" && req.method === "GET") return await desktopUpdate(req);
+      if (req.path === "/api/desktop/sync") return await desktopSync(req);
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
       if (req.path === "/api/profile" && (req.method === "GET" || req.method === "POST")) return { status: 200, body: await profileRoute(req.method, req.authorization, req.body) };
       if (req.path === "/api/public/waitlist" && req.method === "POST") return { status: 200, body: await publicWaitlist(req.body, req.ip) };

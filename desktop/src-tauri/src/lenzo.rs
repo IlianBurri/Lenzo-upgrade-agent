@@ -39,6 +39,28 @@ pub fn lenzo_auth(app: AppHandle) -> Option<String> {
     key(&app).map(|k| format!("Bearer {k}"))
 }
 
+/// Abgleich der Einstellungen über lenzo.fun (GET holt, PUT legt ab). Nur mit verbundenem Konto.
+fn sync_call(app: &AppHandle, body: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    let key = key(app).ok_or("Nicht mit dem Lenzo-Konto verbunden.")?;
+    let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
+    let url = "https://lenzo.fun/api/desktop/sync";
+    let req = match body { Some(b) => client.put(url).json(&b), None => client.get(url) };
+    let res = req.bearer_auth(key).send().map_err(|e| format!("lenzo.fun nicht erreichbar: {e}"))?;
+    let status = res.status();
+    let v: serde_json::Value = res.json().unwrap_or(serde_json::Value::Null);
+    if status.is_success() { Ok(v) } else { Err(v["error"].as_str().unwrap_or(status.as_str()).to_string()) }
+}
+
+#[tauri::command]
+pub async fn sync_get(app: AppHandle) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || sync_call(&app, None)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn sync_put(app: AppHandle, data: serde_json::Value) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || sync_call(&app, Some(json!({ "data": data })))).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn lenzo_connect(app: AppHandle, key: String) -> Result<(), String> {
     let key = key.trim();
