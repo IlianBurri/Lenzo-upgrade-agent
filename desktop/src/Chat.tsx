@@ -11,6 +11,7 @@ import { ProviderMark } from "./providerLogos";
 import { ArrowUp, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
+import { Markdown } from "./Markdown";
 import { installSkills } from "./skillInstall";
 import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
 import { TOOLS, WEB_TOOLS, applyEdit, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
@@ -722,7 +723,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {items.map((it, i) => (
           <div key={i} className="msg-wrap">
             {it.from && <span className="msg-from">Auftrag von {it.from}</span>}
-            <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>
+            {it.kind === "assistant"
+              ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
+              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>}
             {it.proposals?.map((p, k) => (
               <div key={k} className={`proposal ${p.state}`}>
                 <AgentAvatar name={p.to} size={26} />
