@@ -2,7 +2,7 @@
 // Kein Schlüssel nötig, die Anmeldung liegt im CLI. Läuft im Hintergrund, mit Zeitlimit.
 use crate::{files::Root, proc::NoWindow};
 use std::{
-    io::Read,
+    io::{Read, Write},
     path::PathBuf,
     process::{Command, Stdio},
     thread,
@@ -15,7 +15,7 @@ const LIMIT: Duration = Duration::from_secs(300);
 
 #[tauri::command]
 pub async fn ai_suggest(root: State<'_, Root>, prompt: String, model: Option<String>) -> Result<String, String> {
-    if prompt.trim().is_empty() || prompt.len() > 40_000 {
+    if prompt.trim().is_empty() || prompt.len() > 200_000 {
         return Err("Die Frage ist leer oder zu lang.".into());
     }
     let dir = root.get().ok();
@@ -29,24 +29,24 @@ pub async fn ai_suggest(root: State<'_, Root>, prompt: String, model: Option<Str
 fn ask_claude(prompt: &str, dir: Option<PathBuf>, model: Option<String>) -> Result<String, String> {
     let mut args: Vec<String> = ["-p", "--output-format", "text", "--permission-mode", "plan"].map(String::from).to_vec();
     if let Some(m) = model { args.extend(["--model".into(), m]); }
-    args.push(prompt.into());
-    run_claude(&args, dir)
+    // Über die Standardeingabe statt als Argument: Windows erlaubt auf der Kommandozeile nur rund 32'000 Zeichen
+    run_claude(&args, dir, Some(prompt))
 }
 
 /// Abo-Verbrauch jetzt abfragen: eine winzige Anfrage an Haiku, Claude Code meldet dabei den Stand der Limits
 #[tauri::command]
 pub async fn claude_limits() -> Result<String, String> {
     let args: Vec<String> = ["-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--permission-mode", "plan", "Antworte nur mit OK"].map(String::from).to_vec();
-    let out = tauri::async_runtime::spawn_blocking(move || run_claude(&args, None)).await.map_err(|e| e.to_string())??;
+    let out = tauri::async_runtime::spawn_blocking(move || run_claude(&args, None, None)).await.map_err(|e| e.to_string())??;
     out.lines().find(|l| l.contains("\"rate_limit_event\"")).map(String::from)
         .ok_or_else(|| "Claude Code hat keinen Verbrauch gemeldet. Das gibt es nur mit einem Claude-Abo (Pro oder Max).".into())
 }
 
-fn run_claude(args: &[String], dir: Option<PathBuf>) -> Result<String, String> {
+fn run_claude(args: &[String], dir: Option<PathBuf>, input: Option<&str>) -> Result<String, String> {
     for program in ["claude", "claude.cmd"] {
         let mut cmd = Command::new(program);
         cmd.args(args)
-            .stdin(Stdio::null())
+            .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .no_window();
@@ -54,6 +54,11 @@ fn run_claude(args: &[String], dir: Option<PathBuf>) -> Result<String, String> {
             cmd.current_dir(d);
         }
         let Ok(mut child) = cmd.spawn() else { continue };
+        if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+            // Schreiben und schliessen, damit Claude Code das Ende des Auftrags erkennt
+            let text = text.to_string();
+            thread::spawn(move || { let _ = stdin.write_all(text.as_bytes()); });
+        }
         // Ausgabe nebenher lesen, sonst blockiert ein voller Puffer den Prozess
         let mut stdout = child.stdout.take().ok_or("Keine Ausgabe.")?;
         let reader = thread::spawn(move || {

@@ -10,7 +10,7 @@ export function prReviewPrompt(title: string, diff: string): string {
     "Du darfst Dateien im Projekt lesen, um den Zusammenhang zu verstehen. Ändere nichts.",
     "Reihenfolge der Wichtigkeit: korrekt, sicher, hält unter Last, getestet, schnell, schlank.",
     "Melde nur Funde mit einem konkreten Fall (diese Eingabe führt zu diesem falschen Ergebnis). Kein Stil-Geschmack.",
-    "Schreib auf Deutsch, einfache Sätze. Format:",
+    "Schreib auf Deutsch (Schweizer Rechtschreibung, ss statt ß), einfache Sätze. Format:",
     "## Zusammenfassung",
     "Zwei Sätze, was der Pull Request macht.",
     "## Funde",
