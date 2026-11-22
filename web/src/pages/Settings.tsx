@@ -50,6 +50,11 @@ function Access() {
     try { await api.post("/api/admin/members", { userId: w.userId }); toast(t("{e} ist freigeschaltet", { e: w.email || w.userId })); load(); }
     catch (err) { toast((err as Error).message, true); }
   };
+  const approveAll = async (n: number) => {
+    if (!confirm(t("{n} Personen auf einmal freischalten? Sie können danach sofort loslegen.", { n }))) return;
+    try { const r = await api.post<{ approved: number }>("/api/admin/members/all", {}); toast(t("{n} freigeschaltet", { n: r.approved })); load(); }
+    catch (err) { toast((err as Error).message, true); }
+  };
   const revoke = async (m: Member) => {
     if (!confirm(t("Zugang für {e} entziehen? Repos und Läufe bleiben gespeichert.", { e: m.email || m.userId }))) return;
     try { await api.del(`/api/admin/members/${m.userId}`); toast(t("Zugang entzogen")); load(); }
@@ -59,7 +64,8 @@ function Access() {
     <>
       <section className="card" aria-labelledby="s-waitlist">
         <div className="card-head"><h2 id="s-waitlist">{t("Warteliste")}</h2>{list && <span className="badge">{list.length}</span>}
-          {!!list?.length && <button className="btn sm right" onClick={() => downloadCsv(list)}>{t("Als CSV herunterladen")}</button>}</div>
+          {!!list?.length && <button className="btn sm right" onClick={() => downloadCsv(list)}>{t("Als CSV herunterladen")}</button>}
+          {(list?.filter((w) => w.userId).length ?? 0) > 1 && <button className="btn sm primary" onClick={() => approveAll(list!.filter((w) => w.userId).length)}>{t("Alle freischalten")}</button>}</div>
         {!list ? <div className="card-body muted">{t("Lade …")}</div>
           : list.length === 0 ? <div className="card-body muted">{t("Noch niemand auf der Warteliste.")}</div>
             : list.map((w) => (

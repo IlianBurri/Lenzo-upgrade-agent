@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyBauplan, isComplete, parse, serialize, REQUIRED } from "../desktop/src/bauplan.ts";
+import { fromWeb } from "../desktop/src/bauplan.ts";
 
 test("Pflicht: erst mit Idee, Kunden, Plattform und Stack ist der Bauplan vollständig", () => {
   const bp = emptyBauplan();
@@ -60,4 +61,17 @@ test("Plan-Dokument: KI-Antwort wird zu sauberem Markdown", async () => {
   assert.equal(extractMarkdown("Hier ist der Plan:\n\n# P\n## Idee\nZ"), "# P\n## Idee\nZ\n");
   assert.throws(() => extractMarkdown("Ich kann das nicht."));
   assert.equal(parse(extractMarkdown("# P\n\n## Idee\n\nApp für Cafés\n\n## Notizen\n\nfrei")).idee, "App für Cafés");
+});
+
+test("Bauplan aus dem Web: Schritte landen in den passenden Feldern, Problem bei der Idee", () => {
+  const got = fromWeb({
+    answers: { idea: "Termine online buchen", problem: "Kunden rufen an", stack: "" },
+    choices: { idea: ["Art: Web-App"], audience: ["Wer: Kleine Firmen", "Am Anfang: 10–100"], hosting: ["Vercel"] },
+  });
+  assert.deepEqual(got, {
+    idee: "Art: Web-App, Termine online buchen\nProblem: Kunden rufen an",
+    kunden: "Wer: Kleine Firmen, Am Anfang: 10–100",
+    hosting: "Vercel",
+  });
+  assert.deepEqual(fromWeb({}), {});
 });

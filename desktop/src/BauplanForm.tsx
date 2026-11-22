@@ -4,11 +4,11 @@
 // Stack und Hosting haben einen Katalog nach Gruppen mit Suche (planCatalog.ts).
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, MessagesSquare, Search, Sparkles } from "lucide-react";
+import { Check, CloudDownload, MessagesSquare, Search, Sparkles } from "lucide-react";
 import { GROUPED, filterGroups } from "./planCatalog";
 import { PlanInterview } from "./PlanInterview";
 import {
-  CHOICES, OPTIONAL, REQUIRED, emptyBauplan, isChosen, isComplete, mergeSuggestion, parseSuggestion, suggestionPrompt, toggleChoice,
+  CHOICES, OPTIONAL, REQUIRED, emptyBauplan, fromWeb, isChosen, isComplete, mergeSuggestion, parseSuggestion, suggestionPrompt, toggleChoice,
   type Bauplan, type FieldKey,
 } from "./bauplan";
 
@@ -49,6 +49,17 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
       setNote(filled ? `Die KI hat ${filled} Feld(er) vorgeschlagen. Prüf sie, bevor du speicherst.` : "Alle Felder waren schon ausgefüllt.");
     } catch (err) { setError(String(err)); }
     finally { setThinking(false); }
+  };
+
+  // Bauplan aus dem Web: füllt nur leere Felder, wie der KI-Vorschlag
+  const importWeb = async () => {
+    setError(""); setNote("");
+    try {
+      const next = mergeSuggestion(bp, fromWeb(await invoke("lenzo_blueprint")));
+      const filled = [...REQUIRED, ...OPTIONAL].filter((f) => !bp[f.key].trim() && next[f.key].trim()).length;
+      setBp(next);
+      setNote(filled ? `${filled} Feld(er) aus deinem Bauplan auf lenzo.fun übernommen. Prüf sie, bevor du speicherst.` : "Nichts übernommen: Entweder ist dein Bauplan im Web leer, oder die Felder hier sind schon ausgefüllt.");
+    } catch (err) { setError(String(err)); }
   };
 
   const renderField = (f: Field, required: boolean) => {
@@ -111,6 +122,9 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
         </button>
         <button type="button" className="ai-btn" onClick={() => void suggest()} disabled={thinking || !bp.idee.trim()} title={bp.idee.trim() ? "Die KI schlägt die leeren Felder vor" : "Erst die Idee angeben"}>
           <Sparkles size={15} /> {thinking ? "Denkt nach…" : "Leere Felder vorschlagen"}
+        </button>
+        <button type="button" className="ai-btn" onClick={() => void importWeb()} title="Deinen Bauplan von lenzo.fun in die leeren Felder holen (Lenzo-Konto nötig)">
+          <CloudDownload size={15} /> Vom Web übernehmen
         </button>
         </div>
       </div>

@@ -45,11 +45,31 @@ fn sync_call(app: &AppHandle, body: Option<serde_json::Value>) -> Result<(u16, s
     let key = key(app).ok_or("Nicht mit dem Lenzo-Konto verbunden.")?;
     let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
     let url = "https://lenzo.fun/api/desktop/sync";
-    let req = match body { Some(b) => client.put(url).json(&b), None => client.get(url) };
+    // Beim Holen meldet sich das Gerät für die Übersicht im Web (Name, Version, zufällige ID)
+    let req = match body {
+        Some(b) => client.put(url).json(&b),
+        None => client.get(url).query(&[("device", device_id(app).unwrap_or_default()), ("name", device_name()), ("version", app.package_info().version.to_string())]),
+    };
     let res = req.bearer_auth(key).send().map_err(|e| format!("lenzo.fun nicht erreichbar: {e}"))?;
     let status = res.status().as_u16();
     let v: serde_json::Value = res.json().unwrap_or(serde_json::Value::Null);
     if (200..300).contains(&status) || status == 409 { Ok((status, v)) } else { Err(v["error"].as_str().map(String::from).unwrap_or_else(|| format!("lenzo.fun antwortet {status}"))) }
+}
+
+/// Zufällige Geräte-ID, einmal erzeugt und im App-Ordner gemerkt
+fn device_id(app: &AppHandle) -> Option<String> {
+    let path = app.path().app_data_dir().ok()?.join("device-id.txt");
+    if let Ok(id) = fs::read_to_string(&path) { if id.trim().len() == 32 { return Some(id.trim().into()) } }
+    let mut buf = [0u8; 16];
+    getrandom::getrandom(&mut buf).ok()?;
+    let id: String = buf.iter().map(|b| format!("{b:02x}")).collect();
+    fs::create_dir_all(path.parent()?).ok()?;
+    fs::write(&path, &id).ok()?;
+    Some(id)
+}
+
+fn device_name() -> String {
+    std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "Computer".into())
 }
 
 #[tauri::command]
@@ -61,6 +81,19 @@ pub async fn sync_get(app: AppHandle) -> Result<serde_json::Value, String> {
 pub async fn sync_put(app: AppHandle, data: serde_json::Value, base: String) -> Result<serde_json::Value, String> {
     tauri::async_runtime::spawn_blocking(move || sync_call(&app, Some(json!({ "data": data, "base": base }))).map(|(s, v)| json!({ "status": s, "body": v })))
         .await.map_err(|e| e.to_string())?
+}
+
+/// Bauplan aus dem Web (lenzo.fun → Bauplan), um ihn in ein Projekt zu übernehmen
+#[tauri::command]
+pub async fn lenzo_blueprint(app: AppHandle) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = key(&app).ok_or("Nicht mit dem Lenzo-Konto verbunden. Einstellungen → Konto.")?;
+        let res = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?
+            .get("https://lenzo.fun/api/desktop/blueprint").bearer_auth(key).send().map_err(|e| format!("lenzo.fun nicht erreichbar: {e}"))?;
+        let status = res.status();
+        let v: serde_json::Value = res.json().unwrap_or(serde_json::Value::Null);
+        if status.is_success() { Ok(v) } else { Err(v["error"].as_str().map(String::from).unwrap_or_else(|| format!("lenzo.fun antwortet {status}"))) }
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

@@ -4,7 +4,7 @@
 import postgres from "postgres";
 import type { LogLine } from "../server/types.js";
 
-export type Kind = "repo" | "agent" | "job" | "run" | "detail" | "settings" | "runtoken" | "waitlist" | "member" | "ratelimit" | "push" | "hosting" | "blueprint";
+export type Kind = "repo" | "agent" | "job" | "run" | "detail" | "settings" | "runtoken" | "waitlist" | "member" | "ratelimit" | "push" | "hosting" | "blueprint" | "device";
 
 export interface Db {
   get<T>(kind: Kind, id: string): Promise<T | undefined>;
