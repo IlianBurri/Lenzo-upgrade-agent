@@ -7,6 +7,8 @@ import { t } from "../i18n";
 import { Icon } from "../ui";
 import { stepDone, STEPS, type Blueprint } from "../../../src/cloud/blueprint";
 
+interface Device { id: string; name: string; version: string; lastSeen: string }
+
 export function Today() {
   const me = useMe();
   const { runs, jobs, repos } = useData();
@@ -56,6 +58,33 @@ export function Today() {
       </div>
 
       <DesktopDownload admin={!!me?.admin} />
+      <Devices />
     </>
+  );
+}
+
+/** Rechner mit der Desktop-App, die mit diesem Konto verbunden sind (gemeldet beim Start der App) */
+function Devices() {
+  const [list, setList] = useState<Device[] | null>(null);
+  const load = () => { api.get<Device[]>("/api/devices").then(setList, () => setList([])); };
+  useEffect(load, []);
+  if (!list?.length) return null;
+  const remove = async (d: Device) => {
+    if (!confirm(t("{n} aus der Liste nehmen? Die App bleibt verbunden und erscheint beim nächsten Start wieder. Zum Trennen in Lenzo unter Bauplan einen neuen Schlüssel anlegen.", { n: d.name }))) return;
+    await api.del(`/api/devices/${d.id}`).catch(() => undefined);
+    load();
+  };
+  return (
+    <section className="card" aria-labelledby="today-devices" style={{ marginTop: 16 }}>
+      <div className="card-head"><h2 id="today-devices">{t("Geräte")}</h2><span className="badge">{list.length}</span></div>
+      {list.map((d) => (
+        <div key={d.id} className="list-item">
+          <strong>{d.name}</strong>
+          <span className="muted small">{t("Version {v}", { v: d.version })}</span>
+          <span className="right faint small">{t("zuletzt gestartet {w}", { w: new Date(d.lastSeen).toLocaleString() })}</span>
+          <button className="btn sm ghost" aria-label={t("{n} entfernen", { n: d.name })} onClick={() => void remove(d)}>{t("Entfernen")}</button>
+        </div>
+      ))}
+    </section>
   );
 }

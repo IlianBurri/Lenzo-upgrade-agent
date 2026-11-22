@@ -58,6 +58,7 @@ const GENERIC_ERROR = "Etwas ist schiefgelaufen. Versuch es nochmal. Wenn es ble
 
 export interface ApiRequest { method: string; path: string; query: URLSearchParams; authorization?: string; body: any; ip?: string }
 export interface ApiResponse { status: number; body: unknown }
+export interface Device { id: string; name: string; version: string; lastSeen: string }
 
 export interface Deps {
   db: Db;
@@ -705,11 +706,26 @@ export function createApp(deps: Deps) {
       await db.del("waitlist", member.userId);
       return member;
     }],
+    // Alle mit Konto auf einmal freischalten. Einträge aus dem Formular (ohne Konto) bleiben auf der Liste.
+    ["POST", "/api/admin/members/all", async ({ identity }) => {
+      adminOnly(identity);
+      const waiting = (await db.all<{ userId: string; email: string }>("waitlist")).filter((w) => w.userId);
+      for (const w of waiting) {
+        await db.put("member", w.userId, { userId: w.userId, email: w.email, addedAt: now() } satisfies Member);
+        await db.del("waitlist", w.userId);
+      }
+      return { approved: waiting.length };
+    }],
     ["DELETE", "/api/admin/members/:id", async ({ identity, params }) => {
       adminOnly(identity);
       // Repos, Läufe und Jobs des Kontos bleiben gespeichert, es kommt nur nicht mehr rein
       return { ok: await db.del("member", params.id) };
     }],
+
+    // Geräte mit der Desktop-App (zuletzt gestartet). Entfernen nimmt es nur aus der Liste, der Lenzo-Schlüssel bleibt gültig.
+    ["GET", "/api/devices", async ({ identity }) => (await db.all<Device & { owner: string }>("device"))
+      .filter((d) => d.owner === identity.userId).map(({ owner: _, ...d }) => d).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))],
+    ["DELETE", "/api/devices/:id", async ({ identity, params }) => ({ ok: await db.del("device", `${identity.userId}:${params.id}`) })],
 
     // Freier Auftrag in eigenen Worten, z. B. von der Startseite
     ["POST", "/api/tasks", async ({ body: b, identity }) => {
@@ -995,11 +1011,21 @@ export function createApp(deps: Deps) {
     return { status: 200, body: { version: info.version, notes: info.notes, pub_date: info.publishedAt, platforms: { "windows-x86_64": { signature, url } } } };
   };
 
+  /** Gerät für die Übersicht merken (beim Start der App). Nur mit gültigen Angaben, höchstens 20 Geräte pro Konto. */
+  const seen = async (owner: string, q: URLSearchParams) => {
+    const id = q.get("device") ?? "", name = (q.get("name") ?? "").replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, 60), version = q.get("version") ?? "";
+    if (!/^[a-f0-9]{32}$/.test(id) || !name || !/^\d+\.\d+\.\d+$/.test(version)) return;
+    const mine = (await db.all<Device & { owner: string }>("device")).filter((d) => d.owner === owner);
+    if (!mine.some((d) => d.id === id) && mine.length >= 20) return;
+    await db.put("device", `${owner}:${id}`, { owner, id, name, version, lastSeen: now() });
+  };
+
   /** Einstellungen und Agenten der Desktop-App zwischen Geräten abgleichen. Mit dem Lenzo-Schlüssel, nur zugelassene Konten. */
   const desktopSync = async (req: ApiRequest): Promise<ApiResponse> => {
     const owner = await keyOwner(req.authorization);
     if (!owner) return { status: 401, body: { error: "Für den Abgleich die App mit deinem Lenzo-Konto verbinden." } };
     const key = `sync:${owner}`;
+    if (req.method === "GET") await seen(owner, req.query);
     if (req.method === "GET") return { status: 200, body: (await db.get<{ data: Record<string, string>; updatedAt: string }>("settings", key)) ?? { data: {}, updatedAt: "" } };
     if (req.method !== "PUT") throw new HttpError(405, "Nur GET und PUT.");
     const data = req.body?.data;
@@ -1041,6 +1067,12 @@ export function createApp(deps: Deps) {
       if (req.path.startsWith("/api/desktop/github/")) return await desktopGithub(req);
       if (req.path === "/api/desktop/update" && req.method === "GET") return await desktopUpdate(req);
       if (req.path === "/api/desktop/sync") return await desktopSync(req);
+      // Bauplan aus dem Web in die Desktop-App holen, mit dem Lenzo-Schlüssel
+      if (req.path === "/api/desktop/blueprint" && req.method === "GET") {
+        const owner = await keyOwner(req.authorization);
+        if (!owner) return { status: 401, body: { error: "Für den Bauplan die App mit deinem Lenzo-Konto verbinden." } };
+        return { status: 200, body: (await db.get<Blueprint>("blueprint", owner)) ?? EMPTY_BLUEPRINT };
+      }
       if (req.path === "/api/cron" && req.method === "GET") return { status: 200, body: await cron(req.authorization) };
       if (req.path === "/api/profile" && (req.method === "GET" || req.method === "POST")) return { status: 200, body: await profileRoute(req.method, req.authorization, req.body) };
       if (req.path === "/api/public/waitlist" && req.method === "POST") return { status: 200, body: await publicWaitlist(req.body, req.ip) };

@@ -150,6 +150,7 @@ pub fn run() {
             lenzo::lenzo_auth,
             lenzo::sync_get,
             lenzo::sync_put,
+            lenzo::lenzo_blueprint,
             lenzo::lenzo_connect,
             lenzo::lenzo_disconnect,
             term::term_start,

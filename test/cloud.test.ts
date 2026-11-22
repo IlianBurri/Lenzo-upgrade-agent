@@ -452,6 +452,15 @@ test("ein fremdes Konto kommt samt Auftrag auf die Warteliste, nur der Besitzer 
   assert.equal(list.length, 1);
   assert.equal(list[0].email, "anna@example.com");
   assert.equal(list[0].task, "Fix den Login");
+
+  // Alle auf einmal: nur Einträge mit Konto, Formular-Einträge bleiben stehen
+  assert.equal((await req("POST", "/api/admin/members/all", "Bearer fremd")).status, 403);
+  await db.put("waitlist", "form:b", { userId: "", email: "b@example.com", at: "2026-11-01T00:00:00Z" });
+  assert.deepEqual((await req("POST", "/api/admin/members/all", OWNER)).body, { approved: 1 });
+  assert.deepEqual(((await req("GET", "/api/waitlist", OWNER)).body as any[]).map((w) => w.email), ["b@example.com"]);
+  assert.deepEqual((await req("POST", "/api/waitlist", "Bearer fremd", {})).body, { member: true });
+  await db.del("waitlist", "form:b");
+  await db.del("member", "user_2");
 });
 
 test("Einrichtung: Stand, Workflow-PR mergen, Schlüssel verschlüsselt als Secret, Lenzo behält ihn nicht", async () => {
@@ -743,6 +752,31 @@ test("Desktop-Sync: Einstellungen mit dem Lenzo-Schlüssel ablegen und holen", a
   assert.equal((await call("PUT", "/api/desktop/sync", { data: { "fremd": "x" } }, auth)).status, 400, "nur lenzo.-Schlüssel");
   assert.equal((await call("PUT", "/api/desktop/sync", { data: { "lenzo.x": 5 } }, auth)).status, 400, "nur Text");
   assert.equal((await call("PUT", "/api/desktop/sync", { data: { "lenzo.x": "a".repeat(600_000) } }, auth)).status, 413);
+});
+
+test("Desktop holt den Bauplan aus dem Web, nur mit Lenzo-Schlüssel", async () => {
+  await ok("PUT", "/api/blueprint", { name: "Coiffeur", answers: { idea: "Online-Termine" } });
+  const { key } = await ok("POST", "/api/mcp/key");
+  assert.equal((await call("GET", "/api/desktop/blueprint", undefined, OWNER)).status, 401);
+  const got = await call("GET", "/api/desktop/blueprint", undefined, `Bearer ${key}`);
+  assert.equal((got.body as any).answers.idea, "Online-Termine");
+});
+
+test("Geräte: die App meldet sich beim Abgleich, im Web sichtbar und entfernbar", async () => {
+  const { key } = await ok("POST", "/api/mcp/key");
+  const start = (q: string) => app({ method: "GET", path: "/api/desktop/sync", query: new URLSearchParams(q), authorization: `Bearer ${key}`, body: undefined });
+  const id = "a".repeat(32);
+  await start(`device=${id}&name=LAPTOP-ILIAN&version=0.2.4`);
+  await start(`device=${id}&name=LAPTOP-ILIAN&version=0.2.5`);
+  await start(`device=kurz&name=X&version=0.2.4`);
+  await start(`device=${"b".repeat(32)}&name=<script>&version=1`);
+  const list = await ok("GET", "/api/devices");
+  assert.equal(list.length, 1, "ungültige Angaben zählen nicht, dasselbe Gerät nur einmal");
+  assert.equal(list[0].version, "0.2.5");
+  assert.equal(list[0].name, "LAPTOP-ILIAN");
+  assert.equal(list[0].owner, undefined);
+  await ok("DELETE", `/api/devices/${id}`);
+  assert.deepEqual(await ok("GET", "/api/devices"), []);
 });
 
 test("Bauplan über MCP: Schlüssel anlegen, Bauplan holen, widerrufen", async () => {

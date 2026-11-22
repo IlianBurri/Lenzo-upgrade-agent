@@ -106,6 +106,21 @@ export function mergeSuggestion(bp: Bauplan, s: Partial<Bauplan>): Bauplan {
   return next;
 }
 
+/** Bauplan aus dem Web (lenzo.fun, src/cloud/blueprint.ts): Schritte auf die Felder hier abbilden.
+ *  Pro Schritt die angeklickten Optionen, dann der eigene Text. Das Problem landet bei der Idee. */
+interface WebBlueprint { answers?: Record<string, string | undefined>; choices?: Record<string, string[] | undefined> }
+const FROM_WEB: Record<string, FieldKey> = { idea: "idee", problem: "idee", audience: "kunden", platform: "plattform", stack: "stack", budget: "budget", structure: "aufbau", hosting: "hosting" };
+
+export function fromWeb(web: WebBlueprint): Partial<Bauplan> {
+  const out: Partial<Bauplan> = {};
+  for (const [step, key] of Object.entries(FROM_WEB)) {
+    const text = [...(web.choices?.[step] ?? []), web.answers?.[step]?.trim() ?? ""].filter(Boolean).join(", ");
+    if (text) out[key] = out[key] ? `${out[key]}
+Problem: ${text}` : text;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ Plan als freies Dokument
 
 /** Auftrag an die KI: das ganze Plan-Dokument nach deiner Anweisung überarbeiten */
