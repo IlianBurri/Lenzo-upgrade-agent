@@ -23,6 +23,7 @@ mod routine;
 mod telegram;
 mod term;
 mod discord;
+mod slack;
 mod power;
 mod workspace;
 mod wstools;
@@ -41,6 +42,7 @@ pub fn run() {
         .manage(term::Terms::default())
         .manage(telegram::Bot::default())
         .manage(discord::Bot::default())
+        .manage(slack::Bot::default())
         .manage(power::Awake::default())
         .setup(|app| { browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
@@ -124,6 +126,14 @@ pub fn run() {
             discord::dc_answer,
             discord::dc_clear,
             discord::dc_resume,
+            slack::sl_set_tokens,
+            slack::sl_status,
+            slack::sl_pair_start,
+            slack::sl_send,
+            slack::sl_answer,
+            slack::sl_clear,
+            slack::sl_resume,
+            slack::sl_manifest,
             power::awake_set,
             workspace::ws_connect,
             workspace::ws_status,

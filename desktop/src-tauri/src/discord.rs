@@ -78,7 +78,7 @@ pub fn handle_event(kind: &str, d: &Value, paired: Option<&str>, code: Option<&s
     (None, None)
 }
 
-fn set_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
+pub(crate) fn set_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
     let tcp = match ws.get_mut() {
         MaybeTlsStream::Plain(s) => s,
         MaybeTlsStream::Rustls(s) => s.get_mut(),
