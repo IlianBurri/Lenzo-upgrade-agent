@@ -92,3 +92,12 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 :is(.btn.primary, .send-btn, .lz-cta, .lp-btn--dark)[data-loading] { --load: var(--on-accent); }
 .btn.danger[data-loading] { --load: var(--red); }
 @keyframes btn-load { to { rotate: 360deg; } }
+
+/* Handy: Regeln für Touch-Geräte, gilt für Startseite und Dashboard */
+a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.dialog .card-body, .lp-nav, [role="dialog"] { overscroll-behavior: contain; }
+@media (pointer: coarse) {
+  /* Unter 16px zoomt das iPhone beim Antippen in das Feld */
+  input, select, textarea { font-size: max(16px, 1em); }
+  a:active, button:active:not(:disabled), summary:active { opacity: .72; }
+}

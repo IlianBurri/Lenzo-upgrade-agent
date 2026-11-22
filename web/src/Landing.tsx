@@ -5,7 +5,6 @@ import { Icons, ThemeButton, Wordmark } from "./landing/art";
 import { Developers, Faq, Footer, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
 import { Story } from "./landing/Story";
-import { DotWaves } from "./landing/DotWaves";
 import { useLocalTheme } from "./theme";
 import { getLang, t } from "./i18n";
 import "./landing.css";
@@ -140,7 +139,6 @@ export function Landing() {
         <Transparency />
         <Faq />
         <section className="lz-cta-band" data-reveal aria-labelledby="lz-cta">
-          <DotWaves />
           <h2 id="lz-cta">{t("Planen, bauen lassen, managen")}</h2>
           <p>{t("Du triffst die Entscheidungen. Dein Agent baut, Lenzo hält es aktuell.")}</p>
           <button className="lp-btn lz-cta" onClick={start}>{t("Projekt starten")}</button>
