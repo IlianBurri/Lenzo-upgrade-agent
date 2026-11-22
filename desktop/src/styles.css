@@ -1404,3 +1404,17 @@ pre.diff .dl.meta { color: var(--muted); }
 .pr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pr-row b { flex: 1; min-width: 200px; }
 .pr-review { margin: 0; max-height: 420px; overflow: auto; white-space: pre-wrap; font: 13px/1.5 var(--font); padding: 10px 12px; border-radius: var(--radius); background: var(--hover); }
+
+/* Markdown in Antworten: Absätze statt pre-wrap, kompakte Abstände */
+.msg.md { white-space: normal; }
+.msg.md > :first-child { margin-top: 0; }
+.msg.md > :last-child { margin-bottom: 0; }
+.msg.md p, .msg.md ul, .msg.md ol, .msg.md pre { margin: 0 0 8px; }
+.msg.md ul, .msg.md ol { padding-left: 20px; }
+.msg.md li + li { margin-top: 2px; }
+.msg.md h1, .msg.md h2, .msg.md h3 { font-size: 1em; font-weight: 650; margin: 12px 0 6px; }
+.msg.md code { font: .92em ui-monospace, Consolas, monospace; background: var(--raised); padding: 1px 5px; border-radius: 5px; }
+.msg.md pre { background: var(--raised); padding: 10px 12px; border-radius: 10px; overflow-x: auto; }
+.msg.md pre code { background: none; padding: 0; }
+.msg.md a { color: var(--accent); }
+.msg.md.streaming::after { display: none; }
