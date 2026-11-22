@@ -53,3 +53,10 @@
 @media (prefers-reduced-transparency: reduce) {
   .lp-bar.is-compact, .lp-btn--secondary, .lp-chip-btn, .st-window, .lz-run, .lz-done li { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* Unslop-Durchgang: ruhigerer Abstand nach der Story, Schlussband mit Luft */
+.st + .lz-done { padding-top: 64px; }
+.lz-cta-band { padding: 96px 24px; text-align: center; }
+.lz-cta-band h2 { margin: 0; font-size: clamp(2rem, 1.2rem + 2.4vw, 3.25rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 500; text-wrap: balance; }
+.lz-cta-band p { margin: 16px auto 0; max-width: 46ch; color: var(--text-muted); font-size: 17px; }
+.lz-cta-band .lp-btn { margin-top: 32px; height: 48px; padding: 0 24px; font-size: 16px; border-radius: 999px; }

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "../i18n";
 import { Icons, Wordmark } from "./art";
 import { TOOL_LOGOS } from "./tools";
-import { PixelArc } from "./PixelArc";
 
 const SIGN_IN = "/app";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -98,7 +97,6 @@ function RunCard() {
 export function Developers() {
   return (
     <section className="lz-dev" id="entwickler" aria-labelledby="lz-dev">
-      <PixelArc />
       <div className="lp-wrap lz-dev__grid">
         <div data-reveal>
           <span className="lz-eyebrow">{t("Managen")}</span>
@@ -199,7 +197,6 @@ export function Footer() {
           <a href={en ? "/" : "/en"} hrefLang={en ? "de" : "en"}><Icons.globe width={16} height={16} /> {en ? "Deutsch" : "English"}</a>
         </div>
       </div>
-      <div className="lz-foot__mark" aria-hidden="true" />
     </footer>
   );
 }
