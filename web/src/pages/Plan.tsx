@@ -78,7 +78,8 @@ export function Plan() {
   if (error) return <div className="error-box" role="alert">{error}</div>;
   if (!bp) return <Skeletons head label={t("Lade deinen Bauplan …")} />;
 
-  const current = STEPS[step];
+  // Auf dem letzten Reiter «Skill» gibt es keinen Schritt: dann den letzten nehmen, angezeigt wird er dort nicht
+  const current = STEPS[Math.min(step, EXPORT - 1)];
   const picked = bp.choices?.[current.id] ?? [];
   const setAnswer = (id: StepId, text: string) => update({ ...bp, answers: { ...bp.answers, [id]: text } });
   const setPicked = (list: string[]) => update({ ...bp, choices: { ...bp.choices, [current.id]: list } });
