@@ -8,6 +8,7 @@ import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
 import { TelegramSettings } from "./TelegramSettings";
 import { DiscordSettings } from "./DiscordSettings";
+import { SlackSettings } from "./SlackSettings";
 import { SleeplessSetting } from "./Sleepless";
 import { AboLimits } from "./AboLimits";
 import { loadAutoReview, saveAutoReview } from "./autoReview";
@@ -34,7 +35,7 @@ const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
 const KEYWORDS: Partial<Record<Section, string>> = {
   abo: "abo limit woche verbrauch nutzung claude", allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
-  verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
+  verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord slack freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
@@ -75,7 +76,7 @@ export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUs
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "konto" && <Account onAccountChange={onAccountChange} />}
         {section === "abo" && <AboLimits />}
-        {section === "handy" && <><TelegramSettings /><DiscordSettings /></>}
+        {section === "handy" && <><TelegramSettings /><DiscordSettings /><SlackSettings /></>}
         {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
         {section === "github" && (
           <div className="settings-stack">

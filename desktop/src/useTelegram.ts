@@ -1,4 +1,4 @@
-// Brücke zum Handy (Telegram, telegram.rs, und Discord, discord.rs): schickt Freigaben mit Knöpfen und fertige Antworten,
+// Brücke zum Handy (Telegram, telegram.rs, Discord, discord.rs, und Slack, slack.rs): schickt Freigaben mit Knöpfen und fertige Antworten,
 // nimmt Knopfdrücke und Aufträge entgegen. Läuft, solange die App offen ist.
 import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -33,7 +33,7 @@ export function useTelegram(h: Handlers) {
   useEffect(() => {
     // An alle gekoppelten Messenger. Ist einer nicht gekoppelt, tut sein Befehl nichts.
     const send = (text: string, buttons: [string, string][] = []) => {
-      for (const cmd of ["tg_send", "dc_send"]) void invoke(cmd, { text, buttons }).catch(() => {});
+      for (const cmd of ["tg_send", "dc_send", "sl_send"]) void invoke(cmd, { text, buttons }).catch(() => {});
     };
     // Freigaben und Ergebnisse aus den Chats
     const off = onRemote((e) => {
@@ -52,7 +52,7 @@ ${(d.text || "(keine Antwort)").slice(0, 3500)}`); return; }
         void send(`${d.ok ? "Fertig" : "Problem"}: ${d.agent} in ${d.project}\n\n${(d.text || "(keine Antwort)").slice(0, 1500)}`);
       }
     });
-    // Was vom Handy kommt (nur aus dem gekoppelten Chat, das prüfen telegram.rs und discord.rs)
+    // Was vom Handy kommt (nur aus dem gekoppelten Chat, das prüfen telegram.rs, discord.rs und slack.rs)
     const onMessage = (answerCmd: string) => ({ payload: p }: { payload: Incoming }) => {
       if (p.kind === "button" && p.data && p.callbackId) {
         const b = parseButton(p.data);
@@ -68,8 +68,8 @@ ${(d.text || "(keine Antwort)").slice(0, 3500)}`); return; }
         }
       }
     };
-    const uns = [listen<Incoming>("telegram", onMessage("tg_answer")), listen<Incoming>("discord", onMessage("dc_answer"))];
-    for (const cmd of ["tg_resume", "dc_resume"]) void invoke(cmd).catch(() => {});
+    const uns = [listen<Incoming>("telegram", onMessage("tg_answer")), listen<Incoming>("discord", onMessage("dc_answer")), listen<Incoming>("slack", onMessage("sl_answer"))];
+    for (const cmd of ["tg_resume", "dc_resume", "sl_resume"]) void invoke(cmd).catch(() => {});
     return () => { off(); for (const un of uns) void un.then((f) => f()); };
   }, []);
 }
