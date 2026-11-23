@@ -70,6 +70,9 @@ function Datenschutz() {
               deinen Rechnern (ohne Schlüssel und Projektpfade), und pro Rechner Name, App-Version und wann die App zuletzt
               gestartet wurde. Projekte, Code und Chats bleiben auf deinem Rechner.</>}
               where="Supabase (London, UK)" />
+            <Row what="Backup" data={<>Einmal täglich eine Sicherung aller oben genannten Einträge, verschlüsselt mit einem
+              Schlüssel, den nur der Betreiber hat. Lenzo selbst kann die Sicherung nicht lesen.</>}
+              where="GitHub Inc., USA (privates Repo)" />
             <Row what="Warteliste" data={<>E-Mail-Adresse, Zeitpunkt und der Auftrag, den du auf der Startseite geschrieben hast.
               Über das Formular ohne Konto zusätzlich, falls angegeben, Name und «Was willst du bauen?». Gegen Spam
               speichern wir eine nicht umkehrbare Prüfsumme deiner IP-Adresse, nie die Adresse selbst.</>}

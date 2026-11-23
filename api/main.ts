@@ -23,6 +23,9 @@ function getApp() {
   app = createApp({
     db, github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
     publicUrl, cronSecret: CRON_SECRET,
+    // Tägliches Backup (Supabase Gratis-Plan hat keine): privates Repo und öffentlicher Schlüssel aus scripts/backup-keys.mjs
+    backup: process.env.LENZO_BACKUP_REPO && process.env.LENZO_BACKUP_PUBLIC_KEY
+      ? { repo: process.env.LENZO_BACKUP_REPO, publicKey: process.env.LENZO_BACKUP_PUBLIC_KEY } : undefined,
     // Installer der Desktop-App: Releases «desktop-v…» im privaten Repo
     desktopReleases: desktopReleases(process.env.LENZO_DESKTOP_REPO || "IlianBurri/Lenzo-upgrade-agent"),
     // GitHub-OAuth-App der Desktop-App (Callback http://127.0.0.1/callback). Ohne beide Werte antwortet die Route mit 503.

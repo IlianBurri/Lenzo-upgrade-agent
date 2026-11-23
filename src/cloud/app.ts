@@ -18,6 +18,7 @@ import { AGENT_SECRETS, checkSecretValue, isAgentSecret, sealSecret } from "./se
 import { MEMBER_LIMITS } from "./limits.js";
 import { TEMPLATES } from "./templates.js";
 import { EMPTY_BLUEPRINT, parseBlueprint, type Blueprint } from "./blueprint.js";
+import { backupPath, sealBackup } from "./backup.js";
 import { mcpHandle } from "./mcp.js";
 
 export class HttpError extends Error {
@@ -74,6 +75,8 @@ export interface Deps {
   /** Frühere Adressen. Workflows, die damals eingerichtet wurden, melden sich noch dort. */
   oldUrls?: string[];
   cronSecret?: string;
+  /** Tägliches, verschlüsseltes Backup in ein privates Repo des Admins (backup.ts). Ohne beide Werte kein Backup. */
+  backup?: { repo: string; publicKey: string };
   env: { apiKey: boolean; openaiKey: boolean };
   /** Release Notes holen; Standard: npm-Registry und GitHub-Releases mit dem Token des Kontos */
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
@@ -908,7 +911,19 @@ export function createApp(deps: Deps) {
         db.put("job", job.id, { ...next, lastNote: `Fehler: ${friendlyError(err) ?? (err as Error).message}` }));
     }
     await dispatch();
-    return { due: due.length };
+    // Backup zuletzt: ein Fehler dabei hält die Jobs nicht auf, steht aber in der Antwort und im Log
+    let backup = "aus";
+    if (deps.backup) {
+      try {
+        const at = now();
+        await github.writeFile(await deps.githubToken(await adminId()), deps.backup.repo, "main", backupPath(at), await sealBackup(db, deps.backup.publicKey, at), `Backup ${at.slice(0, 10)}`);
+        backup = "ok";
+      } catch (err) {
+        console.error("Backup fehlgeschlagen", err);
+        backup = `Fehler: ${friendlyError(err) ?? (err as Error).message}`;
+      }
+    }
+    return { due: due.length, backup };
   };
 
   /**
