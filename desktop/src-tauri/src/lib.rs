@@ -32,12 +32,15 @@ mod wstools;
 pub fn mcp_stdio(provider: &str) { if provider == "browser" { browsectl::run_stdio() } else { wstools::run_stdio(provider) } }
 
 pub fn run() {
-    tauri::Builder::default()
-        // Nur eine Lenzo pro Rechner: ein zweiter Start holt das offene Fenster nach vorne, sonst fragen
-        // zwei Kopien gleichzeitig Telegram, Discord und Slack ab und überschreiben sich beim Geräte-Sync
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = tauri::Manager::get_webview_window(app, "main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
-        }))
+    let builder = tauri::Builder::default();
+    // Nur eine Lenzo pro Rechner: ein zweiter Start holt das offene Fenster nach vorne, sonst fragen zwei Kopien
+    // gleichzeitig Telegram, Discord und Slack ab und überschreiben sich beim Geräte-Sync.
+    // Nicht im Dev-Build (cargo tauri dev), damit man an Lenzo arbeiten kann, während die installierte Lenzo läuft.
+    #[cfg(not(debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(w) = tauri::Manager::get_webview_window(app, "main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
+    }));
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
