@@ -53,8 +53,8 @@ function Datenschutz() {
         <table>
           <thead><tr><th>Bereich</th><th>Daten</th><th>Dienstleister</th></tr></thead>
           <tbody>
-            <Row what="Anmeldung" data="E-Mail-Adresse, Name, Profilbild, GitHub-Benutzername, Anmeldezeitpunkte"
-              where="Clerk Inc., USA" />
+            <Row what="Anmeldung" data="E-Mail-Adresse, Name, Profilbild, GitHub-Benutzername (bei Anmeldung mit GitHub), Anmeldezeitpunkte. Bei Anmeldung mit Google übermittelt Google Name, E-Mail-Adresse und Profilbild."
+              where="Clerk Inc., USA; bei Google-Anmeldung Google LLC, USA" />
             <Row what="GitHub-Zugriff" data={<>Zugangstoken zu deinem GitHub-Konto. Damit liest Lenzo die
               Repos, die du hinzufügst, legt Branches, Pull Requests, die Workflow-Datei und Secrets an.
               Das Token verwaltet Clerk, Lenzo speichert es nicht selbst.</>}

@@ -20,7 +20,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
   </> },
   { id: "start", title: "Erste Schritte", body: <>
     <ol>
-      <li>Auf <a href="/">lenzo.fun</a> mit GitHub anmelden.</li>
+      <li>Auf <a href="/">lenzo.fun</a> mit GitHub oder Google anmelden. Für den Bauplan reicht Google, zum Managen von Repos verbindest du danach GitHub.</li>
       <li>Sobald dein Konto freigeschaltet ist, öffnet sich die Seite <b>Heute</b>. Dort siehst du, wie weit dein
         Bauplan ist, was gerade läuft, und den Download der Desktop-App.</li>
       <li>Desktop-App herunterladen und installieren (siehe <a href="#desktop">Desktop-App</a>).</li>
