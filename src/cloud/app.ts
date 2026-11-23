@@ -50,7 +50,8 @@ export function friendlyError(err: unknown): string | undefined {
     if (/repository|github|install/i.test(msg)) return "Vercel hat keinen Zugriff auf das neue GitHub-Repo. Gib der Vercel-App auf GitHub Zugriff auf alle Repos.";
     return "Vercel hat die Anfrage abgelehnt. Versuch es nochmal.";
   }
-  if (/Clerk hat kein GitHub-Token/.test(msg)) return "Dein GitHub-Konto ist nicht mehr verbunden. Melde dich bei Lenzo ab und wieder an.";
+  // Auch wer sich mit Google angemeldet hat, landet hier: Bauplan geht ohne GitHub, Managen braucht es
+  if (/Clerk hat kein GitHub-Token/.test(msg)) return "Dein Lenzo-Konto ist nicht mit GitHub verbunden. Verbinde es unter Managen → Repos mit «GitHub verbinden». Der Bauplan geht auch ohne.";
   if (/fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|CONNECT_TIMEOUT|socket hang up/i.test(msg)) return "Ein Dienst war gerade nicht erreichbar. Versuch es gleich nochmal.";
   return undefined;
 }
