@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Icons, ThemeButton, Wordmark } from "./landing/art";
 import { Developers, Faq, Footer, Takes, Transparency } from "./landing/Sections";
 import { Waitlist } from "./landing/Waitlist";
+import { HeroPreview } from "./landing/HeroPreview";
 import { Story } from "./landing/Story";
 import { useLocalTheme } from "./theme";
 import { getLang, t } from "./i18n";
@@ -117,6 +118,7 @@ function Hero() {
           </div>
           <p className="lp-hero__hint">{t("Für Windows. Lenzo ist gerade nur auf Einladung offen: Nach dem Einloggen findest du die App unter «Heute».")}</p>
         </div>
+        <HeroPreview />
       </div>
     </section>
   );
