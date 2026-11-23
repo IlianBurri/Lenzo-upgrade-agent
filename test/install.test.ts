@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { installCommand, installEnv } from "../src/project.js";
+import { ensurePackageManager, installCommand, installEnv, packageManagerSpec } from "../src/project.js";
 import { run } from "../src/shell.js";
 
 test("Installationsbefehle lassen Änderungen am Lockfile zu", () => {
@@ -17,12 +17,11 @@ test("Installationsbefehle lassen Änderungen am Lockfile zu", () => {
   assert.deepEqual(installEnv("pnpm"), {});
 });
 
-let pnpm = true;
-try { execFileSync("pnpm", ["--version"], { stdio: "ignore", shell: true }); } catch { pnpm = false; }
-
-test("pnpm installiert mit CI=1 trotz veraltetem Lockfile", { skip: !pnpm && "pnpm nicht installiert" }, async () => {
+test("pnpm installiert mit CI=1 trotz veraltetem Lockfile, fehlt es, holt Lenzo es", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "relvo-pnpm-"));
   try {
+    ensurePackageManager(dir, "pnpm");
+    assert.ok((await run("pnpm --version", dir)).ok, "pnpm ist danach aufrufbar, auch für Kindprozesse");
     writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "t", private: true, dependencies: { "is-number": "7.0.0" } }));
     const first = await run("pnpm install --lockfile-only", dir);
     assert.ok(first.ok, first.output);
@@ -35,6 +34,23 @@ test("pnpm installiert mit CI=1 trotz veraltetem Lockfile", { skip: !pnpm && "pn
 
     const fixed = await run(installCommand("pnpm"), dir);
     assert.ok(fixed.ok, fixed.output);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Version von pnpm und Yarn: Feld packageManager, sonst passend zum Lockfile", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "relvo-pm-"));
+  try {
+    assert.equal(packageManagerSpec(dir, "pnpm"), "pnpm@9");
+    writeFileSync(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: '6.0'\n");
+    assert.equal(packageManagerSpec(dir, "pnpm"), "pnpm@8");
+    writeFileSync(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: 5.4\n");
+    assert.equal(packageManagerSpec(dir, "pnpm"), "pnpm@7");
+    writeFileSync(path.join(dir, "package.json"), JSON.stringify({ packageManager: "pnpm@9.15.4+sha512.abc" }));
+    assert.equal(packageManagerSpec(dir, "pnpm"), "pnpm@9.15.4");
+    assert.equal(packageManagerSpec(dir, "yarn"), "yarn@1", "fremdes Feld zählt nicht");
+    assert.equal(ensurePackageManager(dir, "npm"), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
