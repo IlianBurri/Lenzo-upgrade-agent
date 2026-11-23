@@ -1,4 +1,5 @@
 // Eingang auf Vercel: vercel.json leitet alle /api/*-Anfragen hierher.
+import { reportError } from "../src/cloud/report.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createApp } from "../src/cloud/app.js";
 import { githubToken, identifyUser, verifyOwner } from "../src/cloud/auth.js";
@@ -23,6 +24,7 @@ function getApp() {
   app = createApp({
     db, github, sandbox: vercelSandbox, verify: verifyOwner, identify: identifyUser, githubToken,
     publicUrl, cronSecret: CRON_SECRET,
+    reportError: (err, tags) => reportError(process.env.SENTRY_DSN, err, tags),
     // Tägliches Backup (Supabase Gratis-Plan hat keine): privates Repo und öffentlicher Schlüssel aus scripts/backup-keys.mjs
     backup: process.env.LENZO_BACKUP_REPO && process.env.LENZO_BACKUP_PUBLIC_KEY
       ? { repo: process.env.LENZO_BACKUP_REPO, publicKey: process.env.LENZO_BACKUP_PUBLIC_KEY } : undefined,

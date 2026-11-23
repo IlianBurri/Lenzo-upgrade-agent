@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { startMonitoring } from "./monitor";
 import * as monaco from "monaco-editor";
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { loader } from "@monaco-editor/react";
@@ -35,6 +36,7 @@ try {
 // Geräte-Sync: zuerst einen neueren Stand von lenzo.fun holen (höchstens 3 Sekunden), dann zeichnen
 void pullOnStart().finally(() => {
   applyAppearance(loadAppearance());
+  startMonitoring();
   createRoot(document.getElementById("root")!).render(<App />);
   startSync();
 });

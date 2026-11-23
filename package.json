@@ -27,6 +27,7 @@
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@openai/codex-sdk": "^0.166.0",
+    "@sentry/browser": "^11.16.0",
     "@vercel/sandbox": "^3.9.1",
     "jose": "^6.2.15",
     "libsodium-wrappers": "^0.7.16",

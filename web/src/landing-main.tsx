@@ -17,3 +17,5 @@ const app = <StrictMode><Landing /></StrictMode>;
 // Im Entwicklungsserver gibt es kein vorgerendertes HTML
 if (root.hasChildNodes()) hydrateRoot(root, app);
 else createRoot(root).render(app);
+// Erst wenn der Browser Luft hat, damit die Startseite nicht wartet
+(window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 2000)))(() => void import("./monitor").then((m) => m.startMonitoring()));
