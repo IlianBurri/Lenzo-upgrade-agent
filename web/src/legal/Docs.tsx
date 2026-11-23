@@ -75,6 +75,9 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
       <li><b>Git:</b> Änderungen mit Diff, Branches, Commit, Push und Pull Request. Auf <code>main</code> wird nie gepusht.</li>
       <li><b>Terminal</b>, <b>Protokoll</b> (was die Agenten getan haben, mit Kosten) und <b>Gedächtnis</b>
         (was sich Agenten gemerkt haben, sichtbar und löschbar).</li>
+      <li><b>Veröffentlichen</b> (Raketen-Knopf oben im Projekt): startet im Terminal den Befehl deines Hosting-Anbieters
+        aus dem Bauplan, zurzeit Vercel oder Netlify. Beim ersten Mal meldest du dich dort an und verknüpfst das Projekt.
+        Lenzo speichert dafür keine Zugangsdaten.</li>
     </ul>
     <h3>Aufgaben aus dem Bauplan</h3>
     <p>Im Reiter Jobs zerlegt «Aufgaben erstellen» deinen Plan in kleine Schritte und verteilt sie an dein Team.

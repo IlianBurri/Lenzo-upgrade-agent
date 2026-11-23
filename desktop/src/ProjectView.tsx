@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import Editor from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon } from "lucide-react";
+import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, Rocket, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -20,6 +20,7 @@ import { Manage } from "./Manage";
 import { PlanDoc } from "./PlanDoc";
 import { Terminal } from "./Terminal";
 import { Tree, type Entry } from "./Tree";
+import { deployFor } from "./deploy";
 import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
 import { resultMessage, taskMessage } from "./delegation";
 import { fileIcon } from "./fileIcons";
@@ -108,6 +109,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const [showTerm, setShowTerm] = useState(false);
+  // Befehl fürs Terminal beim Veröffentlichen, mit Zähler, damit ein zweiter Klick eine neue Sitzung startet
+  const [termCommand, setTermCommand] = useState<{ cmd: string; n: number } | null>(null);
   // Neues Projekt: Planung ist Pflicht, bevor der Agent arbeitet. Bestehende Repos öffnen ohne Sperre.
   const [isNew, setIsNew] = useState(() => localStorage.getItem(`lenzo.new:${root}`) === "1");
   // Entwurf: neues Projekt im Datenordner der App, bis du es mit «Speichern unter» ablegst
@@ -358,6 +361,18 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
   const planMissing = isNew && !(bauplan && isComplete(bauplan));
+  // Veröffentlichen: Befehl des Anbieters aus dem Bauplan im Terminal starten, sichtbar und mit Rückfrage
+  const publish = () => {
+    const d = bauplan ? deployFor(bauplan.hosting) : null;
+    if (!d) { onError(`Für «${bauplan?.hosting.trim() || "offen"}» gibt es noch keinen Knopf. Wähl im Plan unter Hosting Vercel oder Netlify, oder bitte deinen Agent, das Projekt zu veröffentlichen.`); return; }
+    if (!confirm(`Projekt auf ${d.provider} veröffentlichen?
+
+Im Terminal startet: ${d.command}
+Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Projekt.`)) return;
+    setTermCommand((c) => ({ cmd: d.command, n: (c?.n ?? 0) + 1 }));
+    setProjectTab("code");
+    setShowTerm(true);
+  };
   planMissingRef.current = planMissing;
 
   const openFile = async (e: Entry) => {
@@ -584,6 +599,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           <div className="head-right">
             {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
             {!draft && <LiveTeamButton live={live} onClick={() => setLiveOpen(true)} />}
+            {!draft && bauplan && <button className="icon-btn head-deploy" title={deployFor(bauplan.hosting) ? `Veröffentlichen auf ${deployFor(bauplan.hosting)!.provider}` : "Veröffentlichen"} aria-label="Veröffentlichen" onClick={publish}><Rocket size={16} aria-hidden="true" /></button>}
             <button className="icon-btn head-new" onClick={props.onNewProject} title="Neues Projekt (Strg+N)" aria-label="Neues Projekt"><Plus size={17} aria-hidden="true" /></button>
             <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
           </div>
@@ -723,7 +739,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
               <div className="term-bar">
                 <button className="with-icon" onClick={() => setShowTerm(!showTerm)}><SquareTerminal size={15} aria-hidden="true" />{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
               </div>
-              {showTerm && <Terminal root={root} />}
+              {showTerm && <Terminal key={termCommand?.n ?? 0} root={root} command={termCommand?.cmd} />}
             </section>
           </div>
         )}
