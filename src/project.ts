@@ -29,7 +29,9 @@ export function detectPackageManager(root: string): PackageManager {
 export function packageManagerSpec(root: string, pm: "pnpm" | "yarn"): string {
   try {
     const field = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).packageManager;
-    if (typeof field === "string" && field.startsWith(`${pm}@`)) return field.split("+")[0];
+    // Nur eine saubere Versionsangabe: der Wert stammt aus dem Repo und landet in einem Shell-Befehl
+    const spec = typeof field === "string" ? field.split("+")[0] : "";
+    if (spec.startsWith(`${pm}@`) && /^(pnpm|yarn)@\d+(\.\d+){0,2}$/.test(spec)) return spec;
   } catch { /* keine oder kaputte package.json */ }
   if (pm === "yarn") return "yarn@1"; // Yarn 2+ bringt seine Version über yarnPath selbst mit
   const head = existsSync(path.join(root, "pnpm-lock.yaml")) ? readFileSync(path.join(root, "pnpm-lock.yaml"), "utf8").slice(0, 200) : "";

