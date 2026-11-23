@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { registryInfo, currentVersion, fetchChangelog, pickVersion } from "./changelog.js";
 import {
-  detectPackageManager, findDependency, bumpDependency, installCommand, installEnv, detectChecks, type PackageManager,
+  detectPackageManager, ensurePackageManager, findDependency, bumpDependency, installCommand, installEnv, detectChecks, type PackageManager,
 } from "./project.js";
 import { run, runChecks, git, type CheckResult } from "./shell.js";
 import { runAgent, addUsage, emptyUsage, type TokenUsage, type ClaudeLimits, type Provider } from "./agent.js";
@@ -91,6 +91,8 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
 
   try {
     const pm = detectPackageManager(root);
+    const fetched = ensurePackageManager(root, pm);
+    if (fetched) log({ kind: "info", text: `${fetched} war nicht installiert und wurde für diesen Lauf geholt` });
     const locations = findDependency(root, o.pkg);
     if (locations.length === 0) throw new Error(`${o.pkg} kommt in keiner package.json in ${repoRoot} vor.`);
 

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { addUsage, emptyUsage, runAgent, type ClaudeLimits, type Provider } from "./agent.js";
 import { consoleLogger, type Logger } from "./log.js";
-import { detectChecks, detectPackageManager, installCommand, installEnv } from "./project.js";
+import { detectChecks, detectPackageManager, ensurePackageManager, installCommand, installEnv } from "./project.js";
 import { startLive } from "./live.js";
 import { captureProof, type ProofMode } from "./proof.js";
 import { scanProject } from "./security.js";
@@ -97,6 +97,8 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
 
   const node = existsSync(path.join(root, "package.json"));
   const pm = detectPackageManager(root);
+  const fetched = ensurePackageManager(root, pm);
+  if (fetched) log({ kind: "info", text: `${fetched} war nicht installiert und wurde für diesen Lauf geholt` });
   const checks = o.checks?.length ? o.checks : detectChecks(root, pm);
   const base: UpgradeResult = {
     status: "noop", pkg: title, from: "", to: "", packageManager: pm, checks,

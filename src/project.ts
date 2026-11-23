@@ -1,6 +1,8 @@
 // Erkennt, wie ein Projekt aufgebaut ist: Paketmanager, wo die Abhängigkeit
 // steht, welche Checks (Typecheck, Tests, Build …) es gibt.
 import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
+import { execSync } from "node:child_process";
+import os from "node:os";
 import path from "node:path";
 
 export type PackageManager = "npm" | "pnpm" | "yarn";
@@ -21,6 +23,30 @@ export function detectPackageManager(root: string): PackageManager {
   if (existsSync(path.join(root, "pnpm-lock.yaml"))) return "pnpm";
   if (existsSync(path.join(root, "yarn.lock"))) return "yarn";
   return "npm";
+}
+
+/** Welche Version von pnpm oder Yarn das Projekt erwartet: das Feld packageManager, sonst passend zum Lockfile */
+export function packageManagerSpec(root: string, pm: "pnpm" | "yarn"): string {
+  try {
+    const field = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).packageManager;
+    if (typeof field === "string" && field.startsWith(`${pm}@`)) return field.split("+")[0];
+  } catch { /* keine oder kaputte package.json */ }
+  if (pm === "yarn") return "yarn@1"; // Yarn 2+ bringt seine Version über yarnPath selbst mit
+  const head = existsSync(path.join(root, "pnpm-lock.yaml")) ? readFileSync(path.join(root, "pnpm-lock.yaml"), "utf8").slice(0, 200) : "";
+  const v = Number(head.match(/lockfileVersion:\s*'?([\d.]+)/)?.[1] ?? 9);
+  return v >= 9 ? "pnpm@9" : v >= 6 ? "pnpm@8" : "pnpm@7";
+}
+
+/** GitHub Actions und die Sandbox haben nur npm. Fehlt pnpm oder Yarn, holt Lenzo die passende Version in einen eigenen
+ *  Ordner und stellt ihn vorne in den PATH, damit Installation, Checks und der Agent sie finden. Gibt zurück, was geholt wurde. */
+export function ensurePackageManager(root: string, pm: PackageManager): string | null {
+  if (pm === "npm") return null;
+  try { execSync(`${pm} --version`, { cwd: root, stdio: "ignore" }); return null; } catch { /* nicht da */ }
+  const spec = packageManagerSpec(root, pm);
+  const dir = path.join(os.tmpdir(), "lenzo-tools");
+  execSync(`npm install --prefix "${dir}" --no-audit --no-fund ${spec}`, { stdio: "ignore" });
+  process.env.PATH = `${path.join(dir, "node_modules", ".bin")}${path.delimiter}${process.env.PATH ?? ""}`;
+  return spec;
 }
 
 /** Sucht alle package.json im Repo (ohne node_modules usw.). */
