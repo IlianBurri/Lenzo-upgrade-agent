@@ -11,6 +11,8 @@ export interface Db {
   all<T>(kind: Kind): Promise<T[]>;
   put(kind: Kind, id: string, data: unknown): Promise<void>;
   del(kind: Kind, id: string): Promise<boolean>;
+  /** Alle Einträge für das Backup, ohne kurzlebige (Ratenlimits, Lauf-Token) */
+  dump(): Promise<{ kind: string; id: string; data: unknown }[]>;
   appendLog(runId: string, lines: LogLine[]): Promise<void>;
   readLog(runId: string): Promise<LogLine[]>;
 }
@@ -59,6 +61,8 @@ export function postgresDb(url: string): Db {
                 on conflict (kind, id) do update set data = excluded.data`;
     }),
     del: (kind, id) => query(async () => (await sql`delete from relvo_docs where kind = ${kind} and id = ${id}`).count > 0),
+    dump: () => query(async () => (await sql`select kind, id, data from relvo_docs where kind not in ('ratelimit', 'runtoken') order by kind, id`)
+      .map((r) => ({ kind: r.kind as string, id: r.id as string, data: r.data }))),
     appendLog: async (runId, lines) => {
       if (!lines.length) return;
       await query(() => sql`insert into relvo_log ${sql(lines.map((line) => ({ run_id: runId, line: sql.json(line as never) })))}`);
@@ -77,6 +81,8 @@ export function memoryDb(): Db {
     all: async (kind) => [...docs].filter(([k]) => k.startsWith(`${kind}/`)).map(([, v]) => clone(v)) as never,
     put: async (kind, id, data) => { docs.set(`${kind}/${id}`, clone(data)); },
     del: async (kind, id) => docs.delete(`${kind}/${id}`),
+    dump: async () => [...docs].map(([k, v]) => { const i = k.indexOf("/"); return { kind: k.slice(0, i), id: k.slice(i + 1), data: clone(v) }; })
+      .filter((e) => e.kind !== "ratelimit" && e.kind !== "runtoken"),
     appendLog: async (runId, lines) => { logs.set(runId, [...(logs.get(runId) ?? []), ...lines]); },
     readLog: async (runId) => clone(logs.get(runId) ?? []),
   };

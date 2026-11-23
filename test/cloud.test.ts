@@ -291,10 +291,10 @@ test("Cron nur mit Geheimnis, löst fällige Jobs aus", async () => {
     schedule: { kind: "daily", time: "06:00" }, enabled: true,
   });
   assert.equal((await call("GET", "/api/cron", undefined, "Bearer falsch")).status, 401);
-  assert.deepEqual((await call("GET", "/api/cron", undefined, "Bearer cron-secret")).body, { due: 0 });
+  assert.deepEqual((await call("GET", "/api/cron", undefined, "Bearer cron-secret")).body, { due: 0, backup: "aus" });
 
   await db.put("job", job.id, { ...job, nextRunAt: new Date(Date.now() - 1000).toISOString() });
-  assert.deepEqual((await call("GET", "/api/cron", undefined, "Bearer cron-secret")).body, { due: 1 });
+  assert.deepEqual((await call("GET", "/api/cron", undefined, "Bearer cron-secret")).body, { due: 1, backup: "aus" });
   assert.equal(starts[0].config.pkg, "zod");
   const [saved] = await ok("GET", "/api/jobs");
   assert.ok(new Date(saved.nextRunAt) > new Date());
@@ -611,7 +611,7 @@ test("Cron: Jobs eines Kontos, dem der Zugang entzogen wurde, laufen nicht mehr"
   await db.put("job", job.id, { ...job, nextRunAt: new Date(Date.now() - 1000).toISOString() });
 
   await ok("DELETE", "/api/admin/members/user_2");
-  assert.deepEqual((await call("GET", "/api/cron", undefined, "Bearer cron-secret")).body, { due: 0 });
+  assert.deepEqual((await call("GET", "/api/cron", undefined, "Bearer cron-secret")).body, { due: 0, backup: "aus" });
 });
 
 test("Zeitpläne in der Cloud: keine Intervalle, Uhrzeit fest auf den täglichen Cron", async () => {
