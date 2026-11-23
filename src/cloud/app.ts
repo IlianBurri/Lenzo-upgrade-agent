@@ -77,6 +77,8 @@ export interface Deps {
   cronSecret?: string;
   /** Tägliches, verschlüsseltes Backup in ein privates Repo des Admins (backup.ts). Ohne beide Werte kein Backup. */
   backup?: { repo: string; publicKey: string };
+  /** Unerwartete Fehler (500) melden, z. B. an Sentry (report.ts) */
+  reportError?(err: unknown, tags: Record<string, string>): Promise<void>;
   env: { apiKey: boolean; openaiKey: boolean };
   /** Release Notes holen; Standard: npm-Registry und GitHub-Releases mit dem Token des Kontos */
   changelog?: (pkg: string, from: string, to: string, githubToken: string) => Promise<string>;
@@ -920,6 +922,7 @@ export function createApp(deps: Deps) {
         backup = "ok";
       } catch (err) {
         console.error("Backup fehlgeschlagen", err);
+        await deps.reportError?.(err, { path: "/api/cron", job: "backup" });
         backup = `Fehler: ${friendlyError(err) ?? (err as Error).message}`;
       }
     }
@@ -1124,7 +1127,7 @@ export function createApp(deps: Deps) {
       return { status: 200, body: await found.handler({ params: found.params, body: req.body ?? {}, query: req.query, identity }) ?? {} };
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
-      if (status === 500) console.error(err);
+      if (status === 500) { console.error(err); await deps.reportError?.(err, { path: req.path, method: req.method }); }
       // Nur eigene Meldungen (HttpError) gehen wörtlich an den Browser. Rohe Fehler verraten Adressen und Abfragen.
       return { status, body: { error: err instanceof HttpError ? err.message : friendlyError(err) ?? GENERIC_ERROR, ...(err instanceof HttpError ? err.extra : {}) } };
     }

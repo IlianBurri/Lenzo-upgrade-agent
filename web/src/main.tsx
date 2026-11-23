@@ -5,6 +5,7 @@ import "@fontsource-variable/geist-mono";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./tokens.css";
 import "./styles.css";
+import { reportError, startMonitoring } from "./monitor";
 import { CLOUD, DataContext, isActive, useAppData, useRoute } from "./api";
 import { Empty, Icon, showLoading, Skeletons, ToastProvider } from "./ui";
 import { Overview } from "./pages/Overview";
@@ -206,7 +207,7 @@ function Root() {
 class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(err: unknown) { console.error(err); }
+  componentDidCatch(err: unknown) { console.error(err); reportError(err); }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
@@ -223,6 +224,7 @@ class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
+startMonitoring();
 createRoot(document.getElementById("root")!).render(
   <StrictMode><Crash><ToastProvider>{CLOUD && DOCS ? <Docs /> : CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
     : CLOUD ? <Suspense fallback={<Loader />}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></Crash></StrictMode>,
