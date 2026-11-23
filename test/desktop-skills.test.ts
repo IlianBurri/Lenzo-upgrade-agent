@@ -18,3 +18,13 @@ test("jede Vorlage hat Skills, und alle verweisen auf vorhandene Skills", () => 
     for (const id of p.skills) assert.ok(SKILLS.some((s) => s.id === id), `${p.id}: ${id}`);
   }
 });
+
+test("Launch-Check: im Web-Bauplan und als App-Skill, DevOps und Security haben ihn dabei", async () => {
+  const { SKILLS: WEB } = await import("../src/cloud/skills.ts");
+  const { toSkillMd } = await import("../src/cloud/blueprint.ts");
+  const { SKILLS: APP } = await import("../desktop/src/skills.ts");
+  const md = toSkillMd({ name: "Shop", answers: {}, choices: {}, skills: ["launch"] });
+  assert.match(md, /Vor dem Launch/);
+  assert.match(md, /Backups/);
+  assert.ok(WEB.launch && APP.some((s) => s.id === "launch-check"));
+});

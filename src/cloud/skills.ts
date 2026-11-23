@@ -105,6 +105,22 @@ export const SKILLS: Record<string, Skill> = {
       "Erst messen, dann optimieren. Eine Änderung, die nicht messbar hilft, wieder entfernen.",
     ]),
   },
+  launch: {
+    label: "Vor dem Launch",
+    description: "Bevor echte Nutzer kommen: Backups, Datenschutz, Login, Geheimnisse und Fehler-Überwachung sind eingerichtet.",
+    source: "Eigene Regeln von Lenzo, angeregt von Launch-Checklisten für mit KI gebaute Apps",
+    instructions: rules("Vor dem Launch", [
+      "Bevor du «bereit für den Launch» meldest, geh diese Liste durch und nenne pro Punkt: erledigt, offen oder nicht nötig, jeweils mit einem Satz Begründung.",
+      "Backups: Hat die Datenbank automatische Backups (bei Supabase erst ab dem Pro-Plan)? Sonst ein tägliches Backup einrichten und einmal prüfen, dass es sich zurückspielen lässt.",
+      "Datenschutz und Impressum als eigene Seiten. Sie nennen, welche Daten wohin gehen: Login-Anbieter, Datenbank, Analyse, Fehler-Überwachung, Zahlungen.",
+      "Login: Passwort-Reset und E-Mail-Bestätigung funktionieren, nach dem Abmelden sind private Seiten zu, fremde Daten sind über keine Adresse erreichbar.",
+      "Domain: HTTPS überall, alte Adressen leiten weiter, canonical-Link und Vorschaubild zeigen auf die echte Domain.",
+      "Geheimnisse: keine Schlüssel im Repo oder im Browser-Code (.env in .gitignore, auch den Git-Verlauf prüfen). Ein Schlüssel, der je im Repo war, wird erneuert.",
+      "Fehler-Überwachung: Abstürze im Browser und auf dem Server werden gemeldet (zum Beispiel mit Sentry), ohne persönliche Daten.",
+      "Nur wenn es zutrifft: Bei Zahlungen Steuern pro Land (zum Beispiel Stripe Tax) und eine Rückerstattung einmal durchspielen. Bei Apps im Store «Käufe wiederherstellen», die Datenschutz-Angaben im Store, einen sicher aufbewahrten Signierschlüssel und Updates ohne neuen Store-Release planen.",
+      "Was Konten, Kosten oder Rechtstexte betrifft, änderst du nicht selbst: du listest es auf und fragst.",
+    ]),
+  },
 };
 
 export const isSkill = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(SKILLS, id);

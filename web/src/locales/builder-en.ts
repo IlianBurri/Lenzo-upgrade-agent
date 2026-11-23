@@ -22,6 +22,7 @@ export const builderEn: Record<string, string> = {
   "Tests & Qualität": "Tests & quality", "Lenzo prüft selbst, bevor er «fertig» sagt, und baut Wichtiges mit Tests ab.": "Lenzo checks before saying “done” and backs important logic with tests.",
   "Fehlersuche": "Debugging", "Wenn etwas kaputt ist, findet Lenzo zuerst die Ursache, statt wild herumzuprobieren.": "When something breaks, Lenzo finds the cause first instead of guessing.",
   "Sicherheit": "Security", "Keine Geheimnisse im Code, sichere Formulare und Eingaben, nur so viele Rechte wie nötig.": "No secrets in code, safe forms and inputs, only the access that's needed.",
+  "Vor dem Launch": "Before launch", "Bevor echte Nutzer kommen: Backups, Datenschutz, Login, Geheimnisse und Fehler-Überwachung sind eingerichtet.": "Before real users arrive: backups, privacy policy, login, secrets and error monitoring are in place.",
   "Tempo": "Speed", "Die Seite lädt schnell, auch mit schwachem Handy-Empfang.": "The site loads fast, even on a weak mobile connection.",
   "Bauen": "Build",
   "Allgemein": "General", "Bereich": "Section",

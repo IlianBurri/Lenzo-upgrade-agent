@@ -18,6 +18,7 @@ export interface Skill {
 
 const SUPERPOWERS = { repo: "obra/superpowers", url: "https://github.com/obra/superpowers", license: "MIT" };
 const POCOCK = { repo: "mattpocock/skills", url: "https://github.com/mattpocock/skills", license: "MIT" };
+const LENZO = { repo: "Lenzo", url: "https://lenzo.fun/docs", license: "eigene Regeln" };
 const ANTHROPIC = { repo: "anthropics/skills", url: "https://github.com/anthropics/skills", license: "Apache-2.0 (je Skill prüfen)" };
 
 export const SKILLS: Skill[] = [
@@ -60,6 +61,11 @@ export const SKILLS: Skill[] = [
   { id: "brand-voice", title: "Texte im Ton der Marke", inspiredBy: ANTHROPIC,
     description: "Für Website, Launch und Kundenansprache: ehrlich, klar, passend zur Zielgruppe im Plan.",
     steps: ["Lies Zielgruppe und Idee in .lenzo/bauplan.md.", "Keine erfundenen Zahlen, keine Übertreibungen.", "Mach zu jedem Text zwei Varianten mit unterschiedlichem Ton."] },
+  { id: "launch-check", title: "Bereit für den Launch", inspiredBy: LENZO,
+    description: "Bevor echte Nutzer kommen: Backups, Datenschutz, Login, Geheimnisse und Fehler-Überwachung prüfen.",
+    steps: ["Geh die Liste durch und nenne pro Punkt erledigt, offen oder nicht nötig: Backups der Datenbank (bei Supabase erst ab Pro), Datenschutz und Impressum, Passwort-Reset und E-Mail-Bestätigung, HTTPS und echte Domain, keine Schlüssel im Repo oder Git-Verlauf, Fehler-Überwachung ohne persönliche Daten.",
+      "Nur wenn es zutrifft: Steuern und Rückerstattung bei Zahlungen, bei Store-Apps «Käufe wiederherstellen», Datenschutz-Angaben im Store und ein sicher aufbewahrter Signierschlüssel.",
+      "Was Konten, Kosten oder Rechtstexte betrifft, änderst du nicht selbst: du listest es auf und fragst."] },
   { id: "finishing-a-branch", title: "Branch sauber abschliessen", inspiredBy: SUPERPOWERS,
     description: "Wenn ein Auftrag fertig ist: Commit, Branch und Pull Request vorbereiten.",
     steps: ["Arbeite nie direkt auf main, sondern auf einem eigenen Branch.", "Fasse die Änderung in einer klaren Commit-Nachricht zusammen.", "Bereite den Pull Request mit Testergebnis vor, gemergt wird vom Menschen."] },
