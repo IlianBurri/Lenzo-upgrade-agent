@@ -1,6 +1,6 @@
 [package]
 name = "lenzo-desktop"
-version = "0.2.5"
+version = "0.2.6"
 edition = "2021"
 
 [lib]
@@ -22,6 +22,7 @@ sha2 = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-single-instance = "2"
 tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
 
 [profile.release]
