@@ -1,5 +1,5 @@
 // Öffentliche Anleitung unter /docs: was Lenzo kann und wie man es benutzt. Nur beschreiben, was es wirklich gibt.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ThemeButton, Wordmark } from "../landing/art";
 import { useLocalTheme } from "../theme";
 import { OPERATOR } from "./operator";
@@ -145,6 +145,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
 
 export function Docs() {
   const theme = useLocalTheme();
+  useEffect(() => { document.title = "Docs · Lenzo"; }, []);
   return (
     <div className="lp lp-legal lp-docs">
       <header className="lp-bar">
