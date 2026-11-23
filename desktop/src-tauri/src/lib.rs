@@ -33,6 +33,11 @@ pub fn mcp_stdio(provider: &str) { if provider == "browser" { browsectl::run_std
 
 pub fn run() {
     tauri::Builder::default()
+        // Nur eine Lenzo pro Rechner: ein zweiter Start holt das offene Fenster nach vorne, sonst fragen
+        // zwei Kopien gleichzeitig Telegram, Discord und Slack ab und überschreiben sich beim Geräte-Sync
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = tauri::Manager::get_webview_window(app, "main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
