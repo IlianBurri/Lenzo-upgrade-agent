@@ -1,6 +1,6 @@
 // Impressum und Datenschutz. Die Texte beschreiben, was Lenzo tatsächlich tut. Sie ersetzen keine
 // Rechtsberatung. Angaben zum Betreiber kommen aus operator.ts.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ThemeButton, Wordmark } from "../landing/art";
 import { useLocalTheme } from "../theme";
 import { LEGAL_DATE, OPERATOR } from "./operator";
@@ -43,7 +43,7 @@ function Datenschutz() {
     <>
       <h1>Datenschutz</h1>
       <p>Diese Erklärung beschreibt, welche Daten Lenzo verarbeitet, wozu und bei welchen Dienstleistern.
-        Sie gilt für die Website und das Dashboard unter lenzo-ai.vercel.app.</p>
+        Sie gilt für die Website und das Dashboard unter lenzo.fun und für die Desktop-App.</p>
 
       <h2>Verantwortlich</h2>
       <Operator />
@@ -66,6 +66,10 @@ function Datenschutz() {
               (bei Clerk), Sprache, ob du selbst programmierst, was du bauen willst und wie du von Lenzo erfahren hast
               (bei Lenzo). Wir nutzen das, um Lenzo passend einzustellen und zu verstehen, woher Nutzer kommen.</>}
               where="Clerk Inc., USA; Supabase (London, UK)" />
+            <Row what="Desktop-App" data={<>Mit verbundenem Lenzo-Konto: deine Einstellungen und Agenten für den Abgleich zwischen
+              deinen Rechnern (ohne Schlüssel und Projektpfade), und pro Rechner Name, App-Version und wann die App zuletzt
+              gestartet wurde. Projekte, Code und Chats bleiben auf deinem Rechner.</>}
+              where="Supabase (London, UK)" />
             <Row what="Warteliste" data={<>E-Mail-Adresse, Zeitpunkt und der Auftrag, den du auf der Startseite geschrieben hast.
               Über das Formular ohne Konto zusätzlich, falls angegeben, Name und «Was willst du bauen?». Gegen Spam
               speichern wir eine nicht umkehrbare Prüfsumme deiner IP-Adresse, nie die Adresse selbst.</>}
@@ -116,7 +120,7 @@ function Nutzungsbedingungen() {
   return (
     <>
       <h1>Nutzungsbedingungen</h1>
-      <p>Diese Bedingungen gelten für die Nutzung von Lenzo unter lenzo-ai.vercel.app. Mit der Anmeldung
+      <p>Diese Bedingungen gelten für die Nutzung von Lenzo unter lenzo.fun und der Desktop-App. Mit der Anmeldung
         stimmst du ihnen zu.</p>
 
       <h2>Anbieter</h2>
@@ -174,6 +178,7 @@ function Nutzungsbedingungen() {
 
 export function Legal({ page }: { page: LegalPage }) {
   const theme = useLocalTheme();
+  useEffect(() => { document.title = `${{ impressum: "Impressum", datenschutz: "Datenschutz", nutzungsbedingungen: "Nutzungsbedingungen" }[page]} · Lenzo`; }, [page]);
   return (
     <div className="lp lp-legal">
       <header className="lp-bar">

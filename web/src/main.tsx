@@ -98,6 +98,8 @@ function App() {
   // Alte Links auf #/auftrag öffnen den Dialog für einen freien Auftrag. Die Idee von der Startseite holt sich der Bauplan.
   useEffect(() => { if (CLOUD && data.loaded && section === "auftrag") setNewTask(""); }, [data.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = section ?? "";
+  // Tab-Titel pro Seite, damit mehrere offene Tabs unterscheidbar sind
+  useEffect(() => { document.title = `${section === "" || !section ? t("Heute") : t(TITLES[current] ?? "Übersicht")} · Lenzo`; }, [section]); // eslint-disable-line react-hooks/exhaustive-deps
   const runPkg = section === "runs" && id ? data.runs.find((r) => r.id === id)?.pkg ?? id : null;
 
   let page;
