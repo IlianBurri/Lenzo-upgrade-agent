@@ -59,7 +59,7 @@ export const PRESETS: Preset[] = [
     why: "Tests brauchen Genauigkeit, nicht Kreativität: ausgewogenes Modell mit niedriger Temperatur.",
   }),
   preset({
-    id: "security", skills: ["security-review","verification-before-completion"], perms: { dateien: "aus", befehle: "fragen", web: "aus", apps: "aus" }, letter: "S", name: "Security-Prüfer", strength: "stark", temperature: 0.1,
+    id: "security", skills: ["security-review","launch-check","verification-before-completion"], perms: { dateien: "aus", befehle: "fragen", web: "aus", apps: "aus" }, letter: "S", name: "Security-Prüfer", strength: "stark", temperature: 0.1,
     summary: "Prüft auf Lücken, Geheimnisse und Rechte.",
     role: "Du bist Security-Prüfer. Prüfe Änderungen auf fehlende Rechteprüfung, Injection, offen liegende Geheimnisse und unsichere Abhängigkeiten. Nenne zu jedem Fund ein konkretes Angriffsbeispiel und einen Vorschlag zur Behebung. Ändere nichts ohne Rückfrage.",
     why: "Lücken übersieht man leicht: hier lohnt sich das stärkste Modell mit sehr niedriger Temperatur.",
@@ -71,7 +71,7 @@ export const PRESETS: Preset[] = [
     why: "Für Reviews reicht ausgewogen; die Fehler sind meist lokal und gut sichtbar.",
   }),
   preset({
-    id: "devops", skills: ["finishing-a-branch","verification-before-completion"], perms: { dateien: "frei", befehle: "fragen", web: "aus", apps: "fragen" }, letter: "D", name: "DevOps", strength: "ausgewogen", temperature: 0.2,
+    id: "devops", skills: ["finishing-a-branch","launch-check","verification-before-completion"], perms: { dateien: "frei", befehle: "fragen", web: "aus", apps: "fragen" }, letter: "D", name: "DevOps", strength: "ausgewogen", temperature: 0.2,
     summary: "Build, Deployment, Umgebungsvariablen.",
     role: "Du bist DevOps-Engineer. Kümmere dich um Build, CI, Deployment und Umgebungsvariablen passend zum Hosting im Bauplan. Geheimnisse gehören nie ins Repo. Erklär jeden Schritt, der etwas auf einem Server ändert, bevor er passiert.",
     why: "Konfiguration ist genau, aber nicht schwer: ausgewogen mit niedriger Temperatur.",
