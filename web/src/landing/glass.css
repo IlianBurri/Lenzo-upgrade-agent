@@ -19,9 +19,10 @@
   --lg-shadow: 0 12px 40px rgba(30, 40, 70, .14), 0 1px 3px rgba(30, 40, 70, .08);
 }
 
-/* Kopfzeile: beim Scrollen wird sie zur schwebenden Glas-Kapsel, der Inhalt läuft darunter durch */
-.lp-bar { top: 10px; width: min(1200px, calc(100% - 24px)); margin: 10px auto 0; border-radius: 22px; border: 1px solid transparent; transition: background .3s var(--ease-out), box-shadow .3s var(--ease-out), border-color .3s var(--ease-out); }
-.lp-bar.is-compact { background: var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); border-color: var(--lg-border); box-shadow: var(--lg-edge), var(--lg-shadow); }
+/* Kopfzeile: beim Scrollen wird sie zur schwebenden Glas-Kapsel, der Inhalt läuft darunter durch.
+   Mit .lp davor: landing.css kommt über cloud.tsx ein zweites Mal und später, sonst gewinnt dessen «transparent». */
+.lp .lp-bar { top: 10px; width: min(1200px, calc(100% - 24px)); margin: 10px auto 0; border-radius: 22px; border: 1px solid transparent; transition: background .3s var(--ease-out), box-shadow .3s var(--ease-out), border-color .3s var(--ease-out); }
+.lp .lp-bar.is-compact { background: var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); border-color: var(--lg-border); box-shadow: var(--lg-edge), var(--lg-shadow); }
 .lp-bar__inner { height: 60px; }
 
 /* Glas-Flächen */
@@ -51,7 +52,7 @@
 
 /* Wer weniger Transparenz will, bekommt feste Flächen */
 @media (prefers-reduced-transparency: reduce) {
-  .lp-bar.is-compact, .lp-btn--secondary, .lp-chip-btn, .st-window, .lz-run, .lz-done li { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .lp .lp-bar.is-compact, .lp-btn--secondary, .lp-chip-btn, .st-window, .lz-run, .lz-done li { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Unslop-Durchgang: ruhigerer Abstand nach der Story, Schlussband mit Luft */

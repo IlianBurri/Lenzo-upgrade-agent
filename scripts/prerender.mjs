@@ -32,18 +32,18 @@ const META = {
 
 for (const lang of ["de", "en"]) {
   const { title, description } = META[lang];
-  const url = `https://lenzo-ai.vercel.app${lang === "en" ? "/en" : "/"}`;
+  const url = `https://lenzo.fun${lang === "en" ? "/en" : "/"}`;
   const head = `${preload}
     <style>${css}</style>
     <meta name="description" content="${description}" />
     <link rel="canonical" href="${url}" />
-    <link rel="alternate" hreflang="de" href="https://lenzo-ai.vercel.app/" />
-    <link rel="alternate" hreflang="en" href="https://lenzo-ai.vercel.app/en" />
+    <link rel="alternate" hreflang="de" href="https://lenzo.fun/" />
+    <link rel="alternate" hreflang="en" href="https://lenzo.fun/en" />
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lenzo-ai.vercel.app/og.png" />
+    <meta property="og:image" content="https://lenzo.fun/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <noscript><style>[data-reveal]{opacity:1!important;transform:none!important;filter:none!important}</style></noscript>
   </head>`;

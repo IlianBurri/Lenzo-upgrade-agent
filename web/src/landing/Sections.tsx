@@ -173,9 +173,8 @@ export function Faq() {
 
 export function Footer() {
   const cols: [string, [string, string][]][] = [
-    ["Bauen", [["Builder", "#live"], ["Beispiele", "#beispiele"], ["So läuft es", "#ablauf"], ["Dashboard", SIGN_IN]]],
-    ["Entwickeln", [["Repo-Agent", "#entwickler"], ["Fragen", "#fragen"]]],
-    ["Lenzo", [["Docs", "/docs"], ["Preise", "#transparenz"], ["Warteliste", "#warteliste"]]],
+    ["Produkt", [["Planen", "#ablauf"], ["Managen", "#entwickler"], ["Desktop-App holen", SIGN_IN]]],
+    ["Hilfe", [["Docs", "/docs"], ["Fragen", "#fragen"], ["Preise", "#transparenz"], ["Warteliste", "#warteliste"]]],
     ["Rechtliches & Kontakt", [["Datenschutz", "/datenschutz"], ["Nutzungsbedingungen", "/nutzungsbedingungen"], ["Impressum", "/impressum"], ["Kontakt", "mailto:lenzoupgrade.ai@gmail.com"]]],
   ];
   const en = getLang() === "en";

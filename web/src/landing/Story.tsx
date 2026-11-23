@@ -43,7 +43,7 @@ export function Story() {
       <div className="st__pin">
         <div className="lp-wrap st__grid">
           <div className="st__copy">
-            <h2 id="st-title">{t("Planen wie ein AI-Engineer")}</h2>
+            <h2 id="st-title">{t("So planst du mit Lenzo")}</h2>
             <ol className="st__steps">
               {STEPS.map(([title, text], i) => (
                 <li key={title} className={i === step ? "is-on" : ""}>
@@ -59,7 +59,6 @@ export function Story() {
               <div className="st-chat">
                 <div className="st-chat__me">{t("Coiffeure verlieren Kunden, weil niemand ans Telefon geht")}</div>
                 <div className="st-chat__kistl"><Mascot /><span>{t("Wer hat das Problem genau, und würde er dafür zahlen? Frag drei Coiffeure, die du kennst.")}</span></div>
-                <div className="st-chat__input"><span>{t("Welches Problem willst du lösen?")}</span><i /></div>
               </div>
             </div>
 
