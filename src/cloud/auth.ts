@@ -14,6 +14,14 @@ async function githubLogin(userId: string): Promise<string | undefined> {
   return account?.username ?? undefined;
 }
 
+/** Websites, für die ein Clerk-Token ausgestellt sein darf (Feld azp). Ein Token einer fremden Seite zählt nicht. */
+export function authorizedParties(env: Record<string, string | undefined> = process.env): string[] {
+  const hosts = [env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_URL, env.VERCEL_BRANCH_URL].filter(Boolean).map((h) => `https://${h}`);
+  const local = env.VERCEL_ENV === "production" ? [] : ["http://localhost:5173", "http://localhost:5174"];
+  return [...new Set(["https://lenzo.fun", "https://www.lenzo.fun", env.RELVO_PUBLIC_URL, ...hosts, ...local].filter((u): u is string => !!u).map((u) => u.replace(/\/+$/, "")))];
+}
+const verify = (token: string) => verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY, authorizedParties: authorizedParties() });
+
 export async function verifyOwner(authorization: string | undefined): Promise<Identity | null> {
   // In Vercel heisst die Variable seit der Umbenennung LENZO_OWNER_GITHUB, der alte Name gilt weiter
   const owner = (process.env.LENZO_OWNER_GITHUB || process.env.RELVO_OWNER_GITHUB)?.trim().toLowerCase();
@@ -21,7 +29,7 @@ export async function verifyOwner(authorization: string | undefined): Promise<Id
   if (!owner || !token) return null;
   let userId: string;
   try {
-    userId = (await verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY })).sub;
+    userId = (await verify(token)).sub;
   } catch {
     return null;
   }
@@ -36,7 +44,7 @@ export async function identifyUser(authorization: string | undefined): Promise<S
   const token = authorization?.match(/^Bearer (.+)$/)?.[1];
   if (!token) return null;
   try {
-    const userId = (await verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY })).sub;
+    const userId = (await verify(token)).sub;
     const user = await clerk().users.getUser(userId);
     return { userId, email: user.primaryEmailAddress?.emailAddress ?? "" };
   } catch {

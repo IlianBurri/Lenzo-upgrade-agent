@@ -876,3 +876,10 @@ test("Desktop-Download: nur freigeschaltete Konten, Link mit dem GitHub-Token de
   const { key: k2 } = (await unsigned({ method: "POST", path: "/api/mcp/key", query: new URLSearchParams(), authorization: OWNER, body: {} } as ApiRequest)).body as any;
   assert.equal((await req(unsigned, "/api/desktop/update", `Bearer ${k2}`)).status, 204, "ohne Signatur kein Update");
 });
+
+test("Login: Clerk-Token nur von eigenen Seiten, localhost nur ausserhalb der Produktion", async () => {
+  const { authorizedParties } = await import("../src/cloud/auth.ts");
+  const prod = authorizedParties({ VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "lenzo-ai.vercel.app", RELVO_PUBLIC_URL: "https://lenzo.fun/" });
+  assert.deepEqual(prod, ["https://lenzo.fun", "https://www.lenzo.fun", "https://lenzo-ai.vercel.app"]);
+  assert.ok(authorizedParties({ VERCEL_ENV: "preview", VERCEL_URL: "x-1.vercel.app" }).includes("http://localhost:5173"));
+});
