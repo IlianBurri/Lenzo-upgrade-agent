@@ -1,7 +1,7 @@
 // Aufbau der Leisten, wie in VS Code und IntelliJ per Rechtsklick einstellbar: welche Knöpfe zu sehen sind, in welcher
 // Reihenfolge, auf welcher Seite, und wo Aktivitäts- und Seitenleiste stehen. Gemerkt pro Rechner.
 
-export type ActId = "projekte" | "wissen" | "agenten" | "befehle" | "konto" | "einstellungen";
+export type ActId = "projekte" | "team" | "wissen" | "agenten" | "befehle" | "konto" | "einstellungen";
 export type SbId = "branch" | "freigaben" | "agenten" | "team" | "abo" | "update" | "befehle" | "theme";
 export type ToolId = "sidebar" | "split" | "dock";
 export type Side = "links" | "rechts";
@@ -21,12 +21,12 @@ export interface Layout {
   toolsHidden: ToolId[];
 }
 
-export const ACT_LABEL: Record<ActId, string> = { projekte: "Projekte", wissen: "Wissen", agenten: "Agenten", befehle: "Befehle", konto: "Konto", einstellungen: "Einstellungen" };
+export const ACT_LABEL: Record<ActId, string> = { projekte: "Projekte", team: "Team", wissen: "Wissen", agenten: "Agenten", befehle: "Befehle", konto: "Konto", einstellungen: "Einstellungen" };
 export const SB_LABEL: Record<SbId, string> = { branch: "Git-Branch", freigaben: "Freigaben", agenten: "Arbeitende Agenten", team: "Team online", abo: "Abo & Limits", update: "Update", befehle: "Befehle", theme: "Hell / Dunkel" };
 export const TOOL_LABEL: Record<ToolId, string> = { sidebar: "Seitenleiste ein/aus", split: "Wissen daneben", dock: "Chat andocken" };
 
 export const DEFAULT_LAYOUT: Layout = {
-  actTop: ["projekte", "wissen", "agenten", "befehle"], actBottom: ["konto", "einstellungen"], actHidden: [], actSide: "links", actShow: true,
+  actTop: ["projekte", "team", "wissen", "agenten", "befehle"], actBottom: ["konto", "einstellungen"], actHidden: [], actSide: "links", actShow: true,
   sidebarSide: "links",
   sbLeft: ["branch", "freigaben", "agenten", "team"], sbRight: ["abo", "update", "befehle", "theme"], sbHidden: [], sbShow: true,
   toolsHidden: [],
@@ -102,4 +102,15 @@ export function gridOf(l: Layout, sidebarOpen: boolean): { areas: string; column
     columns: cols.map(([, c]) => c).join(" "),
     rows: l.sbShow ? "minmax(0, 1fr) auto" : "minmax(0, 1fr)",
   };
+}
+
+/** Symbol per Ziehen an eine neue Stelle: in die obere oder untere Gruppe, vor das sichtbare Symbol Nummer `index` */
+export function placeAct(l: Layout, id: ActId, group: "top" | "bottom", index: number, visible: (x: ActId) => boolean = (x) => !l.actHidden.includes(x)): Layout {
+  const top = l.actTop.filter((x) => x !== id), bottom = l.actBottom.filter((x) => x !== id);
+  const list = group === "top" ? top : bottom;
+  const shown = list.filter(visible);
+  const before = shown[index];
+  const at = before === undefined ? list.length : list.indexOf(before);
+  list.splice(at, 0, id);
+  return { ...l, actTop: top, actBottom: bottom };
 }

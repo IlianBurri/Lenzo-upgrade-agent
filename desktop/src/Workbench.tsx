@@ -8,11 +8,11 @@ import { LogoMark } from "./LogoMark";
 import { loadUser } from "./teammate";
 import type { MenuItem } from "./ContextMenu";
 import {
-  ACT_LABEL, DEFAULT_LAYOUT, SB_LABEL, TOOL_LABEL, moveAct, moveSb, swapActGroup, swapSbSide, toggleAct, toggleSb, toggleTool,
-  type ActId, type Layout, type SbId, type ToolId,
+  ACT_LABEL, DEFAULT_LAYOUT, SB_LABEL, TOOL_LABEL, moveAct, moveSb, placeAct, swapActGroup, swapSbSide, toggleAct, toggleSb, toggleTool,
+  type ActId, type Layout, type SbId, type Side, type ToolId,
 } from "./layout";
 
-export type Activity = "projekte" | "wissen" | "agenten";
+export type Activity = "projekte" | "team" | "wissen" | "agenten";
 type OnMenu = (x: number, y: number, items: MenuItem[]) => void;
 type SetLayout = (l: Layout) => void;
 
@@ -74,25 +74,72 @@ export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, c
   const [menu, setMenu] = useState(false);
   const accountRef = useRef<HTMLButtonElement>(null);
   const name = loadUser().name?.trim() || "";
+  // Ziehen (wie in VS Code): Symbol packen, Linie zeigt die neue Stelle, Zonen am Fensterrand verschieben die ganze Leiste
+  const navRef = useRef<HTMLElement>(null);
+  const spacerRef = useRef<HTMLSpanElement>(null);
+  const dragged = useRef(false);
+  const [drag, setDrag] = useState<null | { id: ActId; x: number; y: number; target: DropTarget | null }>(null);
+  const targetAt = (x: number, y: number, id: ActId): DropTarget | null => {
+    const bar = navRef.current?.getBoundingClientRect();
+    if (bar && x >= bar.left - 12 && x <= bar.right + 12) {
+      const sp = spacerRef.current?.getBoundingClientRect();
+      const group: "top" | "bottom" = sp && y > sp.top + sp.height / 2 ? "bottom" : "top";
+      const items = [...(navRef.current?.querySelectorAll<HTMLElement>(`[data-group="${group}"]`) ?? [])].filter((el) => el.dataset.act !== id);
+      const rects = items.map((el) => el.getBoundingClientRect());
+      const index = rects.filter((r) => r.top + r.height / 2 < y).length;
+      const lineY = index < rects.length ? rects[index].top - 2 : rects.length ? rects[rects.length - 1].bottom + 2 : group === "top" ? (sp?.top ?? y) : (sp?.bottom ?? y);
+      return { kind: "bar", group, index, lineY, left: bar.left + 6, width: bar.width - 12 };
+    }
+    if (x < EDGE) return { kind: "side", side: "links" };
+    if (x > innerWidth - EDGE) return { kind: "side", side: "rechts" };
+    return null;
+  };
+  const startDrag = (e: React.PointerEvent, id: ActId) => {
+    if (e.button !== 0) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let moving = false;
+    let last: { x: number; y: number; target: DropTarget | null } | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!moving && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      moving = true;
+      last = { x: ev.clientX, y: ev.clientY, target: targetAt(ev.clientX, ev.clientY, id) };
+      setDrag({ id, ...last });
+    };
+    const up = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      setDrag(null);
+      if (!moving) return;
+      dragged.current = true;
+      setTimeout(() => { dragged.current = false; }, 0);
+      const t = last?.target;
+      if (t?.kind === "bar") onLayout(placeAct(layout, id, t.group, t.index, (x) => !layout.actHidden.includes(x) && (x !== "wissen" || showWissen)));
+      else if (t?.kind === "side") onLayout({ ...layout, actSide: t.side });
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
   const area = (id: Activity, label: string, Icon: typeof Folder, hint: string) => (
-    <button key={id} className={`activity-item${current === id ? " on" : ""}${id === "projekte" && !sidebar ? " closed" : ""}`} aria-pressed={current === id} title={hint} aria-label={label}
+    <button key={id} data-act={id} data-group={layout.actTop.includes(id) ? "top" : "bottom"} onPointerDown={(e) => startDrag(e, id)} className={`activity-item${current === id ? " on" : ""}${(id === "projekte" || id === "team") && !sidebar ? " closed" : ""}`} aria-pressed={current === id} title={hint} aria-label={label}
       onClick={() => onPick(id)} onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen, id))}>
       <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
     </button>
   );
+  const dragProps = (id: ActId) => ({ "data-act": id, "data-group": layout.actTop.includes(id) ? "top" : "bottom", onPointerDown: (e: React.PointerEvent) => startDrag(e, id) });
   const render = (id: ActId): ReactNode => {
     if (layout.actHidden.includes(id)) return null;
     switch (id) {
-      case "projekte": return area("projekte", "Projekte", Folder, "Projekte, Chats und Team (Strg B blendet die Seitenleiste ein und aus)");
+      case "projekte": return area("projekte", "Projekte", Folder, "Projekte und Chats (Strg B blendet die Seitenleiste ein und aus)");
+      case "team": return area("team", "Team", Users, "Dein Buddy, das Team dieses Projekts und das Live-Team");
       case "wissen": return showWissen ? area("wissen", "Wissen", BookOpen, "Wissen: Wiki, Tickets und Roadmap") : null;
       case "agenten": return area("agenten", "Agenten", Bot, "Alle Agenten verwalten");
       case "befehle": return (
-        <button key={id} className="activity-item" title="Befehle (Strg K)" aria-label="Befehle" onClick={onPalette} onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen, id))}>
+        <button key={id} {...dragProps(id)} className="activity-item" title="Befehle (Strg K)" aria-label="Befehle" onClick={onPalette} onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen, id))}>
           <CommandIcon size={19} strokeWidth={1.7} aria-hidden="true" />
         </button>
       );
       case "konto": return (
-        <button key={id} ref={accountRef} className={`activity-item activity-account${menu ? " on" : ""}`} aria-haspopup="menu" aria-expanded={menu}
+        <button key={id} {...dragProps(id)} ref={accountRef} className={`activity-item activity-account${menu ? " on" : ""}`} aria-haspopup="menu" aria-expanded={menu}
           title={`Lenzo-Konto · ${connected ? "verbunden" : "nicht angemeldet"}`} aria-label="Konto" onClick={() => setMenu(!menu)}
           onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen, id))}>
           <CircleUserRound size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -100,20 +147,47 @@ export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, c
         </button>
       );
       case "einstellungen": return (
-        <button key={id} className="activity-item" title="Einstellungen (Strg ,)" aria-label="Einstellungen" onClick={() => onSettings()} onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen, id))}>
+        <button key={id} {...dragProps(id)} className="activity-item" title="Einstellungen (Strg ,)" aria-label="Einstellungen" onClick={() => onSettings()} onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen, id))}>
           <SettingsIcon size={19} strokeWidth={1.7} aria-hidden="true" />
         </button>
       );
     }
   };
   return (
-    <nav className={`activity${layout.actSide === "rechts" ? " right" : ""}`} aria-label="Bereiche" onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen))}>
+    <nav ref={navRef} className={`activity${layout.actSide === "rechts" ? " right" : ""}${drag ? " dragging" : ""}`} aria-label="Bereiche" data-dragging={drag?.id}
+      onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen))}
+      onClickCapture={(e) => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); } }}>
       <span className="activity-logo" aria-hidden="true"><LogoMark size={22} /></span>
       {layout.actTop.map(render)}
-      <span className="activity-spacer" />
+      <span className="activity-spacer" ref={spacerRef} />
       {layout.actBottom.map(render)}
+      {drag && <DragOverlay drag={drag} side={layout.actSide} />}
       {menu && <AccountMenu anchor={accountRef.current} right={layout.actSide === "rechts"} name={name} connected={connected} onClose={() => setMenu(false)} onSettings={(s) => { setMenu(false); onSettings(s); }} />}
     </nav>
+  );
+}
+
+const EDGE = 110;
+/** Symbol je Knopf, damit beim Ziehen das Symbol selbst an der Maus hängt */
+const ACT_ICON: Record<ActId, typeof Folder> = { projekte: Folder, team: Users, wissen: BookOpen, agenten: Bot, befehle: CommandIcon, konto: CircleUserRound, einstellungen: SettingsIcon };
+type DropTarget = { kind: "bar"; group: "top" | "bottom"; index: number; lineY: number; left: number; width: number } | { kind: "side"; side: Side };
+
+/** Während des Ziehens: wo das Symbol hin kann (Linie in der Leiste, Zonen links und rechts), dazu das Symbol an der Maus */
+function DragOverlay({ drag, side }: { drag: { id: ActId; x: number; y: number; target: DropTarget | null }; side: Side }) {
+  const t = drag.target;
+  const zone = (s: Side) => (
+    <div className={`drop-zone ${s === "links" ? "left" : "right"}${t?.kind === "side" && t.side === s ? " on" : ""}`}>
+      <span>{s === side ? "Leiste bleibt hier" : `Leiste nach ${s}`}</span>
+    </div>
+  );
+  return createPortal(
+    <div className="drag-layer" aria-hidden="true">
+      {zone("links")}
+      {zone("rechts")}
+      {t?.kind === "bar" && <div className="drop-line" style={{ top: t.lineY - 1, left: t.left, width: t.width }} />}
+      {(() => { const Icon = ACT_ICON[drag.id]; return <div className="drag-ghost" style={{ left: drag.x - 19, top: drag.y - 19 }} title={ACT_LABEL[drag.id]}><Icon size={20} strokeWidth={1.7} /></div>; })()}
+    </div>,
+    document.body,
   );
 }
 
