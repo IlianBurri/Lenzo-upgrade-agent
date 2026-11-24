@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users } from "lucide-react";
+import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
@@ -15,6 +15,8 @@ import { AgentAvatar } from "./AgentAvatar";
 import { LogoMark } from "./LogoMark";
 import type { AvatarIcon } from "./avatar";
 import { Onboarding } from "./Onboarding";
+import { WissenView } from "./WissenView";
+import { wissenOn } from "./wissenFlag";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { wallpaperUrl } from "./wallpapers";
 import { UpdateButton } from "./UpdateButton";
@@ -30,7 +32,7 @@ import { addToTeam, loadOpenProjects, loadTeam, moveProject, removeFromTeam, sav
 
 interface Recent { path: string; name: string; draft?: boolean }
 interface OpenProject { id: string; root: string; initialAgent?: string }
-type Page = "project" | "agenten";
+type Page = "project" | "agenten" | "wissen";
 
 const RECENT_KEY = "lenzo.recent";
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet"];
@@ -56,6 +58,7 @@ export function App() {
     return () => removeEventListener("lenzo-outdated", on);
   }, []);
   const [page, setPage] = useState<Page>("project");
+  const [wissenSeen, setWissenSeen] = useState(false);
   const [recent, setRecent] = useState<Recent[]>(() => loadRecent());
   const [showRecent, setShowRecent] = useState(true);
   const [showOthers, setShowOthers] = useState(false);
@@ -337,6 +340,12 @@ export function App() {
             <button role="menuitem" onClick={() => { setNewMenu(false); setCloneOpen(true); }}><Github size={15} aria-hidden="true" />Von GitHub…</button>
           </div>, document.body)}
 
+        {wissenOn() && (
+          <button className={`side-item side-wissen ${page === "wissen" ? "on" : ""}`} onClick={() => { setPage("wissen"); setWissenSeen(true); }} title="Dein Wiki und deine Planung, nur auf diesem Rechner">
+            <BookOpen size={15} aria-hidden="true" className="side-icon" /><span className="side-label">Wissen</span>
+          </button>
+        )}
+
         <nav className="side-section" aria-label="Offene Projekte">
           <div className="side-title"><span>Projekte</span></div>
           {projects.length === 0 && <p className="muted side-empty">Keins offen.</p>}
@@ -499,6 +508,8 @@ export function App() {
         )}
         {error && !(outdated && /^Command \S+ not found$/.test(error)) && <div className="error" role="alert">{error}<button className="icon-btn" aria-label="Meldung schliessen" onClick={() => setError("")}><X size={14} /></button></div>}
 
+        {/* Wissen bleibt geladen, wenn man kurz wegwechselt (Seite, Suche, offene Ordner) */}
+        {wissenSeen && <div className="wissen-wrap" hidden={page !== "wissen"}><WissenView visible={page === "wissen"} /></div>}
         {page === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
 
         {page === "project" && !active && (
