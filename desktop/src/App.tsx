@@ -79,6 +79,8 @@ export function App() {
   const [dock, setDockRaw] = useState(() => pref("lenzo.dock", true));
   const setDock = (v: boolean) => { setPref("lenzo.dock", v); setDockRaw(v); };
   const [split, setSplit] = useState(false);
+  // Was die Seitenleiste zeigt: Projekte oder Team (eigenes Symbol in der Aktivitätsleiste)
+  const [sideView, setSideView] = useState<"projekte" | "team">("projekte");
   // Leisten per Rechtsklick einstellbar (layout.ts): was wo steht, welche Seite
   const [layout, setLayoutRaw] = useState<Layout>(() => loadLayout());
   const setLayout = (l: Layout) => { saveLayout(l); setLayoutRaw(l); };
@@ -364,9 +366,13 @@ export function App() {
   const wissenShown = page === "wissen" || split;
   const toggleSplit = () => { if (!wissenOn()) return; setWissenSeen(true); if (split) { setSplit(false); } else { setSplit(true); if (page === "wissen") setPage("project"); } };
   keyRef.current = { pickFolder, projects, activeId, activate, sidebarOpen, setSidebarOpen, toggleSplit };
-  const activity: Activity = page === "project" ? "projekte" : page;
+  const activity: Activity = page === "project" ? sideView : page;
   const pickActivity = (a: Activity) => {
-    if (a === "projekte") { if (page === "project") setSidebarOpen(!sidebarOpen); else { setPage("project"); setSidebarOpen(true); } }
+    if (a === "projekte" || a === "team") {
+      // Gleiches Symbol nochmal: Seitenleiste zu (wie VS Code), sonst diese Ansicht zeigen
+      if (page === "project" && sideView === a && sidebarOpen) setSidebarOpen(false);
+      else { setSideView(a); setPage("project"); setSidebarOpen(true); }
+    }
     else if (a === "wissen") { setPage("wissen"); setWissenSeen(true); setSplit(false); }
     else setPage("agenten");
   };
@@ -435,10 +441,12 @@ export function App() {
       {layout.actShow && <ActivityBar current={activity} sidebar={sidebarOpen} onPick={pickActivity} onPalette={() => setPaletteOpen(true)} onSettings={(s) => openSettings(s)} connected={lenzo} showWissen={wissenOn()}
         layout={layout} onLayout={setLayout} onMenu={onBarMenu} />}
       <aside className="sidebar" hidden={!sidebarOpen} ref={sideRef}>
-        <div className="brand">
+        {/* Zwei Ansichten wie in VS Code: Projekte (mit Chats und Freigaben) und Team (Buddy, Agenten, Live) */}
+        {sideView === "team" && <div className="brand"><span>Team</span></div>}
+        {sideView === "projekte" && <div className="brand">
           <LogoMark size={24} /><span>Lenzo</span>
           <button ref={newRef} className="icon-btn brand-new" aria-haspopup="menu" aria-expanded={newMenu} title="Neues Projekt oder Ordner öffnen" aria-label="Neu" onClick={() => setNewMenu(!newMenu)}><Plus size={18} aria-hidden="true" /></button>
-        </div>
+        </div>}
         {/* Ins body gehängt: in Glasflächen (backdrop-filter) würde «fixed» sonst an der Fläche kleben und abgeschnitten */}
         {newMenu && createPortal(
           <div className="more-menu" role="menu" onMouseDown={(e) => e.stopPropagation()}
@@ -448,6 +456,7 @@ export function App() {
             <button role="menuitem" onClick={() => { setNewMenu(false); setCloneOpen(true); }}><Github size={15} aria-hidden="true" />Von GitHub…</button>
           </div>, document.body)}
 
+        {sideView === "projekte" && (<>
         <nav className="side-section" aria-label="Offene Projekte">
           <div className="side-title"><span>Projekte</span></div>
           {projects.length === 0 && <p className="muted side-empty">Keins offen.</p>}
@@ -481,6 +490,9 @@ export function App() {
           )}
         </nav>
 
+        </>)}
+
+        {sideView === "team" && (
         <section className="personal" aria-label="Dein Buddy">
           {personal ? (
             <button className={`personal-card ${snap?.win === personal.id ? "on" : ""}`} onClick={() => pickAgent(personal.id)}
@@ -496,7 +508,9 @@ export function App() {
             </button>
           )}
         </section>
+        )}
 
+        {sideView === "projekte" && (<>
         {waiting.length > 0 && (
           <nav className="side-section approvals-box" aria-label="Freigaben">
             <div className="side-title"><span>Freigaben</span><span className="badge">{waiting.length}</span></div>
@@ -534,6 +548,9 @@ export function App() {
           </nav>
         )}
 
+        </>)}
+
+        {sideView === "team" && (<>
         {/* Live-Team: Agenten der anderen, Klick öffnet ihren Chat zum Mitlesen */}
         {active && (snap?.remote.length ?? 0) > 0 && (
           <nav className="side-section" aria-label="Live-Team">
@@ -591,6 +608,7 @@ export function App() {
           )}
           {!active && profiles.filter((p) => !p.personal).length === 0 && <button className="side-item muted" onClick={() => setWizard({})}><Plus size={15} aria-hidden="true" className="side-icon" />Teamkollegen einrichten</button>}
         </nav>
+        </>)}
 
       </aside>
 
