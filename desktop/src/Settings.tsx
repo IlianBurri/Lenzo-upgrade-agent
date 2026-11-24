@@ -36,7 +36,7 @@ import {
 
 type Section = "allgemein" | "aussehen" | "konto" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 // Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
-const SECTIONS: [Section, string, LucideIcon, string][] = [
+export const SECTIONS: [Section, string, LucideIcon, string][] = [
   ["allgemein", "Allgemein", UserRound, "#8e8e93"], ["aussehen", "Aussehen", Palette, "#007aff"], ["tasten", "Tastenkürzel", Keyboard, "#8e8e93"],
   ["konto", "Lenzo-Konto", Users, "#5856d6"], ["abo", "Abo & Limits", Gauge, "#ff9500"], ["anbieter", "Anbieter", Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
   ["verbindungen", "Verbindungen", Link2, "#007aff"], ["handy", "Handy", Smartphone, "#34c759"], ["skills", "Skills", BookOpen, "#ff9500"], ["rechte", "Rechte", ShieldCheck, "#ff3b30"],
@@ -49,6 +49,7 @@ const KEYWORDS: Partial<Record<Section, string>> = {
   verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord slack freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
+  ["Strg K", "Befehle: alles suchen und ausführen (auch Strg Umschalt P)"], ["Strg B", "Seitenleiste ein- und ausblenden"], ["Strg \\", "Wissen daneben öffnen"],
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
   ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Agenten-Fenster weglegen, Menüs schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
 ];

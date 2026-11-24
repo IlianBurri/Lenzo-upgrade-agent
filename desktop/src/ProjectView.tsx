@@ -64,6 +64,9 @@ export interface ProjectSnapshot {
   /** Live-Team: die anderen Mitglieder mit ihren Agenten */
   remote: { member: string; name: string; online: boolean; agents: RemoteAgent[]; branch?: string; files: number; conflicts: number; sessions: { doc: string; title: string }[] }[];
   remoteWin: { member: string; agent: string } | null;
+  /** Für die Statusleiste: aktueller Git-Branch und Zahl geänderter Dateien */
+  branch?: string;
+  changed?: number;
 }
 
 export interface ProjectHandle {
@@ -83,6 +86,8 @@ export interface ProjectHandle {
   openRemote(member: string, agent: string): void;
   /** Auftrag von aussen (Handy) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
   ask(agentId: string, text: string, from: string): void;
+  /** Bereich öffnen (Befehlspalette, Statusleiste) */
+  setTab(area: Area): void;
 }
 
 interface Props {
@@ -101,6 +106,8 @@ interface Props {
   onError: (msg: string) => void;
   onOpenSettings?: (section: string) => void;
   usage?: Usage;
+  /** Agenten-Fenster rechts angedockt (wie in Cursor) statt schwebend in der Mitte */
+  dock?: boolean;
 }
 
 export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView(props, ref) {
@@ -506,6 +513,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       giveTask(id, { text, fromName: from });
     },
     showGeneral: () => { setWin(null); setProjectTab("chat"); },
+    setTab: (area) => { setWin(null); if (area === "terminal") { setProjectTab("code"); setShowTerm(true); } else setProjectTab(area); },
     openRemote,
     openChanges: () => setChangesOpen(true),
     joinCo,
@@ -516,10 +524,20 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     },
   }));
 
+  // Statusleiste: Branch und geänderte Dateien, nur fürs sichtbare Projekt (alle 10 Sekunden)
+  const [gitBar, setGitBar] = useState<{ branch: string; changed: number } | null>(null);
+  useEffect(() => {
+    if (!active || draft) return;
+    const poll = () => invoke<GitStatus>("git_status", { dir: root }).then((g) => setGitBar(g.isRepo ? { branch: g.branch, changed: g.files.length } : null), () => setGitBar(null));
+    void poll();
+    const t = setInterval(() => void poll(), 10_000);
+    return () => clearInterval(t);
+  }, [active, draft, root]);
+
   // Die Seitenleiste zeigt Chats, Status und Freigaben dieses Projekts
   useEffect(() => {
-    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, chats, statuses, workingFor, win, tab: projectTab, remote, remoteWin });
-  }, [root, draft, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin]);
+    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, chats, statuses, workingFor, win, tab: projectTab, remote, remoteWin, branch: gitBar?.branch, changed: gitBar?.changed });
+  }, [root, draft, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin, gitBar?.branch, gitBar?.changed]);
 
   // Esc legt das Agenten-Fenster weg, der Agent arbeitet weiter
   useEffect(() => {
@@ -555,13 +573,26 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); }
   };
 
+  // Angedockter Chat: Breite mit der Maus am linken Rand ändern, wird gemerkt
+  const [dockW, setDockW] = useState(() => { try { return Math.min(900, Math.max(320, Number(localStorage.getItem("lenzo.dockW")) || 440)); } catch { return 440; } });
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = dockW;
+    let w = w0;
+    const move = (ev: PointerEvent) => { w = Math.min(900, Math.max(320, w0 + x0 - ev.clientX)); setDockW(w); };
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.classList.remove("resizing"); try { localStorage.setItem("lenzo.dockW", String(w)); } catch { /* egal */ } };
+    document.body.classList.add("resizing");
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
+
   const tab = tabs.find((t) => t.path === activeFile);
   const agentChats = chats.filter(Boolean);
   const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
 
   return (
-    <>
-      <div className="project" hidden={!active}>
+    <div className={`project-frame${props.dock ? " docked" : ""}`} hidden={!active} style={props.dock ? ({ "--dock-w": `${dockW}px` } as React.CSSProperties) : undefined}>
+      <div className="project">
         {/* Kopf in drei Teilen: links das Projekt, in der Mitte die Reiter (genau zentriert, bei zu wenig Platz
             seitlich schiebbar), rechts die Knöpfe */}
         <header className="project-head">
@@ -748,14 +779,16 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       {/* Agenten-Fenster: klein über Lenzo, dahinter verschwommen. Weggelegte Fenster bleiben geladen und arbeiten weiter.
           Hat der Agent Seiten geöffnet, stehen sie rechts neben dem Chat. */}
       {agentChats.length > 0 && (
-        <div className={`agent-layer ${win && active ? "open" : ""}`} aria-hidden={!(win && active)}>
-          <div className="agent-backdrop" onClick={() => setWin(null)} />
+        <div className={`agent-layer ${win && active ? "open" : ""}${props.dock ? " docked" : ""}`} aria-hidden={!(win && active)}>
+          {props.dock
+            ? <div className="dock-resize" role="separator" aria-orientation="vertical" aria-label="Breite des Chats ändern" title="Ziehen, um die Breite zu ändern" onPointerDown={startResize} />
+            : <div className="agent-backdrop" onClick={() => setWin(null)} />}
           {agentChats.map((id) => {
             const st = statuses[id] ?? "bereit";
             const urls = pages[id] ?? [];
             const split = urls.length > 0 && !readerHidden[id];
             return (
-              <section key={`${id}:${chatGen[id] ?? 0}`} className={`agent-window ${split ? "split" : ""}`} hidden={win !== id} role="dialog" aria-modal="true" aria-label={`Chat mit ${chatName(id)}`}>
+              <section key={`${id}:${chatGen[id] ?? 0}`} className={`agent-window ${split ? "split" : ""}`} hidden={win !== id} role={props.dock ? "complementary" : "dialog"} aria-modal={props.dock ? undefined : true} aria-label={`Chat mit ${chatName(id)}`}>
                 <header className="agent-window-head" onContextMenu={(e) => { e.preventDefault(); props.onMenu(e.clientX, e.clientY, id); }}>
                   <AgentAvatar name={chatName(id)} size={30} />
                   <span className="agent-window-title"><b>{chatName(id)}</b><small><span className={`status-mark st-${st}`} /> {STATUS_LABEL[st]} · {draft ? "Neues Projekt" : folderName(root)}</small></span>
@@ -777,6 +810,6 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
           })}
         </div>
       )}
-    </>
+    </div>
   );
 });

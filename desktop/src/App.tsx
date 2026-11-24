@@ -4,13 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen } from "lucide-react";
+import { Bot, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
+  ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
 import { STATUS_LABEL, type ChatStatus } from "./Chat";
 import { AgentsView } from "./AgentsView";
-import { Settings } from "./Settings";
+import { Settings, SECTIONS } from "./Settings";
+import { ActivityBar, StatusBar, TabStrip, type Activity, type WorkTab } from "./Workbench";
+import { CommandPalette } from "./CommandPalette";
+import type { Command } from "./commands";
+import type { Area } from "./usage";
 import { AgentAvatar } from "./AgentAvatar";
 import { LogoMark } from "./LogoMark";
 import type { AvatarIcon } from "./avatar";
@@ -35,6 +40,13 @@ interface OpenProject { id: string; root: string; initialAgent?: string }
 type Page = "project" | "agenten" | "wissen";
 
 const RECENT_KEY = "lenzo.recent";
+const AREA_COMMANDS: [Area, string, LucideIcon][] = [
+  ["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["code", "Code", Code2], ["browser", "Browser", Globe], ["jobs", "Jobs", ListChecks], ["managen", "Managen", PackageCheck],
+  ["git", "Git", GitBranch], ["terminal", "Terminal", SquareTerminal], ["protokoll", "Protokoll", ScrollText], ["gedaechtnis", "Gedächtnis", Brain],
+];
+/** Kleine Vorlieben der Oberfläche (Seitenleiste offen, Chat angedockt), gemerkt pro Rechner */
+const pref = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
+const setPref = (key: string, v: boolean) => { try { localStorage.setItem(key, v ? "1" : "0"); } catch { /* egal */ } };
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet"];
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -59,6 +71,13 @@ export function App() {
   }, []);
   const [page, setPage] = useState<Page>("project");
   const [wissenSeen, setWissenSeen] = useState(false);
+  // IDE-Rahmen: Seitenleiste ein/aus (Strg B), Agenten-Chats rechts angedockt, Wissen daneben, Befehlspalette (Strg K)
+  const [sidebarOpen, setSidebarOpenRaw] = useState(() => pref("lenzo.sidebar", true));
+  const setSidebarOpen = (v: boolean) => { setPref("lenzo.sidebar", v); setSidebarOpenRaw(v); };
+  const [dock, setDockRaw] = useState(() => pref("lenzo.dock", true));
+  const setDock = (v: boolean) => { setPref("lenzo.dock", v); setDockRaw(v); };
+  const [split, setSplit] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [recent, setRecent] = useState<Recent[]>(() => loadRecent());
   const [showRecent, setShowRecent] = useState(true);
   const [showOthers, setShowOthers] = useState(false);
@@ -273,14 +292,17 @@ export function App() {
   };
 
   // Strg+N neues Projekt, Strg+O lokaler Ordner, Strg+Tab nächstes offenes Projekt. Im Terminal nicht: dort gehören die Tasten der Shell.
-  const keyRef = useRef({ pickFolder, projects, activeId, activate });
-  keyRef.current = { pickFolder, projects, activeId, activate };
+  const keyRef = useRef({ pickFolder, projects, activeId, activate, sidebarOpen, setSidebarOpen, toggleSplit: () => {} });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if ((document.activeElement as HTMLElement | null)?.closest(".xterm")) return;
       const k = e.key.toLowerCase();
       const { pickFolder: pf, projects: list, activeId: cur, activate: act } = keyRef.current;
+      // Strg K / Strg Umschalt P: Befehle, Strg B: Seitenleiste, Strg \: Wissen daneben (auch im Code-Editor)
+      if ((k === "k" && !e.shiftKey) || (k === "p" && e.shiftKey)) { e.preventDefault(); e.stopPropagation(); setPaletteOpen((o) => !o); return; }
+      if (k === "b" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); keyRef.current.setSidebarOpen(!keyRef.current.sidebarOpen); return; }
+      if (k === "\\" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); keyRef.current.toggleSplit(); return; }
       if (k === "tab" && list.length > 1) {
         e.preventDefault();
         const i = list.findIndex((p) => p.id === cur);
@@ -291,8 +313,9 @@ export function App() {
       e.preventDefault();
       void pf(k === "n");
     };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
+    // In der Capture-Phase, damit der Code-Editor Strg K und Strg B nicht vorher schluckt
+    addEventListener("keydown", key, true);
+    return () => removeEventListener("keydown", key, true);
   }, []);
 
   // Lenzo vom Handy: Aufträge gehen an deinen Buddy im aktiven Projekt (sonst an den allgemeinen Chat)
@@ -322,11 +345,77 @@ export function App() {
   const openRoots = new Set(projects.map((p) => p.root));
   const recentClosed = recent.filter((r) => !openRoots.has(r.path));
 
+  // Links im Arbeitsbereich: was die Seite zeigt. Mit «daneben» steht rechts das Wissen und links das Projekt.
+  const leftPage: Page | null = page === "wissen" ? (split ? "project" : null) : page;
+  const wissenShown = page === "wissen" || split;
+  const toggleSplit = () => { if (!wissenOn()) return; setWissenSeen(true); if (split) { setSplit(false); } else { setSplit(true); if (page === "wissen") setPage("project"); } };
+  keyRef.current = { pickFolder, projects, activeId, activate, sidebarOpen, setSidebarOpen, toggleSplit };
+  const activity: Activity = page === "project" ? "projekte" : page;
+  const pickActivity = (a: Activity) => {
+    if (a === "projekte") { if (page === "project") setSidebarOpen(!sidebarOpen); else { setPage("project"); setSidebarOpen(true); } }
+    else if (a === "wissen") { setPage("wissen"); setWissenSeen(true); setSplit(false); }
+    else setPage("agenten");
+  };
+  const openApproval = (w: (typeof waiting)[number]) => { activate(w.project); if (w.chat) handles.current[w.project.id]?.openChat(w.chat); else handles.current[w.project.id]?.showGeneral(); };
+  const tabsList: WorkTab[] = [
+    ...projects.map((p) => ({ id: p.id, label: snaps[p.id]?.name ?? folderName(p.root), kind: "projekt" as const, state: projectState(p.id), draft: snaps[p.id]?.draft })),
+    ...(wissenSeen ? [{ id: "wissen", label: "Wissen", kind: "wissen" as const }] : []),
+    ...(page === "agenten" ? [{ id: "agenten", label: "Agenten", kind: "agenten" as const }] : []),
+  ];
+  const activeTab = page === "wissen" ? "wissen" : page === "agenten" ? "agenten" : activeId ?? "";
+  const pickTab = (id: string) => {
+    if (id === "wissen") { if (split) setSplit(false); setPage("wissen"); return; }
+    if (id === "agenten") { setPage("agenten"); return; }
+    const p = projects.find((x) => x.id === id);
+    if (p) activate(p);
+  };
+  const closeTab = (id: string) => {
+    if (id === "wissen") { setWissenSeen(false); setSplit(false); if (page === "wissen") setPage("project"); return; }
+    if (id === "agenten") { setPage("project"); return; }
+    closeProject(id);
+  };
+  const working = projects.reduce((n, p) => n + Object.values(snaps[p.id]?.statuses ?? {}).filter((st) => BUSY.includes(st)).length, 0);
+  const flipTheme = () => setLook({ ...look, theme: resolved === "dark" ? "hell" : "dunkel" });
+
+  // Alles, was die Befehlspalette anbietet. Wird nur gebaut, solange sie offen ist.
+  const commands = (): Command<LucideIcon>[] => {
+    const list: Command<LucideIcon>[] = [];
+    for (const p of projects) list.push({ id: `p:${p.id}`, group: "Offene Projekte", label: snaps[p.id]?.name ?? folderName(p.root), detail: p.root, icon: Folder, run: () => activate(p) });
+    for (const r of recentClosed.slice(0, 8)) list.push({ id: `r:${r.path}`, group: "Zuletzt geöffnet", label: r.name, detail: r.path, icon: History, run: () => void openPath(r.path, false) });
+    list.push(
+      { id: "new", group: "Projekt", label: "Neues Projekt", keys: "Strg N", icon: Sparkles, run: () => void pickFolder(true) },
+      { id: "open", group: "Projekt", label: "Lokalen Ordner öffnen…", keys: "Strg O", icon: FolderOpen, run: () => void pickFolder(false) },
+      { id: "clone", group: "Projekt", label: "Von GitHub klonen…", icon: Github, run: () => setCloneOpen(true) },
+    );
+    if (active) {
+      for (const [area, label, Icon] of AREA_COMMANDS) list.push({ id: `a:${area}`, group: "Bereiche", label: `Gehe zu: ${label}`, icon: Icon, words: snap?.name, run: () => { setPage("project"); handle()?.setTab(area); } });
+      list.push({ id: "close", group: "Projekt", label: "Projekt schliessen", detail: snap?.name, icon: X, run: () => closeProject(active.id) });
+    }
+    for (const p of profiles) list.push({ id: `ag:${p.id}`, group: "Agenten", label: `Chat mit ${p.name}`, detail: p.personal ? "Dein Buddy" : p.title, icon: MessageSquare, run: () => pickAgent(p.id) });
+    if (active) list.push({ id: "general", group: "Agenten", label: "Allgemeiner Chat", icon: MessageSquare, run: () => { setPage("project"); handle()?.showGeneral(); } });
+    list.push(
+      { id: "agent-new", group: "Agenten", label: "Teamkollegen einrichten…", icon: Plus, run: () => setWizard({}) },
+      { id: "agents", group: "Agenten", label: "Alle Agenten verwalten", icon: Bot, run: () => setPage("agenten") },
+    );
+    if (wissenOn()) list.push(
+      { id: "wissen", group: "Ansicht", label: "Wissen öffnen", detail: "Wiki, Tickets, Roadmap", icon: BookOpen, run: () => pickActivity("wissen") },
+      { id: "split", group: "Ansicht", label: split ? "Wissen daneben schliessen" : "Wissen daneben öffnen", keys: "Strg \\", icon: Columns2, run: toggleSplit },
+    );
+    list.push(
+      { id: "sidebar", group: "Ansicht", label: sidebarOpen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden", keys: "Strg B", icon: PanelLeft, run: () => setSidebarOpen(!sidebarOpen) },
+      { id: "dock", group: "Ansicht", label: dock ? "Agenten-Chats als Fenster in der Mitte" : "Agenten-Chats rechts andocken", icon: PanelRight, run: () => setDock(!dock) },
+      { id: "theme", group: "Ansicht", label: resolved === "dark" ? "Helles Erscheinungsbild" : "Dunkles Erscheinungsbild", icon: resolved === "dark" ? Sun : Moon, run: flipTheme },
+    );
+    for (const [id, label, Icon] of SECTIONS) list.push({ id: `s:${id}`, group: "Einstellungen", label: `Einstellungen: ${label}`, icon: Icon, run: () => openSettings(id) });
+    return list;
+  };
+
   return (
-    <div className="shell">
+    <div className={`shell${sidebarOpen ? "" : " no-sidebar"}`}>
       {/* Hintergrundbild hinter dem Glas (wie der Schreibtisch bei macOS), steht still */}
       {look.glass !== "flach" && wallpaperUrl(look.wallpaper) && <div className="wallpaper" aria-hidden="true" style={{ backgroundImage: `url("${wallpaperUrl(look.wallpaper)}")` }} />}
-      <aside className="sidebar">
+      <ActivityBar current={activity} sidebar={sidebarOpen} onPick={pickActivity} onPalette={() => setPaletteOpen(true)} onSettings={() => setSettingsOpen(true)} connected={lenzo} showWissen={wissenOn()} />
+      <aside className="sidebar" hidden={!sidebarOpen}>
         <div className="brand">
           <LogoMark size={24} /><span>Lenzo</span>
           <button ref={newRef} className="icon-btn brand-new" aria-haspopup="menu" aria-expanded={newMenu} title="Neues Projekt oder Ordner öffnen" aria-label="Neu" onClick={() => setNewMenu(!newMenu)}><Plus size={18} aria-hidden="true" /></button>
@@ -339,12 +428,6 @@ export function App() {
             <button role="menuitem" onClick={() => { setNewMenu(false); void pickFolder(false); }}><FolderOpen size={15} aria-hidden="true" />Lokaler Ordner…<kbd>Strg O</kbd></button>
             <button role="menuitem" onClick={() => { setNewMenu(false); setCloneOpen(true); }}><Github size={15} aria-hidden="true" />Von GitHub…</button>
           </div>, document.body)}
-
-        {wissenOn() && (
-          <button className={`side-item side-wissen ${page === "wissen" ? "on" : ""}`} onClick={() => { setPage("wissen"); setWissenSeen(true); }} title="Dein Wiki und deine Planung, nur auf diesem Rechner">
-            <BookOpen size={15} aria-hidden="true" className="side-icon" /><span className="side-label">Wissen</span>
-          </button>
-        )}
 
         <nav className="side-section" aria-label="Offene Projekte">
           <div className="side-title"><span>Projekte</span></div>
@@ -400,7 +483,7 @@ export function App() {
             <div className="side-title"><span>Freigaben</span><span className="badge">{waiting.length}</span></div>
             {waiting.map(({ project, chat }) => (
               <button key={`${project.id}:${chat}`} className="side-item" title="Öffnen und entscheiden"
-                onClick={() => { activate(project); if (chat) handles.current[project.id]?.openChat(chat); else handles.current[project.id]?.showGeneral(); }}>
+                onClick={() => openApproval({ project, chat })}>
                 {chat ? <AgentAvatar name={chatName(chat)} size={20} /> : <MessageSquare size={15} aria-hidden="true" className="side-icon" />}
                 <span className="side-label side-two">{chatName(chat)} wartet auf dich{projects.length > 1 && <small>{snaps[project.id]?.name}</small>}</span>
               </button>
@@ -508,11 +591,15 @@ export function App() {
         )}
         {error && !(outdated && /^Command \S+ not found$/.test(error)) && <div className="error" role="alert">{error}<button className="icon-btn" aria-label="Meldung schliessen" onClick={() => setError("")}><X size={14} /></button></div>}
 
-        {/* Wissen bleibt geladen, wenn man kurz wegwechselt (Seite, Suche, offene Ordner) */}
-        {wissenSeen && <div className="wissen-wrap" hidden={page !== "wissen"}><WissenView visible={page === "wissen"} /></div>}
-        {page === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
+        <TabStrip tabs={tabsList} active={activeTab} onPick={pickTab} onClose={closeTab}
+          split={split} canSplit={wissenOn() && (!!active || split)} onSplit={toggleSplit} dock={dock} onDock={() => setDock(!dock)}
+          sidebar={sidebarOpen} onSidebar={() => setSidebarOpen(!sidebarOpen)} />
 
-        {page === "project" && !active && (
+        <div className={`workbench${split ? " split" : ""}`}>
+        <div className="workbench-pane" hidden={leftPage === null}>
+        {leftPage === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
+
+        {leftPage === "project" && !active && (
           <div className="start">
             <LogoMark size={56} />
             <h1>Woran arbeitest du heute?</h1>
@@ -533,13 +620,23 @@ export function App() {
 
         {projects.map((p) => (
           <ProjectView key={p.id} ref={(h) => { handles.current[p.id] = h; }}
-            root={p.root} active={p.id === activeId && page === "project"} initialAgent={p.initialAgent}
+            root={p.root} active={p.id === activeId && leftPage === "project"} initialAgent={p.initialAgent} dock={dock}
             profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} theme={resolved} usage={usage}
             onSnapshot={(s) => setSnaps((m) => ({ ...m, [p.id]: s }))}
             onMenu={(x, y, id) => setMenu({ x, y, id })} onClose={() => closeProject(p.id)} onNewProject={() => void newProject()}
             onMoved={(r) => moved(p.id, r)} onError={setError} onOpenSettings={openSettings} />
         ))}
+        </div>
+        {/* Wissen bleibt geladen, wenn man kurz wegwechselt (Seite, Suche, offene Ordner) */}
+        {wissenSeen && <div className="wissen-wrap" hidden={!wissenShown}><WissenView visible={wissenShown} /></div>}
+        </div>
       </main>
+
+      <StatusBar project={leftPage === "project" ? snap?.name : undefined} branch={snap?.branch} changed={snap?.changed} approvals={waiting.length} working={working}
+        online={snap?.remote.filter((r) => r.online).length ?? 0} connected={lenzo} dark={resolved === "dark"}
+        onBranch={() => { setPage("project"); handle()?.setTab("git"); }} onApprovals={() => waiting[0] && openApproval(waiting[0])}
+        onLive={() => handle()?.openChanges()} onPalette={() => setPaletteOpen(true)} onTheme={flipTheme} onAccount={() => openSettings("konto")} />
+      {paletteOpen && <CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} />}
 
       {settingsOpen && (
         <div className="agent-layer open settings-layer">
