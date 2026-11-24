@@ -1722,3 +1722,56 @@ button.sb-item:hover { background: var(--hover); color: var(--text); }
 .workbench.split .contact-when { display: none; }
 :root[data-glass="liquid"] .due { border-radius: 16px; border-color: var(--lg-border, var(--line)); }
 :root[data-glass="liquid"] .contact-list > li > button, :root[data-glass="liquid"] .due button { border-radius: 12px; }
+
+/* ===== Liquid Glass bündig (Wunsch: keine sichtbaren Abstände, Flächen und Cards eckiger, nur Knöpfe rund) =====
+   Die Flächen liegen wie in VS Code direkt aneinander, getrennt durch feine weisse Kanten. Das Glas bleibt. */
+:root[data-glass="liquid"] .shell { padding: 0; gap: 0; row-gap: 0; }
+:root[data-glass="liquid"] .main,
+:root[data-glass="liquid"] .workbench,
+:root[data-glass="liquid"] .project,
+:root[data-glass="liquid"] .project-frame,
+:root[data-glass="liquid"] .code { gap: 0; }
+/* Grundflächen: Glas ohne Rundung, ohne Schatten, nur eine Kante zum Nachbarn */
+:root[data-glass="liquid"] .activity,
+:root[data-glass="liquid"] .sidebar,
+:root[data-glass="liquid"] .statusbar { border-radius: 0; box-shadow: none; border: 0; }
+:root[data-glass="liquid"] .activity { width: 52px; border-right: 1px solid var(--lg-border); }
+:root[data-glass="liquid"] .sidebar { border-right: 1px solid var(--lg-border); }
+:root[data-glass="liquid"] .statusbar { height: 26px; border-top: 1px solid var(--lg-border); }
+:root[data-glass="liquid"] .main { background: var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); }
+/* Innerhalb der Hauptfläche: kein Glas auf Glas, nur Linien */
+:root[data-glass="liquid"] .tabstrip { min-height: 36px; padding: 0 4px; border-bottom: 1px solid var(--lg-border); }
+:root[data-glass="liquid"] .worktab { height: 28px; border-radius: 7px; }
+:root[data-glass="liquid"] .worktab.on { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 var(--lg-hl-soft); }
+:root[data-glass="liquid"] .project-head { border-radius: 0; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border: 0; border-bottom: 1px solid var(--lg-border); padding: 6px 10px 6px 14px; }
+:root[data-glass="liquid"] .code-tree { border-radius: 0; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border: 0; border-right: 1px solid var(--lg-border); }
+:root[data-glass="liquid"] .workbench.split .workbench-pane { border-right: 1px solid var(--lg-border); }
+:root[data-glass="liquid"] .agent-layer.docked .agent-window { border-radius: 0; border: 0; border-left: 1px solid var(--lg-border); box-shadow: none; background: var(--lg-tint-strong); }
+:root[data-glass="liquid"] .dock-resize { left: -4px; width: 8px; }
+:root[data-glass="liquid"] .wissen-side { border-right-color: var(--lg-border); }
+:root[data-glass="liquid"] .wissen-links { border-left-color: var(--lg-border); }
+/* Cards, Fenster, Menüs und Felder: leicht gerundet statt rund */
+:root[data-glass="liquid"] .agent-window { border-radius: 14px; }
+:root[data-glass="liquid"] .palette { border-radius: 14px; }
+:root[data-glass="liquid"] .ctx-menu, :root[data-glass="liquid"] .model-menu, :root[data-glass="liquid"] .more-menu { border-radius: 10px; }
+:root[data-glass="liquid"] .composer { border-radius: 12px; }
+:root[data-glass="liquid"] .reader { border-radius: 10px; }
+:root[data-glass="liquid"] .start-card, :root[data-glass="liquid"] .setup-choice, :root[data-glass="liquid"] .setup-look,
+:root[data-glass="liquid"] .wp-card, :root[data-glass="liquid"] .style-card { border-radius: 10px; }
+:root[data-glass="liquid"] .plan-doc, :root[data-glass="liquid"] .jobs, :root[data-glass="liquid"] .agents, :root[data-glass="liquid"] .browser-body { border-radius: 10px; }
+:root[data-glass="liquid"] .project > .project-body > .chat-wrap .chat-panel { border-radius: 10px; }
+:root[data-glass="liquid"] .milestone, :root[data-glass="liquid"] .due, :root[data-glass="liquid"] .timeline, :root[data-glass="liquid"] .board-col { border-radius: 10px; }
+:root[data-glass="liquid"] .ticket-card { border-radius: 8px; }
+:root[data-glass="liquid"] .contact-list > li > button, :root[data-glass="liquid"] .due button,
+:root[data-glass="liquid"] .palette-list button, :root[data-glass="liquid"] .side-item, :root[data-glass="liquid"] .account,
+:root[data-glass="liquid"] .new-btn, :root[data-glass="liquid"] .open-btn { border-radius: 8px; }
+:root[data-glass="liquid"] .activity-item { border-radius: 9px; }
+:root[data-glass="liquid"] .wissen-mode { border-radius: 9px; }
+:root[data-glass="liquid"] .wissen-mode button { border-radius: 7px; }
+:root[data-glass="liquid"] input, :root[data-glass="liquid"] select, :root[data-glass="liquid"] textarea:not(.composer textarea) { border-radius: 8px; }
+:root[data-glass="liquid"] .msg.user { border-radius: 12px 12px 4px 12px; }
+:root[data-glass="liquid"] .personal-card, :root[data-glass="liquid"] .conn-card, :root[data-glass="liquid"] .role-card, :root[data-glass="liquid"] .mcp-item,
+:root[data-glass="liquid"] .skill-item, :root[data-glass="liquid"] .settings-card, :root[data-glass="liquid"] .agent-card, :root[data-glass="liquid"] .job { border-radius: 10px; }
+/* Mit Hintergrundbild war das Projekt eine eigene schwebende Scheibe: jetzt eine Fläche in der Hauptfläche */
+:root[data-glass="liquid"][data-wallpaper="on"] .project { border-radius: 0; border: 0; box-shadow: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-glass="liquid"][data-wallpaper="on"] .main { background: var(--lg-tint-strong); }
