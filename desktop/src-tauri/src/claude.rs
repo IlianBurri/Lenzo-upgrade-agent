@@ -27,7 +27,7 @@ pub struct Sessions {
 }
 
 #[tauri::command]
-pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>) -> Result<u32, String> {
+pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>) -> Result<u32, String> {
     // Der Agent arbeitet fest in seinem Projekt, auch wenn später ein anderes vorne ist
     let dir = root.project(&dir)?;
     // «default»: Claude Code fragt vor jedem Werkzeug die App (Rechte und Freigaben, permissions.ts)
@@ -56,7 +56,7 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
     }
     // Eigene MCP-Server dieses Agenten (Einstellungen → MCP-Server). Die Nummer der Sitzung gehört schon jetzt zu ihr.
     let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
-    if let Some(cfg) = crate::mcp::session_config(&app, id, &mcp, browser.unwrap_or(false))? {
+    if let Some(cfg) = crate::mcp::session_config(&app, id, &mcp, browser.unwrap_or(false), wissen.unwrap_or(false))? {
         cmd.arg("--mcp-config").arg(cfg);
     }
     let mut child = cmd

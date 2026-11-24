@@ -32,6 +32,14 @@ export const TOOLS: ToolSpec[] = [
   { name: "browser_routine", description: "Eine gespeicherte Routine abspielen. Werte für die Felder in «values».", params: { name: str("Name der Routine"), values: { type: "object", description: "Feld → Wert", additionalProperties: { type: "string" } } }, required: ["name"] },
 ];
 /** Werkzeuge, die Web-Zugriff brauchen (fehlen, wenn das Recht «Browser und Web» aus ist) */
+// Wissen (wissen_tools.rs): gleiche Werkzeuge wie der MCP-Server für Claude Code
+TOOLS.push(
+  { name: "wissen_search", description: "Im persönlichen Wissen des Nutzers suchen (Wiki-Seiten, Tickets, Meilensteine, Kontakte).", params: { query: str("Suchbegriff") }, required: ["query"] },
+  { name: "wissen_read", description: "Eine Seite aus dem Wissen lesen (Pfad aus wissen_search oder wissen_tickets).", params: { path: str("Pfad, z. B. «Lenzo/Plan.md»") }, required: ["path"] },
+  { name: "wissen_tickets", description: "Tickets auflisten, optional nach Projekt, Status oder Meilenstein gefiltert.", params: { project: str("Projekt, z. B. «Lenzo»"), status: { type: "string", enum: ["backlog", "offen", "in-arbeit", "erledigt"] }, milestone: str("Meilenstein") }, required: [] },
+  { name: "wissen_ticket_create", description: "Ein neues Ticket anlegen. Der Nutzer sieht es danach auf seinem Board.", params: { title: str("Kurzer Titel: was zu tun ist"), project: str("Projekt (oberster Ordner), z. B. «Lenzo»"), status: { type: "string", enum: ["backlog", "offen", "in-arbeit", "erledigt"] }, priority: { type: "string", enum: ["hoch", "mittel", "niedrig"] }, milestone: str("Meilenstein, optional"), labels: { type: "array", items: { type: "string" }, description: "Labels, optional" }, description: str("Beschreibung in Markdown, optional") }, required: ["title"] },
+);
+export const WISSEN_TOOLS = TOOLS.filter((t) => t.name.startsWith("wissen_")).map((t) => t.name);
 export const WEB_TOOLS = TOOLS.filter((t) => t.name === "fetch_url" || t.name.startsWith("browser_")).map((t) => t.name);
 
 /** OpenAIs Denk-Modelle nehmen keine Temperatur an */
@@ -130,6 +138,8 @@ export function permissionView(call: ToolCall): { tool: string; input: Record<st
     case "browser_open": case "browser_read": case "browser_click": case "browser_type": case "browser_scroll": case "browser_back":
     case "browser_routines": case "browser_routine":
       return { tool: `mcp__lenzo-browser__${call.name}`, input: i };
+    case "wissen_search": case "wissen_read": case "wissen_tickets": case "wissen_ticket_create":
+      return { tool: `mcp__lenzo-wissen__${call.name}`, input: i };
     default: return { tool: call.name, input: i };
   }
 }

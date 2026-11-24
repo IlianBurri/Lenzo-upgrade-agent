@@ -111,7 +111,7 @@ fn run(dir: &Path, command: &str, limit: Duration) -> Result<CommandResult, Stri
 }
 
 #[derive(Serialize, Debug, PartialEq)]
-pub struct Hit { path: String, line: usize, text: String }
+pub struct Hit { pub path: String, pub line: usize, pub text: String }
 
 /// Text in den Dateien des Projekts suchen (ohne .git, node_modules, target, dist), höchstens 200 Treffer
 #[tauri::command]

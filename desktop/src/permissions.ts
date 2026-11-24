@@ -57,8 +57,12 @@ export function browserCritical(action: string, el: { label?: string; submits?: 
   return BROWSER_CRITICAL.test(el.label ?? "") || (!!el.submits && BROWSER_CRITICAL.test(el.label ?? "senden"));
 }
 
+/** Wissen (wissen_tools.rs): Suchen und Lesen sind frei, ein neues Ticket zählt wie eine geänderte Datei */
+export const WISSEN = "mcp__lenzo-wissen__";
+
 export function classify(tool: string, input: unknown): Kind {
   if (SAFE.has(tool) || tool.startsWith("mcp__lenzo__")) return "lesen";
+  if (tool.startsWith(WISSEN)) return tool === `${WISSEN}wissen_ticket_create` ? "dateien" : "lesen";
   // Eine Routine kann alles anklicken, was aufgezeichnet wurde: immer mit Rückfrage
   if (tool === `${BROWSER}browser_routine`) return "kritisch";
   if (tool.startsWith(BROWSER)) return (input as { _critical?: boolean })?._critical ? "kritisch" : "web";
@@ -95,6 +99,12 @@ export function describe(tool: string, input: any): { title: string; detail: str
     const name = tool.slice(BROWSER.length);
     const detail = name === "browser_routine" ? `«${input?.name ?? ""}»${input?.values && Object.keys(input.values).length ? ` mit ${Object.entries(input.values).map(([k, v]) => `${k}: ${v}`).join(", ")}` : ""}` : name === "browser_open" ? String(input?.url ?? "") : name === "browser_type" ? `«${input?._label ?? input?.ref}»: ${String(input?.text ?? "").slice(0, 120)}${input?.submit ? " (und abschicken)" : ""}` : name === "browser_click" ? `«${input?._label ?? input?.ref}»` : "";
     return { title: kind === "kritisch" ? `${what[name] ?? name} (wichtig)` : what[name] ?? name, detail };
+  }
+  if (tool.startsWith(WISSEN)) {
+    const name = tool.slice(WISSEN.length);
+    if (name === "wissen_ticket_create") return { title: "Wissen: Ticket anlegen", detail: `«${input?.title ?? ""}»${input?.project ? ` in ${input.project}` : ""}${input?.milestone ? `, Meilenstein ${input.milestone}` : ""}` };
+    const what: Record<string, string> = { wissen_search: "Wissen: suchen", wissen_read: "Wissen: Seite lesen", wissen_tickets: "Wissen: Tickets ansehen" };
+    return { title: what[name] ?? name, detail: String(input?.query ?? input?.path ?? input?.project ?? "") };
   }
   if (tool.startsWith("mcp__")) {
     const [, server, name] = tool.split("__");
