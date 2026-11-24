@@ -49,7 +49,7 @@ const KEYWORDS: Partial<Record<Section, string>> = {
   verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord slack freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
-  ["Strg K", "Befehle: alles suchen und ausführen (auch Strg Umschalt P)"], ["Strg B", "Seitenleiste ein- und ausblenden"], ["Strg \\", "Wissen daneben öffnen"],
+  ["Strg K", "Befehle: alles suchen und ausführen (auch Strg Umschalt P)"], ["Strg B", "Seitenleiste ein- und ausblenden"], ["Strg ,", "Einstellungen"], ["Strg \\", "Wissen daneben öffnen"],
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
   ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Agenten-Fenster weglegen, Menüs schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
 ];

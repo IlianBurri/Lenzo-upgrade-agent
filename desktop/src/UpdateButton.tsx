@@ -13,7 +13,8 @@ async function findUpdate() {
   return auth ? check({ headers: { Authorization: auth } }) : null;
 }
 
-export function UpdateButton({ connected }: { connected: boolean | null }) {
+/** `compact`: für die Statusleiste, Fehler stehen dann im Tooltip statt darunter */
+export function UpdateButton({ connected, compact }: { connected: boolean | null; compact?: boolean }) {
   const [version, setVersion] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState("");
@@ -42,6 +43,13 @@ export function UpdateButton({ connected }: { connected: boolean | null }) {
   };
 
   if (!version) return null;
+  if (compact) return (
+    <button className={`sb-item sb-update${state === "error" ? " sb-alert" : ""}`} disabled={state === "loading"} onClick={() => void install()}
+      title={state === "error" ? `Update hat nicht geklappt. ${error}` : `Lenzo ${version} installieren und neu starten`}>
+      {state === "loading" ? <LoaderCircle size={13} className="spin" aria-hidden="true" /> : <ArrowDownCircle size={13} aria-hidden="true" />}
+      {state === "loading" ? "Update läuft …" : state === "error" ? "Update fehlgeschlagen" : `Update ${version}`}
+    </button>
+  );
   return (
     <div className="update-box">
       <button className="update-btn" disabled={state === "loading"} onClick={() => void install()} title={error || `Lenzo ${version} installieren und neu starten`}>
