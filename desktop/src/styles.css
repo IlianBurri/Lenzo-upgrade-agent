@@ -1454,6 +1454,49 @@ pre.diff .dl.meta { color: var(--muted); }
 .wissen-links button { border: 0; background: transparent; color: var(--accent); padding: 2px 0; text-align: left; font-size: 13px; }
 .wissen-links button.missing { color: var(--muted); text-decoration: underline dotted; }
 @media (max-width: 1100px) { .wissen { grid-template-columns: 230px minmax(0, 1fr); } .wissen-links { display: none; } }
+/* Wissen: Tickets */
+.wissen.wissen-board { grid-template-columns: 250px minmax(0, 1fr); }
+.wissen-mode { display: flex; }
+.wissen-mode button { flex: 1; font-size: 12.5px; }
+.wissen button.link { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; padding: 0; color: var(--accent); font: inherit; text-align: left; }
+.tickets { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; min-height: 0; flex: 1; }
+.tickets-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tickets-head h2 { margin: 0 6px 0 0; font-size: 22px; letter-spacing: -.01em; }
+.tickets-head .spacer { flex: 1; }
+.tickets-head select { font-size: 13px; }
+.tickets-search { width: 200px; }
+.tickets-head .segmented button { display: inline-flex; align-items: center; padding: 5px 10px; }
+.board { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 12px; overflow-x: auto; }
+.board-col { display: flex; flex-direction: column; min-height: 0; border-radius: 12px; background: var(--hover); border: 1px solid transparent; }
+.board-col.over { border-color: var(--accent); background: var(--accent-soft); }
+.board-col header { display: flex; align-items: center; gap: 6px; padding: 10px 10px 6px 12px; font-size: 13px; }
+.board-col header .spacer { flex: 1; }
+.board-col ul { list-style: none; margin: 0; padding: 4px 8px 10px; display: grid; align-content: start; gap: 6px; overflow: auto; flex: 1; }
+.ticket-card { width: 100%; display: grid; gap: 4px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-align: left; font-size: 13px; cursor: grab; touch-action: none; user-select: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.ticket-card:hover { border-color: var(--line-strong, var(--line)); }
+.ticket-card.dragging { position: relative; z-index: 5; cursor: grabbing; pointer-events: none; box-shadow: 0 8px 20px rgba(0, 0, 0, .18); }
+.ticket-top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.ticket-title { font-weight: 500; line-height: 1.35; }
+.ticket-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { padding: 1px 7px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 11.5px; }
+.tag.milestone { color: var(--text); }
+.prio { margin-left: auto; font-size: 11px; font-weight: 600; }
+.prio-hoch { color: var(--danger); }
+.prio-niedrig { color: var(--muted); font-weight: 500; }
+.ticket-new { width: 100%; box-sizing: border-box; font-size: 13px; }
+.ticket-list { overflow: auto; flex: 1; }
+.ticket-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ticket-list th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.ticket-list td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ticket-list select { font-size: 12.5px; padding: 2px 6px; }
+.ticket-props { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 48px 0; max-width: 900px; width: 100%; margin: 0 auto; box-sizing: border-box; font-size: 12.5px; color: var(--muted); }
+.ticket-props > span { display: inline-flex; align-items: center; gap: 4px; }
+.ticket-props label { display: inline-flex; align-items: center; gap: 6px; }
+.ticket-props select, .ticket-props input { font-size: 12.5px; padding: 3px 7px; color: var(--text); }
+.ticket-props input { width: 130px; }
+:root[data-glass="liquid"] .ticket-card { border-radius: 12px; border-color: var(--lg-border, var(--line)); }
+:root[data-glass="liquid"] .board-col { border-radius: 16px; }
+
 /* Editor in Lenzos Farben (hell und dunkel), ohne eigenen Hintergrund */
 .wiki-editor .milkdown {
   --crepe-color-background: transparent; --crepe-color-on-background: var(--text); --crepe-color-surface: var(--raised);

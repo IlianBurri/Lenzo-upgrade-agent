@@ -1,0 +1,155 @@
+// Board der Tickets im «Wissen»: Spalten nach Status, Karten mit der Maus verschieben, oder als Liste.
+// Gezogen wird mit Pointer-Ereignissen statt HTML-Drag-and-drop: das fängt Tauri für Dateien vom Rechner ab.
+import { useMemo, useRef, useState } from "react";
+import { LayoutGrid, List, Plus, Search, X } from "lucide-react";
+import { PRIORITIES, STATUSES, byPriority, type Priority, type Status, type Ticket } from "./tickets";
+
+interface Props {
+  tickets: Ticket[];
+  projects: string[];
+  project: string;
+  onProject: (p: string) => void;
+  onOpen: (path: string) => void;
+  onCreate: (title: string, status: Status) => void;
+  onSet: (path: string, key: "status" | "prioritaet", value: string) => void;
+}
+
+const prioLabel = (p: Priority) => PRIORITIES.find((x) => x.id === p)?.label ?? p;
+
+export function TicketsBoard({ tickets, projects, project, onProject, onOpen, onCreate, onSet }: Props) {
+  const [view, setView] = useState<"board" | "liste">(() => { try { return localStorage.getItem("lenzo.ticketView") === "liste" ? "liste" : "board"; } catch { return "board"; } });
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState<Status | null>(null);
+  const [draft, setDraft] = useState("");
+  const [drag, setDrag] = useState<{ path: string; x0: number; y0: number; dx: number; dy: number; moved: boolean; over: Status | null } | null>(null);
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tickets
+      .filter((t) => !project || t.project === project)
+      .filter((t) => !q || [t.id, t.title, t.milestone, ...t.labels].some((s) => s.toLowerCase().includes(q)))
+      .sort(byPriority);
+  }, [tickets, project, query]);
+
+  const switchView = (v: "board" | "liste") => { setView(v); try { localStorage.setItem("lenzo.ticketView", v); } catch { /* egal */ } };
+  const submit = (status: Status) => {
+    if (draft.trim()) onCreate(draft.trim(), status);
+    setDraft("");
+    setAdding(null);
+  };
+
+  const down = (e: React.PointerEvent, path: string) => {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDrag({ path, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, over: null });
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    const moved = d.moved || Math.hypot(dx, dy) > 5;
+    const col = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-status]");
+    setDrag({ ...d, dx, dy, moved, over: (col?.dataset.status as Status | undefined) ?? null });
+  };
+  const up = () => {
+    const d = dragRef.current;
+    setDrag(null);
+    if (!d) return;
+    const t = tickets.find((x) => x.path === d.path);
+    if (!d.moved) onOpen(d.path);
+    else if (t && d.over && d.over !== t.status) onSet(d.path, "status", d.over);
+  };
+
+  const card = (t: Ticket) => {
+    const dragging = drag?.path === t.path && drag.moved;
+    return (
+      <li key={t.path}>
+        <button className={`ticket-card${dragging ? " dragging" : ""}`} style={dragging ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
+          onPointerDown={(e) => down(e, t.path)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}
+          onKeyDown={(e) => { if (e.key === "Enter") onOpen(t.path); }}>
+          <span className="ticket-top"><small className="muted">{t.id}</small>{t.priority !== "mittel" && <span className={`prio prio-${t.priority}`}>{prioLabel(t.priority)}</span>}</span>
+          <span className="ticket-title">{t.title}</span>
+          {(t.milestone || t.labels.length > 0 || (!project && t.project)) && (
+            <span className="ticket-meta">
+              {!project && t.project && <span className="tag">{t.project}</span>}
+              {t.milestone && <span className="tag milestone">{t.milestone}</span>}
+              {t.labels.map((l) => <span key={l} className="tag">{l}</span>)}
+            </span>
+          )}
+        </button>
+      </li>
+    );
+  };
+
+  return (
+    <div className="tickets">
+      <div className="tickets-head">
+        <h2>Tickets</h2>
+        <select value={project} aria-label="Projekt" onChange={(e) => onProject(e.target.value)}>
+          <option value="">Alle Projekte</option>
+          {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <label className="wissen-search tickets-search">
+          <Search size={13} aria-hidden="true" />
+          <input value={query} placeholder="Filtern" aria-label="Tickets filtern" onChange={(e) => setQuery(e.target.value)} />
+          {query && <button className="icon-btn" aria-label="Filter leeren" onClick={() => setQuery("")}><X size={12} /></button>}
+        </label>
+        <span className="spacer" />
+        <div className="segmented" role="tablist" aria-label="Ansicht">
+          <button className={view === "board" ? "on" : ""} aria-label="Board" title="Board" onClick={() => switchView("board")}><LayoutGrid size={14} /></button>
+          <button className={view === "liste" ? "on" : ""} aria-label="Liste" title="Liste" onClick={() => switchView("liste")}><List size={14} /></button>
+        </div>
+      </div>
+
+      {view === "board" ? (
+        <div className="board">
+          {STATUSES.map((s) => {
+            const col = shown.filter((t) => t.status === s.id);
+            return (
+              <section key={s.id} className={`board-col${drag?.moved && drag.over === s.id ? " over" : ""}`} data-status={s.id}>
+                <header>
+                  <b>{s.label}</b><small className="muted">{col.length}</small>
+                  <span className="spacer" />
+                  <button className="icon-btn" aria-label={`Ticket in «${s.label}» anlegen`} title="Neues Ticket" onClick={() => { setAdding(s.id); setDraft(""); }}><Plus size={14} /></button>
+                </header>
+                <ul>
+                  {adding === s.id && (
+                    <li>
+                      <input className="ticket-new" autoFocus value={draft} placeholder={`Was ist zu tun?${project ? ` (${project})` : ""}`}
+                        onChange={(e) => setDraft(e.target.value)} onBlur={() => submit(s.id)}
+                        onKeyDown={(e) => { if (e.key === "Enter") submit(s.id); if (e.key === "Escape") { setDraft(""); setAdding(null); } }} />
+                    </li>
+                  )}
+                  {col.map(card)}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="ticket-list">
+          {shown.length === 0 ? <p className="muted">Noch keine Tickets. Wechsle zum Board und leg mit + eins an.</p> : (
+            <table>
+              <thead><tr><th>Nr.</th><th>Titel</th><th>Status</th><th>Priorität</th><th>Meilenstein</th><th>Labels</th>{!project && <th>Projekt</th>}</tr></thead>
+              <tbody>
+                {[...shown].sort((a, b) => STATUSES.findIndex((s) => s.id === a.status) - STATUSES.findIndex((s) => s.id === b.status) || byPriority(a, b)).map((t) => (
+                  <tr key={t.path}>
+                    <td className="muted">{t.id}</td>
+                    <td><button className="link" onClick={() => onOpen(t.path)}>{t.title}</button></td>
+                    <td><select value={t.status} aria-label="Status" onChange={(e) => onSet(t.path, "status", e.target.value)}>{STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></td>
+                    <td><select value={t.priority} aria-label="Priorität" onChange={(e) => onSet(t.path, "prioritaet", e.target.value)}>{PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></td>
+                    <td>{t.milestone}</td>
+                    <td>{t.labels.join(", ")}</td>
+                    {!project && <td className="muted">{t.project}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
