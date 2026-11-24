@@ -1497,6 +1497,44 @@ pre.diff .dl.meta { color: var(--muted); }
 :root[data-glass="liquid"] .ticket-card { border-radius: 12px; border-color: var(--lg-border, var(--line)); }
 :root[data-glass="liquid"] .board-col { border-radius: 16px; }
 
+/* Wissen: Roadmap */
+.filter-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--accent-soft); color: var(--text); font-size: 12.5px; }
+.roadmap { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; overflow: auto; flex: 1; }
+.roadmap-new { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.roadmap-new input:not([type="date"]) { flex: 1; min-width: 200px; }
+.roadmap .empty { margin: 40px auto; text-align: center; max-width: 360px; }
+.timeline { position: relative; padding: 4px 0 8px; border-radius: 12px; background: var(--hover); }
+.timeline-months { display: flex; }
+.timeline-months span { flex: 1; font-size: 11.5px; color: var(--muted); padding: 6px 8px; border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+.timeline-months span:first-child { border-left: 0; }
+.timeline-row { display: grid; gap: 2px; padding: 4px 12px; }
+.timeline-row small { font-size: 11.5px; }
+.timeline-track { position: relative; height: 30px; border-top: 1px solid var(--line); }
+.timeline-dot { position: absolute; top: 8px; transform: translateX(-6px); display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 12px; white-space: nowrap; }
+.timeline-dot.end { flex-direction: row-reverse; transform: translateX(calc(-100% + 6px)); }
+.timeline-dot::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); flex: none; }
+.timeline-dot.state-erreicht::before { background: var(--ok); }
+.timeline-dot.state-verspaetet::before { background: var(--danger); }
+.timeline-today { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--danger); opacity: .6; pointer-events: none; }
+.milestones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.milestone { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.milestone-head, .milestone-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.milestone-head .spacer, .milestone-foot .spacer { flex: 1; }
+.milestone-foot { justify-content: space-between; }
+.milestone-name { font-weight: 600; font-size: 14.5px; color: var(--text) !important; }
+.flag { color: var(--accent); }
+.flag.state-erreicht { color: var(--ok); }
+.flag.state-verspaetet { color: var(--danger); }
+.flag.state-ohne-datum { color: var(--muted); }
+.state { font-size: 11.5px; padding: 1px 7px; border-radius: 6px; background: var(--hover); color: var(--muted); }
+.state.state-erreicht { background: var(--ok-soft); color: var(--ok); }
+.state.state-verspaetet { color: var(--danger); }
+.state.state-bald { background: var(--accent-soft); color: var(--accent); }
+.progress { height: 6px; border-radius: 999px; background: var(--hover); overflow: hidden; }
+.progress span { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
+:root[data-glass="liquid"] .milestone { border-radius: 16px; border-color: var(--lg-border, var(--line)); }
+:root[data-glass="liquid"] .timeline { border-radius: 16px; }
+
 /* Editor in Lenzos Farben (hell und dunkel), ohne eigenen Hintergrund */
 .wiki-editor .milkdown {
   --crepe-color-background: transparent; --crepe-color-on-background: var(--text); --crepe-color-surface: var(--raised);

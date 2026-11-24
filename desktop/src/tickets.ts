@@ -127,3 +127,76 @@ export function newTicket(title: string, project: string, status: Status, ticket
 
 /** Ordner, in denen Tickets liegen dürfen: die obersten Ordner des Wissens */
 export const projectsIn = (paths: string[]) => [...new Set(paths.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))].sort((a, b) => a.localeCompare(b, "de"));
+
+// Meilensteine: Seiten mit «typ: meilenstein» und Zieldatum in «<Projekt>/Meilensteine/». Tickets zeigen mit
+// «meilenstein: Name» darauf. Ein Name, den Tickets nennen, ohne eigene Seite, erscheint als Meilenstein ohne Datum.
+export interface Milestone {
+  path: string | null;
+  name: string;
+  project: string;
+  date: string;
+  tickets: Ticket[];
+  done: number;
+}
+
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+export function milestonesFrom(contents: Record<string, string>, tickets: Ticket[]): Milestone[] {
+  const out: Milestone[] = [];
+  for (const [path, md] of Object.entries(contents)) {
+    const f = Object.fromEntries(splitFront(md).fields);
+    if (str(f.typ).toLowerCase() !== "meilenstein") continue;
+    const date = str(f.ziel);
+    out.push({ path, name: titleOf(path), project: projectOf(path, str(f.projekt)), date: isDate(date) ? date : "", tickets: [], done: 0 });
+  }
+  const key = (name: string) => name.trim().toLowerCase();
+  for (const t of tickets) {
+    if (!t.milestone) continue;
+    let m = out.find((x) => key(x.name) === key(t.milestone) && x.project === t.project) ?? out.find((x) => key(x.name) === key(t.milestone) && !x.project);
+    if (!m) { m = { path: null, name: t.milestone, project: t.project, date: "", tickets: [], done: 0 }; out.push(m); }
+    m.tickets.push(t);
+    if (t.status === "erledigt") m.done++;
+  }
+  // Mit Datum zuerst (früheste oben), ohne Datum am Schluss
+  return out.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.project.localeCompare(b.project, "de") || a.name.localeCompare(b.name, "de"));
+}
+
+/** Tage bis zum Datum (negativ: vorbei) */
+export function daysUntil(date: string, today: string): number {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}
+
+export type MilestoneState = "erreicht" | "verspaetet" | "bald" | "geplant" | "ohne-datum";
+export function stateOf(m: Milestone, today: string): MilestoneState {
+  if (m.tickets.length > 0 && m.done === m.tickets.length) return "erreicht";
+  if (!m.date) return "ohne-datum";
+  const d = daysUntil(m.date, today);
+  return d < 0 ? "verspaetet" : d <= 14 ? "bald" : "geplant";
+}
+
+export function newMilestone(name: string, project: string, date: string): { path: string; content: string } {
+  const clean = name.trim().replace(/[\\/:*?"<>|]/g, "-") || "Meilenstein";
+  const fields: [string, Value][] = [["typ", "meilenstein"]];
+  if (isDate(date)) fields.push(["ziel", date]);
+  return { path: `${project ? `${project}/` : ""}Meilensteine/${clean}.md`, content: joinFront(fields, "\n") };
+}
+
+/** Monate, die die Zeitleiste zeigt: vom aktuellen (oder frühesten) bis zum letzten Meilenstein, mindestens drei */
+export function monthsSpan(dates: string[], today: string): string[] {
+  const all = [...dates.filter(isDate), today].sort();
+  const [y0, m0] = all[0].slice(0, 7).split("-").map(Number);
+  const [y1, m1] = all[all.length - 1].slice(0, 7).split("-").map(Number);
+  const count = Math.max(3, (y1 - y0) * 12 + (m1 - m0) + 1);
+  return Array.from({ length: Math.min(count, 36) }, (_, i) => {
+    const y = y0 + Math.floor((m0 - 1 + i) / 12), m = ((m0 - 1 + i) % 12) + 1;
+    return `${y}-${String(m).padStart(2, "0")}`;
+  });
+}
+
+/** Position eines Datums auf der Zeitleiste, 0 bis 1 */
+export function positionIn(months: string[], date: string): number {
+  const start = Date.parse(`${months[0]}-01T00:00:00Z`);
+  const [y, m] = months[months.length - 1].split("-").map(Number);
+  const end = Date.UTC(m === 12 ? y + 1 : y, m === 12 ? 0 : m, 1);
+  return Math.min(1, Math.max(0, (Date.parse(`${date}T00:00:00Z`) - start) / (end - start)));
+}
