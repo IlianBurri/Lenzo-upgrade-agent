@@ -13,7 +13,9 @@ import { STATUS_LABEL, type ChatStatus } from "./Chat";
 import { AgentsView } from "./AgentsView";
 import { Settings, SECTIONS } from "./Settings";
 import { ActivityBar, StatusBar, TabStrip, type Activity, type WorkTab } from "./Workbench";
+import { gridOf, loadLayout, saveLayout, type Layout } from "./layout";
 import { CommandPalette } from "./CommandPalette";
+import { Resizer, useWidth } from "./Resizer";
 import type { Command } from "./commands";
 import type { Area } from "./usage";
 import { AgentAvatar } from "./AgentAvatar";
@@ -77,6 +79,17 @@ export function App() {
   const [dock, setDockRaw] = useState(() => pref("lenzo.dock", true));
   const setDock = (v: boolean) => { setPref("lenzo.dock", v); setDockRaw(v); };
   const [split, setSplit] = useState(false);
+  // Leisten per Rechtsklick einstellbar (layout.ts): was wo steht, welche Seite
+  const [layout, setLayoutRaw] = useState<Layout>(() => loadLayout());
+  const setLayout = (l: Layout) => { saveLayout(l); setLayoutRaw(l); };
+  const [barMenu, setBarMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const onBarMenu = (x: number, y: number, items: MenuItem[]) => setBarMenu({ x, y, items });
+  // Gezogene Breiten: Seitenleiste und Wissen daneben (null = Standard)
+  const [sideW, setSideW] = useWidth("lenzo.sidebarW");
+  const [wissenW, setWissenW] = useWidth("lenzo.splitW");
+  const mainRef = useRef<HTMLElement>(null);
+  const sideRef = useRef<HTMLElement>(null);
+  const wissenRef = useRef<HTMLDivElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [recent, setRecent] = useState<Recent[]>(() => loadRecent());
   const [showRecent, setShowRecent] = useState(true);
@@ -301,6 +314,7 @@ export function App() {
       const { pickFolder: pf, projects: list, activeId: cur, activate: act } = keyRef.current;
       // Strg K / Strg Umschalt P: Befehle, Strg B: Seitenleiste, Strg \: Wissen daneben (auch im Code-Editor)
       if ((k === "k" && !e.shiftKey) || (k === "p" && e.shiftKey)) { e.preventDefault(); e.stopPropagation(); setPaletteOpen((o) => !o); return; }
+      if (k === "," && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); setSettingsOpen(true); return; }
       if (k === "b" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); keyRef.current.setSidebarOpen(!keyRef.current.sidebarOpen); return; }
       if (k === "\\" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); keyRef.current.toggleSplit(); return; }
       if (k === "tab" && list.length > 1) {
@@ -402,6 +416,9 @@ export function App() {
       { id: "split", group: "Ansicht", label: split ? "Wissen daneben schliessen" : "Wissen daneben öffnen", keys: "Strg \\", icon: Columns2, run: toggleSplit },
     );
     list.push(
+      { id: "actbar", group: "Ansicht", label: layout.actShow ? "Aktivitätsleiste ausblenden" : "Aktivitätsleiste einblenden", icon: PanelLeft, run: () => setLayout({ ...layout, actShow: !layout.actShow }) },
+      { id: "sbbar", group: "Ansicht", label: layout.sbShow ? "Statusleiste ausblenden" : "Statusleiste einblenden", icon: PanelLeft, run: () => setLayout({ ...layout, sbShow: !layout.sbShow }) },
+      { id: "sideside", group: "Ansicht", label: layout.sidebarSide === "rechts" ? "Seitenleiste nach links" : "Seitenleiste nach rechts", icon: PanelRight, run: () => setLayout({ ...layout, sidebarSide: layout.sidebarSide === "rechts" ? "links" : "rechts" }) },
       { id: "sidebar", group: "Ansicht", label: sidebarOpen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden", keys: "Strg B", icon: PanelLeft, run: () => setSidebarOpen(!sidebarOpen) },
       { id: "dock", group: "Ansicht", label: dock ? "Agenten-Chats als Fenster in der Mitte" : "Agenten-Chats rechts andocken", icon: PanelRight, run: () => setDock(!dock) },
       { id: "theme", group: "Ansicht", label: resolved === "dark" ? "Helles Erscheinungsbild" : "Dunkles Erscheinungsbild", icon: resolved === "dark" ? Sun : Moon, run: flipTheme },
@@ -411,11 +428,13 @@ export function App() {
   };
 
   return (
-    <div className={`shell${sidebarOpen ? "" : " no-sidebar"}`}>
+    <div className={`shell${sidebarOpen ? "" : " no-sidebar"}${layout.sidebarSide === "rechts" ? " side-right" : ""}${layout.actSide === "rechts" ? " act-right" : ""}`}
+      style={(() => { const g = gridOf(layout, sidebarOpen); return { gridTemplateAreas: g.areas, gridTemplateColumns: g.columns, gridTemplateRows: g.rows, ...(sideW ? { "--sidebar-w": `${sideW}px` } : {}) } as React.CSSProperties; })()}>
       {/* Hintergrundbild hinter dem Glas (wie der Schreibtisch bei macOS), steht still */}
       {look.glass !== "flach" && wallpaperUrl(look.wallpaper) && <div className="wallpaper" aria-hidden="true" style={{ backgroundImage: `url("${wallpaperUrl(look.wallpaper)}")` }} />}
-      <ActivityBar current={activity} sidebar={sidebarOpen} onPick={pickActivity} onPalette={() => setPaletteOpen(true)} onSettings={() => setSettingsOpen(true)} connected={lenzo} showWissen={wissenOn()} />
-      <aside className="sidebar" hidden={!sidebarOpen}>
+      {layout.actShow && <ActivityBar current={activity} sidebar={sidebarOpen} onPick={pickActivity} onPalette={() => setPaletteOpen(true)} onSettings={(s) => openSettings(s)} connected={lenzo} showWissen={wissenOn()}
+        layout={layout} onLayout={setLayout} onMenu={onBarMenu} />}
+      <aside className="sidebar" hidden={!sidebarOpen} ref={sideRef}>
         <div className="brand">
           <LogoMark size={24} /><span>Lenzo</span>
           <button ref={newRef} className="icon-btn brand-new" aria-haspopup="menu" aria-expanded={newMenu} title="Neues Projekt oder Ordner öffnen" aria-label="Neu" onClick={() => setNewMenu(!newMenu)}><Plus size={18} aria-hidden="true" /></button>
@@ -573,16 +592,11 @@ export function App() {
           {!active && profiles.filter((p) => !p.personal).length === 0 && <button className="side-item muted" onClick={() => setWizard({})}><Plus size={15} aria-hidden="true" className="side-icon" />Teamkollegen einrichten</button>}
         </nav>
 
-        <LimitsMini onOpen={() => { localStorage.setItem("lenzo.settingsSection", "abo"); setSettingsOpen(true); }} />
-        <UpdateButton connected={lenzo} />
-        <button className={`account ${settingsOpen ? "on" : ""}`} onClick={() => setSettingsOpen(true)} title="Konto und Einstellungen">
-          <span className="avatar" aria-hidden="true">L</span>
-          <span className="account-text"><b>Lenzo-Konto</b><small>{lenzo === null ? "" : lenzo ? "verbunden" : "nicht angemeldet"}</small></span>
-          <SettingsIcon size={15} aria-hidden="true" />
-        </button>
       </aside>
 
-      <main className="main">
+      <main className="main" ref={mainRef}>
+        {sidebarOpen && <Resizer label="Breite der Seitenleiste" min={180} max={480} invert={layout.sidebarSide === "rechts"} style={layout.sidebarSide === "rechts" ? { right: -4 } : { left: -4 }}
+          get={() => sideRef.current?.getBoundingClientRect().width ?? 240} set={setSideW} onReset={() => setSideW(null)} />}
         {outdated && (
           <div className="outdated" role="alert">
             <b>Lenzo braucht einen Neustart.</b> Die Oberfläche ist neuer als die laufende App, deshalb fehlen ihr ein paar Befehle. Schliess Lenzo und starte es neu.
@@ -593,7 +607,7 @@ export function App() {
 
         <TabStrip tabs={tabsList} active={activeTab} onPick={pickTab} onClose={closeTab}
           split={split} canSplit={wissenOn() && (!!active || split)} onSplit={toggleSplit} dock={dock} onDock={() => setDock(!dock)}
-          sidebar={sidebarOpen} onSidebar={() => setSidebarOpen(!sidebarOpen)} />
+          sidebar={sidebarOpen} onSidebar={() => setSidebarOpen(!sidebarOpen)} layout={layout} onLayout={setLayout} onMenu={onBarMenu} />
 
         <div className={`workbench${split ? " split" : ""}`}>
         <div className="workbench-pane" hidden={leftPage === null}>
@@ -628,14 +642,21 @@ export function App() {
         ))}
         </div>
         {/* Wissen bleibt geladen, wenn man kurz wegwechselt (Seite, Suche, offene Ordner) */}
-        {wissenSeen && <div className="wissen-wrap" hidden={!wissenShown}><WissenView visible={wissenShown} /></div>}
+        {wissenSeen && (
+          <div className="wissen-wrap" hidden={!wissenShown} ref={wissenRef} style={split && wissenW ? { flex: `0 0 ${wissenW}px` } : undefined}>
+            {split && <Resizer label="Breite des Wissens" min={320} max={Math.max(360, (mainRef.current?.getBoundingClientRect().width ?? 1200) - 320)} invert style={{ left: -4 }}
+              get={() => wissenRef.current?.getBoundingClientRect().width ?? 500} set={setWissenW} onReset={() => setWissenW(null)} />}
+            <WissenView visible={wissenShown} />
+          </div>
+        )}
         </div>
       </main>
 
-      <StatusBar project={leftPage === "project" ? snap?.name : undefined} branch={snap?.branch} changed={snap?.changed} approvals={waiting.length} working={working}
-        online={snap?.remote.filter((r) => r.online).length ?? 0} connected={lenzo} dark={resolved === "dark"}
+      {layout.sbShow && <StatusBar layout={layout} onLayout={setLayout} onMenu={onBarMenu} project={leftPage === "project" ? snap?.name : undefined} branch={snap?.branch} changed={snap?.changed} approvals={waiting.length} working={working}
+        online={snap?.remote.filter((r) => r.online).length ?? 0} dark={resolved === "dark"}
+        abo={<LimitsMini compact onOpen={() => openSettings("abo")} />} update={<UpdateButton compact connected={lenzo} />}
         onBranch={() => { setPage("project"); handle()?.setTab("git"); }} onApprovals={() => waiting[0] && openApproval(waiting[0])}
-        onLive={() => handle()?.openChanges()} onPalette={() => setPaletteOpen(true)} onTheme={flipTheme} onAccount={() => openSettings("konto")} />
+        onLive={() => handle()?.openChanges()} onPalette={() => setPaletteOpen(true)} onTheme={flipTheme} />}
       {paletteOpen && <CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} />}
 
       {settingsOpen && (
@@ -670,6 +691,7 @@ export function App() {
         }} />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={agentMenu(menu.id)} onClose={() => setMenu(null)} />}
+      {barMenu && <ContextMenu x={barMenu.x} y={barMenu.y} items={barMenu.items} onClose={() => setBarMenu(null)} />}
     </div>
   );
 }

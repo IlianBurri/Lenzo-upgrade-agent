@@ -1775,3 +1775,51 @@ button.sb-item:hover { background: var(--hover); color: var(--text); }
 /* Mit Hintergrundbild war das Projekt eine eigene schwebende Scheibe: jetzt eine Fläche in der Hauptfläche */
 :root[data-glass="liquid"][data-wallpaper="on"] .project { border-radius: 0; border: 0; box-shadow: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-glass="liquid"][data-wallpaper="on"] .main { background: var(--lg-tint-strong); }
+
+/* ===== Konto unten in der Aktivitätsleiste, Limits und Update in der Statusleiste, ziehbare Flächen ===== */
+.activity-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
+.activity-avatar.big { width: 34px; height: 34px; font-size: 14px; flex: none; }
+.activity-account .activity-dot { right: 5px; bottom: 5px; }
+.account-menu { min-width: 250px; }
+.account-menu-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; }
+.account-menu-head > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.account-menu-head small { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.account-menu kbd { margin-left: auto; font: 10.5px var(--font); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
+.menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.sb-limits .limit-bar { width: 44px; height: 4px; }
+.sb-update { color: var(--accent); font-weight: 600; }
+
+.main, .wissen-wrap { position: relative; }
+.code { position: relative; grid-template-columns: var(--tree-w, 230px) minmax(0, 1fr); }
+.resizer { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 20; cursor: col-resize; touch-action: none; }
+.resizer::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
+.resizer:hover::after, body.resizing .resizer:active::after { background: var(--accent); }
+body.resizing * { cursor: col-resize !important; }
+.workbench.split .wissen-wrap { flex: 1 1 0; }
+.workbench.split .workbench-pane { flex: 1 1 0; }
+.ctx-heading { padding: 6px 9px 3px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.ctx-check.off { visibility: hidden; }
+.ctx-blank { width: 15px; flex: none; }
+/* Leisten per Rechtsklick: Bereiche im Raster, Kanten zur richtigen Seite */
+.activity { grid-area: act; }
+.sidebar { grid-area: side; }
+.main { grid-area: main; }
+.statusbar { grid-area: status; }
+.activity.right { border-right: 0; border-left: 1px solid var(--line); }
+.activity.right .activity-item.on::before { left: auto; right: -7px; border-radius: 3px 0 0 3px; }
+.shell.side-right .sidebar { border-right: 0; border-left: 1px solid var(--line); }
+:root[data-glass="liquid"] .activity.right { border-right: 0; border-left: 1px solid var(--lg-border); }
+:root[data-glass="liquid"] .shell.side-right .sidebar { border-right: 0; border-left: 1px solid var(--lg-border); }
+.sb-slot { display: contents; }
+/* Symbole genau mittig: die allgemeine Knopf-Polsterung liess dem Symbol zu wenig Platz, es rutschte nach rechts */
+.activity-item { padding: 0; }
+/* Logos der Verbindungen */
+.conn-logo { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 7px; background: var(--raised); border: 1px solid var(--line); color: var(--text); }
+.conn-head .conn-logo svg { color: inherit; }
+.conn-letter { border: 0; color: #fff; font-size: 13px; font-weight: 700; }
+.conn-letter.plain { background: var(--text); color: var(--bg); }
+:root[data-glass="liquid"] .conn-logo { border-color: var(--lg-border); }
+/* Skills nach Kategorien */
+.skill-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-cats small { color: var(--muted); margin-left: 3px; }
+.skill-group h4 { margin: 6px 0 8px; }

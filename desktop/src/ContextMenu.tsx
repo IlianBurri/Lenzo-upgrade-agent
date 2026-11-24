@@ -1,8 +1,9 @@
 // Rechtsklick-Menü: schwebt an der Mausposition, schliesst mit Esc, Klick daneben oder nach einer Auswahl.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 
-export type MenuItem = "sep" | { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean; danger?: boolean };
+/** `checked`: Häkchen-Eintrag (ein/aus), `heading`: Überschrift einer Gruppe */
+export type MenuItem = "sep" | { heading: string } | { label: string; icon?: LucideIcon; onClick: () => void; disabled?: boolean; danger?: boolean; checked?: boolean };
 
 export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -34,9 +35,12 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
 
   return (
     <div ref={ref} className="ctx-menu" role="menu" style={{ left: pos.x, top: pos.y }}>
-      {items.map((it, i) => it === "sep" ? <div key={i} className="ctx-sep" role="separator" /> : (
-        <button key={it.label} role="menuitem" disabled={it.disabled} className={it.danger ? "danger" : ""} onClick={() => { onClose(); it.onClick(); }}>
-          <it.icon size={15} aria-hidden="true" />{it.label}
+      {items.map((it, i) => it === "sep" ? <div key={i} className="ctx-sep" role="separator" />
+        : "heading" in it ? <div key={i} className="ctx-heading">{it.heading}</div> : (
+        <button key={`${i}:${it.label}`} role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={it.checked} disabled={it.disabled}
+          className={it.danger ? "danger" : ""} onClick={() => { onClose(); it.onClick(); }}>
+          {it.checked !== undefined ? <Check size={15} aria-hidden="true" className={`ctx-check${it.checked ? "" : " off"}`} /> : it.icon ? <it.icon size={15} aria-hidden="true" /> : <span className="ctx-blank" aria-hidden="true" />}
+          {it.label}
         </button>
       ))}
     </div>

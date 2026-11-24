@@ -29,6 +29,7 @@ import { loadUser } from "./teammate";
 import { AGENDA_TOKEN, agenda } from "./calendar";
 import { JOBS_PATH, PLAN_FROM, finishJob, isDue, newJob, nextPlanJob, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
 import { areas, type Area, type Usage } from "./usage";
+import { Resizer, useWidth } from "./Resizer";
 import { LiveTeamButton, LiveTeamPanel, useLiveTeam } from "./LiveTeamPanel";
 import { isMember } from "./liveTeam";
 import { Mirror, Outbox, chatLog, type RemoteAgent, type ShareMsg, type SharedItem } from "./liveShare";
@@ -573,6 +574,8 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); }
   };
 
+  // Dateibaum im Code-Bereich: Breite ziehen (Resizer.tsx)
+  const [treeW, setTreeW] = useWidth("lenzo.treeW");
   // Angedockter Chat: Breite mit der Maus am linken Rand ändern, wird gemerkt
   const [dockW, setDockW] = useState(() => { try { return Math.min(900, Math.max(320, Number(localStorage.getItem("lenzo.dockW")) || 440)); } catch { return 440; } });
   const startResize = (e: React.PointerEvent) => {
@@ -728,7 +731,9 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
         </div>
 
         {projectTab === "code" && (
-          <div className="code">
+          <div className="code" style={treeW ? ({ "--tree-w": `${treeW}px` } as React.CSSProperties) : undefined}>
+            <Resizer label="Breite des Dateibaums" min={160} max={520} style={{ left: `calc(var(--tree-w, 230px) - 4px)` }}
+              get={() => treeW ?? 230} set={setTreeW} onReset={() => setTreeW(null)} />
             <aside className="code-tree">
               <div className="code-tree-head">
                 <FolderTree size={14} aria-hidden="true" />
