@@ -9,6 +9,8 @@ interface Props {
   projects: string[];
   project: string;
   onProject: (p: string) => void;
+  milestone: string;
+  onMilestone: (m: string) => void;
   onOpen: (path: string) => void;
   onCreate: (title: string, status: Status) => void;
   onSet: (path: string, key: "status" | "prioritaet", value: string) => void;
@@ -16,7 +18,7 @@ interface Props {
 
 const prioLabel = (p: Priority) => PRIORITIES.find((x) => x.id === p)?.label ?? p;
 
-export function TicketsBoard({ tickets, projects, project, onProject, onOpen, onCreate, onSet }: Props) {
+export function TicketsBoard({ tickets, projects, project, onProject, milestone, onMilestone, onOpen, onCreate, onSet }: Props) {
   const [view, setView] = useState<"board" | "liste">(() => { try { return localStorage.getItem("lenzo.ticketView") === "liste" ? "liste" : "board"; } catch { return "board"; } });
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState<Status | null>(null);
@@ -29,9 +31,10 @@ export function TicketsBoard({ tickets, projects, project, onProject, onOpen, on
     const q = query.trim().toLowerCase();
     return tickets
       .filter((t) => !project || t.project === project)
+      .filter((t) => !milestone || t.milestone.toLowerCase() === milestone.toLowerCase())
       .filter((t) => !q || [t.id, t.title, t.milestone, ...t.labels].some((s) => s.toLowerCase().includes(q)))
       .sort(byPriority);
-  }, [tickets, project, query]);
+  }, [tickets, project, milestone, query]);
 
   const switchView = (v: "board" | "liste") => { setView(v); try { localStorage.setItem("lenzo.ticketView", v); } catch { /* egal */ } };
   const submit = (status: Status) => {
@@ -91,6 +94,7 @@ export function TicketsBoard({ tickets, projects, project, onProject, onOpen, on
           <option value="">Alle Projekte</option>
           {projects.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
+        {milestone && <button className="filter-chip" title="Filter entfernen" onClick={() => onMilestone("")}>Meilenstein: {milestone} <X size={12} aria-hidden="true" /></button>}
         <label className="wissen-search tickets-search">
           <Search size={13} aria-hidden="true" />
           <input value={query} placeholder="Filtern" aria-label="Tickets filtern" onChange={(e) => setQuery(e.target.value)} />

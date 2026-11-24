@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { ArrowLeft, ChevronDown, ChevronRight, FileText, Folder, FolderPlus, Link2, Plus, Search, SquareCheck, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Flag, ChevronRight, FileText, Folder, FolderPlus, Link2, Plus, Search, SquareCheck, Trash2, X } from "lucide-react";
 import { WikiEditor, type WikiEditorHandle } from "./WikiEditor";
 import { backlinks, dirOf, freePage, linksIn, relativeTo, resolveLink, titleOf, type WikiEntry } from "./wiki";
 import { TicketsBoard } from "./TicketsBoard";
-import { PRIORITIES, STATUSES, newTicket, projectsIn, setField, splitFront, ticketsFrom, toTicket, withBody } from "./tickets";
+import { Roadmap } from "./Roadmap";
+import { PRIORITIES, STATUSES, milestonesFrom, newMilestone, newTicket, projectsIn, setField, splitFront, ticketsFrom, toTicket, withBody, type Milestone } from "./tickets";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
@@ -22,12 +23,14 @@ export function WissenView({ visible }: { visible: boolean }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [root, setRoot] = useState("");
-  const [mode, setMode] = useState<"seiten" | "tickets">("seiten");
+  const [mode, setMode] = useState<"seiten" | "tickets" | "roadmap">("seiten");
   const [ticketProject, setTicketProject] = useState("");
+  const [milestoneFilter, setMilestoneFilter] = useState("");
   const editor = useRef<WikiEditorHandle>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const pages = useMemo(() => entries.filter((e) => !e.dir).map((e) => e.path), [entries]);
   const tickets = useMemo(() => ticketsFrom(contents), [contents]);
+  const milestones = useMemo(() => milestonesFrom(contents, tickets), [contents, tickets]);
   const projects = useMemo(() => projectsIn(entries.map((e) => e.path)), [entries]);
   // Der Speicher-Timer liest den neusten Stand, sonst überschreibt er eine Eigenschaft, die man kurz davor geändert hat
   const contentsRef = useRef(contents);
@@ -63,12 +66,9 @@ export function WissenView({ visible }: { visible: boolean }) {
   };
   const open = async (path: string) => {
     await flush();
-    if (!pages.includes(path)) {
+    if (contentsRef.current[path] === undefined) {
       // Link auf eine Seite, die es noch nicht gibt: anlegen
-      const md = `# ${titleOf(path)}\n\n`;
-      await invoke("wiki_write", { path, content: md });
-      setContents((c) => ({ ...c, [path]: md }));
-      setEntries((e) => [...e, { path, dir: false, modified: Date.now() / 1000 }].sort((a, b) => a.path.localeCompare(b.path)));
+      await addFile(path, `# ${titleOf(path)}\n\n`);
     }
     setCurrent(path);
     setTitle(nameOf(path));
@@ -98,17 +98,34 @@ export function WissenView({ visible }: { visible: boolean }) {
     if (path === current) { clearTimeout(saveTimer.current); saveTimer.current = undefined; }
     try { await invoke("wiki_write", { path, content: md }); if (path === current) setStatus("Gespeichert"); } catch (e) { setError(String(e)); }
   };
+  // Neue Seite anlegen (Ticket oder Meilenstein) und Ordner im Baum ergänzen
+  const addFile = async (path: string, content: string) => {
+    await invoke("wiki_write", { path, content });
+    contentsRef.current = { ...contentsRef.current, [path]: content };
+    setContents((c) => ({ ...c, [path]: content }));
+    setEntries((list) => {
+      const parts = path.split("/");
+      const dirs = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join("/")).filter((d) => !list.some((e) => e.path === d)).map((d) => ({ path: d, dir: true, modified: Date.now() / 1000 }));
+      return [...list, ...dirs, { path, dir: false, modified: Date.now() / 1000 }];
+    });
+  };
+  const projectNow = () => ticketProject || (current && current.includes("/") ? current.split("/")[0] : "");
+  const createMilestone = async (name: string, date: string) => {
+    const m = newMilestone(name, projectNow(), date);
+    if (contentsRef.current[m.path] !== undefined) { setError(`«${name}» gibt es schon.`); return; }
+    try { await addFile(m.path, m.content); } catch (e) { setError(String(e)); }
+  };
+  // Meilenstein öffnen: hat er noch keine Seite (nur in Tickets genannt), wird sie angelegt
+  const openMilestone = async (m: Milestone) => {
+    if (m.path) { await open(m.path); return; }
+    const n = newMilestone(m.name, m.project, "");
+    try { if (contentsRef.current[n.path] === undefined) await addFile(n.path, n.content); await open(n.path); } catch (e) { setError(String(e)); }
+  };
   const createTicket = async (name: string, st: (typeof STATUSES)[number]["id"]) => {
-    const proj = ticketProject || (current ? current.split("/").length > 1 ? current.split("/")[0] : "" : "");
+    const proj = projectNow();
     const t = newTicket(name, proj, st, tickets);
-    try {
-      await invoke("wiki_write", { path: t.path, content: t.content });
-      setContents((c) => ({ ...c, [t.path]: t.content }));
-      setEntries((list) => {
-        const dirs = [proj, `${proj ? `${proj}/` : ""}Tickets`].filter((d) => d && !list.some((e) => e.path === d)).map((d) => ({ path: d, dir: true, modified: Date.now() / 1000 }));
-        return [...list, ...dirs, { path: t.path, dir: false, modified: Date.now() / 1000 }];
-      });
-    } catch (e) { setError(String(e)); }
+    if (milestoneFilter) t.content = setField(t.content, "meilenstein", milestoneFilter);
+    try { await addFile(t.path, t.content); } catch (e) { setError(String(e)); }
   };
 
   const newPage = async (dir = current ? dirOf(current) : "") => { await open(freePage(dir, pages)); };
@@ -175,7 +192,8 @@ export function WissenView({ visible }: { visible: boolean }) {
   }, [visible]);
 
   const ticket = current && contents[current] !== undefined ? toTicket(current, contents[current]) : null;
-  const milestones = [...new Set(tickets.map((t) => t.milestone).filter(Boolean))].sort();
+  const milestoneNames = [...new Set(milestones.filter((m) => !ticket || !m.project || m.project === ticket.project).map((m) => m.name))].sort();
+  const milestone = current && !ticket ? milestones.find((m) => m.path === current) ?? null : null;
   const back = current ? backlinks(current, contents) : [];
   const out = current ? linksIn(contents[current] ?? "").map((t) => ({ t, ...resolveLink(t, current, pages) })) : [];
 
@@ -194,7 +212,7 @@ export function WissenView({ visible }: { visible: boolean }) {
   });
 
   return (
-    <div className={`wissen${mode === "tickets" ? " wissen-board" : ""}`}>
+    <div className={`wissen${mode !== "seiten" ? " wissen-board" : ""}`}>
       <aside className="wissen-side">
         <div className="wissen-side-head">
           <b>Wissen</b>
@@ -205,6 +223,7 @@ export function WissenView({ visible }: { visible: boolean }) {
         <div className="segmented wissen-mode" role="tablist" aria-label="Bereich">
           <button role="tab" aria-selected={mode === "seiten"} className={mode === "seiten" ? "on" : ""} onClick={() => setMode("seiten")}>Seiten</button>
           <button role="tab" aria-selected={mode === "tickets"} className={mode === "tickets" ? "on" : ""} onClick={() => { void flush(); setMode("tickets"); }}>Tickets</button>
+          <button role="tab" aria-selected={mode === "roadmap"} className={mode === "roadmap" ? "on" : ""} onClick={() => { void flush(); setMode("roadmap"); }}>Roadmap</button>
         </div>
         <label className="wissen-search">
           <Search size={13} aria-hidden="true" />
@@ -241,8 +260,12 @@ export function WissenView({ visible }: { visible: boolean }) {
 
       <main className="wissen-main">
         {error && <p className="error wissen-error">{error} <button className="icon-btn" aria-label="Schliessen" onClick={() => setError("")}><X size={12} /></button></p>}
-        {mode === "tickets" ? (
-          <TicketsBoard tickets={tickets} projects={projects} project={ticketProject} onProject={setTicketProject}
+        {mode === "roadmap" ? (
+          <Roadmap milestones={milestones} projects={projects} project={ticketProject} onProject={setTicketProject}
+            onOpen={(m) => void openMilestone(m)} onCreate={(n, d) => void createMilestone(n, d)}
+            onShowTickets={(m) => { setTicketProject(m.project); setMilestoneFilter(m.name); setMode("tickets"); }} />
+        ) : mode === "tickets" ? (
+          <TicketsBoard tickets={tickets} projects={projects} project={ticketProject} onProject={setTicketProject} milestone={milestoneFilter} onMilestone={setMilestoneFilter}
             onOpen={(p) => void open(p)} onCreate={(name, st) => void createTicket(name, st)} onSet={(p, k, v) => void setProp(p, k, v)} />
         ) : current && contents[current] !== undefined ? (
           <>
@@ -260,7 +283,16 @@ export function WissenView({ visible }: { visible: boolean }) {
                 <label>Priorität <select value={ticket.priority} onChange={(e) => void setProp(ticket.path, "prioritaet", e.target.value)}>{PRIORITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
                 <label>Meilenstein <PropInput key={`m${ticket.path}`} value={ticket.milestone} list="wissen-milestones" placeholder="keiner" onSave={(v) => void setProp(ticket.path, "meilenstein", v)} /></label>
                 <label>Labels <PropInput key={`l${ticket.path}`} value={ticket.labels.join(", ")} placeholder="z. B. ui, bug" onSave={(v) => void setProp(ticket.path, "labels", v.split(",").map((x) => x.trim()).filter(Boolean))} /></label>
-                <datalist id="wissen-milestones">{milestones.map((m) => <option key={m} value={m} />)}</datalist>
+                <datalist id="wissen-milestones">{milestoneNames.map((m) => <option key={m} value={m} />)}</datalist>
+              </div>
+            )}
+            {milestone && (
+              <div className="ticket-props">
+                <button className="link" onClick={() => setMode("roadmap")}><ArrowLeft size={13} aria-hidden="true" /> Roadmap</button>
+                <span className="muted"><Flag size={13} aria-hidden="true" /> Meilenstein</span>
+                <label>Zieldatum <input type="date" value={milestone.date} onChange={(e) => void setProp(current, "ziel", e.target.value)} /></label>
+                <span>{milestone.tickets.length ? `${milestone.done} von ${milestone.tickets.length} Tickets erledigt` : "Noch keine Tickets"}</span>
+                {milestone.tickets.length > 0 && <button className="link" onClick={() => { setTicketProject(milestone.project); setMilestoneFilter(milestone.name); setMode("tickets"); }}>Tickets anzeigen</button>}
               </div>
             )}
             <WikiEditor key={current} ref={editor} path={current} markdown={splitFront(contents[current]).body} onChange={change} onOpenLink={(t) => void open(resolveLink(t, current, pages).path)} onError={setError} />
