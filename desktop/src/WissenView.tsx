@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { ChevronDown, ChevronRight, FileText, Folder, FolderPlus, Link2, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, FileText, Folder, FolderPlus, Link2, Plus, Search, SquareCheck, Trash2, X } from "lucide-react";
 import { WikiEditor, type WikiEditorHandle } from "./WikiEditor";
 import { backlinks, dirOf, freePage, linksIn, relativeTo, resolveLink, titleOf, type WikiEntry } from "./wiki";
+import { TicketsBoard } from "./TicketsBoard";
+import { PRIORITIES, STATUSES, newTicket, projectsIn, setField, splitFront, ticketsFrom, toTicket, withBody } from "./tickets";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
@@ -20,9 +22,22 @@ export function WissenView({ visible }: { visible: boolean }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [root, setRoot] = useState("");
+  const [mode, setMode] = useState<"seiten" | "tickets">("seiten");
+  const [ticketProject, setTicketProject] = useState("");
   const editor = useRef<WikiEditorHandle>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const pages = useMemo(() => entries.filter((e) => !e.dir).map((e) => e.path), [entries]);
+  const tickets = useMemo(() => ticketsFrom(contents), [contents]);
+  const projects = useMemo(() => projectsIn(entries.map((e) => e.path)), [entries]);
+  // Der Speicher-Timer liest den neusten Stand, sonst überschreibt er eine Eigenschaft, die man kurz davor geändert hat
+  const contentsRef = useRef(contents);
+  contentsRef.current = contents;
+
+  // Tickets ohne Nummer im Titel («LEN-3 Login» → «Login»), die Nummer steht in den Eigenschaften
+  const nameOf = (path: string, all = contentsRef.current) => {
+    const t = all[path] !== undefined ? toTicket(path, all[path]) : null;
+    return t ? t.title : titleOf(path);
+  };
 
   const load = async (open?: string) => {
     try {
@@ -33,14 +48,18 @@ export function WissenView({ visible }: { visible: boolean }) {
       await Promise.all(list.filter((e) => !e.dir).slice(0, 1000).map(async (e) => { all[e.path] = await invoke<string>("wiki_read", { path: e.path }).catch(() => ""); }));
       setContents(all);
       const want = open ?? current ?? (list.find((e) => e.path === "Start.md") ?? list.find((e) => !e.dir))?.path ?? null;
-      if (want) { setCurrent(want); setTitle(titleOf(want)); }
+      if (want) { setCurrent(want); setTitle(nameOf(want, all)); }
     } catch (e) { setError(String(e)); }
   };
   useEffect(() => { void load(); }, []);
 
+  // Nur schreiben, wenn noch etwas ungespeichert ist
   const flush = async () => {
+    if (!saveTimer.current) return;
     clearTimeout(saveTimer.current);
-    if (current && contents[current] !== undefined) await invoke("wiki_write", { path: current, content: contents[current] }).catch((e) => setError(String(e)));
+    saveTimer.current = undefined;
+    const md = current ? contentsRef.current[current] : undefined;
+    if (current && md !== undefined) await invoke("wiki_write", { path: current, content: md }).catch((e) => setError(String(e)));
   };
   const open = async (path: string) => {
     await flush();
@@ -52,19 +71,44 @@ export function WissenView({ visible }: { visible: boolean }) {
       setEntries((e) => [...e, { path, dir: false, modified: Date.now() / 1000 }].sort((a, b) => a.path.localeCompare(b.path)));
     }
     setCurrent(path);
-    setTitle(titleOf(path));
+    setTitle(nameOf(path));
     setHits(null);
     setStatus("");
+    setMode("seiten");
   };
-  const change = (md: string) => {
+  // Der Editor sieht nur den Text, der Kopf mit den Eigenschaften bleibt davon unberührt
+  const change = (body: string) => {
     if (!current) return;
     const path = current;
+    const md = withBody(contentsRef.current[path] ?? "", body);
+    contentsRef.current = { ...contentsRef.current, [path]: md };
     setContents((c) => ({ ...c, [path]: md }));
     setStatus("…");
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      invoke("wiki_write", { path, content: md }).then(() => setStatus("Gespeichert"), (e) => setError(String(e)));
+      saveTimer.current = undefined;
+      invoke("wiki_write", { path, content: contentsRef.current[path] }).then(() => setStatus("Gespeichert"), (e) => setError(String(e)));
     }, 700);
+  };
+  // Eigenschaft eines Tickets ändern (Board, Liste oder Kopf der Seite): sofort speichern
+  const setProp = async (path: string, key: string, value: string | string[]) => {
+    const md = setField(contentsRef.current[path] ?? "", key, value);
+    contentsRef.current = { ...contentsRef.current, [path]: md };
+    setContents((c) => ({ ...c, [path]: md }));
+    if (path === current) { clearTimeout(saveTimer.current); saveTimer.current = undefined; }
+    try { await invoke("wiki_write", { path, content: md }); if (path === current) setStatus("Gespeichert"); } catch (e) { setError(String(e)); }
+  };
+  const createTicket = async (name: string, st: (typeof STATUSES)[number]["id"]) => {
+    const proj = ticketProject || (current ? current.split("/").length > 1 ? current.split("/")[0] : "" : "");
+    const t = newTicket(name, proj, st, tickets);
+    try {
+      await invoke("wiki_write", { path: t.path, content: t.content });
+      setContents((c) => ({ ...c, [t.path]: t.content }));
+      setEntries((list) => {
+        const dirs = [proj, `${proj ? `${proj}/` : ""}Tickets`].filter((d) => d && !list.some((e) => e.path === d)).map((d) => ({ path: d, dir: true, modified: Date.now() / 1000 }));
+        return [...list, ...dirs, { path: t.path, dir: false, modified: Date.now() / 1000 }];
+      });
+    } catch (e) { setError(String(e)); }
   };
 
   const newPage = async (dir = current ? dirOf(current) : "") => { await open(freePage(dir, pages)); };
@@ -81,8 +125,10 @@ export function WissenView({ visible }: { visible: boolean }) {
   // Umbenennen: Datei verschieben und [[Links]] darauf in allen Seiten mitziehen
   const rename = async () => {
     if (!current) return;
-    const name = title.trim().replace(/[\\/:*?"<>|]/g, "-");
-    if (!name || name === titleOf(current)) { setTitle(titleOf(current)); return; }
+    const t = toTicket(current, contentsRef.current[current] ?? "");
+    const typed = title.trim().replace(/[\\/:*?"<>|]/g, "-");
+    if (!typed || typed === nameOf(current)) { setTitle(nameOf(current)); return; }
+    const name = t?.id ? `${t.id} ${typed}` : typed;
     const dir = dirOf(current);
     const to = `${dir ? `${dir}/` : ""}${name}.md`;
     try {
@@ -95,7 +141,7 @@ export function WissenView({ visible }: { visible: boolean }) {
         await invoke("wiki_write", { path: p, content: md.replace(re, (_m, alias) => `[[${name}${alias ?? ""}]]`) });
       }
       await load(to);
-    } catch (e) { setError(String(e)); setTitle(titleOf(current)); }
+    } catch (e) { setError(String(e)); setTitle(nameOf(current)); }
   };
   const remove = async () => {
     if (!current || !confirm(`«${titleOf(current)}» in den Papierkorb des Wissens legen?`)) return;
@@ -128,6 +174,8 @@ export function WissenView({ visible }: { visible: boolean }) {
     return () => { un.then((f) => f()); };
   }, [visible]);
 
+  const ticket = current && contents[current] !== undefined ? toTicket(current, contents[current]) : null;
+  const milestones = [...new Set(tickets.map((t) => t.milestone).filter(Boolean))].sort();
   const back = current ? backlinks(current, contents) : [];
   const out = current ? linksIn(contents[current] ?? "").map((t) => ({ t, ...resolveLink(t, current, pages) })) : [];
 
@@ -146,13 +194,17 @@ export function WissenView({ visible }: { visible: boolean }) {
   });
 
   return (
-    <div className="wissen">
+    <div className={`wissen${mode === "tickets" ? " wissen-board" : ""}`}>
       <aside className="wissen-side">
         <div className="wissen-side-head">
           <b>Wissen</b>
           <span className="spacer" />
           <button className="icon-btn" title="Neuer Ordner (z. B. für ein Projekt)" aria-label="Neuer Ordner" onClick={() => void newFolder()}><FolderPlus size={15} /></button>
           <button className="icon-btn" title="Neue Seite" aria-label="Neue Seite" onClick={() => void newPage()}><Plus size={16} /></button>
+        </div>
+        <div className="segmented wissen-mode" role="tablist" aria-label="Bereich">
+          <button role="tab" aria-selected={mode === "seiten"} className={mode === "seiten" ? "on" : ""} onClick={() => setMode("seiten")}>Seiten</button>
+          <button role="tab" aria-selected={mode === "tickets"} className={mode === "tickets" ? "on" : ""} onClick={() => { void flush(); setMode("tickets"); }}>Tickets</button>
         </div>
         <label className="wissen-search">
           <Search size={13} aria-hidden="true" />
@@ -189,7 +241,10 @@ export function WissenView({ visible }: { visible: boolean }) {
 
       <main className="wissen-main">
         {error && <p className="error wissen-error">{error} <button className="icon-btn" aria-label="Schliessen" onClick={() => setError("")}><X size={12} /></button></p>}
-        {current && contents[current] !== undefined ? (
+        {mode === "tickets" ? (
+          <TicketsBoard tickets={tickets} projects={projects} project={ticketProject} onProject={setTicketProject}
+            onOpen={(p) => void open(p)} onCreate={(name, st) => void createTicket(name, st)} onSet={(p, k, v) => void setProp(p, k, v)} />
+        ) : current && contents[current] !== undefined ? (
           <>
             <div className="wissen-head">
               <input className="wissen-title" value={title} aria-label="Titel der Seite" onChange={(e) => setTitle(e.target.value)}
@@ -197,12 +252,23 @@ export function WissenView({ visible }: { visible: boolean }) {
               <small className="muted">{dirOf(current) || "Wissen"} · {status}</small>
               <button className="icon-btn" title="In den Papierkorb" aria-label="Seite löschen" onClick={() => void remove()}><Trash2 size={15} /></button>
             </div>
-            <WikiEditor key={current} ref={editor} path={current} markdown={contents[current]} onChange={change} onOpenLink={(t) => void open(resolveLink(t, current, pages).path)} onError={setError} />
+            {ticket && (
+              <div className="ticket-props">
+                <button className="link" onClick={() => setMode("tickets")}><ArrowLeft size={13} aria-hidden="true" /> Board</button>
+                <span className="muted"><SquareCheck size={13} aria-hidden="true" /> {ticket.id}</span>
+                <label>Status <select value={ticket.status} onChange={(e) => void setProp(ticket.path, "status", e.target.value)}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                <label>Priorität <select value={ticket.priority} onChange={(e) => void setProp(ticket.path, "prioritaet", e.target.value)}>{PRIORITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                <label>Meilenstein <PropInput key={`m${ticket.path}`} value={ticket.milestone} list="wissen-milestones" placeholder="keiner" onSave={(v) => void setProp(ticket.path, "meilenstein", v)} /></label>
+                <label>Labels <PropInput key={`l${ticket.path}`} value={ticket.labels.join(", ")} placeholder="z. B. ui, bug" onSave={(v) => void setProp(ticket.path, "labels", v.split(",").map((x) => x.trim()).filter(Boolean))} /></label>
+                <datalist id="wissen-milestones">{milestones.map((m) => <option key={m} value={m} />)}</datalist>
+              </div>
+            )}
+            <WikiEditor key={current} ref={editor} path={current} markdown={splitFront(contents[current]).body} onChange={change} onOpenLink={(t) => void open(resolveLink(t, current, pages).path)} onError={setError} />
           </>
         ) : <div className="empty muted">Wähle links eine Seite oder leg mit + eine neue an.</div>}
       </main>
 
-      {current && (
+      {current && mode === "seiten" && (
         <aside className="wissen-links">
           <h4><Link2 size={13} aria-hidden="true" /> Verlinkt von</h4>
           {back.length === 0 ? <p className="muted">Noch keine Seite verlinkt hierher. Schreib irgendwo [[{titleOf(current)}]].</p>
@@ -214,4 +280,11 @@ export function WissenView({ visible }: { visible: boolean }) {
       )}
     </div>
   );
+}
+
+/** Feld, das erst beim Verlassen (oder Enter) speichert */
+function PropInput({ value, onSave, ...rest }: { value: string; onSave: (v: string) => void; list?: string; placeholder?: string }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return <input {...rest} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v.trim() !== value) onSave(v.trim()); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
 }

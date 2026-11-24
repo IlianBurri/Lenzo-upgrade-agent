@@ -1,0 +1,129 @@
+// Tickets im «Wissen»: ganz normale Seiten mit Eigenschaften oben im Kopf (YAML-Frontmatter wie in Obsidian),
+// abgelegt in «<Projekt>/Tickets/». Das Board liest nur diese Köpfe, der Text darunter ist eine Wiki-Seite wie jede andere.
+import { titleOf } from "./wiki";
+
+export type Status = "backlog" | "offen" | "in-arbeit" | "erledigt";
+export type Priority = "hoch" | "mittel" | "niedrig";
+
+export const STATUSES: { id: Status; label: string }[] = [
+  { id: "backlog", label: "Später" },
+  { id: "offen", label: "Offen" },
+  { id: "in-arbeit", label: "In Arbeit" },
+  { id: "erledigt", label: "Erledigt" },
+];
+export const PRIORITIES: { id: Priority; label: string }[] = [
+  { id: "hoch", label: "Hoch" },
+  { id: "mittel", label: "Mittel" },
+  { id: "niedrig", label: "Niedrig" },
+];
+
+export interface Ticket {
+  path: string;
+  id: string;
+  title: string;
+  status: Status;
+  priority: Priority;
+  project: string;
+  milestone: string;
+  labels: string[];
+  created: string;
+}
+
+type Value = string | string[];
+export interface Front { fields: [string, Value][]; body: string }
+
+/** Kopf und Text trennen. Ohne Kopf: keine Felder, der ganze Text ist der Inhalt. */
+export function splitFront(md: string): Front {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(md);
+  if (!m) return { fields: [], body: md };
+  const fields: [string, Value][] = [];
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = /^([A-Za-zÄÖÜäöü_][\wÄÖÜäöü-]*):\s*(.*)$/.exec(line);
+    if (kv) fields.push([kv[1], parseValue(kv[2])]);
+    else if (/^\s+-\s+/.test(line) && fields.length) {
+      // Liste im Block-Stil (wie Obsidian sie schreibt): «labels:» und darunter «  - ui»
+      const last = fields[fields.length - 1];
+      const item = unquote(line.replace(/^\s+-\s+/, "").trim());
+      last[1] = Array.isArray(last[1]) ? [...last[1], item] : last[1] === "" ? [item] : [last[1], item];
+    }
+  }
+  return { fields, body: md.slice(m[0].length) };
+}
+
+function parseValue(raw: string): Value {
+  const v = raw.trim();
+  if (v.startsWith("[") && v.endsWith("]")) return v.slice(1, -1).split(",").map((s) => unquote(s.trim())).filter(Boolean);
+  return unquote(v);
+}
+const unquote = (s: string) => (/^(".*"|'.*')$/.test(s) ? s.slice(1, -1).replace(/\\"/g, '"') : s);
+const quote = (s: string) => (s === "" || /^[\s\-?:,[\]{}#&*!|>'"%@`]|[:#]\s|\s$|^(true|false|null|\d+)$/i.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s);
+
+export function joinFront(fields: [string, Value][], body: string): string {
+  if (!fields.length) return body;
+  const lines = fields.map(([k, v]) => `${k}: ${Array.isArray(v) ? `[${v.map(quote).join(", ")}]` : quote(v)}`);
+  return `---\n${lines.join("\n")}\n---\n${body.startsWith("\n") ? body : `\n${body}`}`;
+}
+
+/** Ein Feld setzen (Reihenfolge und fremde Felder bleiben). Leere Werte fallen weg. */
+export function setField(md: string, key: string, value: Value): string {
+  const { fields, body } = splitFront(md);
+  const empty = Array.isArray(value) ? value.length === 0 : value.trim() === "";
+  const i = fields.findIndex(([k]) => k === key);
+  if (empty) { if (i >= 0) fields.splice(i, 1); }
+  else if (i >= 0) fields[i] = [key, value];
+  else fields.push([key, value]);
+  return joinFront(fields, body);
+}
+
+/** Der Text ohne Kopf ändert sich, der Kopf bleibt */
+export const withBody = (md: string, body: string) => joinFront(splitFront(md).fields, body);
+
+const str = (v: Value | undefined) => (Array.isArray(v) ? v.join(", ") : v ?? "");
+/** Projekt eines Tickets: Feld «projekt», sonst der oberste Ordner */
+const projectOf = (path: string, field: string) => field || (path.includes("/") ? path.split("/")[0] : "");
+
+export function toTicket(path: string, md: string): Ticket | null {
+  const { fields } = splitFront(md);
+  const f = Object.fromEntries(fields);
+  if (str(f.typ).toLowerCase() !== "ticket") return null;
+  const status = STATUSES.some((s) => s.id === f.status) ? (f.status as Status) : "offen";
+  const priority = PRIORITIES.some((p) => p.id === f.prioritaet) ? (f.prioritaet as Priority) : "mittel";
+  const labels = Array.isArray(f.labels) ? f.labels : str(f.labels).split(",").map((s) => s.trim()).filter(Boolean);
+  const name = titleOf(path);
+  const id = str(f.id);
+  // Datei heisst «LEN-3 Titel.md»: im Board ohne die Nummer vorne
+  const title = id && name.startsWith(`${id} `) ? name.slice(id.length + 1) : name;
+  return { path, id, title, status, priority, project: projectOf(path, str(f.projekt)), milestone: str(f.meilenstein), labels, created: str(f.erstellt) };
+}
+
+export function ticketsFrom(contents: Record<string, string>): Ticket[] {
+  return Object.entries(contents).map(([p, md]) => toTicket(p, md)).filter((t): t is Ticket => !!t);
+}
+
+const RANK: Record<Priority, number> = { hoch: 0, mittel: 1, niedrig: 2 };
+const num = (id: string) => Number(/(\d+)$/.exec(id)?.[1] ?? 0);
+/** Wichtiges zuerst, dann die ältere Nummer */
+export const byPriority = (a: Ticket, b: Ticket) => RANK[a.priority] - RANK[b.priority] || num(a.id) - num(b.id) || a.title.localeCompare(b.title, "de");
+
+/** «Lenzo» → «LEN», ohne Projekt «T» */
+export function prefixOf(project: string): string {
+  const letters = project.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase();
+  return letters.slice(0, 3) || "T";
+}
+export function nextId(project: string, tickets: Ticket[]): string {
+  const prefix = prefixOf(project);
+  const max = tickets.filter((t) => t.id.startsWith(`${prefix}-`)).reduce((m, t) => Math.max(m, num(t.id)), 0);
+  return `${prefix}-${max + 1}`;
+}
+
+/** Neues Ticket: Pfad und Inhalt */
+export function newTicket(title: string, project: string, status: Status, tickets: Ticket[], today = new Date().toISOString().slice(0, 10)): { path: string; content: string } {
+  const id = nextId(project, tickets);
+  const clean = title.trim().replace(/[\\/:*?"<>|]/g, "-") || "Neues Ticket";
+  const path = `${project ? `${project}/` : ""}Tickets/${id} ${clean}.md`;
+  const fields: [string, Value][] = [["typ", "ticket"], ["id", id], ["status", status], ["prioritaet", "mittel"], ["erstellt", today]];
+  return { path, content: joinFront(fields, "\n") };
+}
+
+/** Ordner, in denen Tickets liegen dürfen: die obersten Ordner des Wissens */
+export const projectsIn = (paths: string[]) => [...new Set(paths.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))].sort((a, b) => a.localeCompare(b, "de"));
