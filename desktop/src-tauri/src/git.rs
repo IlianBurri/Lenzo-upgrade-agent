@@ -125,6 +125,16 @@ pub fn git_diff(root: State<Root>, dir: String, path: String) -> Result<String, 
     Ok(out)
 }
 
+/// Stand einer Datei im letzten Commit (für «alt ↔ neu» im Editor). Neue Dateien: leer.
+#[tauri::command]
+pub fn git_show_head(root: State<Root>, dir: String, path: String) -> Result<String, String> {
+    let dir = root.project(&dir)?;
+    if path.starts_with('-') || path.contains("..") || path.starts_with('/') { return Err("Ungültiger Pfad.".into()); }
+    if git(&dir, &["rev-parse", "--verify", "HEAD"], None).is_err() { return Err("Noch kein Commit in diesem Projekt.".into()); }
+    let path = path.replace('\\', "/");
+    Ok(git(&dir, &["show", &format!("HEAD:{path}")], None).unwrap_or_default())
+}
+
 /// Kurzfassung aller Änderungen für den KI-Vorschlag einer Commit-Nachricht (höchstens 30 kB)
 #[tauri::command]
 pub fn git_diff_summary(root: State<Root>, dir: String) -> Result<String, String> {
