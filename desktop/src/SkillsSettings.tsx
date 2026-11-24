@@ -5,14 +5,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { BookOpen, Download, Plus, Search, Trash2, Wrench, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
-import { SKILLS, loadCustomSkills, saveCustomSkills, skillId, type Skill } from "./skills";
+import { SKILLS, SKILL_CATEGORIES, categoryOf, loadCustomSkills, saveCustomSkills, skillId, type Skill, type SkillCategory } from "./skills";
 
 interface ClaudeSkill { name: string; description: string; origin: string; path: string }
 
 export function SkillsSettings() {
   const [agents, setAgents] = useState<AgentProfile[]>(() => loadProfiles());
   const [custom, setCustom] = useState<Skill[]>(() => loadCustomSkills());
-  const [form, setForm] = useState<{ title: string; description: string; steps: string } | null>(null);
+  const [form, setForm] = useState<{ title: string; description: string; steps: string; category: SkillCategory | "" } | null>(null);
+  const [cat, setCat] = useState<SkillCategory | "">("");
+  const all: Skill[] = [...custom, ...SKILLS];
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   // Import aus Claude: gefundene Skills, Suche, Auswahl
@@ -51,7 +53,7 @@ export function SkillsSettings() {
     if (!form.title.trim() || !form.description.trim() || steps.length === 0) { setError("Titel, wann er gilt und mindestens ein Schritt sind nötig."); return; }
     let id = skillId(form.title), n = 2;
     while ([...SKILLS, ...custom].some((s) => s.id === id)) id = `${skillId(form.title)}-${n++}`;
-    const next = [...custom, { id, title: form.title.trim(), description: form.description.trim(), steps, inspiredBy: { repo: "", url: "", license: "" }, custom: true }];
+    const next = [...custom, { id, title: form.title.trim(), description: form.description.trim(), steps, inspiredBy: { repo: "", url: "", license: "" }, custom: true, ...(form.category ? { category: form.category } : {}) }];
     saveCustomSkills(next);
     setCustom(next);
     setForm(null);
@@ -100,7 +102,7 @@ export function SkillsSettings() {
       <p className="muted">Skills sind kurze Anleitungen, an die sich ein Agent hält. Klick einen Skill an, um ihn Agenten zu geben. Beim Öffnen des Agenten legt Lenzo sie ins Projekt (.claude/skills).</p>
       <div className="settings-row-end">
         {found === null && <button className="with-icon" onClick={startImport}><Download size={15} aria-hidden="true" />Aus Claude importieren</button>}
-        {form === null && <button className="primary-btn with-icon" onClick={() => setForm({ title: "", description: "", steps: "" })}><Plus size={15} aria-hidden="true" />Eigener Skill</button>}
+        {form === null && <button className="primary-btn with-icon" onClick={() => setForm({ title: "", description: "", steps: "", category: "" })}><Plus size={15} aria-hidden="true" />Eigener Skill</button>}
       </div>
       {found && (
         <div className="mcp-form import-box">
@@ -130,14 +132,29 @@ export function SkillsSettings() {
           <div className="mcp-form-head"><b>Neuer Skill</b><button type="button" className="icon-btn" aria-label="Abbrechen" onClick={() => setForm(null)}><X size={15} /></button></div>
           <label className="field">Titel<input autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="z. B. Barrierefreiheit prüfen" /></label>
           <label className="field">Wann gilt er?<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="z. B. Bei jeder Änderung an der Oberfläche." /></label>
+          <label className="field">Kategorie
+            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as SkillCategory | "" })}>
+              <option value="">Automatisch (aus Titel und Beschreibung)</option>
+              {SKILL_CATEGORIES.map(([c, label]) => <option key={c} value={c}>{label}</option>)}
+            </select>
+          </label>
           <label className="field">Schritte <small className="muted">(einer pro Zeile)</small><textarea rows={4} value={form.steps} onChange={(e) => setForm({ ...form, steps: e.target.value })} /></label>
           {error && <p className="error">{error}</p>}
           <div className="mcp-form-foot"><button className="primary-btn">Anlegen</button></div>
         </form>
       )}
-      {custom.length > 0 && <><h4>Deine Skills</h4><ul className="skill-list">{custom.map(row)}</ul></>}
-      <h4>Mitgeliefert</h4>
-      <ul className="skill-list">{SKILLS.map(row)}</ul>
+      {/* Nach Kategorien: oben zum Filtern, darunter je Kategorie eine Liste (eigene Skills mit Schraubenschlüssel) */}
+      <div className="skill-cats" role="tablist" aria-label="Kategorien">
+        <button className={`chip${cat === "" ? " on" : ""}`} onClick={() => setCat("")}>Alle <small>{all.length}</small></button>
+        {SKILL_CATEGORIES.map(([c, label]) => {
+          const n = all.filter((s) => categoryOf(s) === c).length;
+          return n > 0 ? <button key={c} className={`chip${cat === c ? " on" : ""}`} onClick={() => setCat(c)}>{label} <small>{n}</small></button> : null;
+        })}
+      </div>
+      {SKILL_CATEGORIES.filter(([c]) => !cat || cat === c).map(([c, label]) => {
+        const list = all.filter((s) => categoryOf(s) === c);
+        return list.length ? <section key={c} className="skill-group"><h4>{label}</h4><ul className="skill-list">{list.map(row)}</ul></section> : null;
+      })}
     </div>
   );
 }

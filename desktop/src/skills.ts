@@ -14,6 +14,32 @@ export interface Skill {
   /** Importiert: Ordner des Claude-Skills (wird beim Installieren ganz kopiert) und woher er stammt */
   source?: string;
   origin?: string;
+  /** Kategorie in den Einstellungen; ohne Angabe ergibt sie sich aus Id und Titel (categoryOf) */
+  category?: SkillCategory;
+}
+
+export type SkillCategory = "planen" | "pruefen" | "gestalten" | "ausliefern" | "weitere";
+export const SKILL_CATEGORIES: [SkillCategory, string][] = [
+  ["planen", "Planen"], ["pruefen", "Testen & prüfen"], ["gestalten", "Gestalten & schreiben"], ["ausliefern", "Ausliefern"], ["weitere", "Weitere"],
+];
+const FIXED: Record<string, SkillCategory> = {
+  brainstorming: "planen", "writing-plans": "planen", "to-tickets": "planen", research: "planen",
+  "test-driven-development": "pruefen", "systematic-debugging": "pruefen", "verification-before-completion": "pruefen", "webapp-testing": "pruefen", "code-review": "pruefen", "security-review": "pruefen",
+  "frontend-design": "gestalten", "brand-voice": "gestalten", "doc-coauthoring": "gestalten",
+  "launch-check": "ausliefern", "finishing-a-branch": "ausliefern",
+};
+const GUESS: [SkillCategory, RegExp][] = [
+  ["pruefen", /test|debug|review|prüf|pruef|security|sicher|audit|verif|lint|qa\b|fehler/i],
+  ["ausliefern", /deploy|release|launch|ship|publish|branch|merge|git\b|ci\b|veröffentlich/i],
+  ["planen", /plan|brainstorm|research|recherch|ticket|spec|idea|idee|architect|requirement/i],
+  ["gestalten", /design|ui\b|ux\b|frontend|brand|style|css|doc|write|schreib|text|copy|slide|präsent/i],
+];
+/** Kategorie eines Skills: gesetzt, bei den mitgelieferten fest, sonst nach Stichworten im Namen und in der Beschreibung */
+export function categoryOf(s: Pick<Skill, "id" | "title" | "description" | "category">): SkillCategory {
+  if (s.category && SKILL_CATEGORIES.some(([c]) => c === s.category)) return s.category;
+  if (FIXED[s.id]) return FIXED[s.id];
+  const text = `${s.id} ${s.title}`;
+  return GUESS.find(([, re]) => re.test(text))?.[0] ?? GUESS.find(([, re]) => re.test(s.description))?.[0] ?? "weitere";
 }
 
 const SUPERPOWERS = { repo: "obra/superpowers", url: "https://github.com/obra/superpowers", license: "MIT" };
