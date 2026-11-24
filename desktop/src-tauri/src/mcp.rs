@@ -106,7 +106,7 @@ fn config_for(servers: &[McpServer], names: &[String], token: impl Fn(&str) -> O
 }
 
 /// Schreibt die Konfiguration für eine Sitzung und gibt ihren Pfad zurück (None, wenn kein Server passt)
-pub fn session_config(app: &AppHandle, session: u32, names: &[String], browser: bool) -> Result<Option<PathBuf>, String> {
+pub fn session_config(app: &AppHandle, session: u32, names: &[String], browser: bool, wissen: bool) -> Result<Option<PathBuf>, String> {
     let token = |name: &str| match name.strip_prefix("github:") {
         Some(_) => crate::keys::get("github").ok().flatten(),
         None => crate::oauth::ensure_token(name),
@@ -116,6 +116,11 @@ pub fn session_config(app: &AppHandle, session: u32, names: &[String], browser: 
     if let (true, Some((port, key)), Ok(exe)) = (browser, crate::browsectl::bridge(), std::env::current_exe()) {
         cfg["mcpServers"]["lenzo-browser"] = json!({ "type": "stdio", "command": exe.to_string_lossy(), "args": ["--mcp", "browser"],
             "env": { "LENZO_BROWSER_PORT": port.to_string(), "LENZO_BROWSER_TOKEN": key } });
+    }
+    // Wissen (wissen_tools.rs): suchen, lesen, Tickets auflisten und anlegen, direkt im Ordner des Wissens
+    if let (true, Ok(root), Ok(exe)) = (wissen, crate::wiki::root(app), std::env::current_exe()) {
+        cfg["mcpServers"]["lenzo-wissen"] = json!({ "type": "stdio", "command": exe.to_string_lossy(), "args": ["--mcp", "wissen"],
+            "env": { "LENZO_WISSEN_ROOT": root.to_string_lossy() } });
     }
     if cfg["mcpServers"].as_object().map_or(true, |m| m.is_empty()) { return Ok(None); }
     let path = app.path().app_data_dir().map_err(|e| e.to_string())?.join(format!("mcp-session-{session}.json"));

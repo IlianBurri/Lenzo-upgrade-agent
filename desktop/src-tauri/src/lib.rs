@@ -28,9 +28,12 @@ mod slack;
 mod power;
 mod workspace;
 mod wstools;
+mod wissen_tools;
 
-/// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft» (ohne Fenster)
-pub fn mcp_stdio(provider: &str) { if provider == "browser" { browsectl::run_stdio() } else { wstools::run_stdio(provider) } }
+/// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft|browser|wissen» (ohne Fenster)
+pub fn mcp_stdio(provider: &str) {
+    match provider { "browser" => browsectl::run_stdio(), "wissen" => wissen_tools::run_stdio(), p => wstools::run_stdio(p) }
+}
 
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -131,6 +134,7 @@ pub fn run() {
             codex::codex_stop,
             skills::claude_skills,
             skills::install_claude_skill,
+            wissen_tools::wissen_tool,
             mcp::mcp_list,
             mcp::mcp_save,
             telegram::tg_set_token,

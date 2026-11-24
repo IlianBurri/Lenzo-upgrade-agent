@@ -64,7 +64,7 @@ pub fn wiki_set_root(app: AppHandle, path: String) -> Result<String, String> {
 }
 
 #[derive(Serialize, Debug, PartialEq)]
-pub struct WikiEntry { path: String, dir: bool, modified: u64 }
+pub struct WikiEntry { pub path: String, pub dir: bool, pub modified: u64 }
 
 pub fn tree(base: &Path) -> Vec<WikiEntry> {
     let mut out = Vec::new();
