@@ -30,6 +30,8 @@ export type Mode = "plan" | "default";
 type Agent = AgentKind;
 const AGENTS = AGENT_KINDS;
 // Pro CLI: Ereignisname und Befehle im Rust-Teil (claude.rs, codex.rs). API-Agenten laufen in apiAgent.ts.
+/** Sitzung bereit, Prozess startet erst mit dem ersten Auftrag (-1 = API-Agent, sonst die Nummer des Prozesses) */
+const IDLE = 0;
 const CMD: Record<"claude" | "codex", { event: string; start: string; send: string; stop: string }> = {
   claude: { event: "claude", start: "chat_start", send: "chat_send", stop: "chat_stop" },
   codex: { event: "codex", start: "codex_start", send: "codex_send", stop: "codex_stop" },
@@ -97,6 +99,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [agentInfo, setAgentInfo] = useState<{ name: string; installed: boolean; version: string }[]>([]);
   const checkAgents = () => invoke<{ name: string; installed: boolean; version: string }[]>("agent_status").then(setAgentInfo, () => setAgentInfo([]));
   const sid = useRef<number | null>(null);
+  // Bereit, aber noch kein Prozess (startet beim ersten Auftrag über lazyStart)
+  const lazyStart = useRef<(() => Promise<number>) | null>(null);
   // API-Agenten: Verlauf der Sitzung, Stopp-Zeichen und offene Freigaben (die Schleife wartet auf deine Entscheidung)
   const apiHistory = useRef<Msg[]>([]);
   const apiRun = useRef({ stopped: false });
@@ -502,23 +506,30 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     }
     let id = 0;
     let cancelled = false;
+    let starting: Promise<number> | null = null;
     const cmd = CMD[agent];
     const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean }>(cmd.event, ({ payload: p }) => {
       if (p.id !== id) return;
       if (p.line) (agent === "codex" ? handleCodex : handleClaude)(p.line);
       else if (p.turnEnd) codexTurnEnd(!!p.ok);
-      else if (p.closed) { setBusy(false); sid.current = null; }
+      // Prozess beendet: beim nächsten Auftrag startet er neu
+      else if (p.closed) { setBusy(false); id = 0; starting = null; sid.current = IDLE; }
       else if (p.err) console.warn(`${agent}:`, p.err);
     });
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
       ? Promise.resolve({ dir: root, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms) })
       : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn() }));
-    startArgs().then((args) => invoke<number>(cmd.start, args))
-      .then((n) => { if (cancelled) invoke(cmd.stop, { id: n }); else { id = n; sid.current = n; } })
-      .catch((err) => push({ kind: "error", text: String(err) }));
+    // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
+    lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, args)).then((n) => {
+      if (cancelled) { void invoke(cmd.stop, { id: n }); throw new Error("Die Sitzung wurde inzwischen beendet."); }
+      id = n; sid.current = n;
+      return n;
+    }, (err) => { starting = null; throw err; });
+    sid.current = IDLE;
     return () => {
       cancelled = true;
+      lazyStart.current = null;
       unlisten.then((f) => f());
       if (id) invoke(cmd.stop, { id });
       sid.current = null;
@@ -623,7 +634,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       void runApi(agent, outgoing);
       return;
     }
-    invoke(CMD[agent].send, { id: sid.current, text: outgoing }).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
+    const ready = sid.current === IDLE && lazyStart.current ? lazyStart.current() : Promise.resolve(sid.current!);
+    ready.then((n) => invoke(CMD[agent].send, { id: n, text: outgoing })).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
   };
 
   // «Fertig» bleibt stehen, bis der Chat angesehen wird oder die nächste Nachricht kommt

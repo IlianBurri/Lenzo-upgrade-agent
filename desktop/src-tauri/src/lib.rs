@@ -96,6 +96,7 @@ pub fn run() {
             git::git_init,
             git::git_diff,
             git::git_diff_summary,
+            git::git_show_head,
             git::git_branches,
             git::git_switch,
             git::git_commit,

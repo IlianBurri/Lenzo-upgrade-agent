@@ -3,10 +3,10 @@
 // Die Seitenleiste (App) bekommt den Zustand über `onSnapshot` und steuert über die Methoden des Handles.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Editor from "@monaco-editor/react";
+import Editor, { DiffEditor } from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, Rocket, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon } from "lucide-react";
+import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, Rocket, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -36,6 +36,7 @@ import { Mirror, Outbox, chatLog, type RemoteAgent, type ShareMsg, type SharedIt
 import { RemoteChat } from "./RemoteChat";
 import { ChangesView } from "./ChangesView";
 import { CoEditor } from "./CoEditor";
+import { Markdown } from "./Markdown";
 import { CoDoc, colorFor, isCoMsg, type CoMsg } from "./coDoc";
 import { MEMORY_PATH } from "./memory";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
@@ -116,6 +117,30 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [entries, setEntries] = useState<Entry[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeFile, setActiveFile] = useState<string | null>(null);
+  // Zweite Datei rechts daneben (wie «Editor teilen» in VS Code). Neue Dateien landen in der Seite, die zuletzt angeklickt wurde.
+  const [rightFile, setRightFile] = useState<string | null>(null);
+  const [focusSide, setFocusSide] = useState<"links" | "rechts">("links");
+  // Vergleich: «seiten» = links gegen rechts, «git» = die Datei gegen den letzten Commit (was der Agent geändert hat)
+  const [compare, setCompare] = useState<null | "seiten" | { git: string; base: string }>(null);
+  // Markdown wie in IntelliJ: Text, beides nebeneinander oder nur die Ansicht wie auf GitHub (gemerkt)
+  const [mdView, setMdViewRaw] = useState<"code" | "geteilt" | "vorschau">(() => { try { const v = localStorage.getItem("lenzo.mdView"); return v === "code" || v === "vorschau" ? v : "geteilt"; } catch { return "geteilt"; } });
+  const setMdView = (v: "code" | "geteilt" | "vorschau") => { setMdViewRaw(v); try { localStorage.setItem("lenzo.mdView", v); } catch { /* egal */ } };
+  const mdFrame = (t: Tab, editor: React.ReactNode) => !/\.(md|markdown|mdx)$/i.test(t.path) ? editor : (
+    <div className="md-frame">
+      <div className="md-bar">
+        <div className="segmented" role="tablist" aria-label="Markdown-Ansicht">
+          {([["code", "Code"], ["geteilt", "Geteilt"], ["vorschau", "Vorschau"]] as const).map(([v, label]) => (
+            <button key={v} role="tab" aria-selected={mdView === v} className={mdView === v ? "on" : ""} onClick={() => setMdView(v)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div className={`md-body ${mdView}`}>
+        {mdView !== "vorschau" && <div className="md-code">{editor}</div>}
+        {mdView !== "code" && <div className="md-preview-wrap"><Markdown className="md-preview" text={t.content} breaks={false} /></div>}
+      </div>
+    </div>
+  );
+  const show = (path: string) => { if (rightFile !== null && focusSide === "rechts") setRightFile(path); else setActiveFile(path); };
   const [showTerm, setShowTerm] = useState(false);
   // Befehl fürs Terminal beim Veröffentlichen, mit Zähler, damit ein zweiter Klick eine neue Sitzung startet
   const [termCommand, setTermCommand] = useState<{ cmd: string; n: number } | null>(null);
@@ -127,7 +152,9 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [planView, setPlanView] = useState<"doc" | "form">("doc");
   const [planFresh, setPlanFresh] = useState(false);
   const [bauplan, setBauplan] = useState<Bauplan | null>(null);
-  const [projectTab, setProjectTab] = useState<ProjectTab>("chat");
+  // Ein vorhandener Ordner öffnet sich wie in VS Code mit Dateien und Editor; neue Projekte und Entwürfe beginnen im Chat
+  // (dort wird geplant). Die KI startet erst, wenn man ihr schreibt (Chat.tsx).
+  const [projectTab, setProjectTab] = useState<ProjectTab>(() => props.initialAgent || localStorage.getItem(`lenzo.new:${props.root}`) === "1" ? "chat" : "code");
   // Aufträge an Chats ("" = allgemeiner Chat): Jobs, Aufträge vom Buddy, Ergebnisse zurück. Der Chat holt sie ab (onRunTaken).
   const [tasks, setTasks] = useState<Record<string, RunRequest>>({});
   const taskN = useRef(0);
@@ -384,12 +411,28 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   planMissingRef.current = planMissing;
 
   const openFile = async (e: Entry) => {
-    setActiveFile(e.path);
+    show(e.path);
     if (tabsRef.current.some((t) => t.path === e.path)) return;
     try {
       const content = await invoke<string>("read_file", { path: e.path });
       setTabs((p) => [...p, { path: e.path, name: e.name, content, dirty: false }]);
-    } catch (err) { fail(err); setActiveFile(null); }
+    } catch (err) { fail(err); if (rightFile !== null && focusSide === "rechts") setRightFile(activeFile); else setActiveFile(null); }
+  };
+  const toggleSplit = () => {
+    setCompare(null);
+    if (rightFile !== null) { setRightFile(null); setFocusSide("links"); return; }
+    const other = tabs.find((t) => t.path !== activeFile)?.path ?? activeFile;
+    if (!other) return;
+    setRightFile(other);
+    setFocusSide("rechts");
+  };
+  // Alt gegen neu: Stand im letzten Commit holen und daneben zeigen
+  const showChanges = async (path: string) => {
+    try {
+      const rel = path.slice(root.replace(/[\\/]+$/, "").length + 1);
+      const base = await invoke<string>("git_show_head", { dir: root, path: rel });
+      setCompare({ git: path, base });
+    } catch (e) { fail(e); }
   };
   const save = async (path: string) => {
     const t = tabsRef.current.find((x) => x.path === path);
@@ -401,7 +444,10 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   };
   const closeTab = (path: string) => {
     setTabs((p) => p.filter((t) => t.path !== path));
-    if (activeFile === path) setActiveFile(tabsRef.current.find((t) => t.path !== path)?.path ?? null);
+    const other = tabsRef.current.find((t) => t.path !== path)?.path ?? null;
+    if (activeFile === path) setActiveFile(other);
+    if (rightFile === path) { setRightFile(null); setFocusSide("links"); }
+    setCompare(null);
   };
 
   // Nach einer Antwort eines Agenten: unveränderte Tabs neu lesen und den Dateibaum auffrischen.
@@ -590,6 +636,8 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   };
 
   const tab = tabs.find((t) => t.path === activeFile);
+  const rightTab = rightFile !== null ? tabs.find((t) => t.path === rightFile) ?? null : null;
+  const gitTab = compare && typeof compare === "object" ? tabs.find((t) => t.path === compare.git) ?? null : null;
   const agentChats = chats.filter(Boolean);
   const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
 
@@ -747,7 +795,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                 {tabs.map((t) => {
                   const { icon: Icon, color } = fileIcon(t.name);
                   return (
-                    <div key={t.path} className={`tab ${t.path === activeFile ? "on" : ""}`} onClick={() => setActiveFile(t.path)} title={t.path}>
+                    <div key={t.path} className={`tab ${t.path === activeFile ? "on" : ""}${t.path === rightFile ? " on-right" : ""}`} onClick={() => show(t.path)} title={t.path}>
                       <Icon size={14} color={color} aria-hidden="true" />
                       {t.name}
                       {t.dirty && <button className="tab-save" title="Speichern (Strg+S)" aria-label="Speichern" onClick={(e) => { e.stopPropagation(); void save(t.path); }}><Save size={12} aria-hidden="true" /></button>}
@@ -755,6 +803,16 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                     </div>
                   );
                 })}
+                <span className="tabs-tools">
+                  {(focusSide === "rechts" ? rightTab : tab) && (
+                    <button className="icon-btn" title="Änderungen seit dem letzten Commit zeigen (alt ↔ neu)" aria-label="Änderungen zeigen"
+                      onClick={() => void showChanges((focusSide === "rechts" ? rightTab : tab)!.path)}><GitCompare size={14} aria-hidden="true" /></button>
+                  )}
+                  {tabs.length > 0 && (
+                    <button className={`icon-btn${rightTab ? " on" : ""}`} title={rightTab ? "Rechte Seite schliessen" : "Zweite Datei daneben öffnen"} aria-label="Nebeneinander" aria-pressed={!!rightTab}
+                      onClick={toggleSplit}><Columns2 size={14} aria-hidden="true" /></button>
+                  )}
+                </span>
                 {member && tab && tab.path.startsWith(root) && (
                   <button className="tab-share with-icon" title="Diese Datei mit dem Live-Team gleichzeitig bearbeiten"
                     onClick={() => { if (tab.dirty && !confirm("Die Datei hat ungespeicherte Änderungen. Trotzdem den gespeicherten Stand teilen?")) return; void shareCo(tab.path.slice(root.replace(/[\\/]+$/, "").length + 1), tab.name); }}>
@@ -762,14 +820,45 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                   </button>
                 )}
               </div>
-              <div className="editor">
-                {tab ? (
-                  <Editor key={tab.path} path={tab.path} theme={theme === "light" ? "vs" : "vs-dark"} value={tab.content}
-                    options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
-                    onChange={(v) => setTabs((p) => p.map((t) => (t.path === tab.path ? { ...t, content: v ?? "", dirty: true } : t)))}
-                    onMount={(ed, m) => ed.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, () => save(tab.path))} />
+              <div className={`editor-groups${rightTab ? " split" : ""}`}>
+                {compare && (gitTab || (compare === "seiten" && tab && rightTab)) ? (
+                  // Vergleich: alt links, neu rechts (nur lesen; bearbeiten geht in der normalen Ansicht)
+                  <div className="editor editor-diff">
+                    <div className="editor-side-head">
+                      {gitTab ? <><span>{gitTab.name}</span><span className="muted">letzter Commit ↔ jetzt</span></> : <><span>{tab!.name}</span><span className="muted">↔</span><span>{rightTab!.name}</span></>}
+                      <span className="spacer" />
+                      <button className="link" onClick={() => setCompare(null)}>Vergleich schliessen</button>
+                    </div>
+                    <DiffEditor original={gitTab ? (compare as { base: string }).base : tab!.content} modified={gitTab ? gitTab.content : rightTab!.content}
+                      originalModelPath={`diff-alt:${gitTab?.path ?? tab!.path}`} modifiedModelPath={`diff-neu:${gitTab?.path ?? rightTab!.path}`}
+                      theme={theme === "light" ? "vs" : "vs-dark"} options={{ readOnly: true, originalEditable: false, minimap: { enabled: false }, fontSize: 13, automaticLayout: true, renderSideBySide: true }} />
+                  </div>
                 ) : (
-                  <div className="empty muted code-empty"><FileCode2 size={34} strokeWidth={1.4} aria-hidden="true" /><span>Datei links auswählen</span></div>
+                  <>
+                    <div className={`editor${rightTab && focusSide === "links" ? " focused" : ""}`} onMouseDownCapture={() => setFocusSide("links")}>
+                      {tab ? (
+                        mdFrame(tab, <Editor key={tab.path} path={tab.path} theme={theme === "light" ? "vs" : "vs-dark"} value={tab.content}
+                          options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
+                          onChange={(v) => setTabs((p) => p.map((t) => (t.path === tab.path ? { ...t, content: v ?? "", dirty: true } : t)))}
+                          onMount={(ed, m) => ed.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, () => save(tab.path))} />)
+                      ) : (
+                        <div className="empty muted code-empty"><FileCode2 size={34} strokeWidth={1.4} aria-hidden="true" /><span>Datei links auswählen</span></div>
+                      )}
+                    </div>
+                    {rightTab && (
+                      <div className={`editor editor-right${focusSide === "rechts" ? " focused" : ""}`} onMouseDownCapture={() => setFocusSide("rechts")}>
+                        <div className="editor-side-head">
+                          <span title={rightTab.path}>{rightTab.name}{rightTab.dirty ? " ●" : ""}</span><span className="spacer" />
+                          {tab && tab.path !== rightTab.path && <button className="link" onClick={() => setCompare("seiten")}>Unterschiede</button>}
+                          <button className="icon-btn" title="Rechte Seite schliessen" aria-label="Rechte Seite schliessen" onClick={toggleSplit}><X size={13} aria-hidden="true" /></button>
+                        </div>
+                        {mdFrame(rightTab, <Editor key={`r:${rightTab.path}`} path={rightTab.path} theme={theme === "light" ? "vs" : "vs-dark"} value={rightTab.content}
+                          options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
+                          onChange={(v) => setTabs((p) => p.map((t) => (t.path === rightTab.path ? { ...t, content: v ?? "", dirty: true } : t)))}
+                          onMount={(ed, m) => ed.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, () => save(rightTab.path))} />)}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
               <div className="term-bar">
