@@ -20,6 +20,7 @@ mod reader;
 mod skills;
 mod browsectl;
 mod routine;
+mod wiki;
 mod telegram;
 mod term;
 mod discord;
@@ -70,6 +71,18 @@ pub fn run() {
             keys::team_secret_delete,
             browsectl::browser_pause,
             browsectl::browser_paused,
+            wiki::wiki_root,
+            wiki::wiki_set_root,
+            wiki::wiki_tree,
+            wiki::wiki_read,
+            wiki::wiki_write,
+            wiki::wiki_mkdir,
+            wiki::wiki_move,
+            wiki::wiki_trash,
+            wiki::wiki_attach,
+            wiki::wiki_attach_path,
+            wiki::wiki_asset,
+            wiki::wiki_search,
             routine::browser_record_start,
             routine::browser_record_stop,
             routine::routines_list,

@@ -84,6 +84,11 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
   browser_routine (Abspielen fragt immer). Passwörter und Kartendaten werden nie aufgezeichnet: beim Abspielen wartet
   Lenzo, bis du sie selbst eingegeben und zurückgegeben hast
 
+- Wissen, Schritt 1 (wiki.rs, wiki.ts, WissenView.tsx, WikiEditor.tsx): persönliches Wiki wie Obsidian im Ordner
+  ~/Lenzo Wissen (Markdown, Bilder in _anhaenge, Papierkorb). Editor wie Notion (Milkdown Crepe), [[Links]] mit
+  Rückverweisen, Suche, Umbenennen zieht Links mit. Nur lokal; in Entwickler-Builds an, sonst unter Einstellungen.
+  Als Nächstes: Tickets mit Board, Roadmap, Kontakte, Werkzeuge für Agenten
+
 ## Als Nächstes (Reihenfolge)
 
 1. **GitHub ausprobieren.** Anmelden per Knopfdruck ist gebaut: Browser öffnet GitHub, nach «Authorize» ist Lenzo verbunden.

@@ -17,6 +17,17 @@ import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
 import { loadUser, saveUser } from "./teammate";
 import { USAGES, type Usage } from "./usage";
+import { setWissenOn, wissenOn } from "./wissenFlag";
+
+function WissenToggle() {
+  const [on, setOn] = useState(wissenOn);
+  return (
+    <label className="settings-card">
+      <div><b>Wissen (Beta)</b><p className="muted">Dein Wiki mit Tickets und Planung, wie Obsidian. Alles bleibt als Markdown auf diesem Rechner. Wirkt nach einem Neustart der Ansicht.</p></div>
+      <input type="checkbox" checked={on} onChange={(e) => { setWissenOn(e.target.checked); setOn(e.target.checked); }} />
+    </label>
+  );
+}
 import { WALLPAPERS, loadOwnWallpaper, previewColors, saveOwnWallpaper, shrinkWallpaper } from "./wallpapers";
 import {
   ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, GLASSES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
@@ -121,6 +132,7 @@ function General({ onWelcome, usage, onUsage }: { onWelcome?: () => void; usage?
         </div>
       )}
       <SleeplessSetting />
+      <WissenToggle />
       {onWelcome && <div className="settings-card"><div><b>Einrichtung noch einmal</b><p className="muted">Aussehen, Nutzung, Anbieter, Arbeitsweise und Buddy neu wählen.</p></div><button onClick={onWelcome}>Starten</button></div>}
     </div>
   );
