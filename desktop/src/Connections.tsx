@@ -10,6 +10,20 @@ import { emptyServer, type McpServer } from "./mcp";
 import { McpSettings } from "./McpSettings";
 import { WorkspaceCards } from "./WorkspaceCards";
 import { agenda } from "./calendar";
+import { CONNECTOR_LOGOS, CONNECTOR_TILES, ink, readable } from "./connectorLogos";
+
+/** Logo des Tools auf einer kleinen Kachel. Ohne Logo: Anfangsbuchstabe in der Markenfarbe, sonst das Symbol der Anmeldeart. */
+function ConnectorLogo({ id, fallback: Fallback }: { id: string; fallback: typeof Plug }) {
+  const logo = CONNECTOR_LOGOS[id];
+  if (logo) return (
+    <span className="conn-logo" title={logo.name} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill={readable(logo.hex) ? logo.hex : "currentColor"}><path d={logo.d} /></svg>
+    </span>
+  );
+  const tile = CONNECTOR_TILES[id];
+  if (tile) return <span className={`conn-logo conn-letter${readable(tile.hex) ? "" : " plain"}`} title={tile.name} aria-hidden="true" style={readable(tile.hex) ? { background: tile.hex, color: ink(tile.hex) } : undefined}>{tile.letter}</span>;
+  return <span className="conn-logo" aria-hidden="true"><Fallback size={15} /></span>;
+}
 
 const AUTH_LABEL: Record<Connector["auth"], string> = { klick: "Anmeldung im Browser", offen: "ohne Anmeldung", github: "über deine GitHub-Anmeldung", lokal: "auf deinem Rechner" };
 
@@ -95,7 +109,7 @@ export function Connections({ onGoGithub }: { onGoGithub?: () => void }) {
           const Icon = c.auth === "github" ? Github : c.auth === "lokal" ? Laptop : c.auth === "offen" ? Globe : Plug;
           return (
             <div key={c.id} className={`conn-card ${on ? "on" : ""}`}>
-              <div className="conn-head"><Icon size={16} aria-hidden="true" /><b>{c.title}</b>{on && <span className="conn-ok"><Check size={12} />verbunden</span>}</div>
+              <div className="conn-head"><ConnectorLogo id={c.id} fallback={Icon} /><b>{c.title}</b>{on && <span className="conn-ok"><Check size={12} />verbunden</span>}</div>
               <small className="muted">{c.description}</small>
               <small className="conn-auth">{AUTH_LABEL[c.auth]}</small>
               {c.warning && !on && <small className="conn-warn">{c.warning}</small>}
