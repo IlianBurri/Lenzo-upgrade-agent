@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { ArrowLeft, ChevronDown, Flag, ChevronRight, FileText, Folder, FolderPlus, Link2, Plus, Search, SquareCheck, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Copy, Flag, UserRound, ChevronRight, FileText, Folder, FolderPlus, Link2, Plus, Search, SquareCheck, Trash2, X } from "lucide-react";
 import { WikiEditor, type WikiEditorHandle } from "./WikiEditor";
 import { backlinks, dirOf, freePage, linksIn, relativeTo, resolveLink, titleOf, type WikiEntry } from "./wiki";
 import { TicketsBoard } from "./TicketsBoard";
 import { Roadmap } from "./Roadmap";
+import { ContactsView, localToday } from "./ContactsView";
+import { CONTACTS_DIR, STAGES, addNote, contactsFrom, newContact, notesOf, toContact } from "./contacts";
 import { PRIORITIES, STATUSES, milestonesFrom, newMilestone, newTicket, projectsIn, setField, splitFront, ticketsFrom, toTicket, withBody, type Milestone } from "./tickets";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
@@ -23,7 +25,10 @@ export function WissenView({ visible }: { visible: boolean }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [root, setRoot] = useState("");
-  const [mode, setMode] = useState<"seiten" | "tickets" | "roadmap">("seiten");
+  const [mode, setMode] = useState<"seiten" | "tickets" | "roadmap" | "kontakte">("seiten");
+  // Wird hochgezählt, wenn sich der Text einer Seite von aussen ändert (Notiz im Verlauf): der Editor lädt dann neu
+  const [rev, setRev] = useState(0);
+  const [note, setNote] = useState("");
   const [ticketProject, setTicketProject] = useState("");
   const [milestoneFilter, setMilestoneFilter] = useState("");
   const editor = useRef<WikiEditorHandle>(null);
@@ -31,7 +36,8 @@ export function WissenView({ visible }: { visible: boolean }) {
   const pages = useMemo(() => entries.filter((e) => !e.dir).map((e) => e.path), [entries]);
   const tickets = useMemo(() => ticketsFrom(contents), [contents]);
   const milestones = useMemo(() => milestonesFrom(contents, tickets), [contents, tickets]);
-  const projects = useMemo(() => projectsIn(entries.map((e) => e.path)), [entries]);
+  const contacts = useMemo(() => contactsFrom(contents), [contents]);
+  const projects = useMemo(() => projectsIn(entries.map((e) => e.path)).filter((p) => p !== CONTACTS_DIR), [entries]);
   // Der Speicher-Timer liest den neusten Stand, sonst überschreibt er eine Eigenschaft, die man kurz davor geändert hat
   const contentsRef = useRef(contents);
   contentsRef.current = contents;
@@ -109,7 +115,7 @@ export function WissenView({ visible }: { visible: boolean }) {
       return [...list, ...dirs, { path, dir: false, modified: Date.now() / 1000 }];
     });
   };
-  const projectNow = () => ticketProject || (current && current.includes("/") ? current.split("/")[0] : "");
+  const projectNow = () => ticketProject || (current && current.includes("/") && !current.startsWith(`${CONTACTS_DIR}/`) ? current.split("/")[0] : "");
   const createMilestone = async (name: string, date: string) => {
     const m = newMilestone(name, projectNow(), date);
     if (contentsRef.current[m.path] !== undefined) { setError(`«${name}» gibt es schon.`); return; }
@@ -120,6 +126,22 @@ export function WissenView({ visible }: { visible: boolean }) {
     if (m.path) { await open(m.path); return; }
     const n = newMilestone(m.name, m.project, "");
     try { if (contentsRef.current[n.path] === undefined) await addFile(n.path, n.content); await open(n.path); } catch (e) { setError(String(e)); }
+  };
+  const createContact = async (name: string, company: string, email: string) => {
+    const c = newContact(name, company, email);
+    if (contentsRef.current[c.path] !== undefined) { setError(`«${name}» gibt es schon.`); return; }
+    try { await addFile(c.path, c.content); await open(c.path); } catch (e) { setError(String(e)); }
+  };
+  // Notiz in den Verlauf eines Kontakts: Text der Seite ändert sich, darum den Editor neu laden
+  const saveNote = async (path: string) => {
+    if (!note.trim()) return;
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = undefined; }
+    const md = addNote(contentsRef.current[path] ?? "", note, localToday());
+    contentsRef.current = { ...contentsRef.current, [path]: md };
+    setContents((c) => ({ ...c, [path]: md }));
+    setNote("");
+    setRev((r) => r + 1);
+    try { await invoke("wiki_write", { path, content: md }); setStatus("Gespeichert"); } catch (e) { setError(String(e)); }
   };
   const createTicket = async (name: string, st: (typeof STATUSES)[number]["id"]) => {
     const proj = projectNow();
@@ -194,6 +216,7 @@ export function WissenView({ visible }: { visible: boolean }) {
   const ticket = current && contents[current] !== undefined ? toTicket(current, contents[current]) : null;
   const milestoneNames = [...new Set(milestones.filter((m) => !ticket || !m.project || m.project === ticket.project).map((m) => m.name))].sort();
   const milestone = current && !ticket ? milestones.find((m) => m.path === current) ?? null : null;
+  const contact = current && contents[current] !== undefined ? toContact(current, contents[current]) : null;
   const back = current ? backlinks(current, contents) : [];
   const out = current ? linksIn(contents[current] ?? "").map((t) => ({ t, ...resolveLink(t, current, pages) })) : [];
 
@@ -224,6 +247,7 @@ export function WissenView({ visible }: { visible: boolean }) {
           <button role="tab" aria-selected={mode === "seiten"} className={mode === "seiten" ? "on" : ""} onClick={() => setMode("seiten")}>Seiten</button>
           <button role="tab" aria-selected={mode === "tickets"} className={mode === "tickets" ? "on" : ""} onClick={() => { void flush(); setMode("tickets"); }}>Tickets</button>
           <button role="tab" aria-selected={mode === "roadmap"} className={mode === "roadmap" ? "on" : ""} onClick={() => { void flush(); setMode("roadmap"); }}>Roadmap</button>
+          <button role="tab" aria-selected={mode === "kontakte"} className={mode === "kontakte" ? "on" : ""} onClick={() => { void flush(); setMode("kontakte"); }}>Kontakte</button>
         </div>
         <label className="wissen-search">
           <Search size={13} aria-hidden="true" />
@@ -260,7 +284,9 @@ export function WissenView({ visible }: { visible: boolean }) {
 
       <main className="wissen-main">
         {error && <p className="error wissen-error">{error} <button className="icon-btn" aria-label="Schliessen" onClick={() => setError("")}><X size={12} /></button></p>}
-        {mode === "roadmap" ? (
+        {mode === "kontakte" ? (
+          <ContactsView contacts={contacts} onOpen={(p) => void open(p)} onCreate={(n, c, e) => void createContact(n, c, e)} />
+        ) : mode === "roadmap" ? (
           <Roadmap milestones={milestones} projects={projects} project={ticketProject} onProject={setTicketProject}
             onOpen={(m) => void openMilestone(m)} onCreate={(n, d) => void createMilestone(n, d)}
             onShowTickets={(m) => { setTicketProject(m.project); setMilestoneFilter(m.name); setMode("tickets"); }} />
@@ -295,7 +321,31 @@ export function WissenView({ visible }: { visible: boolean }) {
                 {milestone.tickets.length > 0 && <button className="link" onClick={() => { setTicketProject(milestone.project); setMilestoneFilter(milestone.name); setMode("tickets"); }}>Tickets anzeigen</button>}
               </div>
             )}
-            <WikiEditor key={current} ref={editor} path={current} markdown={splitFront(contents[current]).body} onChange={change} onOpenLink={(t) => void open(resolveLink(t, current, pages).path)} onError={setError} />
+            {contact && (
+              <>
+                <div className="ticket-props contact-props">
+                  <button className="link" onClick={() => setMode("kontakte")}><ArrowLeft size={13} aria-hidden="true" /> Kontakte</button>
+                  <span className="muted"><UserRound size={13} aria-hidden="true" /> Kontakt</span>
+                  <label>Status <select value={contact.stage} onChange={(e) => void setProp(contact.path, "status", e.target.value)}>{STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                  <label>Firma <PropInput key={`f${contact.path}`} value={contact.company} placeholder="–" onSave={(v) => void setProp(contact.path, "firma", v)} /></label>
+                  <label>Rolle <PropInput key={`r${contact.path}`} value={contact.role} placeholder="–" onSave={(v) => void setProp(contact.path, "rolle", v)} /></label>
+                  <label>E-Mail <PropInput key={`e${contact.path}`} value={contact.email} placeholder="–" onSave={(v) => void setProp(contact.path, "email", v)} />
+                    {contact.email && <button className="icon-btn" title="E-Mail-Adresse kopieren" aria-label="E-Mail-Adresse kopieren" onClick={() => void navigator.clipboard.writeText(contact.email).then(() => setStatus("Kopiert"))}><Copy size={12} /></button>}
+                  </label>
+                  <label>Telefon <PropInput key={`t${contact.path}`} value={contact.phone} placeholder="–" onSave={(v) => void setProp(contact.path, "telefon", v)} /></label>
+                  <label>Nächster Kontakt <input type="date" value={contact.next} onChange={(e) => void setProp(contact.path, "naechster", e.target.value)} /></label>
+                  <label>Was <PropInput key={`s${contact.path}`} value={contact.nextNote} placeholder="z. B. Offerte nachfassen" onSave={(v) => void setProp(contact.path, "schritt", v)} /></label>
+                  <label>Projekte <PropInput key={`p${contact.path}`} value={contact.projects.join(", ")} list="wissen-projects" placeholder="z. B. Lenzo" onSave={(v) => void setProp(contact.path, "projekte", v.split(",").map((x) => x.trim()).filter(Boolean))} /></label>
+                  <datalist id="wissen-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist>
+                </div>
+                <form className="contact-note" onSubmit={(e) => { e.preventDefault(); void saveNote(contact.path); }}>
+                  <input value={note} placeholder={`Was war mit ${contact.name}? (kommt in den Verlauf, mit dem heutigen Datum)`} aria-label="Notiz zum Kontakt" onChange={(e) => setNote(e.target.value)} />
+                  <button className="primary-btn" type="submit" disabled={!note.trim()}>Notieren</button>
+                  {notesOf(contents[current]).length > 0 && <small className="muted">{notesOf(contents[current]).length} Einträge im Verlauf</small>}
+                </form>
+              </>
+            )}
+            <WikiEditor key={`${current}:${rev}`} ref={editor} path={current} markdown={splitFront(contents[current]).body} onChange={change} onOpenLink={(t) => void open(resolveLink(t, current, pages).path)} onError={setError} />
           </>
         ) : <div className="empty muted">Wähle links eine Seite oder leg mit + eine neue an.</div>}
       </main>

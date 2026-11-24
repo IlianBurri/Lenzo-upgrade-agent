@@ -29,7 +29,7 @@ export interface Ticket {
   created: string;
 }
 
-type Value = string | string[];
+export type Value = string | string[];
 export interface Front { fields: [string, Value][]; body: string }
 
 /** Kopf und Text trennen. Ohne Kopf: keine Felder, der ganze Text ist der Inhalt. */
@@ -78,7 +78,7 @@ export function setField(md: string, key: string, value: Value): string {
 /** Der Text ohne Kopf ändert sich, der Kopf bleibt */
 export const withBody = (md: string, body: string) => joinFront(splitFront(md).fields, body);
 
-const str = (v: Value | undefined) => (Array.isArray(v) ? v.join(", ") : v ?? "");
+export const str = (v: Value | undefined) => (Array.isArray(v) ? v.join(", ") : v ?? "");
 /** Projekt eines Tickets: Feld «projekt», sonst der oberste Ordner */
 const projectOf = (path: string, field: string) => field || (path.includes("/") ? path.split("/")[0] : "");
 
@@ -139,7 +139,7 @@ export interface Milestone {
   done: number;
 }
 
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export function milestonesFrom(contents: Record<string, string>, tickets: Ticket[]): Milestone[] {
   const out: Milestone[] = [];
