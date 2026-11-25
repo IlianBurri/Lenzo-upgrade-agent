@@ -34,6 +34,11 @@
       "lenzo": [
         {
           "type": "webview",
+          "id": "lenzo.team",
+          "name": "%team%"
+        },
+        {
+          "type": "webview",
           "id": "lenzo.overview",
           "name": "%overview%"
         }
@@ -61,6 +66,11 @@
         "command": "lenzo.pingHelper",
         "title": "%pingHelper%",
         "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.newBuddy",
+        "title": "%newBuddy%",
+        "category": "Lenzo"
       }
     ],
     "configuration": {
@@ -84,6 +94,13 @@
         "key": "ctrl+l",
         "mac": "cmd+l"
       }
+    ],
+    "productIconThemes": [
+      {
+        "id": "lenzo-icons",
+        "label": "Lenzo",
+        "path": "./media/icons/lenzo-product-icons.json"
+      }
     ]
   },
   "scripts": {
@@ -95,12 +112,13 @@
     "@types/react": "18.3.23",
     "@types/react-dom": "18.3.7",
     "@types/vscode": "1.100.0",
+    "dompurify": "3.2.6",
     "esbuild": "0.25.5",
+    "lucide-static": "1.70.0",
+    "marked": "15.0.12",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "typescript": "5.8.3",
-    "dompurify": "3.2.6",
-    "marked": "15.0.12"
+    "typescript": "5.8.3"
   },
   "capabilities": {
     "untrustedWorkspaces": {

@@ -6,5 +6,7 @@
   "pingHelper": "Rust-Helfer testen",
   "description": "Agenten, Chat und Wissen in Lenzo IDE",
   "helperPath": "Pfad zum Lenzo-Helfer (lenzo-desktop). Leer: Umgebungsvariable LENZO_HELPER, sonst lenzo-desktop aus dem PATH.",
-  "claudePath": "Pfad zu Claude Code (claude). Leer: claude aus dem PATH."
+  "claudePath": "Pfad zu Claude Code (claude). Leer: claude aus dem PATH.",
+  "team": "Team",
+  "newBuddy": "Neuer Buddy"
 }
