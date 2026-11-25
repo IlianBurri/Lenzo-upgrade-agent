@@ -8,7 +8,9 @@
     "api/main.ts": { "maxDuration": 120, "includeFiles": "{dist-worker/**,node_modules/libsodium/**,node_modules/libsodium-wrappers/**}" }
   },
   "redirects": [
-    { "source": "/((?!api/).*)", "has": [{ "type": "host", "value": "relvo-upgrade-agent.vercel.app" }], "destination": "https://lenzo-ai.vercel.app/$1", "permanent": false }
+    { "source": "/((?!api/).*)", "has": [{ "type": "host", "value": "relvo-upgrade-agent.vercel.app" }], "destination": "https://lenzo-ai.vercel.app/$1", "permanent": false },
+    { "source": "/en", "destination": "/", "permanent": false },
+    { "source": "/en/:path*", "destination": "/", "permanent": false }
   ],
   "headers": [
     {
@@ -30,7 +32,8 @@
     { "source": "/impressum", "destination": "/app.html" },
     { "source": "/datenschutz", "destination": "/app.html" },
     { "source": "/nutzungsbedingungen", "destination": "/app.html" },
-    { "source": "/en", "destination": "/en/index.html" }
+    { "source": "/de", "destination": "/de/index.html" },
+    { "source": "/de/:path*", "destination": "/de/index.html" }
   ],
   "crons": [
     { "path": "/api/cron", "schedule": "0 5 * * *" }

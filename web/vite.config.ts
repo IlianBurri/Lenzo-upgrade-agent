@@ -8,6 +8,8 @@ const appRoutes = (): Plugin => ({
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       if (/^\/(app|docs|impressum|datenschutz|nutzungsbedingungen)(\/|$|\?)/.test(req.url ?? "")) req.url = "/app.html";
+      // Die deutsche Startseite wird erst beim Build als /de/index.html geschrieben
+      else if (/^\/de(\/|$|\?)/.test(req.url ?? "")) req.url = "/index.html";
       next();
     });
   },
