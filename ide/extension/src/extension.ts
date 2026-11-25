@@ -1,37 +1,58 @@
-// Lenzo in Lenzo IDE (Phase 0): eine Ansicht in der Aktivitätsleiste und eine breite Agentenansicht im Editor.
-// Beide zeigen dieselbe React-Oberfläche (webview/main.tsx) und reden über Nachrichten mit der Erweiterung.
+// Lenzo in Lenzo IDE: der Agent-Chat in der rechten Seitenleiste (wie Cursor), eine breite Agentenansicht im Editor
+// für lange Aufträge, und in der Aktivitätsleiste vorerst eine Übersicht mit dem Test des Rust-Helfers.
 import * as vscode from "vscode";
+import { ChatController, type FromView } from "./chat";
 import { helperPath, listTools } from "./helper";
 
-type FromView = { type: "ping" } | { type: "ready" };
-
-function html(webview: vscode.Webview, root: vscode.Uri, mode: "seite" | "breit"): string {
-  const script = webview.asWebviewUri(vscode.Uri.joinPath(root, "out", "view.js"));
-  const nonce = Math.random().toString(36).slice(2);
+function page(webview: vscode.Webview, root: vscode.Uri, script: string, style?: string, mode = ""): string {
+  const js = webview.asWebviewUri(vscode.Uri.joinPath(root, "out", script));
+  const css = style ? webview.asWebviewUri(vscode.Uri.joinPath(root, "out", style)) : null;
+  const nonce = Array.from({ length: 24 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
   return `<!doctype html><html lang="de"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
-<meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body data-mode="${mode}"><div id="root"></div><script nonce="${nonce}" src="${script}"></script></body></html>`;
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1">${css ? `<link rel="stylesheet" href="${css}">` : ""}</head>
+<body data-mode="${mode}"><div id="root"></div><script nonce="${nonce}" src="${js}"></script></body></html>`;
 }
 
-function wire(webview: vscode.Webview, root: vscode.Uri, mode: "seite" | "breit") {
+/** Chat-Oberfläche an eine Sitzung hängen */
+function chatInto(webview: vscode.Webview, root: vscode.Uri, controller?: ChatController): ChatController {
   webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(root, "out")] };
-  webview.html = html(webview, root, mode);
-  webview.onDidReceiveMessage(async (m: FromView) => {
-    if (m.type === "ready") void webview.postMessage({ type: "info", helper: helperPath(), version: vscode.version, app: vscode.env.appName });
-    if (m.type === "ping") {
-      try { void webview.postMessage({ type: "pong", ...(await listTools("wissen")) }); }
-      catch (e) { void webview.postMessage({ type: "error", text: String(e instanceof Error ? e.message : e) }); }
-    }
-  });
+  webview.html = page(webview, root, "chat.js", "chat.css");
+  const c = controller ?? new ChatController(webview);
+  c.attach(webview);
+  webview.onDidReceiveMessage((m: FromView) => c.handle(m));
+  return c;
 }
 
 export function activate(ctx: vscode.ExtensionContext) {
+  // Ein Chat in der Seitenleiste; die Sitzung bleibt, auch wenn man die Leiste kurz schliesst
+  let sideChat: ChatController | undefined;
   ctx.subscriptions.push(
-    vscode.window.registerWebviewViewProvider("lenzo.agent", { resolveWebviewView: (view) => wire(view.webview, ctx.extensionUri, "seite") }),
+    vscode.window.registerWebviewViewProvider("lenzo.chat", {
+      resolveWebviewView: (view) => { sideChat = chatInto(view.webview, ctx.extensionUri, sideChat); },
+    }, { webviewOptions: { retainContextWhenHidden: true } }),
+    { dispose: () => sideChat?.dispose() },
+    vscode.workspace.onDidGrantWorkspaceTrust(() => sideChat?.refreshTrust()),
     vscode.commands.registerCommand("lenzo.openAgentView", () => {
       const panel = vscode.window.createWebviewPanel("lenzo.agentView", "Lenzo Agent", vscode.ViewColumn.Active, { retainContextWhenHidden: true });
-      wire(panel.webview, ctx.extensionUri, "breit");
+      panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, "media", "lenzo.svg");
+      const c = chatInto(panel.webview, ctx.extensionUri);
+      panel.onDidDispose(() => c.dispose());
+    }),
+    vscode.commands.registerCommand("lenzo.focusChat", () => vscode.commands.executeCommand("lenzo.chat.focus")),
+    vscode.window.registerWebviewViewProvider("lenzo.overview", {
+      resolveWebviewView: (view) => {
+        const w = view.webview;
+        w.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, "out")] };
+        w.html = page(w, ctx.extensionUri, "view.js", undefined, "seite");
+        w.onDidReceiveMessage(async (m: { type: string }) => {
+          if (m.type === "ready") void w.postMessage({ type: "info", helper: helperPath(), version: vscode.version, app: vscode.env.appName });
+          if (m.type === "ping") {
+            try { void w.postMessage({ type: "pong", ...(await listTools("wissen")) }); }
+            catch (e) { void w.postMessage({ type: "error", text: String(e instanceof Error ? e.message : e) }); }
+          }
+        });
+      },
     }),
     vscode.commands.registerCommand("lenzo.pingHelper", async () => {
       try { const r = await listTools("wissen"); void vscode.window.showInformationMessage(`${r.server}: ${r.tools.join(", ")}`); }

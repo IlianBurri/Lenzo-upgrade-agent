@@ -21,21 +21,40 @@
           "title": "Lenzo",
           "icon": "media/lenzo.svg"
         }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "lenzoAgent",
+          "title": "Agent",
+          "icon": "media/lenzo.svg"
+        }
       ]
     },
     "views": {
       "lenzo": [
         {
           "type": "webview",
-          "id": "lenzo.agent",
+          "id": "lenzo.overview",
+          "name": "Übersicht"
+        }
+      ],
+      "lenzoAgent": [
+        {
+          "type": "webview",
+          "id": "lenzo.chat",
           "name": "Agent"
         }
       ]
     },
     "commands": [
       {
+        "command": "lenzo.focusChat",
+        "title": "Agent-Chat öffnen",
+        "category": "Lenzo"
+      },
+      {
         "command": "lenzo.openAgentView",
-        "title": "Agentenansicht öffnen",
+        "title": "Agentenansicht öffnen (breit)",
         "category": "Lenzo"
       },
       {
@@ -51,14 +70,21 @@
           "type": "string",
           "default": "",
           "description": "Pfad zum Lenzo-Helfer (lenzo-desktop). Leer: Umgebungsvariable LENZO_HELPER, sonst lenzo-desktop aus dem PATH."
+        },
+        "lenzo.claudePath": {
+          "type": "string",
+          "default": "",
+          "description": "Pfad zu Claude Code (claude). Leer: claude aus dem PATH."
         }
       }
     },
-    "configurationDefaults": {
-      "telemetry.telemetryLevel": "off",
-      "chat.disableAIFeatures": true,
-      "workbench.welcomePage.experimentalOnboarding": false
-    }
+    "keybindings": [
+      {
+        "command": "lenzo.focusChat",
+        "key": "ctrl+l",
+        "mac": "cmd+l"
+      }
+    ]
   },
   "scripts": {
     "build": "node build.mjs",
@@ -72,6 +98,14 @@
     "esbuild": "0.25.5",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "dompurify": "3.2.6",
+    "marked": "15.0.12"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Im eingeschränkten Modus ist der Chat sichtbar, der Agent startet aber erst, wenn du dem Ordner vertraust."
+    }
   }
 }
