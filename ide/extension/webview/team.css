@@ -1,0 +1,50 @@
+/* Team-Ansicht: schmale Seitenleiste, Farben aus dem Theme. Flach, Karten leicht gerundet, keine Verläufe. */
+body { overflow-y: auto; }
+#root { height: auto; }
+.team, .wizard { display: grid; gap: 12px; padding: 10px 12px 16px; }
+.lead, .hint { margin: 0; color: var(--vscode-descriptionForeground); }
+.setup { display: grid; gap: 6px; justify-items: start; padding: 10px; border: 1px solid var(--vscode-panel-border, var(--vscode-descriptionForeground)); border-radius: 6px; }
+.setup p { margin: 0; color: var(--vscode-descriptionForeground); }
+.buddies { margin: 0; padding: 0; list-style: none; display: grid; }
+.buddies li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--vscode-panel-border, transparent); flex-wrap: wrap; }
+.buddies .who { flex: 1; min-width: 100px; display: grid; }
+.buddies .who b { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.buddies small { color: var(--vscode-descriptionForeground); }
+.buddies .actions { display: flex; gap: 2px; }
+.buddies .actions button { padding: 2px 6px; }
+.tag { font-weight: 400; font-size: 0.85em; padding: 0 5px; border: 1px solid var(--vscode-panel-border, var(--vscode-descriptionForeground)); border-radius: 4px; color: var(--vscode-descriptionForeground); }
+.add-buddy { justify-self: start; }
+.wizard h3 { margin: 0; font-size: 1.05em; font-weight: 600; }
+.wiz-head { display: flex; align-items: center; gap: 10px; }
+.tpl-list { display: grid; gap: 4px; }
+.tpl { display: flex; align-items: center; gap: 10px; padding: 8px; text-align: left; background: transparent; border: 1px solid var(--vscode-panel-border, transparent); border-radius: 6px; color: var(--vscode-foreground); }
+.tpl:hover:not(:disabled) { background: var(--vscode-list-hoverBackground); }
+.tpl span:last-child { display: grid; }
+.tpl small { color: var(--vscode-descriptionForeground); }
+.avatar.empty { width: 24px; height: 24px; background: transparent; border: 1px dashed var(--vscode-descriptionForeground); color: var(--vscode-descriptionForeground); }
+.field { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.field legend { padding: 0; margin-bottom: 4px; }
+.field input, .field textarea { width: 100%; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; padding: 4px 8px; outline: none; resize: vertical; }
+.field input:focus, .field textarea:focus { border-color: var(--vscode-focusBorder); }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.swatch.on { border-color: var(--vscode-foreground); }
+.radio { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; }
+.radio span { display: grid; }
+.radio small { color: var(--vscode-descriptionForeground); }
+.radio.off { opacity: 0.6; }
+.check { display: flex; align-items: center; gap: 8px; }
+.disclosure { justify-self: start; padding: 2px 0; background: none; border: 0; color: var(--vscode-textLink-foreground); }
+.disclosure:hover:not(:disabled) { background: none; text-decoration: underline; }
+.more { display: grid; gap: 12px; }
+.right-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--vscode-panel-border, var(--vscode-descriptionForeground)); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 2px 8px; background: transparent; color: var(--vscode-foreground); }
+.seg button + button { border-left: 1px solid var(--vscode-panel-border, var(--vscode-descriptionForeground)); }
+.seg button.on { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.error { margin: 0; color: var(--vscode-errorForeground); }
+.row-end { display: flex; justify-content: flex-end; gap: 6px; }
+.field input[type="radio"], .field input[type="checkbox"], .check input { width: auto; margin: 2px 0 0; flex: none; }
+.buddies .actions button { padding: 0 4px; border: 0; background: none; color: var(--vscode-textLink-foreground); }
+.buddies .actions button:hover:not(:disabled) { background: none; text-decoration: underline; }
+.buddies .actions button:last-child { color: var(--vscode-descriptionForeground); }

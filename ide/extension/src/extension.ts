@@ -2,6 +2,8 @@
 // für lange Aufträge, und in der Aktivitätsleiste vorerst eine Übersicht mit dem Test des Rust-Helfers.
 import * as vscode from "vscode";
 import { ChatController, type FromView } from "./chat";
+import { BuddyStore } from "./buddies";
+import { TeamView } from "./teamView";
 import { helperPath, listTools } from "./helper";
 import { langOf } from "./i18n";
 
@@ -16,10 +18,10 @@ function page(webview: vscode.Webview, root: vscode.Uri, script: string, style?:
 }
 
 /** Chat-Oberfläche an eine Sitzung hängen */
-function chatInto(webview: vscode.Webview, root: vscode.Uri, controller?: ChatController): ChatController {
+function chatInto(webview: vscode.Webview, root: vscode.Uri, store: BuddyStore, controller?: ChatController): ChatController {
   webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(root, "out")] };
   webview.html = page(webview, root, "chat.js", "chat.css");
-  const c = controller ?? new ChatController(webview);
+  const c = controller ?? new ChatController(webview, store);
   c.attach(webview);
   webview.onDidReceiveMessage((m: FromView) => c.handle(m));
   return c;
@@ -28,16 +30,36 @@ function chatInto(webview: vscode.Webview, root: vscode.Uri, controller?: ChatCo
 export function activate(ctx: vscode.ExtensionContext) {
   // Ein Chat in der Seitenleiste; die Sitzung bleibt, auch wenn man die Leiste kurz schliesst
   let sideChat: ChatController | undefined;
+  const store = new BuddyStore(ctx);
+  // Aus der Team-Ansicht: Chat zeigen und den Buddy auswählen (die Ansicht kann noch zu sein)
+  let wanted: string | null = null;
+  const chatWith = (id: string) => {
+    wanted = id;
+    sideChat?.select(id);
+    void vscode.commands.executeCommand("lenzo.chat.focus");
+  };
+  const team = new TeamView(store, chatWith);
   ctx.subscriptions.push(
     vscode.window.registerWebviewViewProvider("lenzo.chat", {
-      resolveWebviewView: (view) => { sideChat = chatInto(view.webview, ctx.extensionUri, sideChat); },
+      resolveWebviewView: (view) => {
+        sideChat = chatInto(view.webview, ctx.extensionUri, store, sideChat);
+        if (wanted) { sideChat.select(wanted); wanted = null; }
+      },
     }, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerWebviewViewProvider("lenzo.team", {
+      resolveWebviewView: (view) => {
+        view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, "out")] };
+        view.webview.html = page(view.webview, ctx.extensionUri, "team.js", "team.css");
+        team.attach(view);
+      },
+    }),
+    vscode.commands.registerCommand("lenzo.newBuddy", () => team.openNew()),
     { dispose: () => sideChat?.dispose() },
     vscode.workspace.onDidGrantWorkspaceTrust(() => sideChat?.refreshTrust()),
     vscode.commands.registerCommand("lenzo.openAgentView", () => {
       const panel = vscode.window.createWebviewPanel("lenzo.agentView", "Lenzo Agent", vscode.ViewColumn.Active, { retainContextWhenHidden: true });
       panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, "media", "lenzo.svg");
-      const c = chatInto(panel.webview, ctx.extensionUri);
+      const c = chatInto(panel.webview, ctx.extensionUri, store);
       panel.onDidDispose(() => c.dispose());
     }),
     vscode.commands.registerCommand("lenzo.focusChat", () => vscode.commands.executeCommand("lenzo.chat.focus")),

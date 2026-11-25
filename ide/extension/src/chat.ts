@@ -1,21 +1,34 @@
-// Verbindet eine Chat-Oberfläche (Webview) mit einer Claude-Code-Sitzung und entscheidet über Werkzeug-Anfragen
-// mit denselben Regeln wie die alte App (desktop/src/permissions.ts): erlaubt, gesperrt oder Freigabe-Karte im Chat.
+// Verbindet eine Chat-Oberfläche (Webview) mit Claude-Code-Sitzungen, eine pro Buddy («Platz»), und entscheidet über
+// Werkzeug-Anfragen mit denselben Regeln wie die alte App (desktop/src/permissions.ts): erlaubt, gesperrt oder
+// Freigabe-Karte im Chat. Dein Buddy vergibt Arbeit selbst an das Team (desktop/src/delegation.ts); das Ergebnis
+// geht an ihn zurück. Wichtige Befehle fragen trotzdem immer, auch bei Aufträgen, die er vergeben hat.
 import * as vscode from "vscode";
 import { ClaudeSession, type ClaudeEvent } from "./claude";
 import { OWN_PERMS, blockedTools, classify, decide, describe, type Perms } from "../../../desktop/src/permissions";
+import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../../desktop/src/delegation";
+import { PLAIN_ID, type Buddy, type BuddyStore } from "./buddies";
 import { STRINGS, langOf, type Lang } from "./i18n";
 
-export type ToView =
-  | { type: "reset"; folder: string | null; trusted: boolean }
+export interface SeatInfo { id: string; name: string; title: string; color: string; personal: boolean; busy: boolean; asking: boolean }
+
+type SeatMsg =
   | { type: "user"; text: string }
+  | { type: "task"; from: string; text: string }
   | { type: "text"; text: string }
   | { type: "tool"; name: string; detail: string }
   | { type: "approval"; id: string; title: string; detail: string; critical: boolean }
   | { type: "approvalGone"; id: string }
   | { type: "denied"; text: string }
-  | { type: "busy"; busy: boolean }
   | { type: "done"; ok: boolean; cost: number }
-  | { type: "error"; text: string };
+  | { type: "error"; text: string }
+  | { type: "delegated"; to: string; task: string }
+  | { type: "result"; from: string; ok: boolean };
+
+export type ToView =
+  | { type: "reset"; folder: string | null; trusted: boolean }
+  | { type: "seats"; seats: SeatInfo[]; active: string }
+  | { type: "clear"; seat: string }
+  | (SeatMsg & { seat: string });
 
 export type FromView =
   | { type: "ready" }
@@ -24,7 +37,9 @@ export type FromView =
   | { type: "new" }
   | { type: "approve"; id: string; allow: boolean; always?: boolean }
   | { type: "open"; url: string }
-  | { type: "trust" };
+  | { type: "trust" }
+  | { type: "select"; seat: string }
+  | { type: "newBuddy" };
 
 const short = (input: Record<string, unknown>) => {
   const v = input.command ?? input.file_path ?? input.path ?? input.pattern ?? input.url ?? input.query ?? input.description;
@@ -46,121 +61,254 @@ function approvalText(lang: Lang, tool: string, input: any): { title: string; de
   return { title: tool.startsWith("mcp__") ? tool.slice(5).replace("__", ": ") : tool, detail: de.detail };
 }
 
+/** Höchstens so viele Aufträge vergibt dein Buddy auf einmal, und so viele Runden pro Nachricht von dir */
+const MAX_PER_TURN = 3;
+const MAX_ROUNDS = 6;
+
+/** Ein Auftrag, den ein Buddy von deinem Buddy bekommen hat */
+interface Job { from: string; task: string }
+
+class Seat {
+  session: ClaudeSession | null = null;
+  pending = new Map<string, { tool: string; input: Record<string, unknown>; critical: boolean }>();
+  sessionAllowed = new Set<string>();
+  busy = false;
+  /** Text der laufenden Antwort, für die Aufträge darin */
+  turn = "";
+  /** Nachrichten, die warten, bis die laufende Antwort fertig ist */
+  queue: { text: string; job?: Job }[] = [];
+  job: Job | null = null;
+  /** Runden seit deiner letzten Nachricht (nur für deinen Buddy) */
+  rounds = 0;
+
+  constructor(public id: string, public buddy: Buddy | null) {}
+
+  get perms(): Perms { return this.buddy?.perms ?? OWN_PERMS; }
+}
+
 export class ChatController {
-  private session: ClaudeSession | null = null;
-  /** Offene Freigaben: welches Werkzeug, mit welcher Eingabe, ob kritisch */
-  private pending = new Map<string, { tool: string; input: Record<string, unknown>; critical: boolean }>();
-  private sessionAllowed = new Set<string>();
+  private seats = new Map<string, Seat>();
+  private active = PLAIN_ID;
   /** Alles, was die Oberfläche gezeigt hat: kommt sie neu (Ansicht wieder geöffnet), wird es nachgespielt */
   private transcript: ToView[] = [];
-  private busy = false;
-  private t = STRINGS[langOf(vscode.env.language)];
+  private lang: Lang = langOf(vscode.env.language);
+  private t = STRINGS[this.lang];
+  private sub: vscode.Disposable;
 
-  constructor(private webview: vscode.Webview, private perms: Perms = OWN_PERMS) {}
+  constructor(private webview: vscode.Webview, private store: BuddyStore) {
+    this.seats.set(PLAIN_ID, new Seat(PLAIN_ID, null));
+    this.sync();
+    this.sub = store.onChange(() => { this.sync(); this.postSeats(); });
+  }
 
   attach(webview: vscode.Webview) { this.webview = webview; }
 
-  private post(m: ToView, keep = true) {
-    if (keep) this.transcript.push(m);
-    void this.webview.postMessage(m);
+  /** Plätze an die gespeicherten Buddies anpassen. Ein geänderter Buddy bekommt beim nächsten Auftrag eine neue Sitzung. */
+  private sync() {
+    const buddies = this.store.all();
+    for (const b of buddies) {
+      const seat = this.seats.get(b.id);
+      if (!seat) this.seats.set(b.id, new Seat(b.id, b));
+      else if (JSON.stringify(seat.buddy) !== JSON.stringify(b)) {
+        seat.buddy = b;
+        if (!seat.busy) { seat.session?.stop(); seat.session = null; }
+      }
+    }
+    for (const [id, seat] of this.seats) {
+      if (id !== PLAIN_ID && !buddies.some((b) => b.id === id)) { seat.session?.stop(); this.seats.delete(id); }
+    }
+    if (!this.seats.has(this.active)) this.active = PLAIN_ID;
+  }
+
+  private info(s: Seat): SeatInfo {
+    const b = s.buddy;
+    return { id: s.id, name: b?.name ?? "Agent", title: b?.title ?? "", color: b?.color ?? "", personal: !!b?.personal, busy: s.busy, asking: s.pending.size > 0 };
+  }
+
+  private postSeats() {
+    const order = [...this.seats.values()].sort((a, b) => (a.id === PLAIN_ID ? -1 : b.id === PLAIN_ID ? 1 : Number(!!b.buddy?.personal) - Number(!!a.buddy?.personal)));
+    void this.webview.postMessage({ type: "seats", seats: order.map((s) => this.info(s)), active: this.active } satisfies ToView);
+  }
+
+  private post(seat: Seat, m: SeatMsg) {
+    const msg = { ...m, seat: seat.id } as ToView;
+    this.transcript.push(msg);
+    void this.webview.postMessage(msg);
   }
 
   private folder(): string | null { return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? null; }
 
-  private setBusy(b: boolean) { this.busy = b; this.post({ type: "busy", busy: b }, false); }
+  private setBusy(seat: Seat, b: boolean) { seat.busy = b; this.postSeats(); }
 
   handle(m: FromView) {
+    const seat = this.seats.get(this.active)!;
     switch (m.type) {
       case "ready":
         void this.webview.postMessage({ type: "reset", folder: this.folder(), trusted: vscode.workspace.isTrusted } satisfies ToView);
+        this.postSeats();
         for (const t of this.transcript) void this.webview.postMessage(t);
-        void this.webview.postMessage({ type: "busy", busy: this.busy } satisfies ToView);
         break;
-      case "send": this.send(m.text); break;
-      case "stop": this.stop(this.t.stopped); break;
-      case "new": this.reset(); break;
+      case "send": this.userSend(seat, m.text); break;
+      case "stop": this.stop(seat, this.t.stopped); break;
+      case "new": this.reset(seat); break;
       case "approve": this.approve(m.id, m.allow, m.always); break;
-      // Links aus Antworten im Browser öffnen, nur http und https
+      case "select": if (this.seats.has(m.seat)) { this.active = m.seat; this.postSeats(); } break;
+      case "newBuddy": void vscode.commands.executeCommand("lenzo.newBuddy"); break;
       // Eingeschränkter Modus: Vertrauen gibt nur der Nutzer selbst, über den Dialog von VS Code
       case "trust": void vscode.commands.executeCommand("workbench.trust.manage"); break;
+      // Links aus Antworten im Browser öffnen, nur http und https
       case "open": if (/^https?:\/\//.test(m.url)) void vscode.env.openExternal(vscode.Uri.parse(m.url)); break;
     }
   }
 
-  private send(text: string) {
+  /** Von aussen (Team-Ansicht): mit diesem Buddy chatten */
+  select(id: string) {
+    this.sync();
+    if (this.seats.has(id)) { this.active = id; this.postSeats(); }
+  }
+
+  private userSend(seat: Seat, text: string) {
+    if (!this.folder()) { this.post(seat, { type: "error", text: this.t.noFolder }); return; }
+    if (!text.trim() || seat.busy) return;
+    if (!vscode.workspace.isTrusted) { this.post(seat, { type: "error", text: this.t.notTrusted }); return; }
+    seat.rounds = 0;
+    this.post(seat, { type: "user", text });
+    this.deliver(seat, text);
+  }
+
+  /** Nachricht an die Sitzung eines Platzes. Läuft dort gerade eine Antwort, wartet sie in der Schlange. */
+  private deliver(seat: Seat, text: string, job?: Job) {
+    if (seat.busy) { seat.queue.push({ text, job }); return; }
     const cwd = this.folder();
-    if (!cwd) { this.post({ type: "error", text: this.t.noFolder }); return; }
-    if (!text.trim() || this.busy) return;
-    if (!vscode.workspace.isTrusted) { this.post({ type: "error", text: this.t.notTrusted }); return; }
-    if (!this.session) {
+    if (!cwd) return;
+    if (!seat.session) {
       const command = vscode.workspace.getConfiguration("lenzo").get<string>("claudePath")?.trim() || "claude";
-      this.session = new ClaudeSession({ cwd, mode: "default", blocked: blockedTools(this.perms), command }, (e) => this.onClaude(e));
+      seat.session = new ClaudeSession({ cwd, mode: "default", blocked: blockedTools(seat.perms), command, model: seat.buddy?.model, systemPrompt: this.prompt(seat) }, (e) => this.onClaude(seat, e));
     }
-    this.post({ type: "user", text });
-    this.setBusy(true);
-    try { this.session.send(text); } catch (e) { this.setBusy(false); this.post({ type: "error", text: String(e) }); }
+    seat.job = job ?? null;
+    seat.turn = "";
+    this.setBusy(seat, true);
+    try { seat.session.send(text); } catch (e) { this.setBusy(seat, false); this.post(seat, { type: "error", text: String(e) }); }
   }
 
-  private onClaude(e: ClaudeEvent) {
+  /** Rolle des Buddys; dein Buddy kennt dazu sein Team und das Format für Aufträge */
+  private prompt(seat: Seat): string | undefined {
+    const b = seat.buddy;
+    if (!b) return undefined;
+    const parts = [`Du bist ${b.name}${b.title ? ` (${b.title})` : ""}.`, b.role.trim()];
+    if (b.personal) parts.push(teamBrief(this.team()));
+    else if (this.personal()) parts.push(`Aufträge können auch von ${this.personal()!.buddy!.name} kommen, meinem Buddy. Antworte dann mit einer kurzen Zusammenfassung.`);
+    return parts.filter(Boolean).join("\n\n");
+  }
+
+  private personal() { return [...this.seats.values()].find((s) => s.buddy?.personal); }
+  private team() { return [...this.seats.values()].filter((s) => s.buddy && !s.buddy.personal).map((s) => s.buddy!); }
+
+  private onClaude(seat: Seat, e: ClaudeEvent) {
     switch (e.type) {
-      case "text": this.post({ type: "text", text: e.text }); break;
-      case "tool": this.post({ type: "tool", name: e.name, detail: short(e.input) }); break;
-      case "permission": this.onPermission(e.requestId, e.tool, e.input); break;
-      case "cancel": this.pending.delete(e.requestId); this.post({ type: "approvalGone", id: e.requestId }); break;
+      case "text": seat.turn += e.text; this.post(seat, { type: "text", text: e.text }); break;
+      case "tool": this.post(seat, { type: "tool", name: e.name, detail: short(e.input) }); break;
+      case "permission": this.onPermission(seat, e.requestId, e.tool, e.input); break;
+      case "cancel": seat.pending.delete(e.requestId); this.post(seat, { type: "approvalGone", id: `${seat.id}:${e.requestId}` }); this.postSeats(); break;
       case "result":
-        this.setBusy(false);
-        this.post({ type: "done", ok: e.ok, cost: e.cost });
-        if (!e.ok) this.post({ type: "error", text: e.text || this.t.claudeError });
+        this.post(seat, { type: "done", ok: e.ok, cost: e.cost });
+        if (!e.ok) this.post(seat, { type: "error", text: e.text || this.t.claudeError });
+        this.finish(seat, e.ok, e.text || seat.turn);
         break;
-      case "error": this.setBusy(false); this.post({ type: "error", text: e.text }); break;
+      case "error": this.post(seat, { type: "error", text: e.text }); this.finish(seat, false, e.text); break;
       case "closed":
-        if (this.busy) { this.setBusy(false); this.post({ type: "error", text: this.t.claudeClosed }); }
-        this.session = null;
+        if (seat.busy) { this.post(seat, { type: "error", text: this.t.claudeClosed }); this.finish(seat, false, ""); }
+        seat.session = null;
         break;
     }
   }
 
-  private onPermission(id: string, tool: string, input: Record<string, unknown>) {
-    const { title, detail } = approvalText(langOf(vscode.env.language), tool, input);
+  /** Antwort fertig: Aufträge deines Buddys verteilen, Ergebnisse zurückmelden, die Schlange abarbeiten */
+  private finish(seat: Seat, ok: boolean, text: string) {
+    const job = seat.job;
+    seat.job = null;
+    this.setBusy(seat, false);
+
+    if (seat.buddy?.personal && ok) this.delegate(seat, seat.turn);
+
+    if (job) {
+      const boss = this.seats.get(job.from);
+      if (boss) {
+        this.post(boss, { type: "result", from: seat.buddy?.name ?? "Agent", ok });
+        this.deliver(boss, resultMessage(seat.buddy?.name ?? "Agent", job.task, text, ok));
+      }
+    }
+
+    const next = seat.queue.shift();
+    if (next) this.deliver(seat, next.text, next.job);
+  }
+
+  private delegate(boss: Seat, text: string) {
+    const team = [...this.seats.values()].filter((s) => s.buddy && !s.buddy.personal);
+    const { delegations } = parseDelegations(text, team.map((s) => s.buddy!.name));
+    if (!delegations.length) return;
+    if (++boss.rounds > MAX_ROUNDS) { this.post(boss, { type: "denied", text: this.t.roundLimit(MAX_ROUNDS) }); return; }
+    for (const d of delegations.slice(0, MAX_PER_TURN)) {
+      const target = team.find((s) => s.buddy!.name === d.to)!;
+      this.post(boss, { type: "delegated", to: d.to, task: d.task });
+      this.post(target, { type: "task", from: boss.buddy!.name, text: d.task });
+      this.deliver(target, taskMessage(boss.buddy!.name, "", d.task), { from: boss.id, task: d.task });
+    }
+  }
+
+  private onPermission(seat: Seat, id: string, tool: string, input: Record<string, unknown>) {
+    const { title, detail } = approvalText(this.lang, tool, input);
     const critical = classify(tool, input) === "kritisch";
-    const d = this.sessionAllowed.has(tool) && !critical ? "allow" : decide(this.perms, tool, input);
+    const d = seat.sessionAllowed.has(tool) && !critical ? "allow" : decide(seat.perms, tool, input);
     if (d === "ask") {
-      this.pending.set(id, { tool, input, critical });
-      this.post({ type: "approval", id, title, detail, critical });
+      seat.pending.set(id, { tool, input, critical });
+      this.post(seat, { type: "approval", id: `${seat.id}:${id}`, title, detail, critical });
+      this.postSeats();
       return;
     }
-    if (d === "deny") this.post({ type: "denied", text: this.t.blocked(`${title} ${detail}`) });
-    this.session?.respond(id, d === "allow", input, d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "");
+    if (d === "deny") this.post(seat, { type: "denied", text: this.t.blocked(`${title} ${detail}`) });
+    seat.session?.respond(id, d === "allow", input, d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "");
   }
 
-  private approve(id: string, allow: boolean, always?: boolean) {
-    const p = this.pending.get(id);
-    if (!p) return;
-    this.pending.delete(id);
-    this.post({ type: "approvalGone", id });
+  /** Freigaben tragen den Platz in der ID («mila:req_1»), damit sie aus jeder Ansicht beantwortet werden können */
+  private approve(key: string, allow: boolean, always?: boolean) {
+    const cut = key.indexOf(":");
+    const seat = this.seats.get(key.slice(0, cut));
+    const id = key.slice(cut + 1);
+    const p = seat?.pending.get(id);
+    if (!seat || !p) return;
+    seat.pending.delete(id);
+    this.post(seat, { type: "approvalGone", id: key });
+    this.postSeats();
     // «Für diese Sitzung erlauben» gilt nie für kritische Befehle
-    if (allow && always && !p.critical) this.sessionAllowed.add(p.tool);
-    this.session?.respond(id, allow, p.input, allow ? "" : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst.");
+    if (allow && always && !p.critical) seat.sessionAllowed.add(p.tool);
+    seat.session?.respond(id, allow, p.input, allow ? "" : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst.");
   }
 
-  private stop(note?: string) {
-    this.session?.stop();
-    this.session = null;
-    for (const id of this.pending.keys()) this.post({ type: "approvalGone", id });
-    this.pending.clear();
-    this.setBusy(false);
-    if (note) this.post({ type: "denied", text: note });
+  private stop(seat: Seat, note?: string) {
+    seat.session?.stop();
+    seat.session = null;
+    seat.queue = [];
+    seat.job = null;
+    for (const id of seat.pending.keys()) this.post(seat, { type: "approvalGone", id: `${seat.id}:${id}` });
+    seat.pending.clear();
+    this.setBusy(seat, false);
+    if (note) this.post(seat, { type: "denied", text: note });
   }
 
-  private reset() {
-    this.stop();
-    this.sessionAllowed.clear();
-    this.transcript = [];
-    void this.webview.postMessage({ type: "reset", folder: this.folder(), trusted: vscode.workspace.isTrusted } satisfies ToView);
+  private reset(seat: Seat) {
+    this.stop(seat);
+    seat.sessionAllowed.clear();
+    seat.rounds = 0;
+    this.transcript = this.transcript.filter((m) => !("seat" in m) || m.seat !== seat.id);
+    void this.webview.postMessage({ type: "clear", seat: seat.id } satisfies ToView);
   }
 
   /** Vertrauen geändert: Oberfläche aktualisieren, Verlauf bleibt */
   refreshTrust() { this.handle({ type: "ready" }); }
 
-  dispose() { this.stop(); }
+  dispose() {
+    this.sub.dispose();
+    for (const s of this.seats.values()) s.session?.stop();
+  }
 }

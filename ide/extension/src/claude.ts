@@ -20,6 +20,8 @@ export interface ClaudeOptions {
   /** Werkzeuge, die hart gesperrt werden (zusätzlich zur Entscheidung pro Anfrage) */
   blocked?: string[];
   command?: string;
+  /** Rolle eines Buddys (und für deinen Buddy das Team), angehängt an den Systemprompt von Claude Code */
+  systemPrompt?: string;
 }
 
 const KNOWN_BLOCKABLE = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "WebFetch", "WebSearch"]);
@@ -40,6 +42,7 @@ export class ClaudeSession {
     if (this.opts.model) args.unshift("--model", this.opts.model);
     const blocked = (this.opts.blocked ?? []).filter((t) => KNOWN_BLOCKABLE.has(t));
     if (blocked.length) args.push("--disallowedTools", blocked.join(","));
+    if (this.opts.systemPrompt) args.push("--append-system-prompt", this.opts.systemPrompt);
     const child = spawn(this.opts.command ?? "claude", args, { cwd: this.opts.cwd, stdio: ["pipe", "pipe", "pipe"], env: process.env });
     child.on("error", (e) => {
       this.onEvent({ type: "error", text: `Claude Code konnte nicht gestartet werden: ${e.message}. Ist Claude Code installiert und angemeldet?` });
