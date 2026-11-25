@@ -1,7 +1,7 @@
 {
   "name": "lenzo",
   "displayName": "Lenzo",
-  "description": "Agenten, Chat und Wissen in Lenzo IDE",
+  "description": "%description%",
   "version": "0.0.1",
   "publisher": "lenzo",
   "license": "MIT",
@@ -35,7 +35,7 @@
         {
           "type": "webview",
           "id": "lenzo.overview",
-          "name": "Übersicht"
+          "name": "%overview%"
         }
       ],
       "lenzoAgent": [
@@ -49,17 +49,17 @@
     "commands": [
       {
         "command": "lenzo.focusChat",
-        "title": "Agent-Chat öffnen",
+        "title": "%focusChat%",
         "category": "Lenzo"
       },
       {
         "command": "lenzo.openAgentView",
-        "title": "Agentenansicht öffnen (breit)",
+        "title": "%openAgentView%",
         "category": "Lenzo"
       },
       {
         "command": "lenzo.pingHelper",
-        "title": "Rust-Helfer testen",
+        "title": "%pingHelper%",
         "category": "Lenzo"
       }
     ],
@@ -69,12 +69,12 @@
         "lenzo.helperPath": {
           "type": "string",
           "default": "",
-          "description": "Pfad zum Lenzo-Helfer (lenzo-desktop). Leer: Umgebungsvariable LENZO_HELPER, sonst lenzo-desktop aus dem PATH."
+          "description": "%helperPath%"
         },
         "lenzo.claudePath": {
           "type": "string",
           "default": "",
-          "description": "Pfad zu Claude Code (claude). Leer: claude aus dem PATH."
+          "description": "%claudePath%"
         }
       }
     },

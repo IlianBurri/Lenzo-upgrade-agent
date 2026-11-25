@@ -3,12 +3,13 @@
 import * as vscode from "vscode";
 import { ChatController, type FromView } from "./chat";
 import { helperPath, listTools } from "./helper";
+import { langOf } from "./i18n";
 
 function page(webview: vscode.Webview, root: vscode.Uri, script: string, style?: string, mode = ""): string {
   const js = webview.asWebviewUri(vscode.Uri.joinPath(root, "out", script));
   const css = style ? webview.asWebviewUri(vscode.Uri.joinPath(root, "out", style)) : null;
   const nonce = Array.from({ length: 24 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8">
+  return `<!doctype html><html lang="${langOf(vscode.env.language)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1">${css ? `<link rel="stylesheet" href="${css}">` : ""}</head>
 <body data-mode="${mode}"><div id="root"></div><script nonce="${nonce}" src="${js}"></script></body></html>`;

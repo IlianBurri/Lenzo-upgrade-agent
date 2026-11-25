@@ -5,10 +5,12 @@ import { createRoot } from "react-dom/client";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import type { FromView, ToView } from "../src/chat";
+import { STRINGS, langOf } from "../src/i18n";
 import "./chat.css";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromView): void };
 const vscode = acquireVsCodeApi();
+const t = STRINGS[langOf(document.documentElement.lang)];
 
 type Item =
   | { kind: "user"; text: string }
@@ -33,7 +35,7 @@ function reduce(items: Item[], m: ToView): Item[] {
     case "approvalGone": return items.filter((x) => !(x.kind === "approval" && x.id === m.id));
     case "denied": return [...close(items), { kind: "note", text: m.text, tone: "muted" }];
     case "error": return [...close(items), { kind: "note", text: m.text, tone: "error" }];
-    case "done": return [...close(items), ...(m.cost > 0 ? [{ kind: "note" as const, text: `Fertig · ${m.cost.toFixed(3)} USD`, tone: "muted" as const }] : [])];
+    case "done": return [...close(items), ...(m.cost > 0 ? [{ kind: "note" as const, text: t.done(m.cost.toFixed(3)), tone: "muted" as const }] : [])];
     default: return items;
   }
 }
@@ -81,17 +83,17 @@ function App() {
   return (
     <div className="chat">
       <header className="chat-head">
-        <span className="chat-title">Agent{name ? <small> · {name}</small> : null}</span>
-        <button className="ghost" title="Neuer Chat (beendet die Sitzung)" onClick={() => vscode.postMessage({ type: "new" })}>Neuer Chat</button>
+        <span className="chat-title">{name ?? ""}</span>
+        <button className="ghost" title={t.newChatHint} onClick={() => vscode.postMessage({ type: "new" })}>{t.newChat}</button>
       </header>
       <div className="chat-log" ref={log}
         onClick={(e) => { const a = (e.target as HTMLElement).closest("a"); if (!a) return; e.preventDefault(); if (/^https?:\/\//.test(a.href)) vscode.postMessage({ type: "open", url: a.href }); }}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
         {items.length === 0 && (
           <div className="empty">
-            <b>Was soll ich tun?</b>
-            <p>{folder ? <>Ich arbeite in <code>{name}</code> mit Claude Code. Bevor ich etwas Wichtiges ausführe, frage ich.</> : <>Öffne zuerst einen Ordner, dann arbeite ich darin.</>}</p>
-            {folder && !trusted && <p>Der Ordner ist im eingeschränkten Modus. Ich starte erst, wenn du ihm vertraust. <button className="primary" onClick={() => vscode.postMessage({ type: "trust" })}>Ordner vertrauen …</button></p>}
+            <b>{t.emptyTitle}</b>
+            <p>{folder ? t.emptyFolder(name ?? "") : t.emptyNoFolder}</p>
+            {folder && !trusted && <p>{t.untrusted} <button className="primary" onClick={() => vscode.postMessage({ type: "trust" })}>{t.trust}</button></p>}
           </div>
         )}
         {items.map((it, i) => {
@@ -105,25 +107,25 @@ function App() {
                 <div className="approval-title">{it.title}</div>
                 {it.detail && <pre className="approval-detail">{it.detail}</pre>}
                 <div className="approval-actions">
-                  <button className="primary" onClick={() => vscode.postMessage({ type: "approve", id: it.id, allow: true })}>Erlauben</button>
-                  {!it.critical && <button onClick={() => vscode.postMessage({ type: "approve", id: it.id, allow: true, always: true })}>Für diese Sitzung</button>}
-                  <button onClick={() => vscode.postMessage({ type: "approve", id: it.id, allow: false })}>Ablehnen</button>
+                  <button className="primary" onClick={() => vscode.postMessage({ type: "approve", id: it.id, allow: true })}>{t.allow}</button>
+                  {!it.critical && <button onClick={() => vscode.postMessage({ type: "approve", id: it.id, allow: true, always: true })}>{t.allowSession}</button>}
+                  <button onClick={() => vscode.postMessage({ type: "approve", id: it.id, allow: false })}>{t.deny}</button>
                 </div>
               </div>
             );
           }
         })}
-        {busy && !items.some((x) => x.kind === "approval") && <div className="working">arbeitet …</div>}
+        {busy && !items.some((x) => x.kind === "approval") && <div className="working">{t.working}</div>}
       </div>
       <div className="composer">
-        <textarea ref={box} rows={2} value={input} placeholder={folder ? "Auftrag oder Frage (Enter sendet, Umschalt+Enter neue Zeile)" : "Erst einen Ordner öffnen"}
+        <textarea ref={box} rows={2} value={input} placeholder={folder ? t.placeholder : t.placeholderNoFolder}
           disabled={!folder} onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="composer-row">
-          <small>Claude Code · fragt vor wichtigen Schritten</small>
+          <small>{t.status}</small>
           {busy
-            ? <button onClick={() => vscode.postMessage({ type: "stop" })}>Stoppen</button>
-            : <button className="primary" disabled={!input.trim() || !folder} onClick={send}>Senden</button>}
+            ? <button onClick={() => vscode.postMessage({ type: "stop" })}>{t.stop}</button>
+            : <button className="primary" disabled={!input.trim() || !folder} onClick={send}>{t.send}</button>}
         </div>
       </div>
     </div>

@@ -1,0 +1,10 @@
+{
+  "overview": "Overview",
+  "agent": "Agent",
+  "focusChat": "Open agent chat",
+  "openAgentView": "Open wide agent view",
+  "pingHelper": "Test the Rust helper",
+  "description": "Agents, chat and knowledge in Lenzo IDE",
+  "helperPath": "Path to the Lenzo helper (lenzo-desktop). Empty: the LENZO_HELPER environment variable, otherwise lenzo-desktop from the PATH.",
+  "claudePath": "Path to Claude Code (claude). Empty: claude from the PATH."
+}
