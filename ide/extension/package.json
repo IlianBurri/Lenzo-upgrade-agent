@@ -1,0 +1,77 @@
+{
+  "name": "lenzo",
+  "displayName": "Lenzo",
+  "description": "Agenten, Chat und Wissen in Lenzo IDE",
+  "version": "0.0.1",
+  "publisher": "lenzo",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "lenzo",
+          "title": "Lenzo",
+          "icon": "media/lenzo.svg"
+        }
+      ]
+    },
+    "views": {
+      "lenzo": [
+        {
+          "type": "webview",
+          "id": "lenzo.agent",
+          "name": "Agent"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "lenzo.openAgentView",
+        "title": "Agentenansicht öffnen",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.pingHelper",
+        "title": "Rust-Helfer testen",
+        "category": "Lenzo"
+      }
+    ],
+    "configuration": {
+      "title": "Lenzo",
+      "properties": {
+        "lenzo.helperPath": {
+          "type": "string",
+          "default": "",
+          "description": "Pfad zum Lenzo-Helfer (lenzo-desktop). Leer: Umgebungsvariable LENZO_HELPER, sonst lenzo-desktop aus dem PATH."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "telemetry.telemetryLevel": "off",
+      "chat.disableAIFeatures": true,
+      "workbench.welcomePage.experimentalOnboarding": false
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/react": "18.3.23",
+    "@types/react-dom": "18.3.7",
+    "@types/vscode": "1.100.0",
+    "esbuild": "0.25.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "5.8.3"
+  }
+}
