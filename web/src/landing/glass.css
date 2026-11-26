@@ -108,3 +108,10 @@
   .hp__tool:first-of-type { display: none; }
 }
 @media (prefers-reduced-transparency: reduce) { .hp { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Hero-Vorschau: der Chat spielt seinen Ablauf einmal ab, wenn er ins Bild kommt (Auftrag, Werkzeuge, Antwort, Freigabe) */
+.hp__step { opacity: 0; transform: translateY(6px); }
+.hp.is-in .hp__step { animation: hp-step .45s var(--ease-out) forwards; animation-delay: calc(350ms + var(--i) * 600ms); }
+.hp.is-in .hp__ask { animation-duration: .6s; }
+@keyframes hp-step { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hp__step, .hp.is-in .hp__step { opacity: 1; transform: none; animation: none; } }
