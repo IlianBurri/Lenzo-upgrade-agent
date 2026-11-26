@@ -1887,3 +1887,8 @@ body.resizing * { cursor: col-resize !important; }
 :root[data-glass="liquid"] .md-preview-wrap { background: transparent; }
 :root[data-glass="liquid"] .md-bar { border-bottom-color: var(--lg-border); }
 :root[data-glass="liquid"] .md-body.geteilt .md-preview-wrap { border-left-color: var(--lg-border); }
+/* Dezente Bewegung: Knöpfe geben beim Klicken leicht nach, wie eine echte Taste */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active { transform: scale(.97); }
+  button { transition-property: transform, background-color, border-color, color, box-shadow, opacity; transition-duration: .12s; transition-timing-function: ease-out; }
+}
