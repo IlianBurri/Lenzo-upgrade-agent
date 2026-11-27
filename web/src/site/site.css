@@ -1099,3 +1099,6 @@ body {
 .lz main:focus {
   outline: none;
 }
+
+/* Handy: unter 16px zoomt das iPhone beim Antippen in das Feld */
+@media (pointer: coarse) { .lz-form input, .lz-form textarea { font-size: 16px; } }
