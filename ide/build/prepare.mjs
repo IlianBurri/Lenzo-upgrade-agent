@@ -20,11 +20,17 @@ if (cmd === "brand") {
   cpSync(join(icons, "Square150x150Logo.png"), join(target, "resources", "win32", "code_150x150.png"));
   cpSync(join(icons, "Square71x71Logo.png"), join(target, "resources", "win32", "code_70x70.png"));
   cpSync(join(icons, "icon.png"), join(target, "resources", "linux", "code.png"));
+  cpSync(join(icons, "icon.icns"), join(target, "resources", "darwin", "code.icns"));
   // Texte, die Code-OSS fest im Quellcode hat. Läuft auch ein zweites Mal durch (dann ist schon ersetzt).
   const patches = [
     ["src/vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted.ts", '"Editing evolved"', '"The AI IDE that asks before it acts"'],
     ["src/vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent.ts", "VS Code", "Lenzo IDE"],
     ["build/win32/code.iss", "OutputBaseFilename=VSCodeSetup", "OutputBaseFilename=LenzoIDESetup"],
+    // Das Tunnel-Programm (Rust, cli/) bauen wir nicht mit, das .deb soll trotzdem entstehen.
+    ["build/linux/dependencies-generator.ts", "\tfiles.push(path.join(buildDir, 'bin', product.tunnelApplicationName));",
+      "\tif (spawnSync('test', ['-e', path.join(buildDir, 'bin', product.tunnelApplicationName)]).status === 0) { files.push(path.join(buildDir, 'bin', product.tunnelApplicationName)); }"],
+    // Ohne Tunnel weicht die berechnete Liste von Microsofts fester Liste ab: Warnung statt Abbruch, die berechnete gilt.
+    ["build/linux/dependencies-generator.ts", "const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = true;", "const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = false;"],
   ];
   for (const [file, from, to] of patches) {
     const p = join(target, file);
