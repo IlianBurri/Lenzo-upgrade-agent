@@ -1016,6 +1016,24 @@ body {
     border-radius: 8px;
   }
 
+  /* Auf dem Handy wäre der ganze Editor unlesbar klein: nur der Agent-Chat mit der Freigabe-Karte.
+     Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 1145, 290 breit, y 35 bis 500. */
+  .lz-hero__frame {
+    overflow: hidden;
+    aspect-ratio: 290 / 465;
+    border: 1px solid var(--lz-line-strong);
+    border-radius: 8px;
+    background: #1f1f1f;
+  }
+
+  .lz-hero__frame .lz-shot {
+    width: calc(100% * 1440 / 290);
+    max-width: none;
+    margin: calc(-100% * 35 / 290) 0 0 calc(-100% * 1145 / 290);
+    border: 0;
+    border-radius: 0;
+  }
+
   .lz-section,
   .lz-wait {
     padding: 80px 0;

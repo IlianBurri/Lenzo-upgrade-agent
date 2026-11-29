@@ -14,7 +14,7 @@ const en = {
   soonShort: "Coming",
   hero: {
     title: "The AI IDE that asks before it acts",
-    lead: "Lenzo IDE is its own code editor, built on Code-OSS, the open-source core of VS Code. The agent writes, runs and tests your code, and stops for your OK before anything you can't take back. We're building it now, join the waitlist to get it early.",
+    lead: "A code editor of its own, built on the open-source core of VS Code. The agent writes, runs and tests your code, and asks before anything you can't take back.",
     primary: "Join the waitlist",
     secondary: "What makes it different",
     alt: "Lenzo IDE with checkout.ts open. In the agent chat on the right, the agent has added a rate limit and run the tests, and now asks for approval before git push origin main.",
@@ -119,7 +119,7 @@ const de: Copy = {
   soonShort: "Kommt",
   hero: {
     title: "Die KI-IDE, die fragt, bevor sie handelt",
-    lead: "Lenzo IDE ist ein eigener Code-Editor auf Basis von Code-OSS, dem quelloffenen Kern von VS Code. Der Agent schreibt, startet und testet deinen Code und wartet auf dein OK, bevor er etwas tut, das sich nicht rückgängig machen lässt. Wir bauen ihn gerade, trag dich in die Warteliste ein, um ihn früh zu bekommen.",
+    lead: "Ein eigener Code-Editor auf dem quelloffenen Kern von VS Code. Der Agent schreibt, startet und testet deinen Code und fragt, bevor er etwas tut, das sich nicht rückgängig machen lässt.",
     primary: "Auf die Warteliste",
     secondary: "Was Lenzo anders macht",
     alt: "Lenzo IDE mit geöffneter checkout.ts. Im Agent-Chat rechts hat der Agent ein Rate-Limit eingebaut und die Tests laufen lassen und bittet jetzt um Freigabe für git push origin main.",
