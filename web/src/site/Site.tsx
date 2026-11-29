@@ -175,7 +175,7 @@ export function Site({ lang }: { lang: Lang }) {
             </div>
           </div>
           <figure className="lz-wrap lz-hero__shot">
-            <Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority />
+            <div className="lz-hero__frame"><Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
             <figcaption>{c.hero.caption}</figcaption>
           </figure>
         </section>

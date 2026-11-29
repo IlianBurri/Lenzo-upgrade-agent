@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <script>
-      // Hell oder dunkel vor dem ersten Bild setzen. Die Startseite ist dunkel, bis jemand wechselt.
+      // Hell oder dunkel vor dem ersten Bild setzen: die eigene Wahl, sonst die Einstellung des Systems.
       try {
-        var t = localStorage.getItem("lenzo:site-theme");
+        var t = localStorage.getItem("lenzo:site-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
         document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
       } catch (e) {
         document.documentElement.dataset.theme = "dark";
