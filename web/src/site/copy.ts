@@ -7,28 +7,28 @@ export type Lang = "en" | "de";
 const en = {
   meta: {
     title: "Lenzo IDE: the AI IDE that asks before it acts",
-    description: "An AI agent for VS Code compatible editors like VSCodium and Cursor. It writes, runs and tests your code, and stops for your OK before anything you can't take back.",
+    description: "Lenzo IDE is a code editor built on Code-OSS, the open-source core of VS Code. Its agent writes, runs and tests your code, and stops for your OK before anything you can't take back.",
   },
   nav: { skip: "Skip to content", features: "Why Lenzo", models: "Models", changelog: "Changelog", faq: "FAQ", signIn: "Sign in", waitlist: "Join the waitlist", menu: "Menu", home: "Lenzo IDE, home", theme: "Switch light and dark", lang: "Deutsch", langHref: "/de" },
   soon: "Coming to Lenzo IDE",
   soonShort: "Coming",
   hero: {
     title: "The AI IDE that asks before it acts",
-    lead: "Lenzo IDE starts as an extension for VS Code compatible editors like VSCodium and Cursor, our own editor follows. The agent writes, runs and tests your code, and stops for your OK before anything you can't take back.",
+    lead: "Lenzo IDE is its own code editor, built on Code-OSS, the open-source core of VS Code. The agent writes, runs and tests your code, and stops for your OK before anything you can't take back. We're building it now, join the waitlist to get it early.",
     primary: "Join the waitlist",
     secondary: "What makes it different",
     alt: "Lenzo IDE with checkout.ts open. In the agent chat on the right, the agent has added a rate limit and run the tests, and now asks for approval before git push origin main.",
-    caption: "A real screenshot of the Lenzo agent in a Code-OSS based editor. The project and the task are a demo.",
+    caption: "A real screenshot of the Lenzo agent in an early build. The project and the task are a demo.",
   },
   why: {
     title: "What makes Lenzo different",
     lead: "Lenzo is built around one idea: the agent does the work, and you make the calls that matter.",
     items: [
       ["Asks before anything you can't undo", "git push, rm -rf, sudo and other risky commands always stop for your OK. They can't be allowed for a whole session, not even by accident.", false],
-      ["Quiet until you write to it", "Open a project and it's just your editor. The agent starts with your first message, not before.", false],
+      ["Quiet until you write to it", "Open a project and it's just an editor. The agent starts with your first message, not before.", false],
       ["Your subscription, your keys", "Lenzo runs Claude Code with the plan you already pay for. Your API keys stay in your system keychain.", false],
-      ["Works in the editor you have", "Lenzo comes as an extension for VS Code compatible editors and will be on Open VSX, the open extension registry.", true],
-      ["Windows, Linux and macOS", "Planned for all three from the start, the same way your editor runs there.", true],
+      ["Open at the core", "Built on Code-OSS, with extensions from Open VSX, the open extension registry. Copilot is off, the Lenzo agent is built in.", true],
+      ["Windows, Linux and macOS", "Lenzo IDE is planned for all three.", true],
       ["Proof with every answer", "The agent shows the test run and the diff behind what it claims to have done.", true],
       ["Undo a whole task", "Every task becomes one change you can review and roll back in one step.", true],
       ["Cost per task", "See what each task cost before you start the next one.", true],
@@ -42,8 +42,8 @@ const en = {
   },
   editor: {
     title: "A real editor, with real diffs",
-    lead: "Lenzo runs inside your editor, so your shortcuts, themes and settings stay as they are, and every change the agent makes shows up in source control as a normal diff.",
-    points: ["Your editor's language support, debugging, search and terminal stay as they are", "Review the agent's changes line by line before you commit", "Works next to the extensions you already use"],
+    lead: "Lenzo IDE is built on the same open-source core as VS Code, so shortcuts, themes and settings work the way you know them, and every change the agent makes shows up in source control as a normal diff.",
+    points: ["Language support, debugging, search and terminal from Code-OSS", "Review the agent's changes line by line before you commit", "Extensions from Open VSX, the open extension registry"],
     alt: "Lenzo IDE source control: three changed files, and the diff of checkout.ts with the new rate limit, next to the agent chat.",
   },
   models: {
@@ -90,10 +90,10 @@ const en = {
   faq: {
     title: "Questions",
     items: [
-      ["Which platforms?", "Windows, Linux and macOS are planned. Lenzo runs as an extension in VS Code compatible editors like VSCodium and Cursor."],
+      ["Which platforms?", "Windows, Linux and macOS are planned."],
       ["Where does my code go?", "It stays on your machine. Only the model you choose sees what the agent sends it."],
       ["What does it cost?", "Pricing comes with the launch. The waitlist is free and needs no account."],
-      ["Do I need a new editor?", "No. Lenzo comes first as an extension for the editor you already use. Our own editor, Lenzo IDE, follows later."],
+      ["Can I use my VS Code extensions?", "Most of them, from Open VSX, the open extension registry. Some Microsoft extensions only run in VS Code itself."],
     ] as [string, string][],
   },
   waitlist: {
@@ -112,28 +112,28 @@ type Copy = typeof en;
 const de: Copy = {
   meta: {
     title: "Lenzo IDE: die KI-IDE, die fragt, bevor sie handelt",
-    description: "Ein KI-Agent für Editoren, die mit VS Code kompatibel sind, wie VSCodium und Cursor. Er schreibt, startet und testet deinen Code und wartet auf dein OK, bevor er etwas tut, das sich nicht rückgängig machen lässt.",
+    description: "Lenzo IDE ist ein Code-Editor auf Basis von Code-OSS, dem quelloffenen Kern von VS Code. Sein Agent schreibt, startet und testet deinen Code und wartet auf dein OK, bevor er etwas tut, das sich nicht rückgängig machen lässt.",
   },
   nav: { skip: "Zum Inhalt springen", features: "Was anders ist", models: "Modelle", changelog: "Neuigkeiten", faq: "Fragen", signIn: "Anmelden", waitlist: "Auf die Warteliste", menu: "Menü", home: "Lenzo IDE, Startseite", theme: "Hell und dunkel wechseln", lang: "English", langHref: "/" },
   soon: "Kommt in Lenzo IDE",
   soonShort: "Kommt",
   hero: {
     title: "Die KI-IDE, die fragt, bevor sie handelt",
-    lead: "Lenzo IDE startet als Erweiterung für Editoren, die mit VS Code kompatibel sind, wie VSCodium und Cursor, unser eigener Editor folgt. Der Agent schreibt, startet und testet deinen Code und wartet auf dein OK, bevor er etwas tut, das sich nicht rückgängig machen lässt.",
+    lead: "Lenzo IDE ist ein eigener Code-Editor auf Basis von Code-OSS, dem quelloffenen Kern von VS Code. Der Agent schreibt, startet und testet deinen Code und wartet auf dein OK, bevor er etwas tut, das sich nicht rückgängig machen lässt. Wir bauen ihn gerade, trag dich in die Warteliste ein, um ihn früh zu bekommen.",
     primary: "Auf die Warteliste",
     secondary: "Was Lenzo anders macht",
     alt: "Lenzo IDE mit geöffneter checkout.ts. Im Agent-Chat rechts hat der Agent ein Rate-Limit eingebaut und die Tests laufen lassen und bittet jetzt um Freigabe für git push origin main.",
-    caption: "Ein echter Screenshot des Lenzo-Agenten in einem Editor auf Basis von Code-OSS. Projekt und Auftrag sind eine Demo.",
+    caption: "Ein echter Screenshot des Lenzo-Agenten in einem frühen Build. Projekt und Auftrag sind eine Demo.",
   },
   why: {
     title: "Was Lenzo anders macht",
     lead: "Lenzo ist um eine Idee gebaut: Der Agent macht die Arbeit, und du triffst die Entscheidungen, die zählen.",
     items: [
       ["Fragt vor allem, was sich nicht rückgängig machen lässt", "git push, rm -rf, sudo und andere riskante Befehle warten immer auf dein OK. Man kann sie nicht für eine ganze Sitzung erlauben, auch nicht aus Versehen.", false],
-      ["Still, bis du ihm schreibst", "Öffne ein Projekt, und es ist einfach dein Editor. Der Agent startet mit deiner ersten Nachricht, nicht vorher.", false],
+      ["Still, bis du ihm schreibst", "Öffne ein Projekt, und es ist einfach ein Editor. Der Agent startet mit deiner ersten Nachricht, nicht vorher.", false],
       ["Dein Abo, deine Schlüssel", "Lenzo startet Claude Code mit dem Plan, den du schon bezahlst. Deine API-Schlüssel liegen im Schlüsselbund deines Systems.", false],
-      ["Läuft in deinem Editor", "Lenzo kommt als Erweiterung für Editoren, die mit VS Code kompatibel sind, und erscheint auf Open VSX, der offenen Registry für Erweiterungen.", true],
-      ["Windows, Linux und macOS", "Von Anfang an für alle drei geplant, so wie dein Editor dort läuft.", true],
+      ["Offen im Kern", "Gebaut auf Code-OSS, mit Erweiterungen aus Open VSX, der offenen Registry für Erweiterungen. Copilot ist aus, der Lenzo-Agent ist eingebaut.", true],
+      ["Windows, Linux und macOS", "Lenzo IDE ist für alle drei geplant.", true],
       ["Belege zu jeder Antwort", "Der Agent zeigt den Testlauf und den Diff zu dem, was er gemacht haben will.", true],
       ["Einen ganzen Auftrag zurücknehmen", "Jeder Auftrag wird eine Änderung, die du prüfen und in einem Schritt zurücknehmen kannst.", true],
       ["Kosten pro Auftrag", "Sieh, was ein Auftrag gekostet hat, bevor du den nächsten startest.", true],
@@ -147,8 +147,8 @@ const de: Copy = {
   },
   editor: {
     title: "Ein echter Editor, mit echten Diffs",
-    lead: "Lenzo läuft in deinem Editor. Tastenkürzel, Themes und Einstellungen bleiben, wie sie sind, und jede Änderung des Agenten erscheint in der Quellcodeverwaltung als normaler Diff.",
-    points: ["Sprachunterstützung, Debugging, Suche und Terminal deines Editors bleiben, wie sie sind", "Die Änderungen des Agenten Zeile für Zeile prüfen, bevor du committest", "Läuft neben den Erweiterungen, die du schon nutzt"],
+    lead: "Lenzo IDE baut auf demselben quelloffenen Kern wie VS Code auf. Tastenkürzel, Themes und Einstellungen funktionieren wie gewohnt, und jede Änderung des Agenten erscheint in der Quellcodeverwaltung als normaler Diff.",
+    points: ["Sprachunterstützung, Debugging, Suche und Terminal aus Code-OSS", "Die Änderungen des Agenten Zeile für Zeile prüfen, bevor du committest", "Erweiterungen aus Open VSX, der offenen Registry für Erweiterungen"],
     alt: "Quellcodeverwaltung in Lenzo IDE: drei geänderte Dateien und der Diff von checkout.ts mit dem neuen Rate-Limit, daneben der Agent-Chat.",
   },
   models: {
@@ -195,10 +195,10 @@ const de: Copy = {
   faq: {
     title: "Fragen",
     items: [
-      ["Für welche Systeme?", "Windows, Linux und macOS sind geplant. Lenzo läuft als Erweiterung in Editoren, die mit VS Code kompatibel sind, wie VSCodium und Cursor."],
+      ["Für welche Systeme?", "Windows, Linux und macOS sind geplant."],
       ["Wohin geht mein Code?", "Er bleibt auf deinem Rechner. Nur das Modell, das du wählst, sieht, was der Agent ihm schickt."],
       ["Was kostet es?", "Die Preise kommen mit dem Start. Die Warteliste ist kostenlos und braucht kein Konto."],
-      ["Brauche ich einen neuen Editor?", "Nein. Lenzo kommt zuerst als Erweiterung für den Editor, den du schon nutzt. Unser eigener Editor, Lenzo IDE, folgt später."],
+      ["Laufen meine VS-Code-Erweiterungen?", "Die meisten, aus Open VSX, der offenen Registry für Erweiterungen. Einige Erweiterungen von Microsoft laufen nur in VS Code selbst."],
     ],
   },
   waitlist: {
