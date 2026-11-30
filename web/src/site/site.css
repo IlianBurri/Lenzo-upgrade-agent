@@ -16,9 +16,6 @@
   --lz-button: #0d0f12;
   --lz-on-button: #ffffff;
   --lz-spark: #2f68cc;    /* Funken im Logo */
-  --lz-free: #0b6b49;     /* Stufe 1, weiss darauf 6.4:1 */
-  --lz-rules: #f2b544;    /* Stufe 2, Tinte darauf 11:1 */
-  --lz-ask: #b3302e;      /* Stufe 3, weiss darauf 5.9:1 */
   --lz-green: #0b6b49;
   --lz-amber: #8a5300;
   --lz-red: #b3302e;
@@ -133,9 +130,9 @@ body {
 
 .lz-wrap {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 40px;
 }
 
 /* ---------------------------------------------------------------- Knöpfe */
@@ -892,54 +889,91 @@ body {
 .lz-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; margin-top: 36px; }
 .lz-hero__actions .lz-btn { min-height: 52px; padding: 0 26px; font-size: 17px; }
 
-/* Die drei Stufen, über die volle Breite des Inhalts */
-.lz-levels { padding: 24px 0 0; }
-.lz-levels__title { font-size: 18px !important; font-weight: 700 !important; letter-spacing: 0 !important; color: var(--lz-text-2); margin: 0 auto 16px; }
-.lz-levels__row { display: grid; grid-template-columns: 1fr 1fr 1.2fr; margin: 0 auto; list-style: none; }
-.lz-level { display: flex; flex-direction: column; min-height: 360px; padding: 32px 28px 36px; }
-.lz-level small { font-size: 15px; font-weight: 700; }
-.lz-level h3 { margin: 14px 0 0; font-size: clamp(28px, 2.8vw, 42px); line-height: 1; }
-.lz-level p { margin: 16px 0 0; font-size: 17px; }
-.lz .lz-level code { display: grid; gap: 4px; margin-top: auto; padding-top: 28px; font-size: 15px; }
-.lz-level--1 { background: var(--lz-free); color: #fff; }
-.lz-level--2 { background: var(--lz-rules); color: #0d0f12; }
-.lz-level--3 { background: var(--lz-ask); color: #fff; }
-.lz-level__ask { display: flex; gap: 10px; margin-top: 18px; }
-.lz-level__ask b { padding: 9px 16px; border: 2px solid #fff; font-size: 15px; }
-.lz-level__ask b:first-child { background: #fff; color: var(--lz-ask); }
+/* Die drei Stufen: links eine Ampel, die beim Scrollen stehen bleibt, rechts ruhige Cards. Farbe nur im Licht. */
+.lz-levels { padding: 120px 0; border-top: 1px solid var(--lz-line); }
+.lz-levels__grid { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
+.lz-levels__side { position: sticky; top: 120px; display: grid; gap: 40px; justify-items: start; }
+.lz .lz-levels__title { margin: 0; max-width: 14ch; font-size: clamp(32px, 3.4vw, 48px); line-height: 1; }
+.lz-light { display: grid; gap: 14px; padding: 16px; background: #15171a; border: 1px solid var(--lz-line); border-radius: 28px; }
+.lz-lamp { width: 72px; height: 72px; border-radius: 50%; transition: background-color 0.5s var(--lz-ease), box-shadow 0.5s var(--lz-ease); }
+.lz-lamp--3 { --c: #e5484d; }
+.lz-lamp--2 { --c: #f2b544; }
+.lz-lamp--1 { --c: #30a46c; }
+.lz-lamp { background: color-mix(in oklab, var(--c) 16%, #15171a); }
+.lz-lamp.is-on { background: var(--c); box-shadow: 0 0 36px color-mix(in oklab, var(--c) 60%, transparent) !important; }
+.lz-levels__list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.lz-level { --c: #30a46c; padding: 28px; border: 1px solid var(--lz-line); background: var(--lz-bg); opacity: 0.45; transition: opacity 0.5s var(--lz-ease), border-color 0.5s var(--lz-ease); }
+.lz-level--2 { --c: #f2b544; }
+.lz-level--3 { --c: #e5484d; }
+.lz-level.is-on { opacity: 1; border-color: color-mix(in oklab, var(--c) 70%, var(--lz-line)); }
+.lz-level small { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--lz-muted); }
+.lz-level small i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.lz-level h3 { margin: 12px 0 0; font-size: clamp(24px, 2.2vw, 32px); line-height: 1.05; }
+.lz-level p { margin: 10px 0 0; font-size: 17px; color: var(--lz-text-2); }
+.lz .lz-level code { display: grid; gap: 4px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--lz-line); font-size: 14px; color: var(--lz-muted); }
+.lz-level__ask { display: flex; gap: 8px; margin-top: 16px; }
+.lz-level__ask b { padding: 7px 14px; border: 1px solid var(--lz-line-strong); font-size: 14px; }
+.lz-level__ask b:first-child { background: var(--lz-button); color: var(--lz-on-button); }
+@media (prefers-reduced-motion: reduce) { .lz-lamp, .lz-level { transition: none; } }
 
 /* Screenshot neben dem Text, im Rahmen aus Tinte */
 .lz-section { padding: 120px 0; }
 .lz-section + .lz-section { border-top: 1px solid var(--lz-line); }
 .lz-split { grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
 .lz-shotbox { margin: 0; }
-.lz-shotbox .lz-shot { border: 2px solid var(--lz-line-strong); }
+.lz-shotbox .lz-shot { border: 1px solid var(--lz-line-strong); }
 .lz-shotbox figcaption { margin-top: 12px; color: var(--lz-muted); font-size: 14px; }
 .lz-points li::before { border-radius: 0; background: var(--lz-text); }
 
-.lz-models { border: 2px solid var(--lz-line-strong); background: none; }
+.lz-models { border: 1px solid var(--lz-line-strong); background: none; }
 .lz-models li.ready em { color: var(--lz-green); font-weight: 700; }
 
 /* Was drin ist, was kommt: zwei Spalten, dicke Linie über jedem Punkt */
 .lz-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; margin-top: 40px; }
 .lz-facts__head { margin: 0 0 8px; font-size: 15px !important; font-weight: 700 !important; letter-spacing: 0 !important; color: var(--lz-muted); }
-.lz-fact { padding: 22px 0; border-top: 3px solid var(--lz-line-strong); }
+.lz-fact { padding: 22px 0; border-top: 1px solid var(--lz-line-strong); }
 .lz-fact b { font-size: 20px; }
 .lz-fact p { margin: 6px 0 0; color: var(--lz-text-2); }
 .lz-facts > div:last-child .lz-fact { border-top-color: var(--lz-line); }
 
-.lz-wait__card { background: none; border: 3px solid var(--lz-line-strong); }
-.lz-form input, .lz-form textarea { border: 2px solid var(--lz-line-strong); background: var(--lz-bg); }
+.lz-wait__card { background: none; border: 1px solid var(--lz-line-strong); }
+.lz-form input, .lz-form textarea { border: 1px solid var(--lz-line-strong); background: var(--lz-bg); }
 .lz-faq details { border-top: 1px solid var(--lz-line); }
 
 @media (max-width: 960px) {
-  .lz-levels__row { grid-template-columns: 1fr; }
-  .lz-level { min-height: 0; }
+  .lz-levels__grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .lz-levels__side { position: static; }
+  .lz-light { display: none; } /* schmal: die Punkte in den Cards tragen die Farbe */
   .lz-facts { grid-template-columns: 1fr; gap: 40px; }
   .lz-split { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .lz-hero { padding: 48px 0 40px; }
   .lz-section { padding: 80px 0; }
-  .lz-levels__row { padding: 0; }
+  .lz-levels { padding: 80px 0; }
 }
+
+/* Business-Raster: jede Sektion gleich gebaut, links eine Spalte mit der Überschrift (4/12), rechts der Inhalt (8/12).
+   Eine linke Kante für alles, nichts zentriert. */
+.lz-hero { padding: 96px 0 88px; }
+.lz-hero h1 { font-size: clamp(44px, 6vw, 88px); line-height: 0.95; max-width: 13ch; }
+.lz-hero__lead { max-width: 52ch; margin-top: 28px; font-size: 19px; }
+.lz-split, .lz-levels__grid, .lz-wait__card { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 64px; align-items: start; }
+.lz-split__text { position: sticky; top: 112px; }
+.lz-section h2, .lz-columns h2, .lz-wait h2, .lz .lz-levels__title { font-size: clamp(28px, 2.6vw, 40px); line-height: 1.05; letter-spacing: -0.02em; }
+.lz-section__lead { font-size: 17px; line-height: 26px; }
+.lz-facts { grid-template-columns: 1fr 1fr; gap: 0 40px; margin-top: 0; }
+.lz-fact { border-top: 1px solid var(--lz-line); }
+.lz-wait__card { padding: 0; border: 0; }
+.lz-wait { padding: 120px 0; }
+@media (max-width: 960px) {
+  .lz-split, .lz-levels__grid, .lz-wait__card { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .lz-split__text { position: static; }
+  .lz-facts { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) { .lz-wrap { padding: 0 20px; } }
+/* Schon drin und Kommt untereinander, je zwei Spalten: sonst ist eine Spalte dreimal so lang wie die andere */
+.lz-facts { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+.lz-facts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+.lz-facts > div > h3 { grid-column: 1 / -1; }
+@media (max-width: 760px) { .lz-facts > div { grid-template-columns: minmax(0, 1fr); } }
