@@ -977,3 +977,18 @@ body {
 .lz-facts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
 .lz-facts > div > h3 { grid-column: 1 / -1; }
 @media (max-width: 760px) { .lz-facts > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* Unslop-Feinschliff: Gewicht 600 statt 800/700 (Hierarchie über Grösse), keine enge Laufweite bei kleinen Titeln */
+.lz h1, .lz h2 { font-weight: 600; }
+.lz h3 { font-weight: 600; letter-spacing: -0.01em; }
+.lz-btn, .lz-btn--primary, .lz .lz-link, .lz-logo, .lz-level small, .lz-models li.ready em { font-weight: 600; }
+.lz .lz-facts__head { font-weight: 600 !important; }
+
+/* Handy: muss nach dem Business-Raster stehen, sonst gelten dessen Desktop-Abstände */
+@media (max-width: 960px) { .lz-columns { grid-template-columns: minmax(0, 1fr); gap: 72px; } }
+@media (max-width: 760px) {
+  .lz-hero { padding: 48px 0 56px; }
+  .lz-section, .lz-levels, .lz-wait { padding: 72px 0; }
+  .lz-hero__actions { gap: 24px; margin-top: 32px; }
+}
+@media (pointer: coarse) { .lz-foot nav a, .lz-foot a { display: inline-flex; align-items: center; min-height: 44px; } }
