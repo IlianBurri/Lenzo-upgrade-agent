@@ -86,6 +86,11 @@
         "command": "lenzo.start",
         "title": "%start%",
         "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.container",
+        "title": "%container%",
+        "category": "Lenzo"
       }
     ],
     "configuration": {

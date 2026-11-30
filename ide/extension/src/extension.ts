@@ -9,6 +9,7 @@ import { STRINGS, langOf } from "./i18n";
 import { Sleepless } from "./sleepless";
 import { PhonePreview } from "./phone";
 import { StartPage } from "./start";
+import { ContainerRunner } from "./container";
 
 function page(webview: vscode.Webview, root: vscode.Uri, script: string, style?: string, mode = ""): string {
   const js = webview.asWebviewUri(vscode.Uri.joinPath(root, "out", script));
@@ -44,6 +45,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   const team = new TeamView(store, chatWith);
   new Sleepless(ctx, STRINGS[langOf(vscode.env.language)]);
   new PhonePreview(ctx, STRINGS[langOf(vscode.env.language)]);
+  new ContainerRunner(ctx, STRINGS[langOf(vscode.env.language)]);
   // Von der Startseite: Chat zeigen und den Auftrag an den Agenten schicken (die Chat-Ansicht kann noch zu sein)
   let wantedText: string | null = null;
   const askAgent = (text: string) => {
