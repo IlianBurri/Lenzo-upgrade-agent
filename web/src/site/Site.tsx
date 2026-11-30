@@ -2,7 +2,7 @@
 // Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard (web/DESIGN.md).
 import { useEffect, useState, type FormEvent } from "react";
 import { COPY, type Lang } from "./copy";
-import { BoardMock, Icon, Mark, ModelsMock, Shot } from "./mock";
+import { Icon, Mark, ModelsMock, Shot } from "./mock";
 
 const THEME_KEY = "lenzo:site-theme";
 type Theme = "dark" | "light";
@@ -166,60 +166,41 @@ export function Site({ lang }: { lang: Lang }) {
         <section className="lz-hero" aria-labelledby="lz-hero-title">
           <div className="lz-wrap">
             <h1 id="lz-hero-title">{c.hero.title}</h1>
-            <div className="lz-hero__side">
-              <p className="lz-hero__lead">{c.hero.lead}</p>
-              <div className="lz-hero__actions">
-                <a className="lz-btn lz-btn--primary" href="#waitlist">{c.hero.primary}</a>
-                <a className="lz-btn" href="#why">{c.hero.secondary}</a>
-              </div>
+            <p className="lz-hero__lead">{c.hero.lead}</p>
+            <div className="lz-hero__actions">
+              <a className="lz-btn lz-btn--primary" href="#waitlist">{c.hero.primary}</a>
+              <a className="lz-link" href="#why">{c.hero.secondary}</a>
             </div>
-          </div>
-          <figure className="lz-wrap lz-hero__shot">
-            <div className="lz-hero__frame"><Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
-            <figcaption>{c.hero.caption}</figcaption>
-          </figure>
-        </section>
-
-        <section className="lz-section" id="why" aria-labelledby="lz-why-title">
-          <div className="lz-wrap lz-why">
-            <div className="lz-why__head">
-              <h2 id="lz-why-title">{c.why.title}</h2>
-              <p className="lz-section__lead">{c.why.lead}</p>
-            </div>
-            <ul className="lz-why__list">
-              {c.why.items.map(([title, text, soon]) => (
-                <li key={title} className={soon ? "soon" : ""}>
-                  <h3>{title}{soon && <span className="lz-soon">{c.soonShort}</span>}</h3>
-                  <p>{text}</p>
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 
-        <section className="lz-section" aria-labelledby="lz-control-title">
-          <div className="lz-wrap lz-split">
-            <div className="lz-split__text">
-              <h2 id="lz-control-title">{c.control.title}</h2>
-              <p className="lz-section__lead">{c.control.lead}</p>
-              <Points items={c.control.points} />
-            </div>
-            <div className="lz-crop">
-              <Shot src="/site/ide-approval.webp" alt={c.control.alt} width={290} height={427} />
-            </div>
-          </div>
+        {/* Das Signaturelement: die drei Stufen, nach denen Lenzo jede Handlung entscheidet (desktop/src/permissions.ts) */}
+        <section className="lz-levels" id="why" aria-labelledby="lz-levels-title">
+          <h2 id="lz-levels-title" className="lz-wrap lz-levels__title">{c.levels.title}</h2>
+          <ol className="lz-wrap lz-levels__row">
+            {c.levels.items.map(([step, title, text, code], i) => (
+              <li key={step} className={`lz-level lz-level--${i + 1}`}>
+                <small>{step}</small>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <code>{code.map((line) => <span key={line}>{line}</span>)}</code>
+                {i === 2 && <span className="lz-level__ask" aria-hidden="true"><b>{c.levels.allow}</b><b>{c.levels.deny}</b></span>}
+              </li>
+            ))}
+          </ol>
         </section>
 
         <section className="lz-section" aria-labelledby="lz-editor-title">
-          <div className="lz-wrap">
-            <div className="lz-section__head lz-section__head--row">
+          <div className="lz-wrap lz-split">
+            <div className="lz-split__text">
               <h2 id="lz-editor-title">{c.editor.title}</h2>
-              <div>
-                <p className="lz-section__lead">{c.editor.lead}</p>
-                <Points items={c.editor.points} />
-              </div>
+              <p className="lz-section__lead">{c.editor.lead}</p>
+              <Points items={c.editor.points} />
             </div>
-            <Shot className="lz-wide" src="/site/ide-git.webp" alt={c.editor.alt} width={1440} height={900} />
+            <figure className="lz-shotbox">
+              <div className="lz-hero__frame"><Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
+              <figcaption>{c.hero.caption}</figcaption>
+            </figure>
           </div>
         </section>
 
@@ -233,31 +214,19 @@ export function Site({ lang }: { lang: Lang }) {
           </div>
         </section>
 
-        <section className="lz-section" id="knowledge" aria-labelledby="lz-knowledge-title">
+        {/* Alles, was es gibt, und alles, was kommt, an einer Stelle statt Abzeichen an jedem Punkt */}
+        <section className="lz-section" aria-labelledby="lz-next-title">
           <div className="lz-wrap">
-            <div className="lz-section__head">
-              <span className="lz-soon">{c.soon}</span>
-              <h2 id="lz-knowledge-title">{c.knowledge.title}</h2>
-              <p className="lz-section__lead">{c.knowledge.lead}</p>
-            </div>
-            <BoardMock c={c} />
-          </div>
-        </section>
-
-        <section className="lz-section" aria-labelledby="lz-more-title">
-          <div className="lz-wrap">
-            <div className="lz-section__head">
-              <span className="lz-soon">{c.soon}</span>
-              <h2 id="lz-more-title">{c.more.title}</h2>
-              <p className="lz-section__lead">{c.more.lead}</p>
-            </div>
-            <div className="lz-more">
-              {c.more.items.map(([title, text]) => (
-                <article key={title} className="lz-more__item">
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </article>
-              ))}
+            <h2 id="lz-next-title">{c.next.title}</h2>
+            <div className="lz-facts">
+              <div>
+                <h3 className="lz-facts__head">{c.next.now}</h3>
+                {c.why.items.filter(([, , soon]) => !soon).map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+              </div>
+              <div>
+                <h3 className="lz-facts__head">{c.next.later}</h3>
+                {[...c.why.items.filter(([, , soon]) => soon).map(([t, x]) => [t, x]), [c.knowledge.title, c.knowledge.lead], ...c.more.items].map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+              </div>
             </div>
           </div>
         </section>

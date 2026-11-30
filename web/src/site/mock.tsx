@@ -54,15 +54,3 @@ export function ModelsMock({ c }: { c: Copy }) {
   );
 }
 
-export function BoardMock({ c }: { c: Copy }) {
-  return (
-    <div className="lz-board" role="img" aria-label={c.knowledge.boardLabel}>
-      {c.knowledge.columns.map((col) => (
-        <div key={col.name} className="lz-board__col">
-          <span className="lz-board__head">{col.name} <small>{col.cards.length}</small></span>
-          {col.cards.map(([id, title]) => <span key={id} className="lz-board__card"><small>{id}</small>{title}</span>)}
-        </div>
-      ))}
-    </div>
-  );
-}

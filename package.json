@@ -25,6 +25,7 @@
     "@clerk/backend": "^3.27.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@openai/codex-sdk": "^0.166.0",
     "@sentry/browser": "^11.16.0",
