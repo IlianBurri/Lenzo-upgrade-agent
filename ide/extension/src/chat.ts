@@ -3,7 +3,10 @@
 // Freigabe-Karte im Chat. Dein Buddy vergibt Arbeit selbst an das Team (desktop/src/delegation.ts); das Ergebnis
 // geht an ihn zurück. Wichtige Befehle fragen trotzdem immer, auch bei Aufträgen, die er vergeben hat.
 import * as vscode from "vscode";
+import { execFile } from "node:child_process";
 import { ClaudeSession, type ClaudeEvent } from "./claude";
+import { changedFiles, restore, snapshot, type Checkpoint } from "./checkpoint";
+import { detectChecks, runCheck } from "./proof";
 import { OWN_PERMS, blockedTools, classify, decide, describe, type Perms } from "../../../desktop/src/permissions";
 import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../../desktop/src/delegation";
 import { PLAIN_ID, type Buddy, type BuddyStore } from "./buddies";
@@ -21,6 +24,9 @@ type SeatMsg =
   | { type: "denied"; text: string }
   | { type: "done"; ok: boolean; cost: number }
   | { type: "error"; text: string }
+  | { type: "login" }
+  | { type: "proof"; id: string; files: number; running: boolean; results: { label: string; ok: boolean; ms: number; tail: string }[]; pending: string[] }
+  | { type: "undone"; id: string; files: number }
   | { type: "delegated"; to: string; task: string }
   | { type: "result"; from: string; ok: boolean };
 
@@ -39,7 +45,13 @@ export type FromView =
   | { type: "open"; url: string }
   | { type: "trust" }
   | { type: "select"; seat: string }
-  | { type: "newBuddy" };
+  | { type: "newBuddy" }
+  | { type: "connect" }
+  | { type: "undo"; id: string }
+  | { type: "fix"; id: string };
+
+// Antworten von Claude Code, die heissen: nicht oder falsch angemeldet, oder das API-Konto hat kein Guthaben
+const NEEDS_LOGIN = /credit balance|invalid api key|not logged in|please run \/login|authentication_error|oauth token/i;
 
 const short = (input: Record<string, unknown>) => {
   const v = input.command ?? input.file_path ?? input.path ?? input.pattern ?? input.url ?? input.query ?? input.description;
@@ -80,6 +92,9 @@ class Seat {
   job: Job | null = null;
   /** Runden seit deiner letzten Nachricht (nur für deinen Buddy) */
   rounds = 0;
+  /** Stand des Ordners vor dem laufenden Auftrag (checkpoint.ts) */
+  checkpoint: Checkpoint | null = null;
+  noGitSaid = false;
 
   constructor(public id: string, public buddy: Buddy | null) {}
 
@@ -91,6 +106,8 @@ export class ChatController {
   private active = PLAIN_ID;
   /** Alles, was die Oberfläche gezeigt hat: kommt sie neu (Ansicht wieder geöffnet), wird es nachgespielt */
   private transcript: ToView[] = [];
+  /** Fertige Aufträge: Stand davor und danach, für «Zurücknehmen», dazu die fehlgeschlagenen Prüfungen für «Reparieren» */
+  private done = new Map<string, { seat: string; before: Checkpoint; after: Checkpoint; failed: string }>();
   private lang: Lang = langOf(vscode.env.language);
   private t = STRINGS[this.lang];
   private sub: vscode.Disposable;
@@ -147,7 +164,11 @@ export class ChatController {
         void this.webview.postMessage({ type: "reset", folder: this.folder(), trusted: vscode.workspace.isTrusted } satisfies ToView);
         this.postSeats();
         for (const t of this.transcript) void this.webview.postMessage(t);
+        void this.checkLogin(seat);
         break;
+      case "connect": this.connect(seat); break;
+      case "undo": void this.undo(m.id); break;
+      case "fix": { const d = this.done.get(m.id); const s = d && this.seats.get(d.seat); if (d?.failed && s) this.userSend(s, this.t.fixMessage(d.failed)); break; }
       case "send": this.userSend(seat, m.text); break;
       case "stop": this.stop(seat, this.t.stopped); break;
       case "new": this.reset(seat); break;
@@ -167,12 +188,40 @@ export class ChatController {
     if (this.seats.has(id)) { this.active = id; this.postSeats(); }
   }
 
+  private claudeCommand() { return vscode.workspace.getConfiguration("lenzo").get<string>("claudePath")?.trim() || "claude"; }
+
+  /** Beim Öffnen: Ist Claude Code gar nicht angemeldet, zeigt der Chat gleich den Knopf «Claude verbinden» */
+  private async checkLogin(seat: Seat) {
+    const out = await new Promise<string>((ok) => execFile(this.claudeCommand(), ["auth", "status"], { windowsHide: true, timeout: 15000 }, (_e, so) => ok(String(so ?? ""))));
+    try { if (JSON.parse(out).loggedIn === false) this.post(seat, { type: "login" }); } catch { /* alte Version ohne «auth status»: der Fehler beim Senden zeigt den Knopf */ }
+  }
+
+  /** Anmeldung mit dem Claude-Abo im Terminal von Lenzo IDE (Browser öffnet sich); danach starten die Sitzungen neu */
+  private connect(seat: Seat) {
+    const cmd = this.claudeCommand();
+    const exe = cmd === "claude" ? cmd : process.platform === "win32" ? `& "${cmd}"` : `"${cmd}"`;
+    const term = vscode.window.createTerminal({ name: "Claude" });
+    term.show();
+    term.sendText(`${exe} auth login --claudeai`);
+    for (const s of this.seats.values()) if (!s.busy) { s.session?.stop(); s.session = null; }
+    this.post(seat, { type: "denied", text: this.t.connectStarted });
+  }
+
   private userSend(seat: Seat, text: string) {
     if (!this.folder()) { this.post(seat, { type: "error", text: this.t.noFolder }); return; }
     if (!text.trim() || seat.busy) return;
     if (!vscode.workspace.isTrusted) { this.post(seat, { type: "error", text: this.t.notTrusted }); return; }
     seat.rounds = 0;
     this.post(seat, { type: "user", text });
+    void this.startTask(seat, text);
+  }
+
+  /** Vor dem Auftrag den Stand festhalten (einmal pro Auftrag, auch wenn dein Buddy weiterverteilt) */
+  private async startTask(seat: Seat, text: string) {
+    if (!seat.checkpoint) {
+      seat.checkpoint = await snapshot(this.folder()!, `Lenzo: vor «${text.slice(0, 60)}»`).catch(() => null);
+      if (!seat.checkpoint && !seat.noGitSaid) { seat.noGitSaid = true; this.post(seat, { type: "denied", text: this.t.noGit }); }
+    }
     this.deliver(seat, text);
   }
 
@@ -182,8 +231,7 @@ export class ChatController {
     const cwd = this.folder();
     if (!cwd) return;
     if (!seat.session) {
-      const command = vscode.workspace.getConfiguration("lenzo").get<string>("claudePath")?.trim() || "claude";
-      seat.session = new ClaudeSession({ cwd, mode: "default", blocked: blockedTools(seat.perms), command, model: seat.buddy?.model, systemPrompt: this.prompt(seat) }, (e) => this.onClaude(seat, e));
+      seat.session = new ClaudeSession({ cwd, mode: "default", blocked: blockedTools(seat.perms), command: this.claudeCommand(), model: seat.buddy?.model, systemPrompt: this.prompt(seat) }, (e) => this.onClaude(seat, e));
     }
     seat.job = job ?? null;
     seat.turn = "";
@@ -213,9 +261,14 @@ export class ChatController {
       case "result":
         this.post(seat, { type: "done", ok: e.ok, cost: e.cost });
         if (!e.ok) this.post(seat, { type: "error", text: e.text || this.t.claudeError });
+        if (!e.ok && NEEDS_LOGIN.test(e.text)) this.post(seat, { type: "login" });
         this.finish(seat, e.ok, e.text || seat.turn);
         break;
-      case "error": this.post(seat, { type: "error", text: e.text }); this.finish(seat, false, e.text); break;
+      case "error":
+        this.post(seat, { type: "error", text: e.text });
+        if (NEEDS_LOGIN.test(e.text)) this.post(seat, { type: "login" });
+        this.finish(seat, false, e.text);
+        break;
       case "closed":
         if (seat.busy) { this.post(seat, { type: "error", text: this.t.claudeClosed }); this.finish(seat, false, ""); }
         seat.session = null;
@@ -229,7 +282,7 @@ export class ChatController {
     seat.job = null;
     this.setBusy(seat, false);
 
-    if (seat.buddy?.personal && ok) this.delegate(seat, seat.turn);
+    const delegated = seat.buddy?.personal && ok ? this.delegate(seat, seat.turn) : 0;
 
     if (job) {
       const boss = this.seats.get(job.from);
@@ -241,19 +294,63 @@ export class ChatController {
 
     const next = seat.queue.shift();
     if (next) this.deliver(seat, next.text, next.job);
+    else if (!job && !delegated && seat.checkpoint) void this.prove(seat);
+  }
+
+  /** Nach dem Auftrag: was hat sich geändert, und laufen die Prüfungen des Projekts durch? */
+  private async prove(seat: Seat) {
+    const before = seat.checkpoint!;
+    seat.checkpoint = null;
+    const after = await snapshot(before.repo, "Lenzo: nach dem Auftrag").catch(() => null);
+    if (!after) return;
+    const files = (await changedFiles(before, after)).length;
+    if (!files) return;
+    const id = `${seat.id}:${Date.now()}`;
+    const root = this.folder() ?? before.repo;
+    const custom = vscode.workspace.getConfiguration("lenzo").get<string[]>("proofCommands") ?? [];
+    const checks = custom.length ? custom.map((c) => ({ label: c, command: c })) : await detectChecks(root).catch(() => []);
+    this.done.set(id, { seat: seat.id, before, after, failed: "" });
+    const results: { label: string; ok: boolean; ms: number; tail: string }[] = [];
+    this.post(seat, { type: "proof", id, files, running: checks.length > 0, results, pending: checks.map((c) => c.label) });
+    for (const c of checks) {
+      results.push(await runCheck(root, c));
+      this.post(seat, { type: "proof", id, files, running: results.length < checks.length, results: [...results], pending: checks.slice(results.length).map((x) => x.label) });
+    }
+    const failed = results.filter((r) => !r.ok).map((r) => `${r.label}:\n${r.tail}`).join("\n\n");
+    this.done.set(id, { seat: seat.id, before, after, failed });
+  }
+
+  /** Auftrag zurücknehmen: Ordner auf den Stand davor. Den Stand jetzt hält Lenzo vorher fest (refs/lenzo/). */
+  private async undo(id: string) {
+    const d = this.done.get(id);
+    const seat = d && this.seats.get(d.seat);
+    if (!d || !seat) return;
+    if ([...this.seats.values()].some((s) => s.busy)) { void vscode.window.showWarningMessage(this.t.undoBusy); return; }
+    const yes = await vscode.window.showWarningMessage(this.t.undoConfirm, { modal: true }, this.t.undo);
+    if (yes !== this.t.undo) return;
+    try {
+      const now = await snapshot(d.before.repo, "Lenzo: vor dem Zurücknehmen");
+      if (!now) return;
+      const files = await restore(d.before, now);
+      this.done.delete(id);
+      this.post(seat, { type: "undone", id, files: files.length });
+    } catch (e) {
+      void vscode.window.showErrorMessage(this.t.undoFailed(String((e as Error).message ?? e)));
+    }
   }
 
   private delegate(boss: Seat, text: string) {
     const team = [...this.seats.values()].filter((s) => s.buddy && !s.buddy.personal);
     const { delegations } = parseDelegations(text, team.map((s) => s.buddy!.name));
-    if (!delegations.length) return;
-    if (++boss.rounds > MAX_ROUNDS) { this.post(boss, { type: "denied", text: this.t.roundLimit(MAX_ROUNDS) }); return; }
+    if (!delegations.length) return 0;
+    if (++boss.rounds > MAX_ROUNDS) { this.post(boss, { type: "denied", text: this.t.roundLimit(MAX_ROUNDS) }); return 0; }
     for (const d of delegations.slice(0, MAX_PER_TURN)) {
       const target = team.find((s) => s.buddy!.name === d.to)!;
       this.post(boss, { type: "delegated", to: d.to, task: d.task });
       this.post(target, { type: "task", from: boss.buddy!.name, text: d.task });
       this.deliver(target, taskMessage(boss.buddy!.name, "", d.task), { from: boss.id, task: d.task });
     }
+    return Math.min(delegations.length, MAX_PER_TURN);
   }
 
   private onPermission(seat: Seat, id: string, tool: string, input: Record<string, unknown>) {
@@ -294,6 +391,8 @@ export class ChatController {
     seat.pending.clear();
     this.setBusy(seat, false);
     if (note) this.post(seat, { type: "denied", text: note });
+    // Auch ein gestoppter Auftrag kann schon Dateien geändert haben: dann gibt es Beweis und «Zurücknehmen»
+    if (seat.checkpoint) void this.prove(seat);
   }
 
   private reset(seat: Seat) {
