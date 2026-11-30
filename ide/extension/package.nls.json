@@ -8,5 +8,9 @@
   "helperPath": "Path to the Lenzo helper (lenzo-desktop). Empty: the LENZO_HELPER environment variable, otherwise lenzo-desktop from the PATH.",
   "claudePath": "Path to Claude Code (claude). Empty: claude from the PATH.",
   "team": "Team",
-  "newBuddy": "New buddy"
+  "newBuddy": "New buddy",
+  "toggleSleepless": "Sleepless on/off (keep the computer awake)",
+  "phonePreview": "Open on phone (QR code)",
+  "proofCommands": "Checks Lenzo runs after every task (for example npm test). Empty: detected from the project.",
+  "start": "Start page"
 }
