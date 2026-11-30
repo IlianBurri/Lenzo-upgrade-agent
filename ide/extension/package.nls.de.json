@@ -12,5 +12,6 @@
   "toggleSleepless": "Sleepless ein/aus (Rechner wach halten)",
   "phonePreview": "Auf dem Handy öffnen (QR-Code)",
   "proofCommands": "Prüfungen, die Lenzo nach jedem Auftrag laufen lässt (zum Beispiel npm test). Leer: aus dem Projekt erkannt.",
-  "start": "Startseite"
+  "start": "Startseite",
+  "container": "Im Container starten"
 }

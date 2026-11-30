@@ -12,5 +12,6 @@
   "toggleSleepless": "Sleepless on/off (keep the computer awake)",
   "phonePreview": "Open on phone (QR code)",
   "proofCommands": "Checks Lenzo runs after every task (for example npm test). Empty: detected from the project.",
-  "start": "Start page"
+  "start": "Start page",
+  "container": "Run in a container"
 }
