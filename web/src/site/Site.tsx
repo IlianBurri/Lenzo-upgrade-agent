@@ -35,6 +35,42 @@ const Points = ({ items }: { items: string[] }) => (
   </ul>
 );
 
+// Das Signaturelement: eine Ampel für die drei Stufen, nach denen Lenzo jede Handlung entscheidet (desktop/src/permissions.ts).
+// Die Stufe in der Mitte des Bildschirms schaltet ihre Lampe ein. Ohne JavaScript ist Stufe 1 an, alles bleibt lesbar.
+function Levels({ c }: { c: (typeof COPY)[Lang] }) {
+  const [on, setOn] = useState(0);
+  useEffect(() => {
+    const cards = [...document.querySelectorAll<HTMLElement>(".lz-level")];
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setOn(cards.indexOf(e.target as HTMLElement))), { rootMargin: "-45% 0px -45% 0px" });
+    cards.forEach((x) => io.observe(x));
+    return () => io.disconnect();
+  }, []);
+  // Ampel von oben: Rot (Stufe 3), Gelb (2), Grün (1)
+  return (
+    <section className="lz-levels" id="why" aria-labelledby="lz-levels-title">
+      <div className="lz-wrap lz-levels__grid">
+        <div className="lz-levels__side">
+          <h2 id="lz-levels-title" className="lz-levels__title">{c.levels.title}</h2>
+          <div className="lz-light" aria-hidden="true">
+            {[2, 1, 0].map((i) => <span key={i} className={`lz-lamp lz-lamp--${i + 1}${on === i ? " is-on" : ""}`} />)}
+          </div>
+        </div>
+        <ol className="lz-levels__list">
+          {c.levels.items.map(([step, title, text, code], i) => (
+            <li key={step} className={`lz-level lz-level--${i + 1}${on === i ? " is-on" : ""}`}>
+              <small><i aria-hidden="true" />{step}</small>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <code>{code.map((line) => <span key={line}>{line}</span>)}</code>
+              {i === 2 && <span className="lz-level__ask" aria-hidden="true"><b>{c.levels.allow}</b><b>{c.levels.deny}</b></span>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
 function Waitlist({ lang, c }: { lang: Lang; c: (typeof COPY)[Lang] }) {
   const t = c.waitlist;
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
@@ -175,20 +211,7 @@ export function Site({ lang }: { lang: Lang }) {
         </section>
 
         {/* Das Signaturelement: die drei Stufen, nach denen Lenzo jede Handlung entscheidet (desktop/src/permissions.ts) */}
-        <section className="lz-levels" id="why" aria-labelledby="lz-levels-title">
-          <h2 id="lz-levels-title" className="lz-wrap lz-levels__title">{c.levels.title}</h2>
-          <ol className="lz-wrap lz-levels__row">
-            {c.levels.items.map(([step, title, text, code], i) => (
-              <li key={step} className={`lz-level lz-level--${i + 1}`}>
-                <small>{step}</small>
-                <h3>{title}</h3>
-                <p>{text}</p>
-                <code>{code.map((line) => <span key={line}>{line}</span>)}</code>
-                {i === 2 && <span className="lz-level__ask" aria-hidden="true"><b>{c.levels.allow}</b><b>{c.levels.deny}</b></span>}
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Levels c={c} />
 
         <section className="lz-section" aria-labelledby="lz-editor-title">
           <div className="lz-wrap lz-split">
@@ -216,8 +239,8 @@ export function Site({ lang }: { lang: Lang }) {
 
         {/* Alles, was es gibt, und alles, was kommt, an einer Stelle statt Abzeichen an jedem Punkt */}
         <section className="lz-section" aria-labelledby="lz-next-title">
-          <div className="lz-wrap">
-            <h2 id="lz-next-title">{c.next.title}</h2>
+          <div className="lz-wrap lz-split">
+            <div className="lz-split__text"><h2 id="lz-next-title">{c.next.title}</h2></div>
             <div className="lz-facts">
               <div>
                 <h3 className="lz-facts__head">{c.next.now}</h3>
