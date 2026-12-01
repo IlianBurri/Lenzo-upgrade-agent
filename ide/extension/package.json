@@ -133,6 +133,11 @@
           "type": "string",
           "default": "https://lenzo.fun",
           "description": "%serverUrl%"
+        },
+        "lenzo.codexPath": {
+          "type": "string",
+          "default": "",
+          "description": "%codexPath%"
         }
       }
     },

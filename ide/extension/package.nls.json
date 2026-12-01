@@ -17,5 +17,6 @@
   "signIn": "Sign in to Lenzo",
   "serverUrl": "Address of the Lenzo server (for development: http://127.0.0.1:…).",
   "signOut": "Sign out of Lenzo",
-  "signInGitHub": "Sign in with GitHub"
+  "signInGitHub": "Sign in with GitHub",
+  "codexPath": "Path to Codex (codex). Empty: codex from the PATH."
 }

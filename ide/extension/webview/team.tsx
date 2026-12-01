@@ -6,6 +6,7 @@ import type { Buddy, Scope } from "../src/buddies";
 import type { FromTeam, TemplateView, ToTeam } from "../src/teamView";
 import { STRINGS, langOf } from "../src/i18n";
 import type { Level, Perms } from "../../../desktop/src/permissions";
+import { PROVIDERS } from "../src/models";
 import "./chat.css";
 import "./team.css";
 
@@ -103,7 +104,14 @@ function Wizard({ state, start, onDone }: { state: Extract<ToTeam, { type: "stat
               </div>
             ))}
           </div>
-          <label className="field">{t.model}<input value={draft.model ?? ""} placeholder="claude-sonnet-5-5" maxLength={80} onChange={(e) => set({ model: e.target.value || undefined })} /></label>
+          <div className="field">
+            <span>{t.provider}</span>
+            <span className="seg" role="radiogroup" aria-label={t.provider}>
+              {PROVIDERS.map((p) => <button key={p.id} role="radio" aria-checked={(draft.provider ?? "claude") === p.id} className={(draft.provider ?? "claude") === p.id ? "on" : ""} onClick={() => set({ provider: p.id === "claude" ? undefined : p.id, model: undefined })}>{p.label}</button>)}
+            </span>
+            {draft.provider === "codex" && <small className="hint">{t.codexSandbox}</small>}
+          </div>
+          <label className="field">{t.model}<input value={draft.model ?? ""} placeholder={(draft.provider ?? "claude") === "claude" ? "sonnet" : ""} maxLength={80} onChange={(e) => set({ model: e.target.value || undefined })} /></label>
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}

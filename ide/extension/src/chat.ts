@@ -4,7 +4,9 @@
 // geht an ihn zurück. Wichtige Befehle fragen trotzdem immer, auch bei Aufträgen, die er vergeben hat.
 import * as vscode from "vscode";
 import { execFile } from "node:child_process";
-import { ClaudeSession, type ClaudeEvent } from "./claude";
+import { ClaudeSession, type AgentSession, type ClaudeEvent } from "./claude";
+import { CodexSession } from "./codex";
+import { modelLabel, PROVIDERS, isProvider, type Provider } from "./models";
 import { changedFiles, restore, snapshot, type Checkpoint } from "./checkpoint";
 import { detectChecks, runCheck } from "./proof";
 import { OWN_PERMS, blockedTools, classify, decide, describe, type Perms } from "../../../desktop/src/permissions";
@@ -12,7 +14,7 @@ import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../.
 import { PLAIN_ID, type Buddy, type BuddyStore } from "./buddies";
 import { STRINGS, langOf, type Lang } from "./i18n";
 
-export interface SeatInfo { id: string; name: string; title: string; color: string; personal: boolean; busy: boolean; asking: boolean }
+export interface SeatInfo { id: string; name: string; title: string; color: string; personal: boolean; busy: boolean; asking: boolean; provider: Provider; model: string }
 
 type SeatMsg =
   | { type: "user"; text: string }
@@ -45,6 +47,7 @@ export type FromView =
   | { type: "open"; url: string }
   | { type: "trust" }
   | { type: "select"; seat: string }
+  | { type: "model"; provider: Provider; model: string }
   | { type: "newBuddy" }
   | { type: "connect" }
   | { type: "undo"; id: string }
@@ -81,7 +84,12 @@ const MAX_ROUNDS = 6;
 interface Job { from: string; task: string }
 
 class Seat {
-  session: ClaudeSession | null = null;
+  session: AgentSession | null = null;
+  /** Im Chat gewähltes Modell, sonst gilt das des Buddys */
+  choice: { provider: Provider; model: string } | null = null;
+  /** Verlauf beim Anbieter, um nach einem Modellwechsel weiterzumachen */
+  resume: string | undefined;
+  started = false;
   pending = new Map<string, { tool: string; input: Record<string, unknown>; critical: boolean }>();
   sessionAllowed = new Set<string>();
   busy = false;
@@ -99,6 +107,8 @@ class Seat {
   constructor(public id: string, public buddy: Buddy | null) {}
 
   get perms(): Perms { return this.buddy?.perms ?? OWN_PERMS; }
+  get provider(): Provider { return this.choice?.provider ?? this.buddy?.provider ?? "claude"; }
+  get model(): string { return this.choice ? this.choice.model : this.buddy?.model ?? ""; }
 }
 
 export class ChatController {
@@ -127,6 +137,8 @@ export class ChatController {
       const seat = this.seats.get(b.id);
       if (!seat) this.seats.set(b.id, new Seat(b.id, b));
       else if (JSON.stringify(seat.buddy) !== JSON.stringify(b)) {
+        // Anderer Anbieter oder anderes Modell beim Buddy: das gilt wieder statt der Wahl im Chat
+        if (seat.buddy?.provider !== b.provider || seat.buddy?.model !== b.model) seat.choice = null;
         seat.buddy = b;
         if (!seat.busy) { seat.session?.stop(); seat.session = null; }
       }
@@ -139,7 +151,7 @@ export class ChatController {
 
   private info(s: Seat): SeatInfo {
     const b = s.buddy;
-    return { id: s.id, name: b?.name ?? "Agent", title: b?.title ?? "", color: b?.color ?? "", personal: !!b?.personal, busy: s.busy, asking: s.pending.size > 0 };
+    return { id: s.id, name: b?.name ?? "Agent", title: b?.title ?? "", color: b?.color ?? "", personal: !!b?.personal, busy: s.busy, asking: s.pending.size > 0, provider: s.provider, model: s.model };
   }
 
   private postSeats() {
@@ -174,6 +186,7 @@ export class ChatController {
       case "new": this.reset(seat); break;
       case "approve": this.approve(m.id, m.allow, m.always); break;
       case "select": if (this.seats.has(m.seat)) { this.active = m.seat; this.postSeats(); } break;
+      case "model": if (isProvider(m.provider) && typeof m.model === "string") this.setModel(seat, m.provider, m.model.slice(0, 80)); break;
       case "newBuddy": void vscode.commands.executeCommand("lenzo.newBuddy"); break;
       // Eingeschränkter Modus: Vertrauen gibt nur der Nutzer selbst, über den Dialog von VS Code
       case "trust": void vscode.commands.executeCommand("workbench.trust.manage"); break;
@@ -186,6 +199,23 @@ export class ChatController {
   select(id: string) {
     this.sync();
     if (this.seats.has(id)) { this.active = id; this.postSeats(); }
+  }
+
+  private codexCommand() { return vscode.workspace.getConfiguration("lenzo").get<string>("codexPath")?.trim() || "codex"; }
+
+  /** Modell oder Anbieter wechseln. Beim selben Anbieter geht der Verlauf mit, beim anderen beginnt eine neue Sitzung. */
+  private setModel(seat: Seat, provider: Provider, model: string) {
+    if (seat.busy || (provider === seat.provider && model === seat.model)) return;
+    const same = provider === seat.provider;
+    const resume = same ? seat.session?.resumeId ?? seat.resume : undefined;
+    seat.session?.stop();
+    seat.session = null;
+    seat.resume = resume;
+    seat.choice = { provider, model };
+    const name = `${PROVIDERS.find((p) => p.id === provider)!.label} · ${modelLabel(provider, model, this.t.modelDefault)}`;
+    if (seat.started) this.post(seat, { type: "denied", text: same ? this.t.modelSwitched(name) : this.t.providerSwitched(name) });
+    if (provider === "codex") this.post(seat, { type: "denied", text: this.t.codexSandbox });
+    this.postSeats();
   }
 
   private claudeCommand() { return vscode.workspace.getConfiguration("lenzo").get<string>("claudePath")?.trim() || "claude"; }
@@ -231,8 +261,13 @@ export class ChatController {
     const cwd = this.folder();
     if (!cwd) return;
     if (!seat.session) {
-      seat.session = new ClaudeSession({ cwd, mode: "default", blocked: blockedTools(seat.perms), command: this.claudeCommand(), model: seat.buddy?.model, systemPrompt: this.prompt(seat) }, (e) => this.onClaude(seat, e));
+      const onEvent = (e: ClaudeEvent) => this.onClaude(seat, e);
+      seat.session = seat.provider === "codex"
+        ? new CodexSession({ cwd, perms: seat.perms, model: seat.model || undefined, command: this.codexCommand(), systemPrompt: this.prompt(seat), resume: seat.resume }, onEvent)
+        : new ClaudeSession({ cwd, mode: "default", blocked: blockedTools(seat.perms), command: this.claudeCommand(), model: seat.model || undefined, systemPrompt: this.prompt(seat), resume: seat.resume }, onEvent);
+      seat.resume = undefined;
     }
+    seat.started = true;
     seat.job = job ?? null;
     seat.turn = "";
     this.setBusy(seat, true);
@@ -271,6 +306,8 @@ export class ChatController {
         break;
       case "closed":
         if (seat.busy) { this.post(seat, { type: "error", text: this.t.claudeClosed }); this.finish(seat, false, ""); }
+        // Beim nächsten Auftrag mit demselben Verlauf weitermachen
+        seat.resume = seat.session?.resumeId;
         seat.session = null;
         break;
     }

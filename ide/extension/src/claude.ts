@@ -22,17 +22,31 @@ export interface ClaudeOptions {
   command?: string;
   /** Rolle eines Buddys (und für deinen Buddy das Team), angehängt an den Systemprompt von Claude Code */
   systemPrompt?: string;
+  /** Frühere Sitzung fortsetzen (z. B. nach einem Modellwechsel), damit der Verlauf bleibt */
+  resume?: string;
+}
+
+/** Was der Chat von einer Agenten-Sitzung braucht, egal ob Claude Code oder Codex dahinter läuft */
+export interface AgentSession {
+  readonly running: boolean;
+  /** Kennung beim Anbieter (Claude: session_id, Codex: thread_id), zum Fortsetzen mit einem anderen Modell */
+  readonly resumeId: string | undefined;
+  send(text: string): void;
+  respond(requestId: string, allow: boolean, input: Record<string, unknown>, message?: string): void;
+  stop(): void;
 }
 
 const KNOWN_BLOCKABLE = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "WebFetch", "WebSearch"]);
 
-export class ClaudeSession {
+export class ClaudeSession implements AgentSession {
   private child: ChildProcessWithoutNullStreams | null = null;
   private buffer = "";
+  private sessionId: string | undefined;
 
   constructor(private readonly opts: ClaudeOptions, private readonly onEvent: (e: ClaudeEvent) => void) {}
 
   get running() { return this.child !== null; }
+  get resumeId() { return this.sessionId ?? this.opts.resume; }
 
   /** Startet den Prozess beim ersten Auftrag (die KI läuft erst, wenn man ihr schreibt) */
   private ensure() {
@@ -43,6 +57,7 @@ export class ClaudeSession {
     const blocked = (this.opts.blocked ?? []).filter((t) => KNOWN_BLOCKABLE.has(t));
     if (blocked.length) args.push("--disallowedTools", blocked.join(","));
     if (this.opts.systemPrompt) args.push("--append-system-prompt", this.opts.systemPrompt);
+    if (this.opts.resume) args.push("--resume", this.opts.resume);
     const child = spawn(this.opts.command ?? "claude", args, { cwd: this.opts.cwd, stdio: ["pipe", "pipe", "pipe"], env: process.env });
     child.on("error", (e) => {
       this.onEvent({ type: "error", text: `Claude Code konnte nicht gestartet werden: ${e.message}. Ist Claude Code installiert und angemeldet?` });
@@ -68,6 +83,7 @@ export class ClaudeSession {
   private handle(line: string) {
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
+    if (typeof e.session_id === "string" && e.session_id) this.sessionId = e.session_id;
     if (e.type === "control_request" && e.request?.subtype === "can_use_tool") {
       this.onEvent({ type: "permission", requestId: String(e.request_id), tool: String(e.request.tool_name ?? ""), input: e.request.input ?? {} });
     } else if (e.type === "control_cancel_request") {
