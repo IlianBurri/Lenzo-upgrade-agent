@@ -5,7 +5,11 @@ import { ChatController, type FromView } from "./chat";
 import { BuddyStore } from "./buddies";
 import { TeamView } from "./teamView";
 import { helperPath, listTools } from "./helper";
-import { langOf } from "./i18n";
+import { STRINGS, langOf } from "./i18n";
+import { Sleepless } from "./sleepless";
+import { PhonePreview } from "./phone";
+import { StartPage } from "./start";
+import { ContainerRunner } from "./container";
 
 function page(webview: vscode.Webview, root: vscode.Uri, script: string, style?: string, mode = ""): string {
   const js = webview.asWebviewUri(vscode.Uri.joinPath(root, "out", script));
@@ -39,11 +43,23 @@ export function activate(ctx: vscode.ExtensionContext) {
     void vscode.commands.executeCommand("lenzo.chat.focus");
   };
   const team = new TeamView(store, chatWith);
+  new Sleepless(ctx, STRINGS[langOf(vscode.env.language)]);
+  new PhonePreview(ctx, STRINGS[langOf(vscode.env.language)]);
+  new ContainerRunner(ctx, STRINGS[langOf(vscode.env.language)]);
+  // Von der Startseite: Chat zeigen und den Auftrag an den Agenten schicken (die Chat-Ansicht kann noch zu sein)
+  let wantedText: string | null = null;
+  const askAgent = (text: string) => {
+    if (sideChat) sideChat.handle({ type: "send", text });
+    else wantedText = text;
+    void vscode.commands.executeCommand("lenzo.chat.focus");
+  };
+  new StartPage(ctx, STRINGS[langOf(vscode.env.language)], askAgent);
   ctx.subscriptions.push(
     vscode.window.registerWebviewViewProvider("lenzo.chat", {
       resolveWebviewView: (view) => {
         sideChat = chatInto(view.webview, ctx.extensionUri, store, sideChat);
         if (wanted) { sideChat.select(wanted); wanted = null; }
+        if (wantedText) { sideChat.handle({ type: "send", text: wantedText }); wantedText = null; }
       },
     }, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.registerWebviewViewProvider("lenzo.team", {
