@@ -27,6 +27,13 @@
   "extensionsGallery": {
     "serviceUrl": "https://open-vsx.org/vscode/gallery",
     "itemUrl": "https://open-vsx.org/vscode/item",
-    "latestUrlTemplate": "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest"
-  }
+    "latestUrlTemplate": "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest",
+    "extensionUrlTemplate": "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest",
+    "resourceUrlTemplate": "https://open-vsx.org/vscode/unpkg/{publisher}/{name}/{version}/{path}"
+  },
+  "licenseName": "MIT",
+  "licenseUrl": "https://github.com/IlianBurri/Lenzo-upgrade-agent/blob/main/LICENSE",
+  "linkProtectionTrustedDomains": [
+    "https://open-vsx.org"
+  ]
 }
