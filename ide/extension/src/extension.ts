@@ -3,6 +3,7 @@
 import * as vscode from "vscode";
 import { ChatController, type FromView } from "./chat";
 import { BuddyStore } from "./buddies";
+import { LenzoAuth } from "./account";
 import { TeamView } from "./teamView";
 import { helperPath, listTools } from "./helper";
 import { STRINGS, langOf } from "./i18n";
@@ -31,6 +32,9 @@ function chatInto(webview: vscode.Webview, root: vscode.Uri, store: BuddyStore, 
   return c;
 }
 
+/** Was Git und die Lenzo-Agenten bei GitHub brauchen: Repos lesen und schreiben, Workflows, Name und E-Mail */
+const GITHUB_SCOPES = ["repo", "workflow", "read:user", "user:email"];
+
 export function activate(ctx: vscode.ExtensionContext) {
   // Ein Chat in der Seitenleiste; die Sitzung bleibt, auch wenn man die Leiste kurz schliesst
   let sideChat: ChatController | undefined;
@@ -43,6 +47,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     void vscode.commands.executeCommand("lenzo.chat.focus");
   };
   const team = new TeamView(store, chatWith);
+  const lenzoAuth = new LenzoAuth(ctx.secrets);
   new Sleepless(ctx, STRINGS[langOf(vscode.env.language)]);
   new PhonePreview(ctx, STRINGS[langOf(vscode.env.language)]);
   new ContainerRunner(ctx, STRINGS[langOf(vscode.env.language)]);
@@ -70,6 +75,22 @@ export function activate(ctx: vscode.ExtensionContext) {
       },
     }),
     vscode.commands.registerCommand("lenzo.newBuddy", () => team.openNew()),
+    // Lenzo-Konto (freiwillig): erscheint im Konto-Menü wie GitHub in VS Code
+    vscode.authentication.registerAuthenticationProvider("lenzo", "Lenzo", lenzoAuth),
+    vscode.commands.registerCommand("lenzo.signOut", () => lenzoAuth.removeSession()),
+    // GitHub über die eingebaute Anmeldung (in Lenzo IDE über die GitHub-App von Lenzo). Damit laufen Push, Pull und PRs.
+    vscode.commands.registerCommand("lenzo.signInGitHub", async () => {
+      try {
+        const s = await vscode.authentication.getSession("github", GITHUB_SCOPES, { createIfNone: true });
+        void vscode.window.showInformationMessage(STRINGS[langOf(vscode.env.language)].signedInGitHub(s.account.label));
+      } catch (e) { void vscode.window.showErrorMessage(String(e instanceof Error ? e.message : e)); }
+    }),
+    vscode.commands.registerCommand("lenzo.signIn", async () => {
+      try {
+        const s = await vscode.authentication.getSession("lenzo", [], { createIfNone: true });
+        void vscode.window.showInformationMessage(STRINGS[langOf(vscode.env.language)].signedInAs(s.account.label));
+      } catch (e) { void vscode.window.showErrorMessage(String(e instanceof Error ? e.message : e)); }
+    }),
     { dispose: () => sideChat?.dispose() },
     vscode.workspace.onDidGrantWorkspaceTrust(() => sideChat?.refreshTrust()),
     vscode.commands.registerCommand("lenzo.openAgentView", () => {
@@ -98,6 +119,9 @@ export function activate(ctx: vscode.ExtensionContext) {
       catch (e) { void vscode.window.showErrorMessage(String(e instanceof Error ? e.message : e)); }
     }),
   );
+  // Abgemeldet: «Bei Lenzo anmelden» als Eintrag im Konto-Menü. Ohne Dialog; VS Code merkt sich die Anfrage im Menü.
+  void vscode.authentication.getSession("lenzo", [], { createIfNone: false }).then(undefined, () => undefined);
+  void vscode.authentication.getSession("github", GITHUB_SCOPES, { createIfNone: false }).then(undefined, () => undefined);
 }
 
 export function deactivate() {}
