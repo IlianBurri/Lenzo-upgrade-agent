@@ -7,6 +7,7 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import type { FromView, SeatInfo, ToView } from "../src/chat";
 import { STRINGS, langOf } from "../src/i18n";
+import { MODELS, PROVIDERS, modelLabel, type Provider } from "../src/models";
 import "./chat.css";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromView): void };
@@ -148,6 +149,51 @@ function Picker({ seats, active }: { seats: SeatInfo[]; active: SeatInfo | undef
   );
 }
 
+/** Modell und Anbieter für das laufende Gespräch, unten in der Eingabe (wie in Cursor) */
+function ModelPicker({ seat, disabled }: { seat: SeatInfo | undefined; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    addEventListener("mousedown", off);
+    addEventListener("keydown", esc);
+    return () => { removeEventListener("mousedown", off); removeEventListener("keydown", esc); };
+  }, [open]);
+  if (!seat) return <small className="model-status">{t.status}</small>;
+  const name = (p: Provider, m: string) => modelLabel(p, m, t.modelDefault);
+  const current = `${PROVIDERS.find((p) => p.id === seat.provider)?.label} · ${name(seat.provider, seat.model)}`;
+  // Ein eigenes Modell des Buddys (nicht in der Liste) bleibt wählbar
+  const options = (p: Provider) => (p === seat.provider && seat.model && !MODELS[p].some((x) => x.id === seat.model) ? [...MODELS[p], { id: seat.model, label: seat.model }] : MODELS[p]);
+  const choose = (provider: Provider, model: string) => { vscode.postMessage({ type: "model", provider, model }); setOpen(false); };
+  return (
+    <div className="model-picker" ref={box}>
+      <button className="model-btn" disabled={disabled} aria-haspopup="menu" aria-expanded={open} title={`${t.modelPick} · ${t.status}`} onClick={() => setOpen((v) => !v)}>
+        {current} <span className="chev" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="picker-menu model-menu" role="menu" aria-label={t.modelPick}>
+          {PROVIDERS.map((p) => (
+            <div key={p.id} role="group" aria-label={p.label}>
+              <div className="menu-group">{p.label}</div>
+              {options(p.id).map((m) => {
+                const on = seat.provider === p.id && seat.model === m.id;
+                return (
+                  <button key={m.id || "default"} role="menuitemradio" aria-checked={on} className={`picker-item${on ? " on" : ""}`} onClick={() => choose(p.id, m.id)}>
+                    <span className="who"><b>{name(p.id, m.id)}</b></span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          <div className="menu-hint">{t.modelOther}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const [bySeat, setBySeat] = useState<Record<string, Item[]>>({});
   const [seats, setSeats] = useState<SeatInfo[]>([]);
@@ -266,7 +312,7 @@ function App() {
           disabled={!folder} onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="composer-row">
-          <small>{t.status}</small>
+          <ModelPicker seat={active} disabled={busy} />
           {busy
             ? <button onClick={() => vscode.postMessage({ type: "stop" })}>{t.stop}</button>
             : <button className="primary" disabled={!input.trim() || !folder} onClick={send}>{t.send}</button>}
