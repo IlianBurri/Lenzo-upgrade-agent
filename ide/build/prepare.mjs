@@ -3,6 +3,7 @@
 //   node ide/build/prepare.mjs bundle <app-ordner>     nach dem Build: Lenzo-Erweiterung einbauen (<app-ordner> = .../resources/app)
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,14 @@ if (cmd === "brand") {
     if (s.includes(from)) writeFileSync(p, s.replaceAll(from, to));
     else if (!s.includes(to)) throw new Error(`Patch passt nicht mehr: ${file} (${from})`);
   }
+  // Standardwerte im Quellcode (gelten auch im eingeschränkten Modus, wenn die Lenzo-Erweiterung aus ist):
+  // KI von Copilot aus, kein «copilot»-Befehl, Telemetrie aus, kein Onboarding, Lenzo-Symbole (defaults.mjs).
+  // «VS Code» in den Texten der Oberfläche durch «Lenzo IDE» ersetzen (brand.mjs).
+  // GitHub-Anmeldung über die GitHub-App von Lenzo statt über die von Microsoft (github-auth.mjs).
+  const run = (script, ...args) => execFileSync(process.execPath, [join(here, script), target, ...args], { stdio: "inherit" });
+  run("defaults.mjs");
+  run("brand.mjs", readJson(productPath).nameShort);
+  run("github-auth.mjs");
   console.log("Lenzo-Branding gesetzt in", target);
 } else if (cmd === "bundle") {
   const ext = join(repo, "ide", "extension");
