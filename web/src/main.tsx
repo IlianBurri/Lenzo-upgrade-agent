@@ -38,6 +38,8 @@ import type { Settings } from "./api";
 
 /** Impressum und Datenschutz sind eigene Seiten neben Startseite und Dashboard */
 const DOCS = window.location.pathname.replace(/\/$/, "") === "/docs";
+/** Anmeldung aus Lenzo IDE: eigene Seite ohne Dashboard drumherum */
+const IDE_LOGIN = window.location.pathname.replace(/\/$/, "") === "/app/ide-login";
 const LEGAL_PAGE = ({ "/impressum": "impressum", "/datenschutz": "datenschutz", "/nutzungsbedingungen": "nutzungsbedingungen" } as Record<string, LegalPage>)[window.location.pathname.replace(/\/$/, "")];
 
 addDict("en", { ...landingEn, ...builderEn, ...en });
@@ -185,6 +187,7 @@ function App() {
 }
 
 const CloudRoot = lazy(() => import("./cloud").then((m) => ({ default: m.CloudRoot })));
+const IdeLogin = lazy(() => import("./pages/IdeLogin").then((m) => ({ default: m.IdeLogin })));
 const CloudUser = lazy(() => import("./cloud").then((m) => ({ default: m.UserButton })));
 
 /** Prüft zuerst, ob der Server eine Anmeldung verlangt (nur im Fernbetrieb) */
@@ -227,5 +230,6 @@ class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
 startMonitoring();
 createRoot(document.getElementById("root")!).render(
   <StrictMode><Crash><ToastProvider>{CLOUD && DOCS ? <Docs /> : CLOUD && LEGAL_PAGE ? <Legal page={LEGAL_PAGE} />
+    : CLOUD && IDE_LOGIN ? <Suspense fallback={<Loader />}><CloudRoot redirect={window.location.pathname + window.location.search}><IdeLogin /></CloudRoot></Suspense>
     : CLOUD ? <Suspense fallback={<Loader />}><CloudRoot><App /></CloudRoot></Suspense> : <Root />}</ToastProvider></Crash></StrictMode>,
 );

@@ -91,6 +91,21 @@
         "command": "lenzo.container",
         "title": "%container%",
         "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.signIn",
+        "title": "%signIn%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.signOut",
+        "title": "%signOut%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.signInGitHub",
+        "title": "%signInGitHub%",
+        "category": "Lenzo"
       }
     ],
     "configuration": {
@@ -113,6 +128,11 @@
           },
           "default": [],
           "description": "%proofCommands%"
+        },
+        "lenzo.serverUrl": {
+          "type": "string",
+          "default": "https://lenzo.fun",
+          "description": "%serverUrl%"
         }
       }
     },
