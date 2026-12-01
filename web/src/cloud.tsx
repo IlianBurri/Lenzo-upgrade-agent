@@ -98,9 +98,10 @@ const LOCALIZATION = {
   signUp: { start: { title: "Create your Lenzo account", subtitle: "Welcome! Please fill in the details to get started." } },
 };
 
-export function CloudRoot({ children }: { children: ReactNode }) {
+/** redirect: wohin es nach der Anmeldung geht, Standard ist das Dashboard (für Lenzo IDE: zurück auf /app/ide-login) */
+export function CloudRoot({ children, redirect = "/app" }: { children: ReactNode; redirect?: string }) {
   return (
-    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY} localization={LOCALIZATION} signInForceRedirectUrl="/app" signUpForceRedirectUrl="/app">
+    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY} localization={LOCALIZATION} signInForceRedirectUrl={redirect} signUpForceRedirectUrl={redirect}>
       <Gate>{children}</Gate>
     </ClerkProvider>
   );

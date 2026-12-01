@@ -13,5 +13,9 @@
   "phonePreview": "Open on phone (QR code)",
   "proofCommands": "Checks Lenzo runs after every task (for example npm test). Empty: detected from the project.",
   "start": "Start page",
-  "container": "Run in a container"
+  "container": "Run in a container",
+  "signIn": "Sign in to Lenzo",
+  "serverUrl": "Address of the Lenzo server (for development: http://127.0.0.1:…).",
+  "signOut": "Sign out of Lenzo",
+  "signInGitHub": "Sign in with GitHub"
 }
