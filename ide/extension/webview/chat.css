@@ -69,3 +69,17 @@ button.link:hover:not(:disabled) { background: none; text-decoration: underline;
 .msg-from { display: block; margin-bottom: 2px; color: var(--vscode-descriptionForeground); }
 .elsewhere { display: grid; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--vscode-panel-border, transparent); max-height: 45%; overflow-y: auto; }
 .elsewhere-item { display: grid; gap: 6px; }
+
+/* Beweis nach dem Auftrag: Linie links zeigt das Ergebnis (grün durch, rot nicht fertig), dazu Text und Zeichen */
+.proof { border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-left-width: 3px; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
+.proof.good { border-left-color: var(--vscode-testing-iconPassed, #3fb950); }
+.proof.bad { border-left-color: var(--vscode-testing-iconFailed, #f85149); }
+.proof-title { font-weight: 600; }
+.proof-check { font-family: var(--vscode-editor-font-family); font-size: 12px; }
+.proof-check summary { cursor: pointer; }
+.proof-check.ok summary span { color: var(--vscode-testing-iconPassed, #3fb950); }
+.proof-check.bad summary span { color: var(--vscode-testing-iconFailed, #f85149); }
+.proof-check small, .proof-check.wait { color: var(--vscode-descriptionForeground); }
+.proof-check pre { margin: 6px 0 0; padding: 6px 8px; max-height: 220px; overflow: auto; white-space: pre-wrap; background: var(--vscode-textCodeBlock-background); border-radius: 4px; }
+.proof-verdict { margin: 0; color: var(--vscode-descriptionForeground); }
+.proof.bad .proof-verdict { color: var(--vscode-errorForeground); }

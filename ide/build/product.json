@@ -1,0 +1,32 @@
+{
+  "nameShort": "Lenzo IDE",
+  "nameLong": "Lenzo IDE",
+  "applicationName": "lenzo-ide",
+  "dataFolderName": ".lenzo-ide",
+  "sharedDataFolderName": ".lenzo-ide-shared",
+  "win32MutexName": "lenzoide",
+  "win32DirName": "Lenzo IDE",
+  "win32NameVersion": "Lenzo IDE",
+  "win32RegValueName": "LenzoIDE",
+  "win32x64AppId": "{{1E49AF67-74FA-46ED-94DE-D8212994F72A}",
+  "win32arm64AppId": "{{CEAB9AAE-8C75-48D4-A685-BB1A153EED95}",
+  "win32x64UserAppId": "{{0975B37A-BDC0-494B-B0B3-9B105F037890}",
+  "win32arm64UserAppId": "{{D21BBE4D-5156-4899-9E36-0FB920F39FF2}",
+  "win32AppUserModelId": "Lenzo.LenzoIDE",
+  "win32ShellNameShort": "Mit &Lenzo IDE öffnen",
+  "win32TunnelServiceMutex": "lenzoide-tunnelservice",
+  "win32TunnelMutex": "lenzoide-tunnel",
+  "darwinBundleIdentifier": "fun.lenzo.ide",
+  "linuxDesktopName": "fun.lenzo.LenzoIDE",
+  "linuxIconName": "lenzo-ide",
+  "serverApplicationName": "lenzo-ide-server",
+  "serverDataFolderName": ".lenzo-ide-server",
+  "tunnelApplicationName": "lenzo-ide-tunnel",
+  "urlProtocol": "lenzo-ide",
+  "reportIssueUrl": "https://lenzo.fun",
+  "extensionsGallery": {
+    "serviceUrl": "https://open-vsx.org/vscode/gallery",
+    "itemUrl": "https://open-vsx.org/vscode/item",
+    "latestUrlTemplate": "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest"
+  }
+}
