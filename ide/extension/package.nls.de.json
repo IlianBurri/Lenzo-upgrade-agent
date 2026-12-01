@@ -13,5 +13,9 @@
   "phonePreview": "Auf dem Handy öffnen (QR-Code)",
   "proofCommands": "Prüfungen, die Lenzo nach jedem Auftrag laufen lässt (zum Beispiel npm test). Leer: aus dem Projekt erkannt.",
   "start": "Startseite",
-  "container": "Im Container starten"
+  "container": "Im Container starten",
+  "signIn": "Bei Lenzo anmelden",
+  "serverUrl": "Adresse des Lenzo-Servers (zum Entwickeln: http://127.0.0.1:…).",
+  "signOut": "Bei Lenzo abmelden",
+  "signInGitHub": "Mit GitHub anmelden"
 }
