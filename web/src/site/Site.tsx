@@ -207,6 +207,11 @@ export function Site({ lang }: { lang: Lang }) {
               <a className="lz-btn lz-btn--primary" href="#waitlist">{c.hero.primary}</a>
               <a className="lz-link" href="#why">{c.hero.secondary}</a>
             </div>
+            {/* Das Produkt gleich im ersten Bild, vom unteren Rand angeschnitten. Auf dem Handy nur der Agent-Chat. */}
+            <figure className="lz-shotbox lz-hero__shot">
+              <div className="lz-hero__frame"><Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
+              <figcaption>{c.hero.caption}</figcaption>
+            </figure>
           </div>
         </section>
 
@@ -221,8 +226,7 @@ export function Site({ lang }: { lang: Lang }) {
               <Points items={c.editor.points} />
             </div>
             <figure className="lz-shotbox">
-              <div className="lz-hero__frame"><Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
-              <figcaption>{c.hero.caption}</figcaption>
+              <Shot src="/site/ide-git.webp" alt={c.editor.alt} width={1440} height={900} />
             </figure>
           </div>
         </section>

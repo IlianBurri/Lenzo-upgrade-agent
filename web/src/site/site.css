@@ -1,7 +1,7 @@
-/* Startseite von Lenzo IDE, Richtung «Drei Stufen»: Die Farben tragen Bedeutung. Grün, Gelb und Rot sind die drei
-   Stufen, nach denen Lenzo jede Handlung des Agenten entscheidet (desktop/src/permissions.ts), sonst gibt es nur
-   Tinte und Papier. Schwere Grotesk, harte Kanten: keine Rundungen, keine Schatten, kein Glas, keine Verläufe.
-   Hell ist Standard; dunkel, wenn das System es will oder man umschaltet. Kontraste in den Kommentaren. */
+/* Startseite von Lenzo IDE (web/DESIGN.md). Tinte und Papier, flach wie eine IDE: keine Verläufe, kein Leuchten,
+   kein Glas, keine Schatten, harte Kanten. Farbe tragen nur die drei Stufen, nach denen Lenzo jede Handlung des
+   Agenten entscheidet (desktop/src/permissions.ts). Hell, wenn das System es will, sonst dunkel; umschaltbar.
+   Kontraste in den Kommentaren. */
 
 :root {
   --lz-bg: #ffffff;
@@ -19,7 +19,14 @@
   --lz-green: #0b6b49;
   --lz-amber: #8a5300;
   --lz-red: #b3302e;
+  /* Die drei Stufen: Lampen, Punkte und Rahmen. In beiden Themen gleich, sie stehen nie als Schrift. */
+  --lz-level-1: #30a46c;
+  --lz-level-2: #f2b544;
+  --lz-level-3: #e5484d;
+  --lz-housing: #15171a;  /* Gehäuse der Ampel */
+  --lz-shot-bg: #1f1f1f;  /* Grund hinter den Screenshots, solange sie laden */
   --lz-font: "Schibsted Grotesk Variable", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --lz-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --lz-ease: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light;
 }
@@ -76,8 +83,8 @@ body {
 }
 
 .lz :focus-visible {
-  outline: 2px solid var(--lz-accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--lz-text);
+  outline-offset: 3px;
   border-radius: 4px;
 }
 
@@ -95,8 +102,9 @@ body {
 :where(.lz) h2,
 :where(.lz) h3 {
   margin: 0;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.12;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
@@ -105,27 +113,14 @@ body {
 }
 
 .lz code,
-.lz pre,
-.lz .lz-mono {
-  font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+.lz pre {
+  font-family: var(--lz-mono);
 }
 
 .lz-mark {
   display: block;
   color: var(--lz-text);
   flex: none;
-}
-
-.lz-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 .lz-wrap {
@@ -144,13 +139,13 @@ body {
   gap: 8px;
   min-height: 44px;
   padding: 0 20px;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: 999px;
+  border: 2px solid var(--lz-line-strong);
+  border-radius: 0;
   background: transparent;
   color: var(--lz-text);
   font: inherit;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
   transition: background-color 0.16s var(--lz-ease), border-color 0.16s var(--lz-ease), transform 0.16s var(--lz-ease);
@@ -158,7 +153,6 @@ body {
 
 .lz-btn:hover {
   background: var(--lz-surface-2);
-  text-decoration: none;
 }
 
 .lz-btn:active {
@@ -168,13 +162,12 @@ body {
 .lz-btn--primary {
   background: var(--lz-button);
   border-color: var(--lz-button);
-  color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--lz-on-button);
 }
 
 .lz-btn--primary:hover {
-  background: var(--lz-accent);
-  border-color: var(--lz-accent);
+  background: var(--lz-text-2);
+  border-color: var(--lz-text-2);
 }
 
 .lz-btn--small {
@@ -183,7 +176,7 @@ body {
   font-size: 14px;
 }
 
-/* Links sind blau, Knöpfe und Logo nicht. Diese Regeln müssen «.lz a» schlagen. */
+/* Diese Regeln müssen «.lz a» schlagen */
 .lz a.lz-btn,
 .lz a.lz-btn:hover {
   color: var(--lz-text);
@@ -192,7 +185,7 @@ body {
 
 .lz a.lz-btn--primary,
 .lz a.lz-btn--primary:hover {
-  color: #fff;
+  color: var(--lz-on-button);
 }
 
 .lz a.lz-logo {
@@ -201,6 +194,14 @@ body {
 
 .lz a.lz-nav__plain {
   color: var(--lz-muted);
+}
+
+.lz .lz-link {
+  color: var(--lz-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 /* ------------------------------------------------------------------- Nav */
@@ -226,7 +227,7 @@ body {
   gap: 8px;
   color: var(--lz-text);
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .lz-logo:hover {
@@ -245,7 +246,7 @@ body {
 .lz-nav__links a,
 .lz-nav__plain {
   color: var(--lz-muted);
-  font-size: 14px;
+  font-size: 15px;
   transition: color 0.16s var(--lz-ease);
 }
 
@@ -277,7 +278,7 @@ body {
   height: 32px;
   padding: 0;
   border: 1px solid var(--lz-line);
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   color: var(--lz-muted);
   font: inherit;
@@ -287,7 +288,7 @@ body {
 
 .lz .lz-icon-btn--text {
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-family: var(--lz-mono);
   font-size: 12px;
 }
 
@@ -305,18 +306,21 @@ body {
 /* ------------------------------------------------------------------ Hero */
 
 .lz-hero {
-  padding: 96px 0 128px;
+  padding: 96px 0 88px;
 }
 
 .lz-hero h1 {
-  font-size: clamp(40px, 5.6vw, 68px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  max-width: 13ch;
+  font-size: clamp(44px, 6vw, 88px);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
 }
 
 .lz-hero__lead {
+  max-width: 52ch;
+  margin-top: 28px;
   color: var(--lz-text-2);
-  font-size: 18px;
+  font-size: 19px;
   line-height: 28px;
   text-wrap: pretty;
 }
@@ -324,23 +328,47 @@ body {
 .lz-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
+  align-items: center;
+  gap: 28px;
+  margin-top: 36px;
 }
+
+.lz-hero__actions .lz-btn {
+  min-height: 52px;
+  padding: 0 26px;
+  font-size: 17px;
+}
+
+/* Der Screenshot unter dem Text, so hoch gesetzt, dass ihn der untere Rand des ersten Bildes anschneidet */
+.lz-hero .lz-hero__shot {
+  margin-top: 64px;
+}
+
+/* ----------------------------------------------------------- Screenshots */
 
 .lz-shot {
   display: block;
   width: 100%;
   height: auto;
   border: 1px solid var(--lz-line-strong);
-  border-radius: 12px;
-  background: #1f1f1f;
+  background: var(--lz-shot-bg);
+}
+
+.lz-shotbox {
+  margin: 0;
+}
+
+.lz-shotbox figcaption {
+  margin-top: 12px;
+  color: var(--lz-muted);
+  font-size: 14px;
 }
 
 /* -------------------------------------------------------------- Abschnitte */
 
+/* Jeder Abschnitt gleich gebaut: links die Überschrift (4/12), rechts der Inhalt (8/12). Eine linke Kante. */
 .lz-section {
-  padding: 128px 0;
+  padding: 120px 0;
   scroll-margin-top: 64px;
 }
 
@@ -349,27 +377,33 @@ body {
 }
 
 .lz-section h2,
-.lz-columns h2 {
-  font-size: clamp(28px, 3.2vw, 40px);
-  line-height: 1.1;
+.lz-columns h2,
+.lz-wait h2,
+.lz .lz-levels__title {
+  font-size: clamp(28px, 2.6vw, 40px);
+  line-height: 1.05;
   letter-spacing: -0.02em;
 }
 
 .lz-section__lead {
   color: var(--lz-text-2);
-  font-size: 18px;
-  line-height: 28px;
+  font-size: 17px;
+  line-height: 26px;
   text-wrap: pretty;
 }
 
-.lz-split {
+.lz-split,
+.lz-levels__grid,
+.lz-wait__card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   gap: 64px;
-  align-items: center;
+  align-items: start;
 }
 
 .lz-split__text {
+  position: sticky;
+  top: 112px;
   display: grid;
   gap: 16px;
   max-width: 520px;
@@ -398,12 +432,134 @@ body {
   top: 11px;
   width: 8px;
   height: 1px;
-  background: var(--lz-muted);
+  background: var(--lz-text);
 }
 
-/* ------------------------------------------------------ Was Lenzo anders macht */
+/* ------------------------------------------------------------ Drei Stufen */
 
-/* ----------------------------------------------------------- Screenshots */
+/* Links eine Ampel, die beim Scrollen stehen bleibt, rechts die drei Stufen. Die Stufe in der Mitte des
+   Bildschirms schaltet ihre Lampe ein. Die übrigen bleiben voll lesbar; der Zustand steckt nur in Lampe und Rahmen. */
+.lz-levels {
+  padding: 120px 0;
+  border-top: 1px solid var(--lz-line);
+}
+
+.lz-levels__side {
+  position: sticky;
+  top: 120px;
+  display: grid;
+  gap: 40px;
+  justify-items: start;
+}
+
+.lz .lz-levels__title {
+  max-width: 14ch;
+}
+
+.lz-light {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--lz-line);
+  border-radius: 28px;
+  background: var(--lz-housing);
+}
+
+.lz-lamp {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--c) 16%, var(--lz-housing));
+  transition: background-color 0.5s var(--lz-ease);
+}
+
+.lz-lamp.is-on {
+  background: var(--c);
+}
+
+.lz-lamp--1,
+.lz-level--1 { --c: var(--lz-level-1); }
+.lz-lamp--2,
+.lz-level--2 { --c: var(--lz-level-2); }
+.lz-lamp--3,
+.lz-level--3 { --c: var(--lz-level-3); }
+
+.lz-levels__list {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lz-level {
+  padding: 28px;
+  border: 1px solid var(--lz-line);
+  background: var(--lz-bg);
+  transition: border-color 0.5s var(--lz-ease), box-shadow 0.5s var(--lz-ease);
+}
+
+/* Aktive Stufe: Rahmen in ihrer Farbe, innen doppelt so kräftig (harte Linie, kein Leuchten) */
+.lz-level.is-on {
+  border-color: var(--c);
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+
+.lz-level small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lz-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lz-level small i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.lz-level h3 {
+  margin-top: 12px;
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1.05;
+}
+
+.lz-level p {
+  margin-top: 8px;
+  color: var(--lz-text-2);
+  font-size: 17px;
+}
+
+.lz .lz-level code {
+  display: grid;
+  gap: 4px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--lz-line);
+  color: var(--lz-muted);
+  font-size: 14px;
+}
+
+.lz-level__ask {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.lz-level__ask b {
+  padding: 8px 16px;
+  border: 1px solid var(--lz-line-strong);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.lz-level__ask b:first-child {
+  background: var(--lz-button);
+  color: var(--lz-on-button);
+}
 
 /* ------------------------------------------------------------- Modelle */
 
@@ -411,9 +567,7 @@ body {
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--lz-line);
-  border-radius: 12px;
-  background: var(--lz-surface);
+  border: 1px solid var(--lz-line-strong);
 }
 
 .lz-models li {
@@ -447,18 +601,51 @@ body {
 .lz-models em {
   flex: none;
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-family: var(--lz-mono);
   font-size: 12px;
   font-style: normal;
 }
 
 .lz-models li.ready em {
   color: var(--lz-green);
+  font-weight: 600;
 }
 
-/* -------------------------------------------------------------- Board */
+/* ------------------------------------------------------ Was drin ist, was kommt */
 
-/* ---------------------------------------------------------------- Mehr */
+/* «Schon drin» und «Kommt» untereinander, je zwei Spalten: sonst ist eine Spalte dreimal so lang wie die andere */
+.lz-facts {
+  display: grid;
+  gap: 48px;
+}
+
+.lz-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 40px;
+}
+
+.lz .lz-facts__head {
+  grid-column: 1 / -1;
+  margin: 0 0 8px;
+  color: var(--lz-muted);
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.lz-fact {
+  padding: 24px 0;
+  border-top: 1px solid var(--lz-line);
+}
+
+.lz-fact b {
+  font-size: 20px;
+}
+
+.lz-fact p {
+  margin-top: 6px;
+  color: var(--lz-text-2);
+}
 
 /* --------------------------------------------------- Neuigkeiten und Fragen */
 
@@ -490,7 +677,7 @@ body {
 
 .lz-log time {
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-family: var(--lz-mono);
   font-size: 12px;
   line-height: 24px;
 }
@@ -537,7 +724,7 @@ body {
 .lz-faq summary::after {
   content: "+";
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-family: var(--lz-mono);
   font-size: 16px;
   font-weight: 400;
 }
@@ -556,31 +743,15 @@ body {
 /* ------------------------------------------------------------- Warteliste */
 
 .lz-wait {
-  padding: 128px 0;
+  padding: 120px 0;
   border-top: 1px solid var(--lz-line);
   scroll-margin-top: 64px;
-}
-
-.lz-wait__card {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 48px;
-  padding: 48px;
-  border: 1px solid var(--lz-line);
-  border-radius: 16px;
-  background: var(--lz-surface);
 }
 
 .lz-wait__intro {
   display: grid;
   align-content: start;
   gap: 16px;
-}
-
-.lz-wait h2 {
-  font-size: clamp(28px, 3.2vw, 40px);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
 }
 
 .lz-wait__lead {
@@ -611,10 +782,9 @@ body {
   width: 100%;
   min-height: 40px;
   padding: 8px 12px;
-  /* Kräftiger als die übrigen Haarlinien: ein Eingabefeld braucht 3:1 Randkontrast (AA). */
-  border: 1px solid color-mix(in oklab, var(--lz-text) 45%, transparent);
-  border-radius: 8px;
-  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 0;
+  background: var(--lz-bg);
   color: var(--lz-text);
   font: inherit;
   font-size: 15px;
@@ -655,11 +825,11 @@ body {
   align-self: start;
   padding: 16px;
   border: 1px solid color-mix(in oklab, var(--lz-green) 40%, transparent);
-  border-radius: 8px;
   color: var(--lz-green);
   font-size: 15px;
 }
 
+/* Für Menschen unsichtbar, nur Bots füllen das Feld (Spamschutz) */
 .lz-hp {
   position: absolute;
   left: -9999px;
@@ -718,12 +888,53 @@ body {
   font-size: 13px;
 }
 
-/* ------------------------------------------------------------- Anpassungen */
-
-@media (max-width: 1024px) {
+/* Sprungmarke für die Tastatur: erst sichtbar, wenn sie den Fokus hat */
+.lz-skip {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 16px;
+  background: var(--lz-button);
+  font-weight: 500;
 }
 
+.lz .lz-skip {
+  color: var(--lz-on-button);
+}
+
+.lz-skip:focus {
+  top: 12px;
+}
+
+.lz main:focus {
+  outline: none;
+}
+
+/* ------------------------------------------------------------- Anpassungen */
+
 @media (max-width: 960px) {
+  .lz-split,
+  .lz-levels__grid,
+  .lz-wait__card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .lz-split__text,
+  .lz-levels__side {
+    position: static;
+  }
+
+  /* Schmal: die Punkte in den Stufen tragen die Farbe */
+  .lz-light {
+    display: none;
+  }
+
+  .lz-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 72px;
+  }
 }
 
 @media (max-width: 860px) {
@@ -772,15 +983,24 @@ body {
 
 @media (max-width: 760px) {
   .lz-wrap {
-    padding: 0 16px;
+    padding: 0 20px;
+  }
+
+  .lz-nav__panel ul {
+    padding: 8px 20px 16px;
   }
 
   .lz-hero {
-    padding: 56px 0 80px;
+    padding: 48px 0 56px;
   }
 
-  .lz-shot {
-    border-radius: 8px;
+  .lz-hero__actions {
+    gap: 24px;
+    margin-top: 32px;
+  }
+
+  .lz-hero .lz-hero__shot {
+    margin-top: 48px;
   }
 
   /* Auf dem Handy wäre der ganze Editor unlesbar klein: nur der Agent-Chat mit der Freigabe-Karte.
@@ -789,8 +1009,7 @@ body {
     overflow: hidden;
     aspect-ratio: 290 / 465;
     border: 1px solid var(--lz-line-strong);
-    border-radius: 8px;
-    background: #1f1f1f;
+    background: var(--lz-shot-bg);
   }
 
   .lz-hero__frame .lz-shot {
@@ -798,29 +1017,37 @@ body {
     max-width: none;
     margin: calc(-100% * 35 / 290) 0 0 calc(-100% * 1145 / 290);
     border: 0;
-    border-radius: 0;
   }
 
   .lz-section,
+  .lz-levels,
   .lz-wait {
-    padding: 80px 0;
+    padding: 72px 0;
   }
 
-  .lz-nav__panel ul {
-    padding: 8px 16px 16px;
-  }
-
-  .lz-form {
+  .lz-facts > div,
+  .lz-form,
+  .lz-log li {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .lz-wait__card {
-    padding: 24px;
   }
 
   .lz-log li {
-    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+}
+
+/* Handy: unter 16px zoomt das iPhone beim Antippen in das Feld; Links im Footer brauchen 44px zum Antippen */
+@media (pointer: coarse) {
+  .lz-form input,
+  .lz-form textarea {
+    font-size: 16px;
+  }
+
+  .lz-foot nav a,
+  .lz-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
 
@@ -832,163 +1059,3 @@ body {
     transition-duration: 0.001ms !important;
   }
 }
-
-/* Sprungmarke für die Tastatur: erst sichtbar, wenn sie den Fokus hat */
-.lz-skip {
-  position: absolute;
-  left: 12px;
-  top: -48px;
-  z-index: 100;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: var(--lz-button);
-  color: #fff;
-  font-weight: 500;
-}
-
-.lz .lz-skip {
-  color: #fff;
-}
-
-.lz-skip:focus {
-  top: 12px;
-}
-
-.lz main:focus {
-  outline: none;
-}
-
-/* Handy: unter 16px zoomt das iPhone beim Antippen in das Feld */
-@media (pointer: coarse) { .lz-form input, .lz-form textarea { font-size: 16px; } }
-
-/* ======================================================= Richtung «Drei Stufen» */
-
-/* Harte Kanten überall: keine Rundungen, keine Schatten */
-.lz-btn, .lz-icon-btn, .lz-shot, .lz-models, .lz-wait__card, .lz-form input, .lz-form textarea, .lz-faq details, .lz-skip, .lz-hero__frame { border-radius: 0 !important; box-shadow: none !important; }
-
-.lz-btn--primary { background: var(--lz-button); border-color: var(--lz-button); color: var(--lz-on-button); font-weight: 700; }
-.lz-btn--primary:hover { background: var(--lz-text-2); border-color: var(--lz-text-2); }
-.lz a.lz-btn--primary, .lz a.lz-btn--primary:hover { color: var(--lz-on-button); }
-.lz-btn { border-width: 2px; font-weight: 700; }
-.lz-skip { background: var(--lz-button); }
-.lz .lz-skip { color: var(--lz-on-button); }
-.lz :focus-visible { outline: 3px solid var(--lz-text); outline-offset: 3px; }
-.lz .lz-link { color: var(--lz-text); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-
-.lz-logo { font-weight: 700; }
-.lz-nav { background: var(--lz-bg); border-bottom: 1px solid var(--lz-line); }
-.lz-nav__links a, .lz-nav__plain { font-size: 15px; }
-
-/* Überschriften: schwer und eng */
-.lz h1, .lz h2, .lz h3 { font-weight: 800; letter-spacing: -0.025em; }
-.lz-section h2, .lz-columns h2 { font-size: clamp(32px, 3.4vw, 48px); line-height: 1; }
-
-.lz-hero { padding: 72px 0 56px; }
-.lz-hero h1 { font-size: clamp(48px, 8vw, 120px); line-height: 0.92; letter-spacing: -0.04em; max-width: 12ch; margin: 0; }
-.lz-hero__lead { max-width: 48ch; margin: 32px 0 0; font-size: 20px; color: var(--lz-text-2); }
-.lz-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; margin-top: 36px; }
-.lz-hero__actions .lz-btn { min-height: 52px; padding: 0 26px; font-size: 17px; }
-
-/* Die drei Stufen: links eine Ampel, die beim Scrollen stehen bleibt, rechts ruhige Cards. Farbe nur im Licht. */
-.lz-levels { padding: 120px 0; border-top: 1px solid var(--lz-line); }
-.lz-levels__grid { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
-.lz-levels__side { position: sticky; top: 120px; display: grid; gap: 40px; justify-items: start; }
-.lz .lz-levels__title { margin: 0; max-width: 14ch; font-size: clamp(32px, 3.4vw, 48px); line-height: 1; }
-.lz-light { display: grid; gap: 14px; padding: 16px; background: #15171a; border: 1px solid var(--lz-line); border-radius: 28px; }
-.lz-lamp { width: 72px; height: 72px; border-radius: 50%; transition: background-color 0.5s var(--lz-ease), box-shadow 0.5s var(--lz-ease); }
-.lz-lamp--3 { --c: #e5484d; }
-.lz-lamp--2 { --c: #f2b544; }
-.lz-lamp--1 { --c: #30a46c; }
-.lz-lamp { background: color-mix(in oklab, var(--c) 16%, #15171a); }
-.lz-lamp.is-on { background: var(--c); box-shadow: 0 0 36px color-mix(in oklab, var(--c) 60%, transparent) !important; }
-.lz-levels__list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.lz-level { --c: #30a46c; padding: 28px; border: 1px solid var(--lz-line); background: var(--lz-bg); opacity: 0.45; transition: opacity 0.5s var(--lz-ease), border-color 0.5s var(--lz-ease); }
-.lz-level--2 { --c: #f2b544; }
-.lz-level--3 { --c: #e5484d; }
-.lz-level.is-on { opacity: 1; border-color: color-mix(in oklab, var(--c) 70%, var(--lz-line)); }
-.lz-level small { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--lz-muted); }
-.lz-level small i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.lz-level h3 { margin: 12px 0 0; font-size: clamp(24px, 2.2vw, 32px); line-height: 1.05; }
-.lz-level p { margin: 10px 0 0; font-size: 17px; color: var(--lz-text-2); }
-.lz .lz-level code { display: grid; gap: 4px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--lz-line); font-size: 14px; color: var(--lz-muted); }
-.lz-level__ask { display: flex; gap: 8px; margin-top: 16px; }
-.lz-level__ask b { padding: 7px 14px; border: 1px solid var(--lz-line-strong); font-size: 14px; }
-.lz-level__ask b:first-child { background: var(--lz-button); color: var(--lz-on-button); }
-@media (prefers-reduced-motion: reduce) { .lz-lamp, .lz-level { transition: none; } }
-
-/* Screenshot neben dem Text, im Rahmen aus Tinte */
-.lz-section { padding: 120px 0; }
-.lz-section + .lz-section { border-top: 1px solid var(--lz-line); }
-.lz-split { grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
-.lz-shotbox { margin: 0; }
-.lz-shotbox .lz-shot { border: 1px solid var(--lz-line-strong); }
-.lz-shotbox figcaption { margin-top: 12px; color: var(--lz-muted); font-size: 14px; }
-.lz-points li::before { border-radius: 0; background: var(--lz-text); }
-
-.lz-models { border: 1px solid var(--lz-line-strong); background: none; }
-.lz-models li.ready em { color: var(--lz-green); font-weight: 700; }
-
-/* Was drin ist, was kommt: zwei Spalten, dicke Linie über jedem Punkt */
-.lz-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; margin-top: 40px; }
-.lz-facts__head { margin: 0 0 8px; font-size: 15px !important; font-weight: 700 !important; letter-spacing: 0 !important; color: var(--lz-muted); }
-.lz-fact { padding: 22px 0; border-top: 1px solid var(--lz-line-strong); }
-.lz-fact b { font-size: 20px; }
-.lz-fact p { margin: 6px 0 0; color: var(--lz-text-2); }
-.lz-facts > div:last-child .lz-fact { border-top-color: var(--lz-line); }
-
-.lz-wait__card { background: none; border: 1px solid var(--lz-line-strong); }
-.lz-form input, .lz-form textarea { border: 1px solid var(--lz-line-strong); background: var(--lz-bg); }
-.lz-faq details { border-top: 1px solid var(--lz-line); }
-
-@media (max-width: 960px) {
-  .lz-levels__grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .lz-levels__side { position: static; }
-  .lz-light { display: none; } /* schmal: die Punkte in den Cards tragen die Farbe */
-  .lz-facts { grid-template-columns: 1fr; gap: 40px; }
-  .lz-split { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 760px) {
-  .lz-hero { padding: 48px 0 40px; }
-  .lz-section { padding: 80px 0; }
-  .lz-levels { padding: 80px 0; }
-}
-
-/* Business-Raster: jede Sektion gleich gebaut, links eine Spalte mit der Überschrift (4/12), rechts der Inhalt (8/12).
-   Eine linke Kante für alles, nichts zentriert. */
-.lz-hero { padding: 96px 0 88px; }
-.lz-hero h1 { font-size: clamp(44px, 6vw, 88px); line-height: 0.95; max-width: 13ch; }
-.lz-hero__lead { max-width: 52ch; margin-top: 28px; font-size: 19px; }
-.lz-split, .lz-levels__grid, .lz-wait__card { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 64px; align-items: start; }
-.lz-split__text { position: sticky; top: 112px; }
-.lz-section h2, .lz-columns h2, .lz-wait h2, .lz .lz-levels__title { font-size: clamp(28px, 2.6vw, 40px); line-height: 1.05; letter-spacing: -0.02em; }
-.lz-section__lead { font-size: 17px; line-height: 26px; }
-.lz-facts { grid-template-columns: 1fr 1fr; gap: 0 40px; margin-top: 0; }
-.lz-fact { border-top: 1px solid var(--lz-line); }
-.lz-wait__card { padding: 0; border: 0; }
-.lz-wait { padding: 120px 0; }
-@media (max-width: 960px) {
-  .lz-split, .lz-levels__grid, .lz-wait__card { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .lz-split__text { position: static; }
-  .lz-facts { grid-template-columns: 1fr; }
-}
-@media (max-width: 760px) { .lz-wrap { padding: 0 20px; } }
-/* Schon drin und Kommt untereinander, je zwei Spalten: sonst ist eine Spalte dreimal so lang wie die andere */
-.lz-facts { grid-template-columns: minmax(0, 1fr); gap: 48px; }
-.lz-facts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
-.lz-facts > div > h3 { grid-column: 1 / -1; }
-@media (max-width: 760px) { .lz-facts > div { grid-template-columns: minmax(0, 1fr); } }
-
-/* Unslop-Feinschliff: Gewicht 600 statt 800/700 (Hierarchie über Grösse), keine enge Laufweite bei kleinen Titeln */
-.lz h1, .lz h2 { font-weight: 600; }
-.lz h3 { font-weight: 600; letter-spacing: -0.01em; }
-.lz-btn, .lz-btn--primary, .lz .lz-link, .lz-logo, .lz-level small, .lz-models li.ready em { font-weight: 600; }
-.lz .lz-facts__head { font-weight: 600 !important; }
-
-/* Handy: muss nach dem Business-Raster stehen, sonst gelten dessen Desktop-Abstände */
-@media (max-width: 960px) { .lz-columns { grid-template-columns: minmax(0, 1fr); gap: 72px; } }
-@media (max-width: 760px) {
-  .lz-hero { padding: 48px 0 56px; }
-  .lz-section, .lz-levels, .lz-wait { padding: 72px 0; }
-  .lz-hero__actions { gap: 24px; margin-top: 32px; }
-}
-@media (pointer: coarse) { .lz-foot nav a, .lz-foot a { display: inline-flex; align-items: center; min-height: 44px; } }
