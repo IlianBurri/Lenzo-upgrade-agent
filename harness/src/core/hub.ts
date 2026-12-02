@@ -11,7 +11,7 @@ import { loadBuddies, PLAIN, type Buddy } from "./buddies";
 import { memoryPrompt } from "./memory";
 
 export type Status = "bereit" | "arbeitet" | "wartet" | "fertig" | "fehler";
-export type EntryKind = "du" | "agent" | "werkzeug" | "info" | "fehler" | "auftrag";
+export type EntryKind = "du" | "agent" | "werkzeug" | "info" | "fehler" | "auftrag" | "ergebnis";
 export interface Entry { kind: EntryKind; text: string }
 export interface Approval { id: string; tool: string; input: Record<string, unknown>; title: string; detail: string; critical: boolean }
 
@@ -27,7 +27,7 @@ interface Agent {
   open: boolean;
   /** Arbeitet gerade an einem Auftrag von diesem Agenten */
   job?: { from: string; task: string };
-  queue: { text: string; job?: { from: string; task: string } }[];
+  queue: { text: string; job?: { from: string; task: string }; result?: boolean }[];
   allowed: Set<string>;
   rounds: number;
 }
@@ -105,21 +105,22 @@ export class Hub extends EventEmitter {
   }
 
   /** Nachricht an einen Agenten. Arbeitet er noch, wartet sie, bis er fertig ist. */
-  send(id: string, text: string, job?: { from: string; task: string }) {
+  send(id: string, text: string, job?: { from: string; task: string }, result = false) {
     const a = this.agent(id);
     if (a.status === "arbeitet" || a.status === "wartet") {
-      a.queue.push({ text, job });
+      a.queue.push({ text, job, result });
       this.push(a, "info", `Wartet, bis ${a.buddy.name} fertig ist: ${oneLine(text, 80)}`);
       this.changed();
       return;
     }
-    this.deliver(a, text, job);
+    this.deliver(a, text, job, result);
   }
 
-  private deliver(a: Agent, text: string, job?: { from: string; task: string }) {
+  /** `result`: die Nachricht ist das Ergebnis eines Auftrags, kein Text vom Nutzer */
+  private deliver(a: Agent, text: string, job?: { from: string; task: string }, result = false) {
     a.job = job;
     a.turn = "";
-    this.push(a, job ? "auftrag" : "du", job ? `Auftrag von ${job.from}: ${job.task}` : text);
+    this.push(a, job ? "auftrag" : result ? "ergebnis" : "du", job ? `Auftrag von ${job.from}: ${job.task}` : text);
     a.status = "arbeitet";
     try {
       (a.session ??= this.start(a)).send(text);
@@ -232,10 +233,10 @@ export class Hub extends EventEmitter {
     // Ein erledigter Auftrag geht als Ergebnis an den zurück, der ihn vergeben hat
     if (job) {
       const boss = this.buddies.find((b) => b.name === job.from);
-      if (boss) this.send(boss.id, resultMessage(a.buddy.name, job.task, turn, ok));
+      if (boss) this.send(boss.id, resultMessage(a.buddy.name, job.task, turn, ok), undefined, true);
     }
     const next = a.queue.shift();
-    if (next) this.deliver(a, next.text, next.job);
+    if (next) this.deliver(a, next.text, next.job, next.result);
     this.changed();
   }
 
