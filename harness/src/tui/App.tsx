@@ -25,6 +25,9 @@ const HELP = [
   "/an Name     Diesen Buddy als Ziel und im Fokus",
   "/ansicht     dashboard, sitzungen oder fokus (oder Tab)",
   "/stop [Name] Agenten anhalten",
+  "/diff [Name]        Was der Buddy in seinem Worktree geändert hat",
+  "/übernehmen [Name]  Seine Arbeit in deinen Branch mergen",
+  "/aufräumen [Name]   Seinen Worktree entfernen (nur wenn übernommen)",
   "/ende        Lenzo beenden (oder Strg+C)",
 ];
 
@@ -100,7 +103,7 @@ function Sessions({ agents, width, height }: { agents: AgentView[]; width: numbe
           {row.map((a) => (
             <Box key={a.id} width={Math.floor(width / cols)} height={boxHeight} flexDirection="column" borderStyle="round" borderColor={a.status === "wartet" ? "#f2b544" : "gray"} paddingX={1}>
               <Box justifyContent="space-between">
-                <Text color={a.color} bold>● {a.name}</Text>
+                <Text color={a.color} bold wrap="truncate-end">● {a.name}{a.branch ? <Text color="#7fc4c8" bold={false}> ⎇ {a.branch}</Text> : ""}</Text>
                 <Badge status={a.status} />
               </Box>
               <Log agent={a} height={boxHeight - 3} />
@@ -120,6 +123,7 @@ function Focus({ agent, height }: { agent: AgentView; height: number }) {
         <Text color="gray">{agent.title}</Text>
         <Badge status={agent.status} />
         <Text color="gray">{agent.provider}{agent.model ? ` · ${agent.model}` : ""}{agent.cost ? ` · $${agent.cost.toFixed(2)}` : ""}</Text>
+        {agent.branch && <Text color="#7fc4c8">⎇ {agent.branch}</Text>}
       </Box>
       <Box marginTop={1}><Log agent={agent} height={height - 2} /></Box>
     </Box>
@@ -178,6 +182,13 @@ export function App({ hub, project, view: startView, home }: { hub: Hub; project
         setTarget(b.id);
         return changeView("fokus");
       }
+      // Worktree-Befehle: ohne Namen der Buddy im Fokus
+      if (cmd === "diff" || cmd === "übernehmen" || cmd === "uebernehmen" || cmd === "aufräumen" || cmd === "aufraeumen") {
+        const b = arg ? hub.find(arg) : focused && hub.find(focused.id);
+        if (!b) return setNote(`Kein Buddy «${arg}».`);
+        if (cmd === "diff") return setNote(hub.diff(b.id));
+        return setNote((cmd.startsWith("auf") ? hub.cleanup(b.id) : hub.takeOver(b.id)).text);
+      }
       if (cmd === "stop") {
         const b = arg ? hub.find(arg) : focused && hub.find(focused.id);
         if (!b) return setNote(`Kein Buddy «${arg}».`);
@@ -235,7 +246,8 @@ export function App({ hub, project, view: startView, home }: { hub: Hub; project
   useEffect(() => { setSelected(Math.max(0, agents.findIndex((a) => a.id === target))); }, [target, agents]);
 
   const approvalHeight = pending.length ? 5 : 0;
-  const bodyHeight = Math.max(6, size.rows - 7 - approvalHeight - (help ? HELP.length + 1 : 0));
+  const noteHeight = note ? note.split("\n").length : 0;
+  const bodyHeight = Math.max(6, size.rows - 7 - approvalHeight - noteHeight - (help ? HELP.length + 1 : 0));
 
   return (
     <Box flexDirection="column" width={size.cols}>

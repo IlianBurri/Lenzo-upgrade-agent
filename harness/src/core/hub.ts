@@ -3,12 +3,14 @@
 // Stufen (desktop/src/permissions.ts), sammelt den Verlauf und lässt deinen Buddy Arbeit ans Team verteilen
 // (desktop/src/delegation.ts). Oberflächen lesen nur snapshot() und rufen send/approve/stop auf.
 import { EventEmitter } from "node:events";
+import path from "node:path";
 import { ClaudeSession, type AgentSession, type ClaudeEvent } from "../../../ide/extension/src/claude";
 import { CodexSession } from "../../../ide/extension/src/codex";
 import { blockedTools, classify, decide, describe } from "../../../desktop/src/permissions";
 import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../../desktop/src/delegation";
 import { loadBuddies, PLAIN, type Buddy } from "./buddies";
 import { memoryPrompt } from "./memory";
+import { changes, cleanup, ensureWorktree, existingWorktree, gitRoot, takeOver, type Worktree } from "./worktree";
 
 export type Status = "bereit" | "arbeitet" | "wartet" | "fertig" | "fehler";
 export type EntryKind = "du" | "agent" | "werkzeug" | "info" | "fehler" | "auftrag" | "ergebnis";
@@ -30,6 +32,8 @@ interface Agent {
   queue: { text: string; job?: { from: string; task: string }; result?: boolean }[];
   allowed: Set<string>;
   rounds: number;
+  /** Eigener Worktree des Buddys; ohne Git oder beim Agenten ohne Rolle: dein Checkout */
+  worktree?: Worktree;
 }
 
 /** Was eine Oberfläche von einem Agenten sieht */
@@ -38,6 +42,8 @@ export interface AgentView {
   provider: string; model: string; status: Status; cost: number;
   entries: readonly Entry[]; approvals: readonly Pick<Approval, "id" | "title" | "detail" | "critical">[];
   started: boolean; last: string;
+  /** Branch des eigenen Worktrees, leer wenn er in deinem Checkout arbeitet */
+  branch: string;
 }
 
 export interface HubOptions {
@@ -45,6 +51,8 @@ export interface HubOptions {
   home: string;
   /** Andere Programme statt claude und codex (Tests mit Fake-Agenten) */
   commands?: { claude?: string; codex?: string };
+  /** Buddies in eigenen Git-Worktrees (Standard), oder alle in deinem Checkout */
+  worktrees?: boolean;
 }
 
 const MAX_ENTRIES = 400;
@@ -57,10 +65,13 @@ const oneLine = (s: string, n = 160) => s.replace(/\s+/g, " ").trim().slice(0, n
 export class Hub extends EventEmitter {
   readonly buddies: Buddy[];
   private agents = new Map<string, Agent>();
+  /** Wurzel des Git-Repos, null ohne Git: dann gibt es keine Worktrees */
+  readonly root: string | null;
 
   constructor(private readonly opts: HubOptions) {
     super();
     this.buddies = [...loadBuddies(opts.cwd, opts.home), PLAIN];
+    this.root = opts.worktrees === false ? null : gitRoot(opts.cwd);
   }
 
   /** Buddy nach ID oder Name, ohne Gross-/Kleinschreibung */
@@ -92,6 +103,7 @@ export class Hub extends EventEmitter {
         status: a?.status ?? "bereit", cost: a?.cost ?? 0, entries, started: !!a,
         approvals: (a?.approvals ?? []).map(({ id, title, detail, critical }) => ({ id, title, detail, critical })),
         last: last ? oneLine(last.text) : "",
+        branch: a?.worktree?.branch ?? "",
       };
     });
   }
@@ -136,13 +148,34 @@ export class Hub extends EventEmitter {
     return [b.role, b.personal ? teamBrief(team) : "", memoryPrompt(this.opts.cwd, this.opts.home)].filter(Boolean).join("\n\n");
   }
 
+  /** Ordner, in dem der Agent arbeitet: eigener Worktree für Buddies, sonst dein Checkout */
+  private dirFor(a: Agent): string {
+    if (!this.root || a.buddy === PLAIN) return this.opts.cwd;
+    if (!a.worktree) {
+      try {
+        const wt = ensureWorktree(this.root, this.opts.home, a.buddy.id);
+        a.worktree = { dir: wt.dir, branch: wt.branch };
+        this.push(a, "info", wt.created
+          ? `Arbeitet in eigenem Worktree auf ${wt.branch}, ab deinem letzten Commit. Mit /übernehmen ${a.buddy.name} holst du die Arbeit zu dir.`
+          : `Arbeitet weiter in seinem Worktree auf ${wt.branch}.`);
+      } catch (e) {
+        this.push(a, "fehler", `Kein eigener Worktree möglich (${oneLine(String((e as Error).message ?? e), 120)}). ${a.buddy.name} arbeitet in deinem Checkout.`);
+        return this.opts.cwd;
+      }
+    }
+    // Unterordner des Projekts im Worktree wiederfinden (lenzo in einem Unterordner gestartet)
+    const rel = path.relative(this.root, this.opts.cwd);
+    return path.join(a.worktree.dir, rel);
+  }
+
   private start(a: Agent): AgentSession {
     const b = a.buddy;
+    const cwd = this.dirFor(a);
     const on = (e: ClaudeEvent) => this.onEvent(a, session, e);
     const systemPrompt = this.systemPrompt(b) || undefined;
     const session: AgentSession = b.provider === "codex"
-      ? new CodexSession({ cwd: this.opts.cwd, perms: b.perms, model: b.model, command: this.opts.commands?.codex, systemPrompt }, on)
-      : new ClaudeSession({ cwd: this.opts.cwd, mode: "default", model: b.model, blocked: blockedTools(b.perms), command: this.opts.commands?.claude, systemPrompt }, on);
+      ? new CodexSession({ cwd, perms: b.perms, model: b.model, command: this.opts.commands?.codex, systemPrompt }, on)
+      : new ClaudeSession({ cwd, mode: "default", model: b.model, blocked: blockedTools(b.perms), command: this.opts.commands?.claude, systemPrompt }, on);
     return session;
   }
 
@@ -274,4 +307,47 @@ export class Hub extends EventEmitter {
   }
 
   stopAll() { for (const id of this.agents.keys()) this.stop(id); }
+
+  /** Worktree eines Buddys, auch wenn er in dieser Sitzung noch nicht gestartet wurde */
+  private worktreeOf(id: string): Worktree | null {
+    if (!this.root) return null;
+    const b = this.buddies.find((x) => x.id === id);
+    if (!b || b === PLAIN) return null;
+    const a = this.agents.get(id);
+    return a?.worktree ?? existingWorktree(this.root, this.opts.home, id);
+  }
+
+  /** Was ein Buddy in seinem Worktree geändert hat, als kurzer Text */
+  diff(id: string): string {
+    const b = this.buddies.find((x) => x.id === id);
+    const wt = this.worktreeOf(id);
+    if (!b || !wt) return this.root ? `${b?.name ?? id} arbeitet in deinem Checkout.` : "Kein Git-Repo: alle arbeiten in deinem Ordner.";
+    const c = changes(this.root!, wt);
+    if (!c.files.length && !c.commits) return `${b.name} hat auf ${wt.branch} nichts geändert.`;
+    return [`${b.name} auf ${wt.branch}: ${c.files.length} offene Datei${c.files.length === 1 ? "" : "en"}, ${c.commits} neue Commit${c.commits === 1 ? "" : "s"}.`, c.stat].filter(Boolean).join("\n");
+  }
+
+  /** Arbeit eines Buddys in deinen Branch übernehmen. Nicht während er arbeitet. */
+  takeOver(id: string): { ok: boolean; text: string } {
+    const b = this.buddies.find((x) => x.id === id);
+    const a = this.agents.get(id);
+    const wt = this.worktreeOf(id);
+    if (!b || !wt) return { ok: false, text: `${b?.name ?? id} hat keinen eigenen Worktree.` };
+    if (a && (a.status === "arbeitet" || a.status === "wartet")) return { ok: false, text: `${b.name} arbeitet noch. Warte, bis er fertig ist, oder /stop ${b.name}.` };
+    const r = takeOver(this.root!, wt, b.name);
+    if (a) { this.push(a, r.ok ? "info" : "fehler", r.text); this.changed(); }
+    return r;
+  }
+
+  /** Worktree entfernen, wenn nichts verloren geht */
+  cleanup(id: string): { ok: boolean; text: string } {
+    const b = this.buddies.find((x) => x.id === id);
+    const a = this.agents.get(id);
+    const wt = this.worktreeOf(id);
+    if (!b || !wt) return { ok: false, text: `${b?.name ?? id} hat keinen eigenen Worktree.` };
+    if (a?.session) this.stop(id);
+    const r = cleanup(this.root!, wt, b.name);
+    if (r.ok && a) { a.worktree = undefined; this.push(a, "info", r.text); this.changed(); }
+    return r;
+  }
 }

@@ -38,8 +38,10 @@ später ganz in den Kern um.
    `/neu`, `/ansicht`, `/buddies`, `/stop`. Freigabe mit j/n. Gewählte Ansicht bleibt gespeichert.
 3. **Gedächtnis:** `.lenzo/memory.md` im Projekt und `~/.lenzo/memory.md` gehen in den Systemprompt.
    Danach Skills im offenen Format (SKILL.md) wie bei Hermes.
-4. **Zusammenarbeit:** Dein Buddy verteilt Aufträge an andere Buddies (Werkzeug «delegieren» über einen
-   kleinen MCP-Server von Lenzo), jede Sitzung in eigenem Git-Worktree wie bei Freebuff und Agent Deck.
+4. **Zusammenarbeit:** Dein Buddy verteilt Aufträge an andere Buddies (erledigt über `lenzo-auftrag`-Blöcke).
+   Jeder Buddy arbeitet in eigenem Git-Worktree auf `lenzo/<id>` unter `~/.lenzo/worktrees/` (erledigt);
+   der Agent ohne Rolle in deinem Checkout. `/diff`, `/übernehmen` (merge in deinen Branch, nur mit sauberem
+   Checkout, bei Konflikt Abbruch) und `/aufräumen` (nur wenn nichts verloren geht).
 5. **Später:** eigene Agenten-Schleife für API-Schlüssel, OpenRouter und Ollama, Gateway (Telegram, Discord),
    Desktop-App auf demselben Kern.
 
