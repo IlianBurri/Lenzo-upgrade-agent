@@ -28,6 +28,7 @@ const HELP = [
   "/diff [Name]        Was der Buddy in seinem Worktree geändert hat",
   "/übernehmen [Name]  Seine Arbeit in deinen Branch mergen",
   "/aufräumen [Name]   Seinen Worktree entfernen (nur wenn übernommen)",
+  "/skills             Alle Skills; /<skill> Auftrag nutzt einen",
   "/ende        Lenzo beenden (oder Strg+C)",
 ];
 
@@ -194,6 +195,17 @@ export function App({ hub, project, view: startView, home }: { hub: Hub; project
         if (!b) return setNote(`Kein Buddy «${arg}».`);
         hub.stop(b.id);
         return setNote(`${b.name} angehalten.`);
+      }
+      if (cmd === "skills") {
+        const list = hub.skills();
+        return setNote(list.length
+          ? list.map((x) => `/${x.name}  ${x.description}${x.scope === "projekt" ? "  (Projekt)" : ""}`).join("\n")
+          : "Noch keine Skills. Agenten schlagen nach schweren Aufgaben selbst welche vor, oder leg einen an: ~/.lenzo/skills/<name>/SKILL.md");
+      }
+      // Ein Skill als Befehl: «/deploy-check mach es» geht mit der Anleitung an das Ziel
+      if (hub.skills().some((x) => x.name === cmd)) {
+        if (hub.find(target)?.personal) hub.resetRounds(target);
+        return hub.send(target, text);
       }
       return setNote(`Unbekannter Befehl /${cmd}. /hilfe zeigt alle.`);
     }

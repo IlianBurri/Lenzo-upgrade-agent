@@ -5,6 +5,7 @@
 //   «schreib»    fragt vor einem Edit (Rechte des Buddys entscheiden) und schreibt dann src/a.ts im eigenen Ordner
 //   «verteile»   schreibt einen Auftrag an Tom als lenzo-auftrag-Block
 //   «denk»       arbeitet lange (bis es angehalten wird)
+//   «lerne»      schlägt den Skill «release-check» als lenzo-skill-Block vor
 //   sonst        «Echo: <Nachricht>»
 import { mkdirSync, writeFileSync } from "node:fs";
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
@@ -44,6 +45,9 @@ process.stdin.on("data", (d) => {
     });
     else if (/verteile/i.test(text)) {
       say("Das soll Tom testen.\n\n```lenzo-auftrag\n{\"an\": \"Tom\", \"auftrag\": \"Teste den Checkout\"}\n```\n");
+      done();
+    } else if (/lerne/i.test(text)) {
+      say("Fertig. Das lohnt sich als Skill.\n\n```lenzo-skill\n" + JSON.stringify({ name: "release-check", description: "Vor einem Release Tests, Typen und Changelog prüfen", inhalt: "1. npm test\n2. npx tsc --noEmit\n3. CHANGELOG.md ergänzen" }) + "\n```\n");
       done();
     } else if (/denk/i.test(text)) say("Ich denke nach … ");
     else { say(`Echo: ${text.slice(0, 80)}`); done(); }

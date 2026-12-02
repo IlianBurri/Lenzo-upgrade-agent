@@ -10,12 +10,17 @@ import { blockedTools, classify, decide, describe } from "../../../desktop/src/p
 import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../../desktop/src/delegation";
 import { loadBuddies, PLAIN, type Buddy } from "./buddies";
 import { memoryPrompt } from "./memory";
+import { leadingSkills, loadSkills, parseSkillProposals, saveSkill, skillBody, skillsPrompt, type Skill, type SkillProposal } from "./skills";
 import { changes, cleanup, ensureWorktree, existingWorktree, gitRoot, takeOver, type Worktree } from "./worktree";
 
 export type Status = "bereit" | "arbeitet" | "wartet" | "fertig" | "fehler";
 export type EntryKind = "du" | "agent" | "werkzeug" | "info" | "fehler" | "auftrag" | "ergebnis";
 export interface Entry { kind: EntryKind; text: string }
-export interface Approval { id: string; tool: string; input: Record<string, unknown>; title: string; detail: string; critical: boolean }
+export interface Approval {
+  id: string; tool: string; input: Record<string, unknown>; title: string; detail: string; critical: boolean;
+  /** Vorschlag für einen Skill: wird von Lenzo selbst gespeichert, nicht vom Agenten */
+  skill?: SkillProposal;
+}
 
 interface Agent {
   buddy: Buddy;
@@ -29,7 +34,7 @@ interface Agent {
   open: boolean;
   /** Arbeitet gerade an einem Auftrag von diesem Agenten */
   job?: { from: string; task: string };
-  queue: { text: string; job?: { from: string; task: string }; result?: boolean }[];
+  queue: { text: string; job?: { from: string; task: string }; result?: boolean; shown?: string }[];
   allowed: Set<string>;
   rounds: number;
   /** Eigener Worktree des Buddys; ohne Git oder beim Agenten ohne Rolle: dein Checkout */
@@ -119,20 +124,29 @@ export class Hub extends EventEmitter {
   /** Nachricht an einen Agenten. Arbeitet er noch, wartet sie, bis er fertig ist. */
   send(id: string, text: string, job?: { from: string; task: string }, result = false) {
     const a = this.agent(id);
+    // «/skill Auftrag»: der Agent bekommt die Anleitung mit, im Verlauf steht nur, was du geschrieben hast
+    let shown: string | undefined;
+    if (!job && !result) {
+      const { used, rest } = leadingSkills(text, this.skills());
+      if (used.length) {
+        shown = text;
+        text = [...used.map((s) => `Nutze dafür den Skill «${s.name}» (${s.file}):\n\n${skillBody(s)}`), rest || "Frag mich, wobei ich diesen Skill brauche."].join("\n\n---\n\n");
+      }
+    }
     if (a.status === "arbeitet" || a.status === "wartet") {
-      a.queue.push({ text, job, result });
+      a.queue.push({ text, job, result, shown });
       this.push(a, "info", `Wartet, bis ${a.buddy.name} fertig ist: ${oneLine(text, 80)}`);
       this.changed();
       return;
     }
-    this.deliver(a, text, job, result);
+    this.deliver(a, text, job, result, shown);
   }
 
   /** `result`: die Nachricht ist das Ergebnis eines Auftrags, kein Text vom Nutzer */
-  private deliver(a: Agent, text: string, job?: { from: string; task: string }, result = false) {
+  private deliver(a: Agent, text: string, job?: { from: string; task: string }, result = false, shown?: string) {
     a.job = job;
     a.turn = "";
-    this.push(a, job ? "auftrag" : result ? "ergebnis" : "du", job ? `Auftrag von ${job.from}: ${job.task}` : text);
+    this.push(a, job ? "auftrag" : result ? "ergebnis" : "du", job ? `Auftrag von ${job.from}: ${job.task}` : shown ?? text);
     a.status = "arbeitet";
     try {
       (a.session ??= this.start(a)).send(text);
@@ -145,8 +159,11 @@ export class Hub extends EventEmitter {
 
   private systemPrompt(b: Buddy): string {
     const team = this.buddies.filter((x) => x !== b && !x.personal && x !== PLAIN);
-    return [b.role, b.personal ? teamBrief(team) : "", memoryPrompt(this.opts.cwd, this.opts.home)].filter(Boolean).join("\n\n");
+    return [b.role, b.personal ? teamBrief(team) : "", memoryPrompt(this.opts.cwd, this.opts.home), skillsPrompt(this.skills())].filter(Boolean).join("\n\n");
   }
+
+  /** Skills frisch von der Platte, damit neue sofort gelten */
+  skills(): Skill[] { return loadSkills(this.opts.cwd, this.opts.home); }
 
   /** Ordner, in dem der Agent arbeitet: eigener Worktree für Buddies, sonst dein Checkout */
   private dirFor(a: Agent): string {
@@ -240,6 +257,20 @@ export class Hub extends EventEmitter {
     const p = a?.approvals.find((x) => x.id === approvalId);
     if (!a || !p) return;
     a.approvals = a.approvals.filter((x) => x !== p);
+    if (p.skill) {
+      if (allow) {
+        try { this.push(a, "info", `Skill gespeichert: ${saveSkill(this.opts.cwd, this.opts.home, p.skill)}`); }
+        catch (e) { this.push(a, "fehler", `Skill nicht gespeichert: ${String((e as Error).message ?? e)}`); }
+      } else this.push(a, "info", `Skill «${p.skill.name}» verworfen.`);
+      // Der Agent war schon fertig: danach geht es mit wartenden Nachrichten weiter
+      if (a.status === "wartet" && !a.approvals.length) {
+        a.status = "fertig";
+        const next = a.queue.shift();
+        if (next) this.deliver(a, next.text, next.job, next.result, next.shown);
+      }
+      this.changed();
+      return;
+    }
     if (allow && always && !p.critical) a.allowed.add(p.tool);
     this.push(a, "info", `${allow ? "Erlaubt" : "Abgelehnt"}: ${p.title}${p.detail ? ` ${oneLine(p.detail, 100)}` : ""}`);
     a.session?.respond(p.id, allow, p.input, allow ? "" : "Vom Nutzer abgelehnt.");
@@ -258,9 +289,9 @@ export class Hub extends EventEmitter {
     if (!ok && text) this.push(a, "fehler", text);
     a.status = ok ? "fertig" : "fehler";
     a.open = false;
-    const turn = a.turn;
     const job = a.job;
     a.job = undefined;
+    const turn = ok ? this.proposeSkills(a, a.turn) : a.turn;
     // Dein Buddy verteilt Arbeit: Aufträge aus seiner Antwort gehen an die Teamkollegen
     if (ok && a.buddy.personal) this.delegate(a, turn);
     // Ein erledigter Auftrag geht als Ergebnis an den zurück, der ihn vergeben hat
@@ -269,8 +300,27 @@ export class Hub extends EventEmitter {
       if (boss) this.send(boss.id, resultMessage(a.buddy.name, job.task, turn, ok), undefined, true);
     }
     const next = a.queue.shift();
-    if (next) this.deliver(a, next.text, next.job, next.result);
+    if (next && !a.approvals.length) this.deliver(a, next.text, next.job, next.result, next.shown);
+    else if (next) a.queue.unshift(next);
     this.changed();
+  }
+
+  /** Skill-Vorschläge aus der Antwort als Freigaben anbieten; gespeichert wird erst bei «erlauben» */
+  private proposeSkills(a: Agent, turn: string): string {
+    const { text, proposals } = parseSkillProposals(turn);
+    if (!proposals.length) return turn;
+    const last = [...a.entries].reverse().find((e) => e.kind === "agent");
+    if (last) last.text = text;
+    const known = new Set(this.skills().map((s) => s.name));
+    for (const [i, p] of proposals.slice(0, 3).entries()) {
+      a.approvals.push({
+        id: `skill-${Date.now().toString(36)}-${i}`, tool: "lenzo-skill", input: {}, critical: false, skill: p,
+        title: known.has(p.name) ? `Skill «${p.name}» verbessern` : `Neuen Skill «${p.name}» speichern`,
+        detail: `${p.description} (${p.scope === "projekt" ? "im Projekt, fürs Team" : "für dich"})`,
+      });
+    }
+    a.status = "wartet";
+    return text;
   }
 
   private delegate(boss: Agent, text: string) {
