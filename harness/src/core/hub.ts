@@ -45,7 +45,8 @@ interface Agent {
 export interface AgentView {
   id: string; name: string; title: string; color: string; personal: boolean;
   provider: string; model: string; status: Status; cost: number;
-  entries: readonly Entry[]; approvals: readonly Pick<Approval, "id" | "title" | "detail" | "critical">[];
+  /** `once`: nur ja oder nein, kein «für diese Sitzung immer» (Skill-Vorschläge) */
+  entries: readonly Entry[]; approvals: readonly (Pick<Approval, "id" | "title" | "detail" | "critical"> & { once: boolean })[];
   started: boolean; last: string;
   /** Branch des eigenen Worktrees, leer wenn er in deinem Checkout arbeitet */
   branch: string;
@@ -106,7 +107,7 @@ export class Hub extends EventEmitter {
         id: b.id, name: b.name, title: b.title, color: b.color, personal: !!b.personal,
         provider: b.provider === "codex" ? "Codex" : "Claude Code", model: b.model ?? "",
         status: a?.status ?? "bereit", cost: a?.cost ?? 0, entries, started: !!a,
-        approvals: (a?.approvals ?? []).map(({ id, title, detail, critical }) => ({ id, title, detail, critical })),
+        approvals: (a?.approvals ?? []).map(({ id, title, detail, critical, skill }) => ({ id, title, detail, critical, once: !!skill })),
         last: last ? oneLine(last.text) : "",
         branch: a?.worktree?.branch ?? "",
       };

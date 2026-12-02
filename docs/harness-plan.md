@@ -45,6 +45,17 @@ später ganz in den Kern um.
 5. **Später:** eigene Agenten-Schleife für API-Schlüssel, OpenRouter und Ollama, Gateway (Telegram, Discord),
    Desktop-App auf demselben Kern.
 
+## Idee: die App in Rust (Wunsch vom 2. Dez. 2026)
+
+Wenn die Desktop-App kommt, soll der Harness darunter in Rust laufen, damit sie sehr schnell und leicht ist
+(Start, Speicher, viele parallele Sitzungen). Die CLI bleibt vorerst TypeScript.
+Was Rust bringt: schneller Start, wenig Speicher, eine einzelne Datei ohne Node, sichere Nebenläufigkeit für
+viele Agenten. Was es nicht schneller macht: die Antwortzeit der Modelle, die den grössten Teil ausmacht.
+Ansatz: den Kern (Hub, Rechte, Buddies, Worktrees, Skills, Gedächtnis) als Rust-Crate nachbauen, mit denselben
+Tests als Massstab (die TypeScript-Tests werden zu Fällen, die beide Fassungen bestehen müssen), und die App
+(Tauri, wie die alte Lenzo-App) darauf setzen. Vorarbeit gibt es: `feat/rust-permissions` (classify-rs,
+354/354 Fälle) und rust-anything ist installiert.
+
 ## Prüfen
 
 Ende-zu-Ende mit den vorhandenen Fake-Agenten (`ide/extension/test/e2e/fake-claude.mjs`, `fake-codex.mjs`),
