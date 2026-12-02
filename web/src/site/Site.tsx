@@ -62,7 +62,8 @@ function Levels({ c }: { c: (typeof COPY)[Lang] }) {
               <h3>{title}</h3>
               <p>{text}</p>
               <code>{code.map((line) => <span key={line}>{line}</span>)}</code>
-              {i === 2 && <span className="lz-level__ask" aria-hidden="true"><b>{c.levels.allow}</b><b>{c.levels.deny}</b></span>}
+              {/* Die echte Freigabe-Karte aus Lenzo IDE statt nachgebauter Knöpfe: unterer Ausschnitt von ide-approval */}
+              {i === 2 && <div className="lz-level__shot"><Shot src="/site/ide-approval.webp" alt={c.control.alt} width={290} height={427} /></div>}
             </li>
           ))}
         </ol>
@@ -243,16 +244,20 @@ export function Site({ lang }: { lang: Lang }) {
 
         {/* Alles, was es gibt, und alles, was kommt, an einer Stelle statt Abzeichen an jedem Punkt */}
         <section className="lz-section" aria-labelledby="lz-next-title">
-          <div className="lz-wrap lz-split">
-            <div className="lz-split__text"><h2 id="lz-next-title">{c.next.title}</h2></div>
+          <div className="lz-wrap">
+            <h2 id="lz-next-title" className="lz-facts__title">{c.next.title}</h2>
             <div className="lz-facts">
               <div>
                 <h3 className="lz-facts__head">{c.next.now}</h3>
-                {c.why.items.filter(([, , soon]) => !soon).map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+                <div className="lz-facts__grid">
+                  {c.why.items.filter(([, , soon]) => !soon).map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+                </div>
               </div>
               <div>
                 <h3 className="lz-facts__head">{c.next.later}</h3>
-                {[...c.why.items.filter(([, , soon]) => soon).map(([t, x]) => [t, x]), [c.knowledge.title, c.knowledge.lead], ...c.more.items].map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+                <div className="lz-facts__grid">
+                  {[...c.why.items.filter(([, , soon]) => soon).map(([t, x]) => [t, x]), [c.knowledge.title, c.knowledge.lead], ...c.more.items].map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+                </div>
               </div>
             </div>
           </div>

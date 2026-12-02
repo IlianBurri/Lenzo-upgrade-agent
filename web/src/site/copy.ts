@@ -27,8 +27,6 @@ const en = {
       ["Level 2", "Changes follow your rules", "Writing files and harmless commands run the way you set them for this agent.", ["Edit src/api/checkout.ts", "Bash npm test"]],
       ["Level 3", "Important always asks", "git push, rm -rf, sudo. Never allowed for a whole session, not even by accident.", ["git push origin main"]],
     ] as [string, string, string, string[]][],
-    allow: "Allow",
-    deny: "Deny",
   },
   next: { title: "What's in it, and what's coming", now: "In it now", later: "Coming" },
   why: {
@@ -143,8 +141,6 @@ const de: Copy = {
       ["Stufe 2", "Ändern nach deinen Regeln", "Dateien schreiben und harmlose Befehle laufen so, wie du es für diesen Agenten eingestellt hast.", ["Edit src/api/checkout.ts", "Bash npm test"]],
       ["Stufe 3", "Wichtiges fragt immer", "git push, rm -rf, sudo. Nie für eine ganze Sitzung erlaubt, auch nicht aus Versehen.", ["git push origin main"]],
     ],
-    allow: "Erlauben",
-    deny: "Ablehnen",
   },
   next: { title: "Was drin ist, und was kommt", now: "Schon drin", later: "Kommt" },
   why: {
