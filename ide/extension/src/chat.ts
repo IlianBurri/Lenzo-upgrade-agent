@@ -261,8 +261,10 @@ export class ChatController {
     const cwd = this.folder();
     if (!cwd) return;
     if (!seat.session) {
-      const onEvent = (e: ClaudeEvent) => this.onClaude(seat, e);
-      seat.session = seat.provider === "codex"
+      // Meldungen einer alten Sitzung (z. B. ihr Ende nach einem Modellwechsel) gehören nicht mehr zu diesem Platz
+      let session: AgentSession | null = null;
+      const onEvent = (e: ClaudeEvent) => { if (seat.session === session) this.onClaude(seat, e); };
+      session = seat.session = seat.provider === "codex"
         ? new CodexSession({ cwd, perms: seat.perms, model: seat.model || undefined, command: this.codexCommand(), systemPrompt: this.prompt(seat), resume: seat.resume }, onEvent)
         : new ClaudeSession({ cwd, mode: "default", blocked: blockedTools(seat.perms), command: this.claudeCommand(), model: seat.model || undefined, systemPrompt: this.prompt(seat), resume: seat.resume }, onEvent);
       seat.resume = undefined;
