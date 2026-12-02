@@ -1,0 +1,22 @@
+{
+  "name": "lenzo-harness",
+  "version": "0.0.1",
+  "description": "Lenzo im Terminal: mehrere Agenten und Buddies, mit drei Stufen für Freigaben",
+  "private": true,
+  "type": "module",
+  "bin": { "lenzo": "./dist/lenzo.mjs" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "tsx src/cli.tsx",
+    "build": "esbuild src/cli.tsx --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist/lenzo.mjs --banner:js=\"#!/usr/bin/env node\"",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "ink": "^5.2.1",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12"
+  }
+}
