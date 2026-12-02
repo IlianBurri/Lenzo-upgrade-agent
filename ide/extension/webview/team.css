@@ -48,3 +48,4 @@ body { overflow-y: auto; }
 .buddies .actions button { padding: 0 4px; border: 0; background: none; color: var(--vscode-textLink-foreground); }
 .buddies .actions button:hover:not(:disabled) { background: none; text-decoration: underline; }
 .buddies .actions button:last-child { color: var(--vscode-descriptionForeground); }
+.seg button { display: inline-flex; align-items: center; gap: 6px; }

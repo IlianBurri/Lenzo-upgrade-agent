@@ -7,6 +7,7 @@ import type { FromTeam, TemplateView, ToTeam } from "../src/teamView";
 import { STRINGS, langOf } from "../src/i18n";
 import type { Level, Perms } from "../../../desktop/src/permissions";
 import { PROVIDERS } from "../src/models";
+import { ProviderLogo } from "./providerLogo";
 import "./chat.css";
 import "./team.css";
 
@@ -107,7 +108,7 @@ function Wizard({ state, start, onDone }: { state: Extract<ToTeam, { type: "stat
           <div className="field">
             <span>{t.provider}</span>
             <span className="seg" role="radiogroup" aria-label={t.provider}>
-              {PROVIDERS.map((p) => <button key={p.id} role="radio" aria-checked={(draft.provider ?? "claude") === p.id} className={(draft.provider ?? "claude") === p.id ? "on" : ""} onClick={() => set({ provider: p.id === "claude" ? undefined : p.id, model: undefined })}>{p.label}</button>)}
+              {PROVIDERS.map((p) => <button key={p.id} role="radio" aria-checked={(draft.provider ?? "claude") === p.id} className={(draft.provider ?? "claude") === p.id ? "on" : ""} onClick={() => set({ provider: p.id === "claude" ? undefined : p.id, model: undefined })}><ProviderLogo provider={p.id} /> {p.label}</button>)}
             </span>
             {draft.provider === "codex" && <small className="hint">{t.codexSandbox}</small>}
           </div>

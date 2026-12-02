@@ -21,8 +21,8 @@ async function connect(url) {
 const page = await connect((await targets()).find((t) => t.type === "page" && t.url.includes("workbench")).webSocketDebuggerUrl);
 const evaluate = async (expression) => (await page.send("Runtime.evaluate", { expression, returnByValue: true })).result.result?.value;
 async function key(k, modifiers = 0) {
-  const code = k === "Enter" ? "Enter" : `Key${k.toUpperCase()}`;
-  const vk = k === "Enter" ? 13 : k.toUpperCase().charCodeAt(0);
+  const code = k === "Enter" || k === "Escape" ? k : `Key${k.toUpperCase()}`;
+  const vk = k === "Enter" ? 13 : k === "Escape" ? 27 : k.toUpperCase().charCodeAt(0);
   await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", modifiers, key: k, code, windowsVirtualKeyCode: vk, ...(k === "Enter" ? { text: "\r" } : {}) });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", modifiers, key: k, code, windowsVirtualKeyCode: vk });
 }
@@ -30,14 +30,18 @@ const type = (text) => page.send("Input.insertText", { text });
 
 /** Befehl über die Palette, aber nur ausführen, wenn oben genau dieser Befehl steht */
 async function command(title) {
-  await key("p", 10); // Strg+Umschalt+P
-  await sleep(700);
-  await type(title);
-  await sleep(1000);
-  const first = await evaluate("document.querySelector('.quick-input-list .monaco-list-row')?.textContent ?? ''");
-  if (!first.includes(title.replace(/^Lenzo: /, ""))) { await key("Escape"); throw new Error(`Palette zeigt nicht «${title}», sondern «${first}»`); }
-  await key("Enter");
-  await sleep(1500);
+  // Kurz nach dem Start reagiert das Fenster manchmal noch nicht: bis zu drei Versuche
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await key("p", 10); // Strg+Umschalt+P
+    await sleep(800);
+    await type(title);
+    await sleep(1000);
+    const first = await evaluate("document.querySelector('.quick-input-list .monaco-list-row')?.textContent ?? ''");
+    if (first.includes(title.replace(/^Lenzo: /, ""))) { await key("Enter"); await sleep(1500); return; }
+    await key("Escape");
+    await sleep(2000);
+    if (attempt === 3) throw new Error(`Palette zeigt nicht «${title}», sondern «${first}»`);
+  }
 }
 
 /** JS in der Webview, die `marker` enthält (eigene Ziele, darin ein inneres iframe) */
@@ -65,12 +69,13 @@ const pick = (provider, label) => inView(".composer", `(d) => new Promise((ok) =
   d.querySelector(".model-btn").click();
   setTimeout(() => {
     const g = [...d.querySelectorAll(".model-menu [role=group]")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(provider)});
-    const b = [...(g?.querySelectorAll("button") ?? [])].find((x) => x.textContent.trim() === ${JSON.stringify(label)});
+    const b = [...(g?.querySelectorAll("button") ?? [])].find((x) => x.querySelector(".who")?.textContent.trim() === ${JSON.stringify(label)});
     if (!b) return ok(false);
     b.click(); ok(true);
   }, 300);
 })`);
-const label = () => inView(".composer", `(d) => d.querySelector(".model-btn")?.textContent.replace("▾", "").trim()`);
+const label = () => inView(".composer", `(d) => d.querySelector(".model-btn .model-name")?.textContent.trim()`);
+const hasLogo = () => inView(".composer", `(d) => !!d.querySelector(".model-btn .provider-logo")`);
 const lastCall = () => readFileSync(join(E, "agents.log"), "utf8").trim().split("\n").filter(Boolean).at(-1) ?? "";
 const argsOf = (line) => JSON.parse(line.slice(line.indexOf(" ") + 1));
 const shot = async (name) => { const r = await page.send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(E, `${name}.png`), Buffer.from(r.result.data, "base64")); };
@@ -81,6 +86,7 @@ await command("Lenzo: Open agent chat");
 await sleep(1500);
 
 assert.equal(await label(), "Claude Code · Default", "Start mit Claude Code, Standardmodell");
+assert.ok(await hasLogo(), "Logo des Anbieters im Knopf");
 await say("Hello in the default model");
 let a = argsOf(lastCall());
 assert.ok(lastCall().startsWith("claude") && !a.includes("--model") && !a.includes("--resume"), "1. Nachricht: Claude ohne Modell und ohne Resume");

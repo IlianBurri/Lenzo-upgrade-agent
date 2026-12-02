@@ -8,6 +8,7 @@ import { marked } from "marked";
 import type { FromView, SeatInfo, ToView } from "../src/chat";
 import { STRINGS, langOf } from "../src/i18n";
 import { MODELS, PROVIDERS, modelLabel, type Provider } from "../src/models";
+import { ProviderLogo } from "./providerLogo";
 import "./chat.css";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromView): void };
@@ -170,18 +171,18 @@ function ModelPicker({ seat, disabled }: { seat: SeatInfo | undefined; disabled:
   return (
     <div className="model-picker" ref={box}>
       <button className="model-btn" disabled={disabled} aria-haspopup="menu" aria-expanded={open} title={`${t.modelPick} · ${t.status}`} onClick={() => setOpen((v) => !v)}>
-        {current} <span className="chev" aria-hidden="true">▾</span>
+        <ProviderLogo provider={seat.provider} /> <span className="model-name">{current}</span> <span className="chev" aria-hidden="true">▾</span>
       </button>
       {open && (
         <div className="picker-menu model-menu" role="menu" aria-label={t.modelPick}>
           {PROVIDERS.map((p) => (
             <div key={p.id} role="group" aria-label={p.label}>
-              <div className="menu-group">{p.label}</div>
+              <div className="menu-group"><ProviderLogo provider={p.id} size={12} /> {p.label}</div>
               {options(p.id).map((m) => {
                 const on = seat.provider === p.id && seat.model === m.id;
                 return (
                   <button key={m.id || "default"} role="menuitemradio" aria-checked={on} className={`picker-item${on ? " on" : ""}`} onClick={() => choose(p.id, m.id)}>
-                    <span className="who"><b>{name(p.id, m.id)}</b></span>
+                    <ProviderLogo provider={p.id} /><span className="who"><b>{name(p.id, m.id)}</b></span>
                   </button>
                 );
               })}
