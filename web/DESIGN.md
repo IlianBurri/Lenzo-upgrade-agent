@@ -1,53 +1,83 @@
 # Lenzo IDE – Website (lenzo.fun)
 
-Stand: 25. November 2026. Gilt für die Startseite in `web/src/site/`. Das Dashboard (`app.html`) behält vorerst sein
-eigenes System «Linse» in `web/src/tokens.css`.
+Stand: 2. Dezember 2026. Gilt für die Startseite in `web/src/site/` (Englisch unter `/`, Deutsch unter `/de`,
+vorgerendert von `scripts/prerender.mjs`). Das Dashboard (`app.html`) behält vorerst sein eigenes System «Linse» in
+`web/src/tokens.css`.
 
 ## Richtung
 
-Wie eine IDE bei Nacht: dunkel, flach, ruhig. Aufbau angelehnt an cursor.com (kurze Aussage, darunter das Produkt als
-bedienbares HTML, dann je Abschnitt ein Text und eine Produktansicht). Eigene Texte, eigene Ansichten, eigenes Logo.
+Tinte und Papier, flach wie eine IDE. Überschrift «The agent works. You decide», darunter gleich das Produkt als echter
+Screenshot, dann je Abschnitt links die Überschrift und rechts der Inhalt.
 
-- Keine Verläufe, kein Leuchten, keine Glas-Effekte. Tiefe nur über Flächenstufen und feine Linien.
-- Ein Akzent: das Blau aus dem Lenzo-Logo. Alles andere neutral.
-- Keine erfundenen Kundenlogos, Zitate, Zahlen oder Preise. Was es in Lenzo IDE noch nicht gibt, trägt «Coming to Lenzo IDE».
+- Keine Verläufe, kein Leuchten (auch kein farbiger `box-shadow`), kein Glas, keine Schatten. Tiefe nur über
+  Flächenstufen und Linien.
+- Farbe tragen nur die drei Stufen (grün, gelb, rot), nach denen Lenzo jede Handlung entscheidet
+  (`desktop/src/permissions.ts`). Sonst nur Tinte und Papier; der blaue Funke im Logo ist die einzige Ausnahme.
+- Keine erfundenen Kundenlogos, Zitate, Zahlen oder Preise und keine Aussagen über andere Produkte ohne Quelle. Was es
+  in Lenzo IDE noch nicht gibt, steht unter «Coming» / «Kommt».
+- Hell, wenn das System hell will, sonst dunkel; der Knopf in der Navigation merkt sich die Wahl.
 
-## Farben
+## Farben (Tokens in `site.css`)
 
-| Token | Dunkel (Standard) | Hell | Rolle |
+| Token | Hell | Dunkel | Rolle |
 |---|---|---|---|
-| `--lz-bg` | `#0b0c0e` | `#f7f7f5` | Seite |
-| `--lz-surface` | `#131418` | `#ffffff` | Karten, Fenster |
-| `--lz-surface-2` | `#1a1c21` | `#f0f0ed` | Flächen in Fenstern, Code |
-| `--lz-line` | `rgba(255,255,255,.08)` | `rgba(17,19,24,.09)` | Haarlinien |
-| `--lz-line-strong` | `rgba(255,255,255,.16)` | `rgba(17,19,24,.18)` | Rahmen, Fokus-nahe Linien |
-| `--lz-text` | `#eef0f5` | `#111318` | Text |
-| `--lz-muted` | `#8b90a0` | `#5c606b` | Nebentext (AA auf Seite und Karte) |
-| `--lz-accent` | `#4aa3ec` | `#1a6db5` | Links, Markierungen |
-| `--lz-button` | `#1f78c4` | `#1a6db5` | Hauptknopf, weisse Schrift (AA) |
-| `--lz-green` | `#3ddc97` | `#0b7a53` | erledigt, hinzugefügte Zeilen |
-| `--lz-amber` | `#f5b14c` | `#9a5b00` | wichtige Befehle, «Coming» |
-| `--lz-red` | `#ff6b6b` | `#c23535` | entfernte Zeilen, abgelehnt |
+| `--lz-bg` | `#ffffff` | `#121416` | Seite, Stufen-Karten |
+| `--lz-surface` / `--lz-surface-2` | `#f4f5f6` / `#e9ebee` | `#1b1e21` / `#24282c` | Hover, Flächen |
+| `--lz-line` | `#e3e5e8` | `#2c3035` | Haarlinien zwischen Abschnitten und Zeilen |
+| `--lz-line-strong` | `#0d0f12` | `#f2f3f5` | Rahmen um Screenshots, Knöpfe, Felder |
+| `--lz-text` | `#0d0f12` | `#f2f3f5` | Text, Links, Fokus |
+| `--lz-text-2` | `#3d434d` (10:1) | `#c3c8d0` (11:1) | Fliesstext |
+| `--lz-muted` | `#5c626d` (6:1) | `#9aa0aa` (6.6:1) | Nebentext, Code-Zeilen |
+| `--lz-button` / `--lz-on-button` | Tinte / Weiss | Weiss / Tinte | Hauptknopf |
+| `--lz-level-1/2/3` | `#30a46c` `#f2b544` `#e5484d` | gleich | Lampen, Punkte, Rahmen der aktiven Stufe. Nie als Schrift |
+| `--lz-green` / `--lz-red` | `#0b6b49` / `#b3302e` | `#3ccf8e` / `#ff7a72` | «Available», Fehler (als Schrift, AA) |
 
 ## Schrift
 
-Geist Variable für Text, Geist Mono Variable für Code und Ansichten (beide schon im Projekt, selbst gehostet).
-Gewichte nur 400 und 500, Überschriften 500 (Hero −0.03em, Abschnitte −0.02em). Grössen 12/13/14/15/16/18/20, dazu
-Hero 40–68px und Abschnitte 28–40px. Fliesstext 16px, Zeilenhöhe 1.6. Keine Grossbuchstaben-Labels, kein Schlusspunkt
-in Überschriften, Knöpfen und Labels.
+Schibsted Grotesk Variable für Text, Geist Mono Variable für Code, Daten und kleine Labels (beide selbst gehostet über
+`@fontsource-variable`). Hierarchie über Grösse, nicht Gewicht: Hero und Abschnitte 500 (Hero 44–88px mit −0.04em, Abschnitte
+28–40px mit −0.02em), kleine Titel 600 mit −0.01em, Labels und Metadaten in Geist Mono 13px. Fliesstext 16–19px. Keine Grossbuchstaben-Labels, kein Kursiv, kein Schlusspunkt in
+Überschriften, Knöpfen und Labels.
 
 ## Formen und Abstände
 
-- Abstände auf dem 4px-Raster. Knöpfe als Pillen (Hero 44px, Nav 32px), Fenster und Screenshots 12px, Flächen 16px,
-  kleine Teile 6–8px (innerer Radius = äusserer − Innenabstand).
-- Abschnitte mit viel Luft (96–128px oben/unten auf dem Desktop, 64px auf dem Handy), Inhalt höchstens 1200px breit.
-- Produktansichten sind echte Screenshots von Lenzo IDE (`public/site/`, WebP in 1x und 2x, 1440×900), aufgenommen mit
-  einem Demo-Projekt und einem Skript statt echtem Claude. Nur was es noch nicht in Lenzo IDE gibt (Board, Modelle),
-  ist HTML und trägt «Coming». Bewegung nur für Hover und Druck, eine Kurve: cubic-bezier(0.22, 1, 0.36, 1).
-- Hero links ausgerichtet: Überschrift links, Text und zwei Knöpfe rechts, darunter der grosse Screenshot.
-- Signatur: die gelbe Freigabe-Karte («Important command») ist der eine Moment, der sich durch die Seite zieht.
+- Harte Kanten: Knöpfe, Felder, Karten, Screenshots Radius 0. Rund sind nur die Lampen, die Stufen-Punkte, das
+  Ampelgehäuse (28px) und der Fokusrahmen (4px).
+- Abstände auf dem 4px-Raster. Inhalt höchstens 1280px breit, Seitenrand 40px (Handy 20px). Abschnitte 120px oben und
+  unten (Handy 72px), getrennt durch eine Haarlinie.
+- Raster: links die Überschrift (4/12), rechts der Inhalt (8/12), eine linke Kante für alles. Unter 960px untereinander.
+- Hero: Text links, darunter der Screenshot `ide-agent.webp` über die volle Breite, vom unteren Rand des ersten Bildes
+  angeschnitten. Auf dem Handy nur der Agent-Chat mit der Freigabe-Karte als Ausschnitt.
+- «Was drin ist, und was kommt»: Überschrift über der ganzen Breite, darunter zwei bündige Raster (4/2/1 Spalten),
+  deren Zellen sich die Haarlinien teilen. Kleine Titel 16px, Text 14px.
+- Warteliste als Band, das sich vom Rest abhebt: im hellen Thema Tinte (dunkle Tokens nur in `.lz-wait`), im dunklen
+  eine Stufe heller (`#1b1e21`).
+- Screenshots sind echte Aufnahmen von Lenzo IDE (`public/site/`, WebP in 1x und 2x, 1440×900), mit einem
+  Demo-Projekt und einem Skript statt echtem Claude.
+- Bewegung nur für Hover, Druck und den Wechsel der aktiven Stufe; eine Kurve: cubic-bezier(0.22, 1, 0.36, 1).
+  `prefers-reduced-motion` schaltet sie ab.
+
+## Signatur: die drei Stufen
+
+Links eine Ampel, die beim Scrollen stehen bleibt, rechts drei Karten (Lesen ist frei, Ändern nach deinen Regeln,
+Wichtiges fragt immer). Stufe 3 zeigt die echte Freigabe-Karte als Ausschnitt aus `ide-approval.webp`,
+keine nachgebauten Knöpfe. Die Karte in der Mitte des Bildschirms schaltet ihre Lampe ein und bekommt einen Rahmen in
+ihrer Farbe. Alle Karten bleiben voll lesbar; der Zustand steckt nur in Lampe und Rahmen. Ohne JavaScript ist Stufe 1
+an. Unter 960px fällt die Ampel weg, die Punkte in den Karten tragen die Farbe.
 
 ## Barrierefreiheit
 
-Alles mit der Tastatur erreichbar, sichtbarer Fokusrahmen (2px Akzent), Kontraste AA, Sprache im `lang`-Attribut,
-Ansichten mit Beschreibung für Screenreader.
+Alles mit der Tastatur erreichbar, Skip-Link, sichtbarer Fokusrahmen (3px in Textfarbe), Text mindestens AA (4.5:1),
+Sprache im `lang`-Attribut, Screenshots mit ausführlichem Alt-Text.
+
+## So arbeiten Agenten an dieser Seite
+
+Aus der Recherche (Dez. 2026) zu Linear, Zed, Cursor, Resend und der Studie von Evil Martians über 100 Dev-Tool-Seiten:
+
+- Diese Datei zuerst lesen; Farben nur über die Tokens in `site.css`, keine neue Schicht mit `!important` darüber.
+- Produkt zeigen statt beschreiben: jede Behauptung hat einen echten Screenshot oder eine echte Zeile aus Lenzo IDE
+  daneben. Keine Icon-Karten, keine runden Zahlen, keine Logo-Wand ohne echte Kunden.
+- Nach jeder Änderung selbst ansehen: 1440, 768 und 375 px, hell und dunkel, `/` und `/de`, kein seitliches
+  Scrollen, keine Fehler in der Konsole, Bilder geladen. Dann erst committen.
+- Im Worktree liefert Vite die Schriften mit 403 aus (`server.fs.allow`); für Screenshots den Ordner des
+  Hauptprojekts in einer eigenen Konfiguration ausserhalb des Projekts freigeben, sonst sieht man Arial.
