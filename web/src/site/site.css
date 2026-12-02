@@ -102,7 +102,7 @@ body {
 :where(.lz) h2,
 :where(.lz) h3 {
   margin: 0;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -523,6 +523,7 @@ body {
 
 .lz-level h3 {
   margin-top: 12px;
+  font-weight: 600;
   font-size: clamp(24px, 2.2vw, 32px);
   line-height: 1.05;
 }
@@ -543,22 +544,19 @@ body {
   font-size: 14px;
 }
 
-.lz-level__ask {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.lz-level__ask b {
-  padding: 8px 16px;
+/* Unterer Ausschnitt von ide-approval (290x427): die Karte «Important command» liegt bei y 315 bis 427 */
+.lz-level__shot {
+  overflow: hidden;
+  max-width: 360px;
+  aspect-ratio: 290 / 112;
+  margin-top: 20px;
   border: 1px solid var(--lz-line-strong);
-  font-size: 14px;
-  line-height: 20px;
+  background: var(--lz-shot-bg);
 }
 
-.lz-level__ask b:first-child {
-  background: var(--lz-button);
-  color: var(--lz-on-button);
+.lz-level__shot .lz-shot {
+  margin-top: calc(-100% * 315 / 290);
+  border: 0;
 }
 
 /* ------------------------------------------------------------- Modelle */
@@ -613,38 +611,52 @@ body {
 
 /* ------------------------------------------------------ Was drin ist, was kommt */
 
-/* «Schon drin» und «Kommt» untereinander, je zwei Spalten: sonst ist eine Spalte dreimal so lang wie die andere */
+/* Überschrift über der ganzen Breite, darunter «Schon drin» und «Kommt» als bündiges Raster: die Zellen teilen
+   sich ihre Haarlinien, vier Spalten auf dem Desktop, zwei auf dem Tablet, eine auf dem Handy */
+.lz .lz-facts__title {
+  max-width: 20ch;
+  margin-bottom: 48px;
+}
+
 .lz-facts {
   display: grid;
   gap: 48px;
 }
 
-.lz-facts > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 40px;
-}
-
 .lz .lz-facts__head {
-  grid-column: 1 / -1;
-  margin: 0 0 8px;
+  margin: 0 0 16px;
   color: var(--lz-muted);
-  font-size: 15px;
+  font-family: var(--lz-mono);
+  font-size: 13px;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
-.lz-fact {
-  padding: 24px 0;
+.lz-facts__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-top: 1px solid var(--lz-line);
+  border-left: 1px solid var(--lz-line);
+}
+
+.lz-fact {
+  padding: 20px 24px 24px;
+  border-right: 1px solid var(--lz-line);
+  border-bottom: 1px solid var(--lz-line);
 }
 
 .lz-fact b {
-  font-size: 20px;
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
 }
 
 .lz-fact p {
-  margin-top: 6px;
+  margin-top: 8px;
   color: var(--lz-text-2);
+  font-size: 14px;
+  line-height: 22px;
 }
 
 /* --------------------------------------------------- Neuigkeiten und Fragen */
@@ -743,9 +755,29 @@ body {
 /* ------------------------------------------------------------- Warteliste */
 
 .lz-wait {
+  --lz-bg: #121416;
+  --lz-surface-2: #24282c;
+  --lz-line: #2c3035;
+  --lz-line-strong: #f2f3f5;
+  --lz-text: #f2f3f5;
+  --lz-text-2: #c3c8d0;
+  --lz-muted: #9aa0aa;
+  --lz-accent: #f2f3f5;
+  --lz-button: #f2f3f5;
+  --lz-on-button: #121416;
+  --lz-green: #3ccf8e;
+  --lz-red: #ff7a72;
+  color-scheme: dark;
   padding: 120px 0;
-  border-top: 1px solid var(--lz-line);
+  background: var(--lz-bg);
+  color: var(--lz-text);
   scroll-margin-top: 64px;
+}
+
+[data-theme="dark"] .lz-wait {
+  --lz-bg: #1b1e21;
+  --lz-line: #353a40;
+  border-top: 1px solid var(--lz-line);
 }
 
 .lz-wait__intro {
@@ -935,6 +967,10 @@ body {
     grid-template-columns: minmax(0, 1fr);
     gap: 72px;
   }
+
+  .lz-facts__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 860px) {
@@ -1025,7 +1061,7 @@ body {
     padding: 72px 0;
   }
 
-  .lz-facts > div,
+  .lz-facts__grid,
   .lz-form,
   .lz-log li {
     grid-template-columns: minmax(0, 1fr);

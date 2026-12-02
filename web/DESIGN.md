@@ -35,8 +35,8 @@ Screenshot, dann je Abschnitt links die Überschrift und rechts der Inhalt.
 ## Schrift
 
 Schibsted Grotesk Variable für Text, Geist Mono Variable für Code, Daten und kleine Labels (beide selbst gehostet über
-`@fontsource-variable`). Gewichte 400 bis 600; Überschriften 600, Hero 44–88px mit −0.04em, Abschnitte 28–40px mit
-−0.02em, kleine Titel −0.01em. Fliesstext 16–19px. Keine Grossbuchstaben-Labels, kein Kursiv, kein Schlusspunkt in
+`@fontsource-variable`). Hierarchie über Grösse, nicht Gewicht: Hero und Abschnitte 500 (Hero 44–88px mit −0.04em, Abschnitte
+28–40px mit −0.02em), kleine Titel 600 mit −0.01em, Labels und Metadaten in Geist Mono 13px. Fliesstext 16–19px. Keine Grossbuchstaben-Labels, kein Kursiv, kein Schlusspunkt in
 Überschriften, Knöpfen und Labels.
 
 ## Formen und Abstände
@@ -48,6 +48,10 @@ Schibsted Grotesk Variable für Text, Geist Mono Variable für Code, Daten und k
 - Raster: links die Überschrift (4/12), rechts der Inhalt (8/12), eine linke Kante für alles. Unter 960px untereinander.
 - Hero: Text links, darunter der Screenshot `ide-agent.webp` über die volle Breite, vom unteren Rand des ersten Bildes
   angeschnitten. Auf dem Handy nur der Agent-Chat mit der Freigabe-Karte als Ausschnitt.
+- «Was drin ist, und was kommt»: Überschrift über der ganzen Breite, darunter zwei bündige Raster (4/2/1 Spalten),
+  deren Zellen sich die Haarlinien teilen. Kleine Titel 16px, Text 14px.
+- Warteliste als Band, das sich vom Rest abhebt: im hellen Thema Tinte (dunkle Tokens nur in `.lz-wait`), im dunklen
+  eine Stufe heller (`#1b1e21`).
 - Screenshots sind echte Aufnahmen von Lenzo IDE (`public/site/`, WebP in 1x und 2x, 1440×900), mit einem
   Demo-Projekt und einem Skript statt echtem Claude.
 - Bewegung nur für Hover, Druck und den Wechsel der aktiven Stufe; eine Kurve: cubic-bezier(0.22, 1, 0.36, 1).
@@ -56,7 +60,8 @@ Schibsted Grotesk Variable für Text, Geist Mono Variable für Code, Daten und k
 ## Signatur: die drei Stufen
 
 Links eine Ampel, die beim Scrollen stehen bleibt, rechts drei Karten (Lesen ist frei, Ändern nach deinen Regeln,
-Wichtiges fragt immer). Die Karte in der Mitte des Bildschirms schaltet ihre Lampe ein und bekommt einen Rahmen in
+Wichtiges fragt immer). Stufe 3 zeigt die echte Freigabe-Karte als Ausschnitt aus `ide-approval.webp`,
+keine nachgebauten Knöpfe. Die Karte in der Mitte des Bildschirms schaltet ihre Lampe ein und bekommt einen Rahmen in
 ihrer Farbe. Alle Karten bleiben voll lesbar; der Zustand steckt nur in Lampe und Rahmen. Ohne JavaScript ist Stufe 1
 an. Unter 960px fällt die Ampel weg, die Punkte in den Karten tragen die Farbe.
 
@@ -64,3 +69,15 @@ an. Unter 960px fällt die Ampel weg, die Punkte in den Karten tragen die Farbe.
 
 Alles mit der Tastatur erreichbar, Skip-Link, sichtbarer Fokusrahmen (3px in Textfarbe), Text mindestens AA (4.5:1),
 Sprache im `lang`-Attribut, Screenshots mit ausführlichem Alt-Text.
+
+## So arbeiten Agenten an dieser Seite
+
+Aus der Recherche (Dez. 2026) zu Linear, Zed, Cursor, Resend und der Studie von Evil Martians über 100 Dev-Tool-Seiten:
+
+- Diese Datei zuerst lesen; Farben nur über die Tokens in `site.css`, keine neue Schicht mit `!important` darüber.
+- Produkt zeigen statt beschreiben: jede Behauptung hat einen echten Screenshot oder eine echte Zeile aus Lenzo IDE
+  daneben. Keine Icon-Karten, keine runden Zahlen, keine Logo-Wand ohne echte Kunden.
+- Nach jeder Änderung selbst ansehen: 1440, 768 und 375 px, hell und dunkel, `/` und `/de`, kein seitliches
+  Scrollen, keine Fehler in der Konsole, Bilder geladen. Dann erst committen.
+- Im Worktree liefert Vite die Schriften mit 403 aus (`server.fs.allow`); für Screenshots den Ordner des
+  Hauptprojekts in einer eigenen Konfiguration ausserhalb des Projekts freigeben, sonst sieht man Arial.
