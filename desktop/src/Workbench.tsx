@@ -3,7 +3,7 @@
 // Rechtsklick ein (layout.ts). Alles Weitere bleibt in App und ProjectView.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeftRight, ArrowUp, BookOpen, Inbox, Bot, CircleUserRound, Columns2, Command as CommandIcon, EyeOff, Folder, Gauge, GitBranch, Loader2, Moon, PanelLeft, PanelRight, RotateCcw, Settings as SettingsIcon, ShieldAlert, Sun, UserRound, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, BookOpen, Inbox, LayoutGrid, Bot, CircleUserRound, Columns2, Command as CommandIcon, EyeOff, Folder, Gauge, GitBranch, Loader2, Moon, PanelLeft, PanelRight, RotateCcw, Settings as SettingsIcon, ShieldAlert, Sun, UserRound, Users, X } from "lucide-react";
 import { LogoMark } from "./LogoMark";
 import { loadUser } from "./teammate";
 import type { MenuItem } from "./ContextMenu";
@@ -12,7 +12,7 @@ import {
   type ActId, type Layout, type SbId, type Side, type ToolId,
 } from "./layout";
 
-export type Activity = "projekte" | "posteingang" | "team" | "wissen" | "agenten";
+export type Activity = "uebersicht" | "projekte" | "posteingang" | "team" | "wissen" | "agenten";
 type OnMenu = (x: number, y: number, items: MenuItem[]) => void;
 type SetLayout = (l: Layout) => void;
 
@@ -133,6 +133,7 @@ export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, c
     if (layout.actHidden.includes(id)) return null;
     switch (id) {
       case "projekte": return area("projekte", "Projekte", Folder, "Projekte und Chats (Strg B blendet die Seitenleiste ein und aus)");
+      case "uebersicht": return area("uebersicht", "Übersicht", LayoutGrid, "Alle Projekte auf einen Blick");
       case "posteingang": return area("posteingang", "Posteingang", Inbox, inbox ? `Posteingang: ${inbox} offen` : "Posteingang: Fragen und Freigaben aus allen Projekten", inbox);
       case "team": return area("team", "Team", Users, "Dein Buddy, das Team dieses Projekts und das Live-Team");
       case "wissen": return showWissen ? area("wissen", "Wissen", BookOpen, "Wissen: Wiki, Tickets und Roadmap") : null;
@@ -173,7 +174,7 @@ export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, c
 
 const EDGE = 110;
 /** Symbol je Knopf, damit beim Ziehen das Symbol selbst an der Maus hängt */
-const ACT_ICON: Record<ActId, typeof Folder> = { projekte: Folder, posteingang: Inbox, team: Users, wissen: BookOpen, agenten: Bot, befehle: CommandIcon, konto: CircleUserRound, einstellungen: SettingsIcon };
+const ACT_ICON: Record<ActId, typeof Folder> = { uebersicht: LayoutGrid, projekte: Folder, posteingang: Inbox, team: Users, wissen: BookOpen, agenten: Bot, befehle: CommandIcon, konto: CircleUserRound, einstellungen: SettingsIcon };
 type DropTarget = { kind: "bar"; group: "top" | "bottom"; index: number; lineY: number; left: number; width: number } | { kind: "side"; side: Side };
 
 /** Während des Ziehens: wo das Symbol hin kann (Linie in der Leiste, Zonen links und rechts), dazu das Symbol an der Maus */
@@ -227,7 +228,7 @@ function AccountMenu({ anchor, right, name, connected, onClose, onSettings }: { 
 
 // ---- Reiter ----
 
-export interface WorkTab { id: string; label: string; kind: "projekt" | "wissen" | "agenten" | "posteingang"; state?: string; draft?: boolean }
+export interface WorkTab { id: string; label: string; kind: "projekt" | "wissen" | "agenten" | "posteingang" | "uebersicht"; state?: string; draft?: boolean }
 
 /** Reiter oben: offene Projekte und Wissen. Daneben die Knöpfe Seitenleiste, Wissen daneben und Chat andocken */
 export function TabStrip({ tabs, active, onPick, onClose, split, canSplit, onSplit, dock, onDock, sidebar, onSidebar, layout, onLayout, onMenu }: {
@@ -242,7 +243,7 @@ export function TabStrip({ tabs, active, onPick, onClose, split, canSplit, onSpl
       {shows("sidebar") && layout.sidebarSide === "links" && <button className={`icon-btn tabstrip-tool${sidebar ? "" : " off"}`} title="Seitenleiste (Strg B)" aria-label="Seitenleiste ein- oder ausblenden" aria-pressed={sidebar} onClick={onSidebar}><SideIcon size={15} aria-hidden="true" /></button>}
       <div className="tabstrip-tabs" onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth) el.scrollLeft += e.deltaY; }}>
         {tabs.map((t) => {
-          const Icon = t.kind === "wissen" ? BookOpen : t.kind === "agenten" ? Bot : t.kind === "posteingang" ? Inbox : Folder;
+          const Icon = t.kind === "wissen" ? BookOpen : t.kind === "agenten" ? Bot : t.kind === "posteingang" ? Inbox : t.kind === "uebersicht" ? LayoutGrid : Folder;
           return (
             <div key={t.id} role="tab" tabIndex={0} aria-selected={t.id === active} className={`worktab${t.id === active ? " on" : ""}`} title={t.label}
               onClick={() => onPick(t.id)} onKeyDown={(e) => { if (e.key === "Enter") onPick(t.id); }}

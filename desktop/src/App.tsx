@@ -35,13 +35,15 @@ import { ProjectView, folderName, type ProjectHandle, type ProjectSnapshot } fro
 import { useTelegram } from "./useTelegram";
 import { addToTeam, loadOpenProjects, loadTeam, managerOf, moveProject, removeFromTeam, saveManager, saveOpenProjects } from "./projects";
 import { InboxView } from "./InboxView";
+import { Dashboard, type DashboardProject } from "./Dashboard";
+import { countByRoot } from "./inbox";
 import { applyEvent, dropProject, type InboxItem } from "./inbox";
 import { closeQuestion, onRemote, resolveRemote } from "./remote";
 import { notificationFor, notify } from "./notify";
 
 interface Recent { path: string; name: string; draft?: boolean }
 interface OpenProject { id: string; root: string; initialAgent?: string }
-type Page = "project" | "agenten" | "wissen" | "posteingang";
+type Page = "project" | "agenten" | "wissen" | "posteingang" | "uebersicht";
 
 const RECENT_KEY = "lenzo.recent";
 const AREA_COMMANDS: [Area, string, LucideIcon][] = [
@@ -85,7 +87,8 @@ export function App() {
     addEventListener("lenzo-outdated", on);
     return () => removeEventListener("lenzo-outdated", on);
   }, []);
-  const [page, setPage] = useState<Page>("project");
+  // Waren beim letzten Mal Projekte offen, startet Lenzo mit der Übersicht
+  const [page, setPage] = useState<Page>(() => (loadOpenProjects().length > 0 ? "uebersicht" : "project"));
   const [wissenSeen, setWissenSeen] = useState(false);
   // IDE-Rahmen: Seitenleiste ein/aus (Strg B), Agenten-Chats rechts angedockt, Wissen daneben, Befehlspalette (Strg K)
   const [sidebarOpen, setSidebarOpenRaw] = useState(() => pref("lenzo.sidebar", true));
@@ -396,6 +399,7 @@ export function App() {
     }
     else if (a === "wissen") { setPage("wissen"); setWissenSeen(true); setSplit(false); }
     else if (a === "posteingang") setPage("posteingang");
+    else if (a === "uebersicht") setPage("uebersicht");
     else setPage("agenten");
   };
   const openApproval = (w: (typeof waiting)[number]) => { activate(w.project); if (w.chat) handles.current[w.project.id]?.openChat(w.chat); else handles.current[w.project.id]?.showGeneral(); };
@@ -404,22 +408,44 @@ export function App() {
     ...(wissenSeen ? [{ id: "wissen", label: "Wissen", kind: "wissen" as const }] : []),
     ...(page === "agenten" ? [{ id: "agenten", label: "Agenten", kind: "agenten" as const }] : []),
     ...(page === "posteingang" ? [{ id: "posteingang", label: "Posteingang", kind: "posteingang" as const }] : []),
+    ...(page === "uebersicht" ? [{ id: "uebersicht", label: "Übersicht", kind: "uebersicht" as const }] : []),
   ];
-  const activeTab = page === "wissen" ? "wissen" : page === "agenten" ? "agenten" : page === "posteingang" ? "posteingang" : activeId ?? "";
+  const activeTab = page === "wissen" || page === "agenten" || page === "posteingang" || page === "uebersicht" ? page : activeId ?? "";
   const pickTab = (id: string) => {
     if (id === "wissen") { if (split) setSplit(false); setPage("wissen"); return; }
     if (id === "agenten") { setPage("agenten"); return; }
-    if (id === "posteingang") { setPage("posteingang"); return; }
+    if (id === "posteingang" || id === "uebersicht") { setPage(id); return; }
     const p = projects.find((x) => x.id === id);
     if (p) activate(p);
   };
   const closeTab = (id: string) => {
     if (id === "wissen") { setWissenSeen(false); setSplit(false); if (page === "wissen") setPage("project"); return; }
-    if (id === "agenten" || id === "posteingang") { setPage("project"); return; }
+    if (id === "agenten" || id === "posteingang" || id === "uebersicht") { setPage("project"); return; }
     closeProject(id);
   };
   const working = projects.reduce((n, p) => n + Object.values(snaps[p.id]?.statuses ?? {}).filter((st) => BUSY.includes(st)).length, 0);
   const flipTheme = () => setLook({ ...look, theme: resolved === "dark" ? "hell" : "dunkel" });
+
+  // Übersicht: pro offenem Projekt Manager, offene Chats mit Zustand und offene Fragen
+  const openByRoot = countByRoot(inbox);
+  const dashProjects: DashboardProject[] = projects.map((p) => {
+    const sn = snaps[p.id];
+    const mId = managerFor(p.root);
+    const mName = mId ? profiles.find((x) => x.id === mId)?.name : undefined;
+    return {
+      id: p.id, root: p.root, name: sn?.name ?? folderName(p.root), draft: sn?.draft,
+      manager: mId && mName ? { id: mId, name: mName } : null,
+      agents: (sn?.chats ?? []).map((c) => ({ id: c, name: chatName(c), status: sn?.statuses[c] ?? "bereit" })),
+      questions: openByRoot[p.root] ?? 0,
+    };
+  });
+  const openFromDash = (id: string, then?: (h: ProjectHandle | null | undefined) => void) => {
+    const p = projects.find((x) => x.id === id);
+    if (!p) return;
+    activate(p);
+    setPage("project");
+    then?.(handles.current[p.id]);
+  };
 
   // Posteingang: antworten, entscheiden oder zum Chat springen
   const inboxProject = (it: InboxItem) => projects.find((p) => p.root === it.root);
@@ -455,6 +481,7 @@ export function App() {
     }
     for (const p of profiles) list.push({ id: `ag:${p.id}`, group: "Agenten", label: `Chat mit ${p.name}`, detail: p.personal ? "Dein Buddy" : p.title, icon: MessageSquare, run: () => pickAgent(p.id) });
     if (active) list.push({ id: "general", group: "Agenten", label: "Allgemeiner Chat", icon: MessageSquare, run: () => { setPage("project"); handle()?.showGeneral(); } });
+    if (active) list.push({ id: "intro", group: "Projekt", label: "Projekt kennenlernen", detail: "Übersicht und Gedächtnis anlegen lassen", icon: Sparkles, words: "einlesen verstehen memory gedächtnis übersicht", run: () => { setPage("project"); handle()?.introduce(); } });
     list.push(
       { id: "agent-new", group: "Agenten", label: "Teamkollegen einrichten…", icon: Plus, run: () => setWizard({}) },
       { id: "agents", group: "Agenten", label: "Alle Agenten verwalten", icon: Bot, run: () => setPage("agenten") },
@@ -670,6 +697,10 @@ export function App() {
 
         <div className={`workbench${split ? " split" : ""}`}>
         <div className="workbench-pane" hidden={leftPage === null}>
+        {leftPage === "uebersicht" && <Dashboard projects={dashProjects} visible={page === "uebersicht"}
+          onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => openFromDash(id, (h) => h?.openChat(agent))} onInbox={() => setPage("posteingang")}
+          onManager={(id) => { openFromDash(id); setSideView("team"); setSidebarOpen(true); }}
+          onNew={() => void pickFolder(true)} onFolder={() => void pickFolder(false)} onClone={() => setCloneOpen(true)} />}
         {leftPage === "posteingang" && <InboxView items={inbox} managerName={managerName} onAnswer={answerInbox} onDecide={decideInbox} onOpen={openInboxItem} />}
         {leftPage === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
 
@@ -695,7 +726,7 @@ export function App() {
         {projects.map((p) => (
           <ProjectView key={p.id} ref={(h) => { handles.current[p.id] = h; }}
             root={p.root} active={p.id === activeId && leftPage === "project"} initialAgent={p.initialAgent} dock={dock}
-            profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} manager={managerFor(p.root)} theme={resolved} usage={usage}
+            profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} manager={managerFor(p.root)} onJoinTeam={(ids) => setTeams((t) => { let list = t[p.root] ?? []; for (const id of ids) list = addToTeam(p.root, id); return { ...t, [p.root]: list }; })} theme={resolved} usage={usage}
             onSnapshot={(s) => setSnaps((m) => ({ ...m, [p.id]: s }))}
             onMenu={(x, y, id) => setMenu({ x, y, id })} onClose={() => closeProject(p.id)} onNewProject={() => void newProject()}
             onMoved={(r) => moved(p.id, r)} onError={setError} onOpenSettings={openSettings} />

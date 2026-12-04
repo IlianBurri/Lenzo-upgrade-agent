@@ -1,7 +1,7 @@
 // Aufbau der Leisten, wie in VS Code und IntelliJ per Rechtsklick einstellbar: welche Knöpfe zu sehen sind, in welcher
 // Reihenfolge, auf welcher Seite, und wo Aktivitäts- und Seitenleiste stehen. Gemerkt pro Rechner.
 
-export type ActId = "projekte" | "posteingang" | "team" | "wissen" | "agenten" | "befehle" | "konto" | "einstellungen";
+export type ActId = "uebersicht" | "projekte" | "posteingang" | "team" | "wissen" | "agenten" | "befehle" | "konto" | "einstellungen";
 export type SbId = "branch" | "freigaben" | "agenten" | "team" | "abo" | "update" | "befehle" | "theme";
 export type ToolId = "sidebar" | "split" | "dock";
 export type Side = "links" | "rechts";
@@ -21,12 +21,12 @@ export interface Layout {
   toolsHidden: ToolId[];
 }
 
-export const ACT_LABEL: Record<ActId, string> = { projekte: "Projekte", posteingang: "Posteingang", team: "Team", wissen: "Wissen", agenten: "Agenten", befehle: "Befehle", konto: "Konto", einstellungen: "Einstellungen" };
+export const ACT_LABEL: Record<ActId, string> = { uebersicht: "Übersicht", projekte: "Projekte", posteingang: "Posteingang", team: "Team", wissen: "Wissen", agenten: "Agenten", befehle: "Befehle", konto: "Konto", einstellungen: "Einstellungen" };
 export const SB_LABEL: Record<SbId, string> = { branch: "Git-Branch", freigaben: "Freigaben", agenten: "Arbeitende Agenten", team: "Team online", abo: "Abo & Limits", update: "Update", befehle: "Befehle", theme: "Hell / Dunkel" };
 export const TOOL_LABEL: Record<ToolId, string> = { sidebar: "Seitenleiste ein/aus", split: "Wissen daneben", dock: "Chat andocken" };
 
 export const DEFAULT_LAYOUT: Layout = {
-  actTop: ["projekte", "posteingang", "team", "wissen", "agenten", "befehle"], actBottom: ["konto", "einstellungen"], actHidden: [], actSide: "links", actShow: true,
+  actTop: ["uebersicht", "projekte", "posteingang", "team", "wissen", "agenten", "befehle"], actBottom: ["konto", "einstellungen"], actHidden: [], actSide: "links", actShow: true,
   sidebarSide: "links",
   sbLeft: ["branch", "freigaben", "agenten", "team"], sbRight: ["abo", "update", "befehle", "theme"], sbHidden: [], sbShow: true,
   toolsHidden: [],
