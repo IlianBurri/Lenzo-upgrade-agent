@@ -98,6 +98,8 @@ interface Props {
   profiles: AgentProfile[];
   profilesVersion: number;
   team: string[];
+  /** Manager dieses Projekts (Agenten-ID) */
+  manager?: string | null;
   theme: "light" | "dark";
   initialAgent?: string;
   onSnapshot: (s: ProjectSnapshot) => void;
@@ -639,7 +641,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   const rightTab = rightFile !== null ? tabs.find((t) => t.path === rightFile) ?? null : null;
   const gitTab = compare && typeof compare === "object" ? tabs.find((t) => t.path === compare.git) ?? null : null;
   const agentChats = chats.filter(Boolean);
-  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
+  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, manager: props.manager ?? null, profilesVersion };
 
   return (
     <div className={`project-frame${props.dock ? " docked" : ""}`} hidden={!active} style={props.dock ? ({ "--dock-w": `${dockW}px` } as React.CSSProperties) : undefined}>

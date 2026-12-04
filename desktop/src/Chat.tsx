@@ -21,7 +21,8 @@ import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
-import { announceApproval, announceDone, withdrawApproval } from "./remote";
+import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
+import { parseQuestions, questionBrief } from "./question";
 import { parseDelegations, teamBrief } from "./delegation";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
@@ -65,7 +66,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, onItems }: { onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onItems }: { manager?: string | null; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -116,6 +117,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const teamRef = useRef(team ?? []);
   teamRef.current = team ?? [];
   const teamProfiles = () => loadProfiles().filter((p) => teamRef.current.includes(p.id) && p.id !== profileRef.current?.id);
+  // Manager dieses Projekts (projects.ts): er kennt das Team und vergibt Aufträge
+  const managerRef = useRef(manager ?? null);
+  managerRef.current = manager ?? null;
+  const isManager = () => !!profileRef.current && profileRef.current.id === managerRef.current;
+  // Offene Fragen dieses Chats an dich (Posteingang): erledigt, sobald die nächste Nachricht an den Agenten geht
+  const openQuestions = useRef<string[]>([]);
   const onTaskDoneRef = useRef(onTaskDone);
   onTaskDoneRef.current = onTaskDone;
   const turnError = useRef(false);
@@ -192,7 +199,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (d === "ask") {
       setApprovals((list) => [...list, a]);
       remoteIds.current.add(a.requestId);
-      announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical }, (allow) => respond(a, allow));
+      announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
     }
     else {
       if (d === "deny") push({ kind: "denied", text: `Gesperrt durch die Rechte: ${a.title}  ${a.detail}` });
@@ -273,6 +280,25 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       });
       if (r.notes.length) void remember(r.notes);
     }
+    // Fragen an dich: im Chat als Frage markieren, an den Posteingang melden
+    if (answer.includes("lenzo-frage")) {
+      const q = parseQuestions(answer);
+      answer = q.text;
+      const shown = [q.text, ...q.questions.map((x) => `**Frage an dich:** ${x}`)].filter(Boolean).join("\n\n");
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], text: shown || next[i].text };
+        return next;
+      });
+      for (const text of q.questions) {
+        const id = crypto.randomUUID();
+        openQuestions.current.push(id);
+        announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: agentKey(), project: projectName(), root, text });
+        log("frage", text);
+      }
+    }
     log(ok ? "fertig" : "fehler", answer || (ok ? "Antwort ohne Text" : "Fehler"), cost);
     announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: answer, ok, visible: visibleRef.current && document.hasFocus(), routine: routineRun.current });
     if (cost > 0) addSpend(agentKey() || "own", cost);
@@ -280,7 +306,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       onTaskDoneRef.current?.({ ...currentTask.current, result: answer, ok });
       currentTask.current = null;
     }
-    if (!profileRef.current?.personal || !answer.includes("lenzo-auftrag")) return;
+    if (!isManager() || !answer.includes("lenzo-auftrag")) return;
     const names = teamProfiles().map((p) => p.name);
     const { text, delegations } = parseDelegations(answer, names);
     setItems((list) => {
@@ -392,7 +418,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           apiAsk.current.set(a.requestId, resolve);
           setApprovals((list) => [...list, a]);
           remoteIds.current.add(a.requestId);
-          announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical }, (allow) => respond(a, allow));
+          announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
         })),
         onText: (t) => { if (!run.stopped) { push({ kind: "assistant", text: t }); lastAnswer.current = t; } },
         onTool: (call, _result, ok) => {
@@ -487,6 +513,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       setApprovals([]);
       for (const id of remoteIds.current) withdrawApproval(id);
       remoteIds.current.clear();
+      for (const id of openQuestions.current) closeQuestion(id);
+      openQuestions.current = [];
       sessionAllowed.current.clear();
     };
     invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; });
@@ -616,14 +644,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (!preset) { setInput(""); setFiles([]); }
     setBusy(true);
     push({ kind: "user", text, from: req?.fromName });
+    for (const id of openQuestions.current) closeQuestion(id);
+    openQuestions.current = [];
     routineRun.current = req?.fromName === "Routine";
     log("auftrag", req?.fromName ? `von ${req.fromName}: ${text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";
     const brief: string[] = [];
     if (!briefed.current && profile) brief.push(teammateBrief(profile, loadUser()));
-    // Der Buddy kennt sein Team und weiss, wie er Aufträge vorschlägt
-    if (!briefed.current && profile?.personal) brief.push(teamBrief(teamProfiles()));
+    // Der Manager kennt sein Team und weiss, wie er Aufträge vorschlägt; alle wissen, wie sie dich etwas fragen
+    if (!briefed.current && isManager()) brief.push(teamBrief(teamProfiles()));
+    if (!briefed.current) brief.push(questionBrief());
     // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
     if (!briefed.current) brief.push(memoryBrief(memoryRef.current, agentKey()));
     if (!briefed.current && hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);

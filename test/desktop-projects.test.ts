@@ -33,3 +33,20 @@ test("Standard-Team aus der Einrichtung gilt, bis ein Projekt ein eigenes hat", 
   assert.deepEqual(loadTeam("/neu", s), ["analyst"]);
   assert.deepEqual(loadTeam("/anders", s), ["org", "analyst"]);
 });
+
+test("Manager pro Projekt: gewählt, sonst der Buddy", async () => {
+  const { loadManager, managerOf, saveManager } = await import("../desktop/src/projects.ts");
+  const s = mem();
+  const profiles = [{ id: "buddy", personal: true }, { id: "mila" }, { id: "finn" }];
+  assert.equal(managerOf("/a", profiles, ["mila"], s), "buddy");
+  saveManager("/a", "mila", s);
+  assert.equal(loadManager("/a", s), "mila");
+  assert.equal(managerOf("/a", profiles, ["mila"], s), "mila");
+  assert.equal(managerOf("/a", profiles, [], s), "buddy", "nicht mehr im Team: der Buddy übernimmt");
+  assert.equal(managerOf("/a", [{ id: "finn" }], ["mila"], s), null, "Agent gelöscht und kein Buddy");
+  saveManager("/a", null, s);
+  assert.equal(loadManager("/a", s), null);
+  saveManager("/entwurf", "finn", s);
+  moveProject("/entwurf", "/repo", s);
+  assert.equal(loadManager("/repo", s), "finn");
+});

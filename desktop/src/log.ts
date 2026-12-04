@@ -3,7 +3,7 @@
 
 export const LOG_PATH = ".lenzo/protokoll.jsonl";
 
-export type LogKind = "auftrag" | "werkzeug" | "erlaubt" | "abgelehnt" | "gesperrt" | "auftrag-vergeben" | "ergebnis" | "fertig" | "fehler" | "gestoppt";
+export type LogKind = "auftrag" | "werkzeug" | "erlaubt" | "abgelehnt" | "gesperrt" | "auftrag-vergeben" | "ergebnis" | "fertig" | "fehler" | "gestoppt" | "frage";
 export interface LogEntry {
   /** ISO-Zeit */
   t: string;
@@ -18,7 +18,7 @@ export interface LogEntry {
 
 export const KIND_LABEL: Record<LogKind, string> = {
   auftrag: "Auftrag", werkzeug: "Werkzeug", erlaubt: "Erlaubt", abgelehnt: "Abgelehnt", gesperrt: "Gesperrt",
-  "auftrag-vergeben": "Auftrag vergeben", ergebnis: "Ergebnis", fertig: "Fertig", fehler: "Fehler", gestoppt: "Gestoppt",
+  "auftrag-vergeben": "Auftrag vergeben", ergebnis: "Ergebnis", fertig: "Fertig", fehler: "Fehler", gestoppt: "Gestoppt", frage: "Frage an dich",
 };
 
 const MAX_TEXT = 1500;

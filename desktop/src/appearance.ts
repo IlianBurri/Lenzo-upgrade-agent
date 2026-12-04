@@ -1,7 +1,6 @@
 // Aussehen der App, frei einstellbar wie bei Hermes: fertige Stile oder jedes Detail einzeln.
 // Farbwelt (Flächen und Text), Hell/Dunkel/System, Akzent (auch eigene Farbe), Schrift, Schriftgrösse, Ecken, Dichte,
-// Glas, Breite der Seitenleiste, Bewegung. Wird als data-Attribute und CSS-Variablen auf <html> gesetzt.
-import { WALLPAPERS, wallpaperUrl, type Wallpaper } from "./wallpapers";
+// Breite der Seitenleiste, Bewegung. Wird als data-Attribute und CSS-Variablen auf <html> gesetzt.
 
 export type Theme = "dunkel" | "hell" | "system";
 export type Accent = "messing" | "petrol" | "violett" | "rose" | "gruen" | "blau" | "orange" | "systemblau" | "eigene";
@@ -10,22 +9,18 @@ export type Palette = "lenzo" | "apple" | "nord" | "mitternacht" | "graphit" | "
 export type Font = "geist" | "apple" | "system" | "serif" | "mono";
 export type Radius = "eckig" | "normal" | "rund";
 export type Density = "kompakt" | "normal" | "luftig";
-/** «liquid»: Liquid Glass wie bei Apple: schwebende, durchscheinende Flächen mit Lichtkante über einem Hintergrund aus Formen */
-export type Glass = "flach" | "glas" | "liquid";
 export type SidebarWidth = "schmal" | "normal" | "breit";
 export type Motion = "an" | "reduziert";
 
 export interface Appearance {
   theme: Theme; accent: Accent; fontSize: FontSize;
-  palette: Palette; customAccent: string; font: Font; radius: Radius; density: Density; glass: Glass; sidebar: SidebarWidth; motion: Motion;
-  /** Bild hinter dem Glas (nur bei «Glas» und «Liquid Glass») */
-  wallpaper: Wallpaper;
+  palette: Palette; customAccent: string; font: Font; radius: Radius; density: Density; sidebar: SidebarWidth; motion: Motion;
 }
 
-// Standard wie bei Apple: Liquid Glass, hell, Systemschrift und Systemblau über dem Hintergrund «Bucht»
+// Standard: schlicht und flach, Farbwelt Lenzo mit Messing, folgt Hell/Dunkel des Systems
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: "hell", accent: "systemblau", fontSize: "normal",
-  palette: "apple", customAccent: "#007aff", font: "apple", radius: "rund", density: "normal", glass: "liquid", sidebar: "normal", motion: "an", wallpaper: "bucht",
+  theme: "system", accent: "messing", fontSize: "normal",
+  palette: "lenzo", customAccent: "#d9a866", font: "geist", radius: "normal", density: "normal", sidebar: "normal", motion: "an",
 };
 
 // Je Akzent eine Farbe für dunkle und eine dunklere für helle Flächen (Kontrast für Text)
@@ -79,21 +74,20 @@ export const FONTS: Record<Font, { label: string; css: string }> = {
 };
 export const RADII: Record<Radius, { label: string; sm: number; lg: number }> = { eckig: { label: "Eckig", sm: 3, lg: 5 }, normal: { label: "Normal", sm: 8, lg: 12 }, rund: { label: "Rund", sm: 12, lg: 18 } };
 export const DENSITIES: [Density, string][] = [["kompakt", "Kompakt"], ["normal", "Normal"], ["luftig", "Luftig"]];
-export const GLASSES: [Glass, string][] = [["flach", "Flach"], ["glas", "Glas"], ["liquid", "Liquid Glass"]];
 export const SIDEBARS: Record<SidebarWidth, { label: string; px: number }> = { schmal: { label: "Schmal", px: 210 }, normal: { label: "Normal", px: 240 }, breit: { label: "Breit", px: 290 } };
 export const MOTIONS: [Motion, string][] = [["an", "Animationen an"], ["reduziert", "Reduziert"]];
 
 /** Fertige Stile: setzen mehrere Einstellungen auf einmal, alles bleibt danach einzeln änderbar */
 export const STYLES: { id: string; label: string; set: Partial<Appearance> }[] = [
-  { id: "liquid", label: "Liquid Glass", set: { palette: "apple", accent: "systemblau", font: "apple", radius: "rund", glass: "liquid", density: "normal", wallpaper: "bucht" } },
-  { id: "lenzo", label: "Lenzo", set: { palette: "lenzo", accent: "messing", font: "geist", radius: "normal", glass: "flach", density: "normal" } },
-  { id: "nord", label: "Nord", set: { palette: "nord", accent: "petrol", font: "geist", radius: "normal", glass: "flach" } },
-  { id: "mitternacht", label: "Mitternacht", set: { palette: "mitternacht", accent: "violett", font: "geist", radius: "rund", glass: "flach" } },
-  { id: "graphit", label: "Graphit", set: { palette: "graphit", accent: "blau", font: "system", radius: "eckig", glass: "flach", density: "kompakt" } },
-  { id: "wald", label: "Wald", set: { palette: "wald", accent: "gruen", font: "geist", radius: "normal", glass: "flach" } },
-  { id: "papier", label: "Papier", set: { palette: "papier", accent: "orange", font: "serif", radius: "normal", glass: "flach", theme: "hell", density: "luftig" } },
-  { id: "terminal", label: "Terminal", set: { palette: "graphit", accent: "gruen", font: "mono", radius: "eckig", glass: "flach", density: "kompakt", theme: "dunkel" } },
-  { id: "bonbon", label: "Bonbon", set: { palette: "mitternacht", accent: "rose", font: "geist", radius: "rund", glass: "flach" } },
+  { id: "apple", label: "Apple", set: { palette: "apple", accent: "systemblau", font: "apple", radius: "rund", density: "normal" } },
+  { id: "lenzo", label: "Lenzo", set: { palette: "lenzo", accent: "messing", font: "geist", radius: "normal", density: "normal" } },
+  { id: "nord", label: "Nord", set: { palette: "nord", accent: "petrol", font: "geist", radius: "normal" } },
+  { id: "mitternacht", label: "Mitternacht", set: { palette: "mitternacht", accent: "violett", font: "geist", radius: "rund" } },
+  { id: "graphit", label: "Graphit", set: { palette: "graphit", accent: "blau", font: "system", radius: "eckig", density: "kompakt" } },
+  { id: "wald", label: "Wald", set: { palette: "wald", accent: "gruen", font: "geist", radius: "normal" } },
+  { id: "papier", label: "Papier", set: { palette: "papier", accent: "orange", font: "serif", radius: "normal", theme: "hell", density: "luftig" } },
+  { id: "terminal", label: "Terminal", set: { palette: "graphit", accent: "gruen", font: "mono", radius: "eckig", density: "kompakt", theme: "dunkel" } },
+  { id: "bonbon", label: "Bonbon", set: { palette: "mitternacht", accent: "rose", font: "geist", radius: "rund" } },
 ];
 
 const KEY = "lenzo.appearance";
@@ -113,10 +107,8 @@ export function normalize(raw: unknown): Appearance {
     font: pick(r.font, Object.keys(FONTS) as Font[], d.font),
     radius: pick(r.radius, Object.keys(RADII) as Radius[], d.radius),
     density: pick(r.density, DENSITIES.map(([x]) => x), d.density),
-    glass: pick(r.glass, GLASSES.map(([x]) => x), d.glass),
     sidebar: pick(r.sidebar, Object.keys(SIDEBARS) as SidebarWidth[], d.sidebar),
     motion: pick(r.motion, MOTIONS.map(([x]) => x), d.motion),
-    wallpaper: pick(r.wallpaper, WALLPAPERS.map(([x]) => x), d.wallpaper),
   };
 }
 
@@ -168,31 +160,16 @@ export function appearanceVars(a: Appearance, resolved: "dark" | "light"): Recor
     "--sidebar-w": `${SIDEBARS[a.sidebar].px}px`,
     "--bg": s.bg, "--panel": s.panel, "--raised": s.raised, "--hover": s.hover, "--line": s.line, "--text": s.text, "--muted": s.muted,
   };
-  // Liquid Glass: Flächen, Linien und Hover bestimmt das CSS (durchscheinend); ohne Bild eine Grundfläche wie ein macOS-Fenster
-  if (a.glass === "liquid") {
-    delete vars["--raised"]; delete vars["--hover"]; delete vars["--line"];
-    if (a.wallpaper === "keiner") vars["--bg"] = resolved === "light" ? "#e6e6eb" : "#0c0c0e";
-  }
   return vars;
 }
-
-/** Liquid Glass ohne Hintergrundbild: durch das Fenster hindurchsehen */
-export const seeThrough = (a: Appearance) => a.glass === "liquid" && a.wallpaper === "keiner";
 
 export function applyAppearance(a: Appearance, prefersDark = matchMedia("(prefers-color-scheme: dark)").matches): "dark" | "light" {
   const resolved = resolveTheme(a.theme, prefersDark);
   const el = document.documentElement;
   el.dataset.theme = resolved;
   el.dataset.density = a.density;
-  el.dataset.glass = a.glass;
   el.dataset.motion = a.motion;
-  // Mit Hintergrundbild wird das Projektfenster selbst zur Glasscheibe, damit Text lesbar bleibt
-  el.dataset.wallpaper = a.glass !== "flach" && wallpaperUrl(a.wallpaper) ? "on" : "off";
-  // Liquid Glass ohne Bild: das Fenster wird durchsichtig, dahinter liegen Desktop und andere Apps (Acryl in App.tsx)
-  el.dataset.see = seeThrough(a) ? "on" : "off";
   const vars = appearanceVars(a, resolved);
-  // Werte, die diesmal fehlen (z. B. bei Liquid Glass), entfernen, damit das CSS greift
-  for (const k of ["--raised", "--hover", "--line"]) if (!(k in vars)) el.style.removeProperty(k);
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
   return resolved;
 }
