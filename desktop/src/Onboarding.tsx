@@ -23,6 +23,7 @@ const USAGE_ICON: Record<Usage, LucideIcon> = { code: Code2, schreiben: PenLine,
 
 /** Fertige Looks zur Auswahl, danach lässt sich alles einzeln anpassen */
 const LOOKS: { id: string; label: string; set: Partial<Appearance>; swatch: string[] }[] = [
+  { id: "ruhig", label: "Ruhig", set: { ...STYLES.find((s) => s.id === "ruhig")!.set, theme: "system" }, swatch: ["#0e0e10", "#1a1a1e", "#e8e8ea"] },
   { id: "lenzo-hell", label: "Lenzo hell", set: { ...STYLES.find((s) => s.id === "lenzo")!.set, theme: "hell" }, swatch: ["#f7f6f3", "#ffffff", "#8a5a14"] },
   { id: "lenzo", label: "Lenzo", set: { ...STYLES.find((s) => s.id === "lenzo")!.set, theme: "dunkel" }, swatch: ["#0f1013", "#1c1e23", "#d9a866"] },
   { id: "papier", label: "Papier", set: { ...STYLES.find((s) => s.id === "papier")!.set }, swatch: ["#f6f1e7", "#ffffff", "#b4511a"] },
