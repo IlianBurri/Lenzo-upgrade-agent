@@ -36,6 +36,7 @@ import { useTelegram } from "./useTelegram";
 import { addToTeam, loadOpenProjects, loadTeam, managerOf, moveProject, removeFromTeam, saveManager, saveOpenProjects } from "./projects";
 import { InboxView } from "./InboxView";
 import { Folder as RareFolder } from "./rare/Folder";
+import { GithubArt, SparkArt } from "./StartArt";
 import { Dashboard, type DashboardProject } from "./Dashboard";
 import { countByRoot } from "./inbox";
 import { applyEvent, dropProject, type InboxItem } from "./inbox";
@@ -725,13 +726,13 @@ export function App() {
             {pendingAgent && <p className="muted start-note">Wähl ein Projekt, dann öffnet sich der Chat mit «{chatName(pendingAgent)}».</p>}
             <div className="start-cards">
               <button className="start-card" onClick={() => void pickFolder(true)}>
-                <Sparkles size={22} className="start-icon" aria-hidden="true" /><b>Neues Projekt</b><span className="muted">Sofort loslegen: erst planen, dann baut dein Agent. Wo es gespeichert wird, wählst du später.</span>
+                <SparkArt /><b>Neues Projekt</b><span className="muted">Sofort loslegen: erst planen, dann baut dein Agent. Wo es gespeichert wird, wählst du später.</span>
               </button>
               <button className="start-card start-card-folder" onMouseEnter={() => setFolderHover(true)} onMouseLeave={() => { setFolderHover(false); setFolderOpen(false); }} onFocus={() => setFolderHover(true)} onBlur={() => setFolderHover(false)} onClick={() => { setFolderOpen(true); setTimeout(() => { void pickFolder(false); setFolderOpen(false); }, 420); }}>
-                <RareFolder scale={0.3} hovered={folderHover} open={folderOpen} theme={resolved} /><b>Lokaler Ordner</b><span className="muted">Einen Ordner auf deinem Rechner öffnen und direkt weiterarbeiten.</span>
+                <RareFolder scale={0.22} hovered={folderHover} open={folderOpen} /><b>Lokaler Ordner</b><span className="muted">Einen Ordner auf deinem Rechner öffnen und direkt weiterarbeiten.</span>
               </button>
               <button className="start-card" onClick={() => setCloneOpen(true)}>
-                <Github size={22} className="start-icon" aria-hidden="true" /><b>Von GitHub</b><span className="muted">Eins deiner Repos klonen und gleich damit arbeiten.</span>
+                <GithubArt /><b>Von GitHub</b><span className="muted">Eins deiner Repos klonen und gleich damit arbeiten.</span>
               </button>
             </div>
           </div>
