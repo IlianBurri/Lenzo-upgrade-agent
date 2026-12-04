@@ -19,7 +19,7 @@ export interface DashboardProject {
   questions: number;
 }
 
-const STATE_LABEL: Record<ProjectState, string> = { frage: "Braucht dich", arbeitet: "Arbeitet", fertig: "Fertig", ruhig: "Ruhig" };
+const STATE_LABEL: Record<ProjectState, string> = { frage: "Braucht dich", problem: "Problem", arbeitet: "Arbeitet", fertig: "Fertig", ruhig: "Ruhig" };
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet"];
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, Crown, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Settings as SettingsIcon, ShieldAlert, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
+import { Bot, Crown, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
   ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";

@@ -38,7 +38,7 @@ import { ChangesView } from "./ChangesView";
 import { CoEditor } from "./CoEditor";
 import { Markdown } from "./Markdown";
 import { CoDoc, colorFor, isCoMsg, type CoMsg } from "./coDoc";
-import { MEMORY_PATH } from "./memory";
+import { MEMORY_PATH, parseMemory } from "./memory";
 import { PROJECT_MD, introPrompt, shouldOfferIntro, skipIntro } from "./intro";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
 import type { GitStatus } from "./git";
@@ -377,7 +377,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           invoke<string>("read_file", { path: `${root}/${BAUPLAN_PATH}` }).then(parse, () => null),
           invoke<boolean>("is_draft", { path: root }).catch(() => false),
           invoke<string>("read_file", { path: `${root}/${PROJECT_MD}` }).then((t) => !!t.trim(), () => false),
-          invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => t.trim().length > 2, () => false),
+          invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => parseMemory(t).length > 0, () => false),
         ]);
         if (gone) return;
         const fresh = localStorage.getItem(`lenzo.new:${root}`) === "1";

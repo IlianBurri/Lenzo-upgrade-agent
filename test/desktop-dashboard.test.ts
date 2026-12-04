@@ -21,6 +21,8 @@ test("Übersicht: Zustand und Reihenfolge", () => {
   assert.equal(stateOf(["arbeitet"], 1), "frage");
   assert.equal(stateOf(["freigabe", "bereit"], 0), "frage");
   assert.equal(stateOf(["bereit", "denkt"], 0), "arbeitet");
+  assert.equal(stateOf(["fehler", "arbeitet"], 0), "problem", "ein Fehler zählt vor der Arbeit");
+  assert.equal(stateOf(["fehler"], 2), "frage", "Fragen zuerst");
   assert.equal(stateOf(["fertig"], 0), "fertig");
   assert.equal(stateOf([], 0), "ruhig");
   const cards = [{ id: "a", state: "ruhig" as const }, { id: "b", state: "arbeitet" as const }, { id: "c", state: "frage" as const }, { id: "d", state: "ruhig" as const }];

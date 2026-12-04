@@ -122,7 +122,7 @@ pub fn session_config(app: &AppHandle, session: u32, names: &[String], browser: 
         cfg["mcpServers"]["lenzo-wissen"] = json!({ "type": "stdio", "command": exe.to_string_lossy(), "args": ["--mcp", "wissen"],
             "env": { "LENZO_WISSEN_ROOT": root.to_string_lossy() } });
     }
-    if cfg["mcpServers"].as_object().map_or(true, |m| m.is_empty()) { return Ok(None); }
+    if cfg["mcpServers"].as_object().is_none_or(|m| m.is_empty()) { return Ok(None); }
     let path = app.path().app_data_dir().map_err(|e| e.to_string())?.join(format!("mcp-session-{session}.json"));
     fs::write(&path, cfg.to_string()).map_err(|e| e.to_string())?;
     Ok(Some(path))
