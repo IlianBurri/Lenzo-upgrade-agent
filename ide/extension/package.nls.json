@@ -8,5 +8,15 @@
   "helperPath": "Path to the Lenzo helper (lenzo-desktop). Empty: the LENZO_HELPER environment variable, otherwise lenzo-desktop from the PATH.",
   "claudePath": "Path to Claude Code (claude). Empty: claude from the PATH.",
   "team": "Team",
-  "newBuddy": "New buddy"
+  "newBuddy": "New buddy",
+  "toggleSleepless": "Sleepless on/off (keep the computer awake)",
+  "phonePreview": "Open on phone (QR code)",
+  "proofCommands": "Checks Lenzo runs after every task (for example npm test). Empty: detected from the project.",
+  "start": "Start page",
+  "container": "Run in a container",
+  "signIn": "Sign in to Lenzo",
+  "serverUrl": "Address of the Lenzo server (for development: http://127.0.0.1:…).",
+  "signOut": "Sign out of Lenzo",
+  "signInGitHub": "Sign in with GitHub",
+  "codexPath": "Path to Codex (codex). Empty: codex from the PATH."
 }

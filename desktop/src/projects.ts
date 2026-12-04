@@ -1,9 +1,10 @@
-// Mehrere Projekte gleichzeitig: welche offen sind (beim nächsten Start wieder da) und welches Team pro Projekt arbeitet.
-// Dein Buddy gehört zu keinem Team: er ist in jedem Projekt dabei.
+// Mehrere Projekte gleichzeitig: welche offen sind (beim nächsten Start wieder da), welches Team pro Projekt arbeitet
+// und wer es managt. Dein Buddy gehört zu keinem Team: er ist in jedem Projekt dabei und managt, solange keiner gewählt ist.
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 const OPEN_KEY = "lenzo.openProjects";
 const teamKey = (root: string) => `lenzo.team:${root}`;
+const managerKey = (root: string) => `lenzo.manager:${root}`;
 
 const readList = (raw: string | null): string[] => {
   try { const v = JSON.parse(raw ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; }
@@ -32,8 +33,23 @@ export function removeFromTeam(root: string, id: string, s: Store = localStorage
   saveTeam(root, next, s);
   return next;
 }
-/** Projekt verschoben (Entwurf gespeichert): Team und Liste der offenen Projekte ziehen mit */
+
+/** Gewählter Manager des Projekts (Agenten-ID) oder null */
+export const loadManager = (root: string, s: Pick<Storage, "getItem"> = localStorage): string | null => s.getItem(managerKey(root)) || null;
+/** null = kein eigener Manager, der Buddy übernimmt */
+export const saveManager = (root: string, id: string | null, s: Store = localStorage) => s.setItem(managerKey(root), id ?? "");
+/** Wer das Projekt managt: der gewählte Manager, solange er noch existiert und im Team (oder der Buddy) ist, sonst der Buddy */
+export function managerOf(root: string, profiles: { id: string; personal?: boolean }[], team: string[], s: Pick<Storage, "getItem"> = localStorage): string | null {
+  const chosen = loadManager(root, s);
+  const buddy = profiles.find((p) => p.personal)?.id ?? null;
+  if (chosen && profiles.some((p) => p.id === chosen) && (team.includes(chosen) || chosen === buddy)) return chosen;
+  return buddy;
+}
+
+/** Projekt verschoben (Entwurf gespeichert): Team, Manager und Liste der offenen Projekte ziehen mit */
 export function moveProject(oldRoot: string, newRoot: string, s: Store = localStorage) {
   saveTeam(newRoot, loadTeam(oldRoot, s), s);
+  const m = loadManager(oldRoot, s);
+  if (m) saveManager(newRoot, m, s);
   saveOpenProjects(loadOpenProjects(s).map((r) => (r === oldRoot ? newRoot : r)), s);
 }

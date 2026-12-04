@@ -883,3 +883,38 @@ test("Login: Clerk-Token nur von eigenen Seiten, localhost nur ausserhalb der Pr
   assert.deepEqual(prod, ["https://lenzo.fun", "https://www.lenzo.fun", "https://lenzo-ai.vercel.app"]);
   assert.ok(authorizedParties({ VERCEL_ENV: "preview", VERCEL_URL: "x-1.vercel.app" }).includes("http://localhost:5173"));
 });
+
+test("Lenzo IDE: Anmeldung über den Browser, Code einmal tauschen, Schlüssel gilt und lässt sich widerrufen", async () => {
+  const { createHash, randomBytes } = await import("node:crypto");
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const state = randomBytes(16).toString("base64url");
+  // Nur angemeldet und mit gültigen Angaben
+  assert.equal((await call("POST", "/api/ide/authorize", { challenge, port: 43210, state }, "")).status, 401);
+  assert.equal((await call("POST", "/api/ide/authorize", { challenge: "kurz", port: 43210, state })).status, 400);
+  assert.equal((await call("POST", "/api/ide/authorize", { challenge, port: 80, state })).status, 400, "kein Systemport");
+  const { redirect } = await ok("POST", "/api/ide/authorize", { challenge, port: 43210, state, device: "Laptop <b>" });
+  const url = new URL(redirect);
+  assert.equal(url.origin, "http://127.0.0.1:43210", "zurück nur an den eigenen Rechner");
+  assert.equal(url.searchParams.get("state"), state);
+  const code = url.searchParams.get("code")!;
+  // Falscher Prüfwert: abgelehnt, und der Code ist danach verbraucht
+  const wrong = await call("POST", "/api/ide/token", { code, verifier: randomBytes(32).toString("base64url") }, undefined);
+  assert.equal(wrong.status, 400);
+  assert.equal((await call("POST", "/api/ide/token", { code, verifier }, undefined)).status, 400, "Code gilt nur einmal");
+  // Neuer Durchgang, diesmal richtig
+  const again = new URL((await ok("POST", "/api/ide/authorize", { challenge, port: 43210, state, device: "Laptop <b>" })).redirect);
+  const token = await call("POST", "/api/ide/token", { code: again.searchParams.get("code"), verifier }, undefined);
+  assert.equal(token.status, 200);
+  const { key } = token.body as { key: string };
+  assert.match(key, /^relvo_mcp_/);
+  assert.equal((await call("GET", "/api/ide/me", undefined, `Bearer ${key}`)).status, 200);
+  assert.equal((await call("GET", "/api/desktop/blueprint", undefined, `Bearer ${key}`)).status, 200, "gilt wie der persönliche Schlüssel");
+  const keys = await ok("GET", "/api/ide/keys");
+  assert.equal(keys.length, 1);
+  assert.equal(keys[0].device, "Laptop b", "Gerätename ohne Sonderzeichen");
+  // Abmelden in der IDE macht genau diesen Schlüssel ungültig
+  assert.equal((await call("POST", "/api/ide/revoke", undefined, `Bearer ${key}`)).status, 200);
+  assert.equal((await call("GET", "/api/ide/me", undefined, `Bearer ${key}`)).status, 401);
+  assert.equal((await ok("GET", "/api/ide/keys")).length, 0);
+});

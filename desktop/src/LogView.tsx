@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { RefreshCw, ScrollText } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
-import { KIND_LABEL, LOG_PATH, costByAgent, dayOf, formatUsd, parseLog, type LogEntry, type LogKind } from "./log";
+import { KIND_LABEL, LOG_PATH, costByAgent, dayOf, formatUsd, localDay, parseLog, type LogEntry, type LogKind } from "./log";
 
 const FILTERS: [string, string, LogKind[]][] = [
   ["alle", "Alles", []],
@@ -30,7 +30,7 @@ export function LogView({ root, visible }: { root: string; visible: boolean }) {
 
   const kinds = FILTERS.find(([id]) => id === filter)![2];
   const shown = entries.filter((e) => (agent === "alle" || e.agent === agent) && (kinds.length === 0 || kinds.includes(e.kind)));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const costs = Object.entries(costByAgent(entries, today));
   const agents = [...new Map(entries.map((e) => [e.agent, e.name || "Allgemein"])).entries()];
 

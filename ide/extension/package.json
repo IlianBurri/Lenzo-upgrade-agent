@@ -71,6 +71,41 @@
         "command": "lenzo.newBuddy",
         "title": "%newBuddy%",
         "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.toggleSleepless",
+        "title": "%toggleSleepless%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.phonePreview",
+        "title": "%phonePreview%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.start",
+        "title": "%start%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.container",
+        "title": "%container%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.signIn",
+        "title": "%signIn%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.signOut",
+        "title": "%signOut%",
+        "category": "Lenzo"
+      },
+      {
+        "command": "lenzo.signInGitHub",
+        "title": "%signInGitHub%",
+        "category": "Lenzo"
       }
     ],
     "configuration": {
@@ -85,6 +120,24 @@
           "type": "string",
           "default": "",
           "description": "%claudePath%"
+        },
+        "lenzo.proofCommands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "%proofCommands%"
+        },
+        "lenzo.serverUrl": {
+          "type": "string",
+          "default": "https://lenzo.fun",
+          "description": "%serverUrl%"
+        },
+        "lenzo.codexPath": {
+          "type": "string",
+          "default": "",
+          "description": "%codexPath%"
         }
       }
     },
@@ -101,6 +154,23 @@
         "label": "Lenzo",
         "path": "./media/icons/lenzo-product-icons.json"
       }
+    ],
+    "themes": [
+      {
+        "label": "Lenzo Tinte",
+        "uiTheme": "vs",
+        "path": "./media/themes/lenzo-tinte.json"
+      },
+      {
+        "label": "Lenzo Nacht",
+        "uiTheme": "vs-dark",
+        "path": "./media/themes/lenzo-nacht.json"
+      },
+      {
+        "label": "Lenzo Papier",
+        "uiTheme": "vs",
+        "path": "./media/themes/lenzo-papier.json"
+      }
     ]
   },
   "scripts": {
@@ -116,6 +186,7 @@
     "esbuild": "0.25.5",
     "lucide-static": "1.70.0",
     "marked": "15.0.12",
+    "qrcode-generator": "2.0.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "typescript": "5.8.3"

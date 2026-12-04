@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, Rocket, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
+import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, Rocket, ScrollText, Sparkles, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -38,7 +38,8 @@ import { ChangesView } from "./ChangesView";
 import { CoEditor } from "./CoEditor";
 import { Markdown } from "./Markdown";
 import { CoDoc, colorFor, isCoMsg, type CoMsg } from "./coDoc";
-import { MEMORY_PATH } from "./memory";
+import { MEMORY_PATH, parseMemory } from "./memory";
+import { PROJECT_MD, introPrompt, shouldOfferIntro, skipIntro } from "./intro";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
 import type { GitStatus } from "./git";
 import { AlertTriangle } from "lucide-react";
@@ -90,6 +91,8 @@ export interface ProjectHandle {
   ask(agentId: string, text: string, from: string): void;
   /** Bereich öffnen (Befehlspalette, Statusleiste) */
   setTab(area: Area): void;
+  /** Projekt kennenlernen lassen: Übersicht und Gedächtnis anlegen (intro.ts) */
+  introduce(): void;
 }
 
 interface Props {
@@ -98,6 +101,10 @@ interface Props {
   profiles: AgentProfile[];
   profilesVersion: number;
   team: string[];
+  /** Manager dieses Projekts (Agenten-ID) */
+  manager?: string | null;
+  /** Agenten ins Team dieses Projekts holen */
+  onJoinTeam?: (ids: string[]) => void;
   theme: "light" | "dark";
   initialAgent?: string;
   onSnapshot: (s: ProjectSnapshot) => void;
@@ -148,6 +155,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [isNew, setIsNew] = useState(() => localStorage.getItem(`lenzo.new:${root}`) === "1");
   // Entwurf: neues Projekt im Datenordner der App, bis du es mit «Speichern unter» ablegst
   const [draft, setDraft] = useState(false);
+  // Bestehendes Projekt ohne Übersicht und Gedächtnis: einmal fragen, ob Lenzo es kennenlernen soll
+  const [introOffer, setIntroOffer] = useState(false);
   // Plan-Reiter: nach dem ersten Ausfüllen das freie Dokument, sonst die Knöpfe. `planFresh` zeigt den Hinweis «Dein Plan steht».
   const [planView, setPlanView] = useState<"doc" | "form">("doc");
   const [planFresh, setPlanFresh] = useState(false);
@@ -363,14 +372,18 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     let gone = false;
     (async () => {
       try {
-        const [list, plan, isDraft] = await Promise.all([
+        const [list, plan, isDraft, hasProjectMd, hasMemory] = await Promise.all([
           invoke<Entry[]>("list_dir", { path: root }),
           invoke<string>("read_file", { path: `${root}/${BAUPLAN_PATH}` }).then(parse, () => null),
           invoke<boolean>("is_draft", { path: root }).catch(() => false),
+          invoke<string>("read_file", { path: `${root}/${PROJECT_MD}` }).then((t) => !!t.trim(), () => false),
+          invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => parseMemory(t).length > 0, () => false),
         ]);
         if (gone) return;
+        const fresh = localStorage.getItem(`lenzo.new:${root}`) === "1";
         setEntries(list); setBauplan(plan); setDraft(isDraft);
-        setIsNew(localStorage.getItem(`lenzo.new:${root}`) === "1");
+        setIsNew(fresh);
+        setIntroOffer(shouldOfferIntro({ draft: isDraft, isNew: fresh, hasProjectMd, hasMemory, root }));
       } catch (e) { fail(e); }
     })();
     return () => { gone = true; };
@@ -392,6 +405,16 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     await invoke("create_dir", { path: `${root}/.lenzo` });
     await invoke("write_file", { path: `${root}/${BAUPLAN_PATH}`, content: serialize(bp, folderName(root)) });
     setBauplan(bp);
+  };
+
+  // Projekt kennenlernen: der Manager (sonst der allgemeine Chat) liest es durch und legt Übersicht und Gedächtnis an
+  const introduce = () => {
+    setIntroOffer(false);
+    skipIntro(root);
+    const target = props.manager && profiles.some((p) => p.id === props.manager) ? props.manager : "";
+    if (target) { setChats((c) => (c.includes(target) ? c : [...c, target])); setWin(target); }
+    else { setWin(null); setProjectTab("chat"); }
+    giveTask(target, { text: introPrompt(folderName(root)), fromName: "Lenzo" });
   };
 
   // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
@@ -477,9 +500,18 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   const delegate = (fromId: string, toName: string, task: string) => {
     const to = loadProfiles().find((p) => p.name === toName);
     if (!to || to.id === fromId) return;
+    // Auftrag an jemanden ausserhalb des Teams: er kommt mit dem Losschicken dazu
+    if (!to.personal && !team.includes(to.id)) props.onJoinTeam?.([to.id]);
     setChats((c) => (c.includes(to.id) ? c : [...c, to.id]));
     setWorkingFor((w) => ({ ...w, [to.id]: fromId }));
     giveTask(to.id, { text: taskMessage(chatName(fromId), loadUser().name, task), from: fromId, fromName: chatName(fromId), task });
+  };
+  // Der Manager hat Agenten vorgeschlagen und du hast bestätigt: ins Team, und er erfährt es gleich
+  const joinFromManager = (managerId: string, names: string[]) => {
+    const ids = loadProfiles().filter((p) => names.includes(p.name)).map((p) => p.id);
+    if (!ids.length) return;
+    props.onJoinTeam?.(ids);
+    giveTask(managerId, { text: `${names.join(", ")} ${names.length === 1 ? "ist" : "sind"} jetzt im Team. Vergib die Aufträge für den Auftrag oben.`, fromName: "Lenzo" });
   };
   // Der Spezialist ist fertig (oder gestoppt): Ergebnis an den Auftraggeber
   const taskDone = (agentId: string, r: { from: string; task: string; result: string; ok: boolean }) => {
@@ -560,6 +592,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       giveTask(id, { text, fromName: from });
     },
     showGeneral: () => { setWin(null); setProjectTab("chat"); },
+    introduce,
     setTab: (area) => { setWin(null); if (area === "terminal") { setProjectTab("code"); setShowTerm(true); } else setProjectTab(area); },
     openRemote,
     openChanges: () => setChangesOpen(true),
@@ -639,7 +672,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   const rightTab = rightFile !== null ? tabs.find((t) => t.path === rightFile) ?? null : null;
   const gitTab = compare && typeof compare === "object" ? tabs.find((t) => t.path === compare.git) ?? null : null;
   const agentChats = chats.filter(Boolean);
-  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
+  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, manager: props.manager ?? null, profilesVersion };
 
   return (
     <div className={`project-frame${props.dock ? " docked" : ""}`} hidden={!active} style={props.dock ? ({ "--dock-w": `${dockW}px` } as React.CSSProperties) : undefined}>
@@ -686,6 +719,15 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
             <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
           </div>
         </header>
+
+        {introOffer && (
+          <div className="intro-offer" role="status">
+            <Sparkles size={15} aria-hidden="true" />
+            <span><b>Lenzo kennt dieses Projekt noch nicht.</b> {props.manager ? profiles.find((p) => p.id === props.manager)?.name ?? "Ein Agent" : "Ein Agent"} liest es durch, schreibt eine kurze Übersicht und merkt sich das Wichtigste. Am Code ändert sich nichts.</span>
+            <button className="primary-btn" onClick={introduce}>Kennenlernen</button>
+            <button className="icon-btn" onClick={() => { setIntroOffer(false); skipIntro(root); }} title="Nicht jetzt (später über die Befehle)" aria-label="Nicht jetzt"><X size={14} aria-hidden="true" /></button>
+          </div>
+        )}
 
         {/* Gleiche Dateien wie jemand anders im Team: kleine Warnung oben, Klick zeigt die Änderungen */}
         {overlap.length > 0 && !changesOpen && (
@@ -895,6 +937,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                 <div className="agent-window-body">
                   <Chat {...chatProps}
                     runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
+                    onJoinTeam={(names) => joinFromManager(id, names)}
                     visible={active && win === id} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
                     fixedProfile={id} stopRequest={stops[id] ?? 0} onOpenPlan={() => { setWin(null); setProjectTab("plan"); }} onItems={(it) => shareItems(id, it)} />
                   {split && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
