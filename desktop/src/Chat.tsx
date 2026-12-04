@@ -8,7 +8,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderMark } from "./providerLogos";
-import { ArrowUp, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
+import { ArrowUp, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
@@ -23,7 +23,8 @@ import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
 import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
 import { parseQuestions, questionBrief } from "./question";
-import { parseDelegations, teamBrief } from "./delegation";
+import { parseDelegations, parseTeamProposal, teamBrief } from "./delegation";
+import { PROJECT_MD, projectBrief } from "./intro";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
 
@@ -39,7 +40,9 @@ const CMD: Record<"claude" | "codex", { event: string; start: string; send: stri
 };
 /** Vom Buddy vorgeschlagener Auftrag an einen Spezialisten */
 type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verworfen" };
-type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory"; text: string; open?: boolean; from?: string; proposals?: Proposal[] };
+/** Vorschlag des Managers, wer für den Auftrag ins Team kommt */
+type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
+type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory"; text: string; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
@@ -66,7 +69,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onItems }: { manager?: string | null; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems }: { manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -121,6 +124,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const managerRef = useRef(manager ?? null);
   managerRef.current = manager ?? null;
   const isManager = () => !!profileRef.current && profileRef.current.id === managerRef.current;
+  // Agenten, die der Manager zusätzlich ins Team holen kann (ohne ihn selbst und ohne den Buddy)
+  const poolProfiles = () => loadProfiles().filter((p) => !teamRef.current.includes(p.id) && p.id !== profileRef.current?.id && !p.personal);
+  // Übersicht des Projekts (intro.ts), geladen zu Beginn jeder Sitzung
+  const projectMdRef = useRef("");
   // Offene Fragen dieses Chats an dich (Posteingang): erledigt, sobald die nächste Nachricht an den Agenten geht
   const openQuestions = useRef<string[]>([]);
   const onTaskDoneRef = useRef(onTaskDone);
@@ -306,16 +313,37 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       onTaskDoneRef.current?.({ ...currentTask.current, result: answer, ok });
       currentTask.current = null;
     }
-    if (!isManager() || !answer.includes("lenzo-auftrag")) return;
-    const names = teamProfiles().map((p) => p.name);
+    if (!isManager()) return;
+    // Team-Vorschlag: wer für den Auftrag dazukommen soll (du bestätigst)
+    if (answer.includes("lenzo-team")) {
+      const r = parseTeamProposal(answer, poolProfiles().map((p) => p.name));
+      answer = r.text;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: r.text || "Für diesen Auftrag würde ich diese Agenten dazuholen:", team: r.proposal ? { ...r.proposal, state: "offen" } : undefined };
+        return next;
+      });
+      if (r.proposal) log("frage", `Team-Vorschlag: ${r.proposal.names.join(", ")}`);
+    }
+    if (!answer.includes("lenzo-auftrag")) return;
+    // Aufträge gehen an das Team und an Agenten, die gerade vorgeschlagen wurden (sie kommen beim Losschicken dazu)
+    const names = [...teamProfiles(), ...poolProfiles()].map((p) => p.name);
     const { text, delegations } = parseDelegations(answer, names);
     setItems((list) => {
       const i = list.map((x) => x.kind).lastIndexOf("assistant");
       if (i < 0) return list;
       const next = [...list];
-      next[i] = { ...next[i], open: false, text: text || "Ich schlage diese Aufträge vor:", proposals: delegations.map((d) => ({ ...d, state: "offen" as const })) };
+      next[i] = { ...next[i], open: false, text: text || next[i].text || "Ich schlage diese Aufträge vor:", proposals: delegations.map((d) => ({ ...d, state: "offen" as const })) };
       return next;
     });
+  };
+  const decideTeam = (itemIndex: number, take: boolean) => {
+    const card = items[itemIndex]?.team;
+    if (!card || card.state !== "offen") return;
+    setItems((list) => list.map((it, i) => (i === itemIndex && it.team ? { ...it, team: { ...it.team, state: take ? "uebernommen" : "verworfen" } } : it)));
+    if (take) { onJoinTeam?.(card.names); log("auftrag-vergeben", `ins Team geholt: ${card.names.join(", ")}`); }
   };
   const decideProposal = (itemIndex: number, k: number, send: boolean) => {
     setItems((list) => list.map((it, i) => i !== itemIndex || !it.proposals ? it : { ...it, proposals: it.proposals.map((p, j) => (j === k ? { ...p, state: send ? "gesendet" : "verworfen" } : p)) }));
@@ -518,6 +546,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       sessionAllowed.current.clear();
     };
     invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; });
+    invoke<string>("read_file", { path: `${root}/${PROJECT_MD}` }).then((t) => { projectMdRef.current = t; }, () => { projectMdRef.current = ""; });
     // API-Agent: kein Prozess, die Sitzung ist der Verlauf. -1 heisst «bereit».
     if (isApi(agent)) {
       const run = { stopped: false };
@@ -653,7 +682,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const brief: string[] = [];
     if (!briefed.current && profile) brief.push(teammateBrief(profile, loadUser()));
     // Der Manager kennt sein Team und weiss, wie er Aufträge vorschlägt; alle wissen, wie sie dich etwas fragen
-    if (!briefed.current && isManager()) brief.push(teamBrief(teamProfiles()));
+    if (!briefed.current && isManager()) brief.push(teamBrief(teamProfiles(), poolProfiles()));
+    if (!briefed.current && projectMdRef.current) brief.push(projectBrief(projectMdRef.current));
     if (!briefed.current) brief.push(questionBrief());
     // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
     if (!briefed.current) brief.push(memoryBrief(memoryRef.current, agentKey()));
@@ -771,6 +801,18 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             {it.kind === "assistant"
               ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
               : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>}
+            {it.team && (
+              <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
+                <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
+                <div className="proposal-text"><b>Ins Team holen: {it.team.names.join(", ")}</b>{it.team.reason && <span>{it.team.reason}</span>}</div>
+                {it.team.state === "offen" ? (
+                  <div className="proposal-actions">
+                    <button className="primary-btn with-icon" onClick={() => decideTeam(i, true)}><UserPlus size={14} aria-hidden="true" />Ins Team holen</button>
+                    <button onClick={() => decideTeam(i, false)}>Verwerfen</button>
+                  </div>
+                ) : <span className="muted proposal-state">{it.team.state === "uebernommen" ? "Im Team" : "Verworfen"}</span>}
+              </div>
+            )}
             {it.proposals?.map((p, k) => (
               <div key={k} className={`proposal ${p.state}`}>
                 <AgentAvatar name={p.to} size={26} />
