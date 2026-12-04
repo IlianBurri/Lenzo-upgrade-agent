@@ -29,9 +29,10 @@ function WissenToggle() {
   );
 }
 import {
-  ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
+  ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, resolveTheme,
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
+import { ThemeSelector, type ThemePalette } from "./rare/ThemeSelector";
 
 type Section = "allgemein" | "aussehen" | "konto" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 // Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
@@ -105,6 +106,12 @@ export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUs
           <div className="settings-stack">
             <p><b>Lenzo Desktop</b> <span className="muted">0.1.0</span></p>
             <p className="muted">Deine Agenten laufen lokal über Claude Code oder Codex mit deinem eigenen Abo. Schlüssel liegen im Schlüsselbund des Systems, Einstellungen und Agenten auf diesem Gerät.</p>
+            <h4>Danke an</h4>
+            <p className="muted credits">
+              Modellauswahl, Fluid Orb, Ordner, Chat-Eingabe, Status, Websuche und Theme-Auswahl nach Komponenten von{" "}
+              <a href="https://rareui.com" onClick={(e) => { e.preventDefault(); void invoke("open_link", { url: "https://rareui.com" }); }}>Rare UI</a>{" "}
+              (© 2026 Swami Malode, MIT + Commons Clause + Attribution).
+            </p>
           </div>
         )}
       </div>
@@ -152,19 +159,19 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
   );
   return (
     <div className="settings-stack">
+      <h4>Farbschema</h4>
+      <ThemeSelector label="Farbschema" value={look.theme} onChange={(theme) => set({ theme: theme as Appearance["theme"] })} options={[
+        { value: "dunkel", label: "Dunkel", colors: previewPalette(look.palette, look.accent, "dark") },
+        { value: "hell", label: "Hell", colors: previewPalette(look.palette, look.accent, "light") },
+        { value: "system", label: "Wie das System", colors: previewPalette(look.palette, look.accent, "light"), split: previewPalette(look.palette, look.accent, "dark") },
+      ]} />
+
       <h4>Stile</h4>
-      <div className="style-grid">
-        {STYLES.map((st) => {
-          const pal = PALETTES[st.set.palette ?? look.palette][dark && st.set.theme !== "hell" ? "dark" : "light"];
-          const acc = st.set.accent && st.set.accent !== "eigene" ? ACCENTS[st.set.accent][dark ? "dark" : "light"] : "var(--accent)";
-          return (
-            <button key={st.id} className={`style-card ${activeStyle === st.id ? "on" : ""}`} onClick={() => set(st.set)} aria-pressed={activeStyle === st.id}>
-              <span className="style-swatch"><span style={{ background: pal.bg }} /><span style={{ background: pal.panel }} /><span style={{ background: acc }} /></span>
-              <b>{st.label}</b>
-            </button>
-          );
-        })}
-      </div>
+      <ThemeSelector label="Stil" size="sm" value={activeStyle ?? null} onChange={(id) => { const st = STYLES.find((x) => x.id === id); if (st) set(st.set); }}
+        options={STYLES.map((st) => {
+          const mode = st.set.theme === "hell" ? "light" : st.set.theme === "dunkel" ? "dark" : dark ? "dark" : "light";
+          return { value: st.id, label: st.label, colors: previewPalette(st.set.palette ?? look.palette, st.set.accent ?? look.accent, mode) };
+        })} />
 
       <h4>Vorschau</h4>
       <div className="look-preview" aria-hidden="true">
@@ -177,7 +184,6 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
       </div>
 
       <h4>Farben</h4>
-      <Seg label="Farbschema" value={look.theme} options={THEMES} onPick={(theme) => set({ theme })} />
       <Seg label="Farbwelt" value={look.palette} options={(Object.keys(PALETTES) as PaletteId[]).map((p) => [p, PALETTES[p].label])} onPick={(palette) => set({ palette })} />
       <div className="look-row">
         <span className="muted">Akzent</span>
@@ -256,4 +262,14 @@ function DefaultRights() {
       </div>
     </div>
   );
+}
+
+/** Farben einer Farbwelt für die kleine App-Vorschau (ThemeSelector) */
+export function previewPalette(palette: PaletteId, accent: Accent, mode: "dark" | "light"): ThemePalette {
+  const p = PALETTES[palette][mode];
+  return {
+    sidebar: p.panel, panel: p.bg, border: p.line, tile: p.raised, muted: p.hover,
+    strong: `color-mix(in srgb, ${p.muted} 70%, ${p.bg})`,
+    accent: accent === "eigene" ? "var(--accent)" : ACCENTS[accent][mode],
+  };
 }

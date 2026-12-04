@@ -3,6 +3,8 @@
 // zurück. Suche, Tastatur (Pfeile, Pos1/Ende, Enter, Esc), gleitende Markierung, unten Beschreibung mit Tempo und Tiefe.
 // Animationen mit der Web Animations API und Feder-Kurven (CSS linear()), ohne Zusatz-Bibliothek; «Bewegung reduziert»
 // schaltet sie ab. Kürzel statt Firmenlogos, damit keine fremden Marken verwendet werden.
+// Nach «model-picker» aus Rare UI (https://rareui.com). Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution
+// (Lizenz: https://github.com/swamimalode07/rare-ui).
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
