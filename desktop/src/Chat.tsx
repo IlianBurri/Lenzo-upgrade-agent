@@ -8,7 +8,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderMark } from "./providerLogos";
-import { ArrowUp, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
+import { ArrowUp, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
@@ -23,6 +23,7 @@ import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
 import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
+import { groupItems, workLabel } from "./chatGroups";
 import { parseDelegations, parseTeamProposal, teamBrief } from "./delegation";
 import { PROJECT_MD, projectBrief } from "./intro";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
@@ -614,6 +615,42 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     send(next.text, next);
   }, [busy, locked, queued, items]);
 
+  // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
+  const renderItem = (it: Item, i: number) => (
+          <div key={i} className="msg-wrap">
+            {it.from && <span className="msg-from">Auftrag von {it.from}</span>}
+            {it.kind === "assistant"
+              ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
+              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>}
+            {it.team && (
+              <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
+                <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
+                <div className="proposal-text"><b>Ins Team holen: {it.team.names.join(", ")}</b>{it.team.reason && <span>{it.team.reason}</span>}</div>
+                {it.team.state === "offen" ? (
+                  <div className="proposal-actions">
+                    <button className="primary-btn with-icon" onClick={() => decideTeam(i, true)}><UserPlus size={14} aria-hidden="true" />Ins Team holen</button>
+                    <button onClick={() => decideTeam(i, false)}>Verwerfen</button>
+                  </div>
+                ) : <span className="muted proposal-state">{it.team.state === "uebernommen" ? "Im Team" : "Verworfen"}</span>}
+              </div>
+            )}
+            {it.proposals?.map((p, k) => (
+              <div key={k} className={`proposal ${p.state}`}>
+                <AgentAvatar name={p.to} size={26} />
+                <div className="proposal-text"><b>Auftrag an {p.to}</b><span>{p.task}</span></div>
+                {p.state === "offen" ? (
+                  <div className="proposal-actions">
+                    <button className="primary-btn with-icon" onClick={() => decideProposal(i, k, true)}><Send size={14} aria-hidden="true" />Losschicken</button>
+                    <button onClick={() => decideProposal(i, k, false)}>Verwerfen</button>
+                  </div>
+                ) : <span className="muted proposal-state">{p.state === "gesendet" ? "Losgeschickt" : "Verworfen"}</span>}
+              </div>
+            ))}
+          </div>
+  );
+  // Aufgeklappte Arbeitsblöcke (Schlüssel aus chatGroups.ts)
+  const [openWork, setOpenWork] = useState<Set<number>>(new Set());
+
   // Kalender verbunden? Dann gibt es in der Eingabe einen Knopf, der die Termine der nächsten 7 Tage einfügt
   const [hasCalendar, setHasCalendar] = useState(false);
   useEffect(() => { invoke<boolean>("calendar_status").then(setHasCalendar, () => setHasCalendar(false)); }, [visible]);
@@ -798,38 +835,25 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {items.length === 0 && !busy && (profile
           ? <div className="chat-hello"><AgentAvatar name={profile.name} size={56} /><p>{greeting(profile, loadUser())}</p></div>
           : <div className="chat-empty muted">Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.</div>)}
-        {items.map((it, i) => (
-          <div key={i} className="msg-wrap">
-            {it.from && <span className="msg-from">Auftrag von {it.from}</span>}
-            {it.kind === "assistant"
-              ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
-              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>}
-            {it.team && (
-              <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
-                <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
-                <div className="proposal-text"><b>Ins Team holen: {it.team.names.join(", ")}</b>{it.team.reason && <span>{it.team.reason}</span>}</div>
-                {it.team.state === "offen" ? (
-                  <div className="proposal-actions">
-                    <button className="primary-btn with-icon" onClick={() => decideTeam(i, true)}><UserPlus size={14} aria-hidden="true" />Ins Team holen</button>
-                    <button onClick={() => decideTeam(i, false)}>Verwerfen</button>
-                  </div>
-                ) : <span className="muted proposal-state">{it.team.state === "uebernommen" ? "Im Team" : "Verworfen"}</span>}
-              </div>
-            )}
-            {it.proposals?.map((p, k) => (
-              <div key={k} className={`proposal ${p.state}`}>
-                <AgentAvatar name={p.to} size={26} />
-                <div className="proposal-text"><b>Auftrag an {p.to}</b><span>{p.task}</span></div>
-                {p.state === "offen" ? (
-                  <div className="proposal-actions">
-                    <button className="primary-btn with-icon" onClick={() => decideProposal(i, k, true)}><Send size={14} aria-hidden="true" />Losschicken</button>
-                    <button onClick={() => decideProposal(i, k, false)}>Verwerfen</button>
-                  </div>
-                ) : <span className="muted proposal-state">{p.state === "gesendet" ? "Losgeschickt" : "Verworfen"}</span>}
-              </div>
-            ))}
-          </div>
-        ))}
+        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.proposals?.length })), busy).map((seg) => {
+          if (seg.type === "item") return renderItem(items[seg.index], seg.index);
+          // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge
+          const shown = openWork.has(seg.key);
+          const lastStep = [...seg.indices].reverse().map((i) => items[i]).find((x) => x.kind !== "assistant");
+          return (
+            <div key={`w${seg.key}`} className={`work${seg.running ? " running" : ""}${shown ? " shown" : ""}`}>
+              <button className="work-head" aria-expanded={shown} disabled={seg.indices.length === 0}
+                onClick={() => setOpenWork((o) => { const n = new Set(o); if (n.has(seg.key)) n.delete(seg.key); else n.add(seg.key); return n; })}>
+                {seg.running && (profile ? <AgentAvatar name={profile.name} size={18} /> : <ProviderMark agent={agent} size={18} />)}
+                <span className="work-label">{seg.running ? (status === "arbeitet" ? "arbeitet" : "denkt nach") : workLabel(seg.indices.map((i) => items[i].kind), false)}</span>
+                {seg.running && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}
+                {seg.running && lastStep && <span className="work-last">{lastStep.text}</span>}
+                {seg.indices.length > 0 && <ChevronRight size={14} className="work-caret" aria-hidden="true" />}
+              </button>
+              {shown && <div className="work-body">{seg.indices.map((i) => renderItem(items[i], i))}</div>}
+            </div>
+          );
+        })}
         {queued.length > 0 && <div className="msg muted waiting">{queued.length} Auftrag/Aufträge warten, bis {profile?.name ?? agentLabel} frei ist.</div>}
         {approvals.map((a) => (
           <div key={a.requestId} className={`approval ${a.critical ? "critical" : ""}`} role="alertdialog" aria-label={`Freigabe: ${a.title}`}>
@@ -846,13 +870,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             </div>
           </div>
         ))}
-        {busy && approvals.length === 0 && status !== "schreibt" && (
-          <div className="msg thinking" aria-live="polite">
-            {profile ? <AgentAvatar name={profile.name} size={22} /> : <ProviderMark agent={agent} size={26} />}
-            <span className="thinking-text">{status === "arbeitet" ? "arbeitet" : "denkt nach"}</span>
-            <span className="dots" aria-hidden="true"><i /><i /><i /></span>
-          </div>
-        )}
         <div ref={bottom} />
       </div>
       {locked && (

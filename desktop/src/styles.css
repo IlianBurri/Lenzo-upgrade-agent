@@ -1670,3 +1670,25 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 .settings-nav .settings-tile { background: transparent !important; color: var(--muted); width: 18px; height: 18px; }
 .settings-nav button.on .settings-tile, .settings-nav button:hover .settings-tile { color: var(--text); }
 .settings-nav .settings-tile svg { color: inherit; }
+
+/* Arbeitsschritte wie bei Claude (chatGroups.ts): zugeklappte Zeile, aufgeklappt mit feiner Linie links */
+.work { display: grid; gap: 6px; }
+.work-head { display: inline-flex; align-items: center; gap: 7px; justify-self: start; max-width: 100%; min-height: 26px; padding: 2px 8px 2px 4px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); font-size: 12.5px; text-align: left; }
+.work-head:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.work-head:disabled { cursor: default; opacity: 1; }
+.work-label { white-space: nowrap; }
+.work.running .work-label { color: var(--text); }
+.work-last { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11.5px var(--mono); color: var(--muted); }
+.work-caret { flex: none; transition: transform .15s; }
+.work.shown .work-caret { transform: rotate(90deg); }
+.work-body { display: grid; gap: 6px; margin-left: 11px; padding-left: 12px; border-left: 1px solid var(--line); }
+.work-body .msg.assistant { color: var(--muted); font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .work-caret { transition: none; } }
+.work .dots i { width: 4px; height: 4px; background: var(--busy); }
+/* Skills-Import: alle auswählen */
+.mcp-form-foot:has(.import-all) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.import-all { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.import-all:hover { color: var(--text); }
+.import-group-head { display: flex; align-items: center; gap: 8px; }
+.import-all-link { min-height: 0; padding: 0 4px; border: 0; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 500; text-transform: none; letter-spacing: 0; text-decoration: underline; text-underline-offset: 2px; }
+.import-all-link:hover { color: var(--text); background: transparent; }
