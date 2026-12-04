@@ -11,6 +11,7 @@ import { Check, ChevronsUpDown, Search } from "lucide-react";
 
 import { defaultModel, isApi, type AgentKind as Agent } from "./agentProfiles";
 import { ProviderMark } from "./providerLogos";
+import { EffortSlider } from "./EffortSlider";
 
 interface Option { value: string; label: string; note: string; speed?: number; depth?: number }
 
@@ -87,7 +88,7 @@ function Meter({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function ModelPicker({ agent, value, onChange }: { agent: Agent; value: string; onChange: (v: string) => void }) {
+export function ModelPicker({ agent, value, onChange, effort, onEffort }: { agent: Agent; value: string; onChange: (v: string) => void; /** Denkstärke (EffortSlider), nur Claude Code und Codex */ effort?: string; onEffort?: (v: string) => void }) {
   const uid = useId();
   const listId = `${uid}-list`;
   const [phase, setPhase] = useState<Phase>("closed");
@@ -241,6 +242,8 @@ export function ModelPicker({ agent, value, onChange }: { agent: Agent; value: s
   }, [active, entries, phase, open]);
 
   const onPanelKey = (e: React.KeyboardEvent) => {
+    // Der Regler für die Denkstärke behält seine Pfeiltasten
+    if ((e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type === "range") { if (e.key === "Escape") { e.preventDefault(); close(value, true); } return; }
     const n = entries.length;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (n) setActive((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + n) % n); }
     else if (e.key === "Home" || e.key === "End") { e.preventDefault(); setActive(e.key === "Home" ? 0 : Math.max(0, n - 1)); }
@@ -301,6 +304,9 @@ export function ModelPicker({ agent, value, onChange }: { agent: Agent; value: s
               ))}
               {entries.length === 0 && <div className="mp-empty">Kein Modell passt</div>}
             </div>
+            {onEffort && (agent === "claude" || agent === "codex") && (
+              <div className="mp-effort"><EffortSlider value={effort ?? ""} onChange={onEffort} codex={agent === "codex"} /></div>
+            )}
             {current && (
               <div className="mp-detail">
                 <span key={current.id} className="mp-detail-text">{current.note}</span>

@@ -25,6 +25,7 @@ import { announceApproval, announceDone, announceQuestion, closeQuestion, withdr
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { groupItems, workLabel } from "./chatGroups";
 import { FluidOrb } from "./rare/FluidOrb";
+import { loadEffort, saveEffort } from "./EffortSlider";
 import { AiStatus, stateOfStep } from "./rare/AiStatus";
 import { WebSearch } from "./rare/WebSearch";
 import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
@@ -83,6 +84,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
   const [model, setModel] = useState(() => fixed ? fixed.model : localStorage.getItem(`lenzo.model.${localStorage.getItem("lenzo.agent") ?? "claude"}`) ?? "");
+  // Denkstärke (EffortSlider in der Modellauswahl): pro Agent, im allgemeinen Chat pro Anbieter; "" = Standard des CLI
+  const effortKey = fixedProfile ?? `chat:${localStorage.getItem("lenzo.agent") ?? "claude"}`;
+  const [effort, setEffort] = useState(() => loadEffort(effortKey));
   const [agent, setAgent] = useState<Agent>(() => {
     if (fixed) return agentOf(fixed.provider);
     const saved = localStorage.getItem("lenzo.agent");
@@ -609,8 +613,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     });
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
-      ? Promise.resolve({ dir: root, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms) })
-      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn() }));
+      ? Promise.resolve({ dir: root, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), effort })
+      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
     lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, args)).then((n) => {
       if (cancelled) { void invoke(cmd.stop, { id: n }); throw new Error("Die Sitzung wurde inzwischen beendet."); }
@@ -626,7 +630,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       sid.current = null;
       resetSession();
     };
-  }, [root, mode, lenzo, agent, model, profileId, gen, permsKey]);
+  }, [root, mode, lenzo, agent, model, effort, profileId, gen, permsKey]);
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [items, approvals]);
   // Live-Team: der Verlauf geht (verschlüsselt) an die anderen, die mitlesen (liveShare.ts)
@@ -843,7 +847,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           </label>
           <div className="panel-row">
             <span>Modell</span>
-            <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v); }} />
+            <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v); }}
+              effort={effort} onEffort={(v) => { setEffort(v); saveEffort(effortKey, v); }} />
           </div>
           <div className="panel-row">
             <span>Modus</span>

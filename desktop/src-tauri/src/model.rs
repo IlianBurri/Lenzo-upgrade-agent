@@ -10,9 +10,37 @@ pub fn check(model: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err("Der Modellname enthält nicht erlaubte Zeichen.".into()) }
 }
 
+/// Denkstärke aus dem Regler der Modellauswahl: leer (Standard des CLI) oder eine der Stufen von Claude Code
+pub fn effort(e: &str) -> Result<Option<&str>, String> {
+    match e {
+        "" => Ok(None),
+        "low" | "medium" | "high" | "xhigh" | "max" => Ok(Some(e)),
+        _ => Err("Unbekannte Denkstärke.".into()),
+    }
+}
+
+/// Codex kennt weniger Stufen: alles über «medium» wird «high»
+pub fn codex_effort(e: &str) -> Option<&'static str> {
+    match e {
+        "low" => Some("low"),
+        "medium" => Some("medium"),
+        "high" | "xhigh" | "max" => Some("high"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::check;
+    use super::{check, codex_effort, effort};
+
+    #[test]
+    fn effort_levels() {
+        assert_eq!(effort("").unwrap(), None);
+        assert_eq!(effort("xhigh").unwrap(), Some("xhigh"));
+        assert!(effort("--max").is_err());
+        assert_eq!(codex_effort("max"), Some("high"));
+        assert_eq!(codex_effort(""), None);
+    }
 
     #[test]
     fn accepts_normal_names_and_rejects_flags_and_spaces() {
