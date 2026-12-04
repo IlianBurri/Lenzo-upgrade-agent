@@ -1,6 +1,7 @@
 // Tickets im «Wissen»: ganz normale Seiten mit Eigenschaften oben im Kopf (YAML-Frontmatter wie in Obsidian),
 // abgelegt in «<Projekt>/Tickets/». Das Board liest nur diese Köpfe, der Text darunter ist eine Wiki-Seite wie jede andere.
 import { titleOf } from "./wiki";
+import { localDay } from "./log";
 
 export type Status = "backlog" | "offen" | "in-arbeit" | "erledigt";
 export type Priority = "hoch" | "mittel" | "niedrig";
@@ -117,7 +118,7 @@ export function nextId(project: string, tickets: Ticket[]): string {
 }
 
 /** Neues Ticket: Pfad und Inhalt */
-export function newTicket(title: string, project: string, status: Status, tickets: Ticket[], today = new Date().toISOString().slice(0, 10)): { path: string; content: string } {
+export function newTicket(title: string, project: string, status: Status, tickets: Ticket[], today = localDay()): { path: string; content: string } {
   const id = nextId(project, tickets);
   const clean = title.trim().replace(/[\\/:*?"<>|]/g, "-") || "Neues Ticket";
   const path = `${project ? `${project}/` : ""}Tickets/${id} ${clean}.md`;

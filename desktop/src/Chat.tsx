@@ -22,7 +22,7 @@ import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
 import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
-import { parseQuestions, questionBrief } from "./question";
+import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { parseDelegations, parseTeamProposal, teamBrief } from "./delegation";
 import { PROJECT_MD, projectBrief } from "./intro";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
@@ -673,8 +673,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (!preset) { setInput(""); setFiles([]); }
     setBusy(true);
     push({ kind: "user", text, from: req?.fromName });
-    for (const id of openQuestions.current) closeQuestion(id);
-    openQuestions.current = [];
+    // Offene Fragen beantwortest nur du (im Chat, im Posteingang oder vom Handy), nicht ein Ergebnis, ein Job oder eine Routine
+    if (answersQuestion(req?.fromName)) {
+      for (const id of openQuestions.current) closeQuestion(id);
+      openQuestions.current = [];
+    }
     routineRun.current = req?.fromName === "Routine";
     log("auftrag", req?.fromName ? `von ${req.fromName}: ${text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };

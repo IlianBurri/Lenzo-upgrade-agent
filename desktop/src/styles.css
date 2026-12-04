@@ -1522,6 +1522,8 @@ body.resizing * { cursor: col-resize !important; }
 .dash-state { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .dash-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dash-dot.st-frage { background: #e5c15c; }
+.dash-dot.st-problem { background: var(--danger); }
+.dash-card.st-problem { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
 .dash-dot.st-arbeitet { background: var(--accent); animation: lz-pulse 1.2s ease-in-out infinite; }
 .dash-dot.st-fertig { background: var(--ok); }
 .dash-row { display: flex; align-items: center; gap: 10px; min-height: 22px; font-size: 12.5px; }

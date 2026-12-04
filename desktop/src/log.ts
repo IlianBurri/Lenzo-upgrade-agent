@@ -42,7 +42,10 @@ export function parseLog(text: string): LogEntry[] {
   return out.reverse();
 }
 
-export const dayOf = (iso: string) => iso.slice(0, 10);
+/** Tag (YYYY-MM-DD) in der Ortszeit des Rechners, nicht in UTC: «heute» beginnt um Mitternacht bei dir */
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Tag eines Zeitstempels (ISO, gespeichert in UTC) in Ortszeit */
+export const dayOf = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : localDay(d); };
 
 /** Kosten pro Agent an einem Tag (YYYY-MM-DD) */
 export function costByAgent(entries: LogEntry[], day: string): Record<string, { name: string; cost: number }> {
@@ -59,7 +62,7 @@ export function costByAgent(entries: LogEntry[], day: string): Record<string, { 
 
 const SPEND_KEY = "lenzo.spend";
 type Store = Pick<Storage, "getItem" | "setItem">;
-const today = (now = new Date()) => now.toISOString().slice(0, 10);
+const today = (now = new Date()) => localDay(now);
 
 /** Ausgaben eines Agenten heute (über alle Projekte) */
 export function spentToday(agent: string, s: Pick<Storage, "getItem"> = localStorage, now = new Date()): number {
