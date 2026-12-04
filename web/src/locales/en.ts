@@ -1,5 +1,16 @@
 // English. Key = German source text (see i18n.ts).
 export const en: Record<string, string> = {
+  "Dieser Link ist ungültig": "This link is invalid",
+  "Starte die Anmeldung nochmal in Lenzo IDE: Konto-Symbol unten links, dann «Bei Lenzo anmelden».": "Start the sign-in again in Lenzo IDE: account icon at the bottom left, then “Sign in to Lenzo”.",
+  "Lenzo IDE ist verbunden": "Lenzo IDE is connected",
+  "Du kannst dieses Fenster schliessen und zu Lenzo IDE zurückkehren.": "You can close this window and go back to Lenzo IDE.",
+  "Lenzo IDE wurde nicht verbunden. Du kannst dieses Fenster schliessen.": "Lenzo IDE was not connected. You can close this window.",
+  "Lenzo IDE verbinden": "Connect Lenzo IDE",
+  "Lenzo IDE auf «{device}» möchte sich mit deinem Konto verbinden.": "Lenzo IDE on “{device}” wants to connect to your account.",
+  "Lenzo IDE möchte sich mit deinem Konto verbinden.": "Lenzo IDE wants to connect to your account.",
+  "Deine Agenten sehen dann deinen Bauplan, und später Wissen und Tickets. Du kannst die Verbindung jederzeit in Lenzo IDE oder hier trennen.": "Your agents can then see your blueprint, and later your knowledge and tickets. You can disconnect at any time in Lenzo IDE or here.",
+  "Verbinden": "Connect",
+  "Unerwartete Antwort.": "Unexpected response.",
   "30 T": "30 d", "30 Tage": "30 days", "5-Stunden-Fenster": "5-hour window", "7 T": "7 d", "7 Tage": "7 days",
   "7-Tage-Fenster": "7-day window", "90 T": "90 d",
   "Abbrechen": "Cancel", "Abgebrochen": "Cancelled", "Abo über Claude-Code-Login": "Subscription via Claude Code login",

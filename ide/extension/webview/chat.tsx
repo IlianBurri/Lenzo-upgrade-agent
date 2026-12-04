@@ -7,6 +7,7 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import type { FromView, SeatInfo, ToView } from "../src/chat";
 import { STRINGS, langOf } from "../src/i18n";
+import { MODELS, PROVIDERS, modelLabel, type Provider } from "../src/models";
 import "./chat.css";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromView): void };
@@ -21,6 +22,8 @@ type Item =
   | { kind: "note"; text: string; tone: "muted" | "error" }
   | { kind: "delegated"; to: string; task: string }
   | { kind: "result"; from: string; ok: boolean }
+  | { kind: "login" }
+  | { kind: "proof"; id: string; files: number; running: boolean; results: { label: string; ok: boolean; ms: number; tail: string }[]; pending: string[]; undone?: number }
   | { kind: "approval"; id: string; title: string; detail: string; critical: boolean };
 
 // Aufträge deines Buddys stehen als Block in seiner Antwort; im Chat zeigt Lenzo sie als Karte statt als Code
@@ -45,6 +48,13 @@ function reduce(items: Item[], m: SeatMsg): Item[] {
     case "error": return [...close(items), { kind: "note", text: m.text, tone: "error" }];
     case "delegated": return [...close(items), { kind: "delegated", to: m.to, task: m.task }];
     case "result": return [...close(items), { kind: "result", from: m.from, ok: m.ok }];
+    case "login": return [...close(items).filter((x) => x.kind !== "login"), { kind: "login" }];
+    // Beweis kommt mehrmals (läuft, fertig): dieselbe Karte an ihrem Platz aktualisieren
+    case "proof": {
+      const item = { kind: "proof" as const, id: m.id, files: m.files, running: m.running, results: m.results, pending: m.pending };
+      return items.some((x) => x.kind === "proof" && x.id === m.id) ? items.map((x) => (x.kind === "proof" && x.id === m.id ? item : x)) : [...close(items), item];
+    }
+    case "undone": return items.map((x) => (x.kind === "proof" && x.id === m.id ? { ...x, undone: m.files } : x));
     case "done": return [...close(items), ...(m.cost > 0 ? [{ kind: "note" as const, text: t.done(m.cost.toFixed(3)), tone: "muted" as const }] : [])];
     default: return items;
   }
@@ -55,6 +65,31 @@ const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 function Avatar({ seat, size = 18 }: { seat: Pick<SeatInfo, "name" | "color">; size?: number }) {
   if (!seat.color) return <span className="avatar plain" style={{ width: size, height: size }} aria-hidden="true">A</span>;
   return <span className="avatar" style={{ width: size, height: size, background: seat.color, fontSize: Math.round(size * 0.55) }} aria-hidden="true">{initial(seat.name)}</span>;
+}
+
+function Proof({ it }: { it: Extract<Item, { kind: "proof" }> }) {
+  const failed = it.results.some((r) => !r.ok);
+  const none = !it.running && it.results.length === 0;
+  const state = it.running ? "" : none ? "none" : failed ? "bad" : "good";
+  return (
+    <div className={`proof ${state}`}>
+      <div className="proof-title">{t.proofTitle(it.files)}</div>
+      {it.results.map((r) => (
+        <details key={r.label} className={`proof-check ${r.ok ? "ok" : "bad"}`} open={!r.ok}>
+          <summary><span aria-hidden="true">{r.ok ? "✓" : "✗"}</span> {r.label} <small>{(r.ms / 1000).toFixed(1)} s</small></summary>
+          {r.tail && <pre>{r.tail}</pre>}
+        </details>
+      ))}
+      {it.pending.map((label, i) => <div key={label} className="proof-check wait">{label} <small>{i === 0 && it.running ? t.proofRunning : ""}</small></div>)}
+      {!it.running && <p className="proof-verdict">{none ? t.proofNone : failed ? t.proofFailed : t.proofOk}</p>}
+      {it.undone !== undefined ? <p className="proof-verdict">{t.undone(it.undone)}</p> : (
+        <div className="approval-actions">
+          {failed && !it.running && <button className="primary" onClick={() => vscode.postMessage({ type: "fix", id: it.id })}>{t.fix}</button>}
+          <button onClick={() => vscode.postMessage({ type: "undo", id: it.id })}>{t.undo}</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Approval({ it }: { it: Extract<Item, { kind: "approval" }> }) {
@@ -108,6 +143,51 @@ function Picker({ seats, active }: { seats: SeatInfo[]; active: SeatInfo | undef
             </button>
           ))}
           <button role="menuitem" className="picker-item add" onClick={() => { vscode.postMessage({ type: "newBuddy" }); setOpen(false); }}>{t.newBuddy}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Modell und Anbieter für das laufende Gespräch, unten in der Eingabe (wie in Cursor) */
+function ModelPicker({ seat, disabled }: { seat: SeatInfo | undefined; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    addEventListener("mousedown", off);
+    addEventListener("keydown", esc);
+    return () => { removeEventListener("mousedown", off); removeEventListener("keydown", esc); };
+  }, [open]);
+  if (!seat) return <small className="model-status">{t.status}</small>;
+  const name = (p: Provider, m: string) => modelLabel(p, m, t.modelDefault);
+  const current = `${PROVIDERS.find((p) => p.id === seat.provider)?.label} · ${name(seat.provider, seat.model)}`;
+  // Ein eigenes Modell des Buddys (nicht in der Liste) bleibt wählbar
+  const options = (p: Provider) => (p === seat.provider && seat.model && !MODELS[p].some((x) => x.id === seat.model) ? [...MODELS[p], { id: seat.model, label: seat.model }] : MODELS[p]);
+  const choose = (provider: Provider, model: string) => { vscode.postMessage({ type: "model", provider, model }); setOpen(false); };
+  return (
+    <div className="model-picker" ref={box}>
+      <button className="model-btn" disabled={disabled} aria-haspopup="menu" aria-expanded={open} title={`${t.modelPick} · ${t.status}`} onClick={() => setOpen((v) => !v)}>
+        {current} <span className="chev" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="picker-menu model-menu" role="menu" aria-label={t.modelPick}>
+          {PROVIDERS.map((p) => (
+            <div key={p.id} role="group" aria-label={p.label}>
+              <div className="menu-group">{p.label}</div>
+              {options(p.id).map((m) => {
+                const on = seat.provider === p.id && seat.model === m.id;
+                return (
+                  <button key={m.id || "default"} role="menuitemradio" aria-checked={on} className={`picker-item${on ? " on" : ""}`} onClick={() => choose(p.id, m.id)}>
+                    <span className="who"><b>{name(p.id, m.id)}</b></span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          <div className="menu-hint">{t.modelOther}</div>
         </div>
       )}
     </div>
@@ -216,6 +296,13 @@ function App() {
             }
             case "result": return <div key={i} className={`note ${it.ok ? "muted" : "error"}`}>{it.ok ? t.resultFrom(it.from) : t.cancelledFrom(it.from)}</div>;
             case "approval": return <Approval key={it.id} it={it} />;
+            case "proof": return <Proof key={it.id} it={it} />;
+            case "login": return (
+              <div key={i} className="approval">
+                <div className="approval-title">{t.connectNeeded}</div>
+                <div className="approval-actions"><button className="primary" onClick={() => vscode.postMessage({ type: "connect" })}>{t.connect}</button></div>
+              </div>
+            );
           }
         })}
         {busy && !items.some((x) => x.kind === "approval") && <div className="working">{t.working}</div>}
@@ -225,7 +312,7 @@ function App() {
           disabled={!folder} onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="composer-row">
-          <small>{t.status}</small>
+          <ModelPicker seat={active} disabled={busy} />
           {busy
             ? <button onClick={() => vscode.postMessage({ type: "stop" })}>{t.stop}</button>
             : <button className="primary" disabled={!input.trim() || !folder} onClick={send}>{t.send}</button>}

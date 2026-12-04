@@ -41,6 +41,10 @@ export function SkillsSettings() {
   const q = query.trim().toLowerCase();
   const shown = found?.filter((f) => !q || `${f.name} ${f.description} ${f.origin}`.toLowerCase().includes(q)) ?? [];
   const groups = [...new Set(shown.map((f) => f.origin))];
+  // Auswählbar: was die Suche zeigt und noch nicht importiert ist
+  const selectable = shown.filter((f) => !known.has(f.path)).map((f) => f.path);
+  const allPicked = selectable.length > 0 && selectable.every((p) => picked.has(p));
+  const togglePick = (paths: string[], on: boolean) => setPicked((p) => { const n = new Set(p); for (const x of paths) { if (on) n.add(x); else n.delete(x); } return n; });
 
   const toggle = (agentId: string, id: string) => {
     const next = agents.map((a) => a.id !== agentId ? a : { ...a, skills: a.skills?.includes(id) ? a.skills.filter((x) => x !== id) : [...(a.skills ?? []), id] });
@@ -113,7 +117,10 @@ export function SkillsSettings() {
             {shown.length === 0 && <p className="muted">Keine Treffer.</p>}
             {groups.map((g) => (
               <div key={g}>
-                <h5>{g}</h5>
+                <h5 className="import-group-head">{g}
+                  {(() => { const open = shown.filter((f) => f.origin === g && !known.has(f.path)); const all = open.length > 0 && open.every((f) => picked.has(f.path));
+                    return open.length > 0 && <button type="button" className="import-all-link" onClick={() => togglePick(open.map((f) => f.path), !all)}>{all ? "keine" : "alle"}</button>; })()}
+                </h5>
                 {shown.filter((f) => f.origin === g).slice(0, 200).map((f) => (
                   <label key={f.path} className={`import-item ${known.has(f.path) ? "done" : ""}`}>
                     <input type="checkbox" disabled={known.has(f.path)} checked={known.has(f.path) || picked.has(f.path)}
@@ -124,7 +131,17 @@ export function SkillsSettings() {
               </div>
             ))}
           </div>
-          <div className="mcp-form-foot"><button className="primary-btn with-icon" disabled={picked.size === 0} onClick={doImport}><Download size={15} aria-hidden="true" />{picked.size} importieren</button></div>
+          <div className="mcp-form-foot">
+            {/* Alle auswählen: alles, was die Suche gerade zeigt und noch nicht importiert ist */}
+            {selectable.length > 0 && (
+              <label className="import-all">
+                <input type="checkbox" checked={allPicked} ref={(el) => { if (el) el.indeterminate = !allPicked && selectable.some((p) => picked.has(p)); }}
+                  onChange={() => togglePick(selectable, !allPicked)} />
+                {allPicked ? "Auswahl aufheben" : `Alle auswählen (${selectable.length})`}
+              </label>
+            )}
+            <button className="primary-btn with-icon" disabled={picked.size === 0} onClick={doImport}><Download size={15} aria-hidden="true" />{picked.size} importieren</button>
+          </div>
         </div>
       )}
       {form && (

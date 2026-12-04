@@ -98,6 +98,9 @@ const newId = () => randomUUID().slice(0, 8);
 const now = () => new Date().toISOString();
 const sha256 = (s: string) => createHash("sha256").update(s).digest();
 const OWNER = "owner";
+/** Wie lange ein Anmelde-Code für Lenzo IDE gilt */
+const IDE_CODE_TTL = 5 * 60_000;
+interface IdeKey { id: string; hash: string; device: string; createdAt: string }
 /** Antworten der Einrichtung nach der ersten Anmeldung: nur diese Werte werden gespeichert */
 const PROFILE_CHOICES = {
   experience: ["none", "some", "pro"],
@@ -807,6 +810,23 @@ export function createApp(deps: Deps) {
       return { key };
     }],
     ["DELETE", "/api/mcp/key", async ({ identity }) => { await revokeMcpKey(identity.userId); return { ok: true }; }],
+    // Anmeldung aus Lenzo IDE ohne Schlüssel zum Kopieren: Die IDE öffnet /app/ide-login im Browser, hier gibt es nach
+    // dem Bestätigen einen Code für fünf Minuten, den nur die IDE mit ihrem Prüfwert (PKCE) gegen einen eigenen
+    // Geräte-Schlüssel tauscht (POST /api/ide/token). Zurück geht es nur an 127.0.0.1 auf dem Rechner der IDE.
+    ["POST", "/api/ide/authorize", async ({ identity, body: b }) => {
+      const challenge = str(b.challenge, "Prüfwert");
+      if (!/^[\w-]{43}$/.test(challenge)) throw new HttpError(400, "Ungültiger Prüfwert.");
+      const port = Number(b.port);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new HttpError(400, "Ungültiger Port.");
+      const state = str(b.state, "Status");
+      if (!/^[\w-]{16,128}$/.test(state)) throw new HttpError(400, "Ungültiger Status.");
+      const device = typeof b.device === "string" ? b.device.replace(/[^\w .-]/g, "").trim().slice(0, 60) : "";
+      const code = randomBytes(24).toString("base64url");
+      await db.put("settings", `idecode:${sha256(code).toString("hex")}`, { userId: identity.userId, login: identity.login, challenge, device, exp: Date.now() + IDE_CODE_TTL });
+      return { redirect: `http://127.0.0.1:${port}/callback?code=${code}&state=${state}` };
+    }],
+    ["GET", "/api/ide/keys", async ({ identity }) => (await db.get<IdeKey[]>("settings", `idekeys:${identity.userId}`)) ?? []],
+    ["DELETE", "/api/ide/keys/:id", async ({ identity, params }) => ({ ok: await revokeIdeKey(identity.userId, params.id) })],
 
     // Einrichtung ohne Terminal: Stand abfragen, Workflow-PR mergen, Schlüssel als Secret anlegen
     ["GET", "/api/repos/:id/setup", async ({ params, identity }) => {
@@ -995,6 +1015,46 @@ export function createApp(deps: Deps) {
     if (old) await db.del("settings", `mcp:${old.hash}`);
     await db.del("settings", `mcpkey:${userId}`);
   };
+  /** Geräte-Schlüssel von Lenzo IDE entfernen. id = die ersten 12 Zeichen des Hashs. */
+  const revokeIdeKey = async (userId: string, id: string) => {
+    const list = (await db.get<IdeKey[]>("settings", `idekeys:${userId}`)) ?? [];
+    const hit = list.find((k) => k.id === id);
+    if (!hit) return false;
+    await db.del("settings", `mcp:${hit.hash}`);
+    await db.put("settings", `idekeys:${userId}`, list.filter((k) => k.id !== id));
+    return true;
+  };
+  /** Code aus /api/ide/authorize gegen einen Geräte-Schlüssel tauschen. Jeder Code gilt einmal und fünf Minuten. */
+  const ideToken = async (body: Record<string, unknown> | undefined): Promise<ApiResponse> => {
+    const code = body?.code, verifier = body?.verifier;
+    if (typeof code !== "string" || !/^[\w-]{20,100}$/.test(code)) throw new HttpError(400, "Ungültiger Code.");
+    if (typeof verifier !== "string" || !/^[\w.~-]{43,128}$/.test(verifier)) throw new HttpError(400, "Ungültiger Prüfwert.");
+    const id = `idecode:${sha256(code).toString("hex")}`;
+    const saved = await db.get<{ userId: string; login: string; challenge: string; device: string; exp: number }>("settings", id);
+    if (saved) await db.del("settings", id);
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const matches = !!saved && saved.challenge.length === challenge.length && timingSafeEqual(Buffer.from(challenge), Buffer.from(saved.challenge));
+    if (!saved || saved.exp < Date.now() || !matches) {
+      throw new HttpError(400, "Die Anmeldung ist abgelaufen. Bitte in Lenzo IDE nochmal anmelden.");
+    }
+    if (!(saved.userId === await adminId() || await db.get("member", saved.userId))) throw new HttpError(403, "Dein Konto ist noch nicht freigeschaltet.");
+    const key = `relvo_mcp_${randomBytes(24).toString("base64url")}`;
+    const hash = sha256(key).toString("hex");
+    await db.put("settings", `mcp:${hash}`, { userId: saved.userId, ide: true });
+    const list = (await db.get<IdeKey[]>("settings", `idekeys:${saved.userId}`)) ?? [];
+    await db.put("settings", `idekeys:${saved.userId}`, [...list, { id: hash.slice(0, 12), hash, device: saved.device || "Lenzo IDE", createdAt: now() }].slice(-20));
+    return { status: 200, body: { key, account: { id: saved.userId, label: saved.login || "Lenzo" } } };
+  };
+  /** Lenzo IDE meldet sich ab: der eigene Geräte-Schlüssel wird ungültig */
+  const ideRevoke = async (authorization: string | undefined): Promise<ApiResponse> => {
+    const key = authorization?.match(/^Bearer (relvo_mcp_[\w-]{20,})$/)?.[1];
+    if (!key) return { status: 401, body: { error: "Kein Schlüssel." } };
+    const hash = sha256(key).toString("hex");
+    const owner = (await db.get<{ userId: string; ide?: boolean }>("settings", `mcp:${hash}`));
+    if (!owner?.ide) return { status: 200, body: { ok: true } };
+    await revokeIdeKey(owner.userId, hash.slice(0, 12));
+    return { status: 200, body: { ok: true } };
+  };
   /** Konto hinter einem persönlichen Schlüssel, nur solange es zugelassen ist */
   const keyOwner = async (authorization: string | undefined) => {
     const key = authorization?.match(/^Bearer (relvo_mcp_[\w-]{20,})$/)?.[1];
@@ -1086,6 +1146,13 @@ export function createApp(deps: Deps) {
       if (req.path.startsWith("/api/desktop/github/")) return await desktopGithub(req);
       if (req.path === "/api/desktop/update" && req.method === "GET") return await desktopUpdate(req);
       if (req.path === "/api/desktop/sync") return await desktopSync(req);
+      if (req.path === "/api/ide/token" && req.method === "POST") return await ideToken(req.body as Record<string, unknown> | undefined);
+      if (req.path === "/api/ide/revoke" && req.method === "POST") return await ideRevoke(req.authorization);
+      // Wer ist angemeldet? Für Lenzo IDE mit dem Geräte-Schlüssel
+      if (req.path === "/api/ide/me" && req.method === "GET") {
+        const owner = await keyOwner(req.authorization);
+        return owner ? { status: 200, body: { id: owner } } : { status: 401, body: { error: "Nicht angemeldet." } };
+      }
       // Bauplan aus dem Web in die Desktop-App holen, mit dem Lenzo-Schlüssel
       if (req.path === "/api/desktop/blueprint" && req.method === "GET") {
         const owner = await keyOwner(req.authorization);

@@ -4,6 +4,7 @@
 import * as vscode from "vscode";
 import { DEFAULT_PERMS, type Perms } from "../../../desktop/src/permissions";
 import type { Lang } from "./i18n";
+import { isProvider, type Provider } from "./models";
 
 export type Scope = "user" | "project";
 
@@ -16,7 +17,9 @@ export interface Buddy {
   role: string;
   color: string;
   perms: Perms;
-  /** Leer: das Standardmodell von Claude Code */
+  /** Wer arbeitet: Claude Code (Standard) oder Codex, jeweils mit dem eigenen Abo */
+  provider?: Provider;
+  /** Leer: das Standardmodell des Anbieters */
   model?: string;
   /** Dein persönlicher Buddy: kennt das Team und vergibt Arbeit. Höchstens einer. */
   personal?: boolean;
@@ -108,6 +111,7 @@ function clean(x: unknown, scope: Scope): Buddy | null {
     role: typeof b.role === "string" ? b.role.slice(0, 4000) : "",
     color: typeof b.color === "string" && /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : COLORS[0],
     perms: { dateien: level(p.dateien, DEFAULT_PERMS.dateien), befehle: level(p.befehle, DEFAULT_PERMS.befehle), web: level(p.web, DEFAULT_PERMS.web), apps: level(p.apps, DEFAULT_PERMS.apps) },
+    provider: isProvider(b.provider) && b.provider !== "claude" ? b.provider : undefined,
     model: typeof b.model === "string" && b.model.trim() ? b.model.trim().slice(0, 80) : undefined,
     personal: b.personal === true || undefined,
     scope,

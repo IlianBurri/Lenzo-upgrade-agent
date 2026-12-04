@@ -41,7 +41,7 @@ export function useTelegram(h: Handlers) {
         const a = e.approval;
         void send(`${a.critical ? "Wichtiger Schritt. " : ""}${a.agent} (${a.project}) möchte: ${a.title}${a.detail ? `\n${a.detail.slice(0, 600)}` : ""}`,
           [["Erlauben", buttonData(true, a.id)], ["Ablehnen", buttonData(false, a.id)]]);
-      } else {
+      } else if (e.type === "done") {
         const d = e.done;
         const policy = loadPolicy();
         // Routinen (z. B. der Morgenbericht) kommen immer, ausser bei «Nie»

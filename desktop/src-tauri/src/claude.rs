@@ -26,6 +26,8 @@ pub struct Sessions {
     next: AtomicU32,
 }
 
+// Die Argumente kommen einzeln aus der Oberfläche (invoke), deshalb mehr als Clippy gern hätte
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>) -> Result<u32, String> {
     // Der Agent arbeitet fest in seinem Projekt, auch wenn später ein anderes vorne ist

@@ -5,7 +5,7 @@ import { DEFAULT_LAYOUT, gridOf, moveAct, moveSb, normalize, swapActGroup, swapS
 test("Leisten: gespeichertes Layout wird repariert, neue Knöpfe kommen dazu", () => {
   assert.deepEqual(normalize(null), DEFAULT_LAYOUT);
   const l = normalize({ actTop: ["wissen", "quatsch", "wissen"], sbLeft: ["abo"], actSide: "oben", sbShow: false });
-  assert.deepEqual(l.actTop, ["wissen", "projekte", "team", "agenten", "befehle"], "neue Knöpfe (Team) kommen dazu");
+  assert.deepEqual(l.actTop, ["wissen", "uebersicht", "projekte", "posteingang", "team", "agenten", "befehle"], "neue Knöpfe (Übersicht, Posteingang, Team) kommen dazu");
   assert.deepEqual(l.actBottom, ["konto", "einstellungen"]);
   assert.deepEqual(l.sbLeft, ["abo", "branch", "freigaben", "agenten", "team"]);
   assert.ok(!l.sbRight.includes("abo"));
@@ -18,8 +18,8 @@ test("Leisten: ausblenden, verschieben, Seite wechseln", () => {
   assert.deepEqual(l.actHidden, ["agenten"]);
   assert.deepEqual(toggleAct(l, "agenten").actHidden, []);
   l = moveAct(DEFAULT_LAYOUT, "wissen", -1);
-  assert.deepEqual(l.actTop, ["projekte", "wissen", "team", "agenten", "befehle"]);
-  assert.deepEqual(moveAct(moveAct(l, "wissen", -1), "wissen", -1).actTop[0], "wissen", "oben bleibt oben");
+  assert.deepEqual(l.actTop, ["uebersicht", "projekte", "posteingang", "wissen", "team", "agenten", "befehle"]);
+  assert.deepEqual([1, 2, 3, 4].reduce((x) => moveAct(x, "wissen", -1), l).actTop[0], "wissen", "oben bleibt oben");
   l = swapActGroup(DEFAULT_LAYOUT, "befehle");
   assert.deepEqual(l.actBottom, ["befehle", "konto", "einstellungen"]);
   l = swapSbSide(DEFAULT_LAYOUT, "branch");
@@ -37,10 +37,10 @@ test("Leisten: Raster für Seiten und ausgeblendete Leisten", () => {
 
 test("Leisten: Symbol per Ziehen einsetzen, ausgeblendete zählen nicht mit", async () => {
   const { placeAct } = await import("../desktop/src/layout.ts");
-  assert.deepEqual(placeAct(DEFAULT_LAYOUT, "befehle", "top", 0).actTop, ["befehle", "projekte", "team", "wissen", "agenten"]);
+  assert.deepEqual(placeAct(DEFAULT_LAYOUT, "befehle", "top", 0).actTop, ["befehle", "uebersicht", "projekte", "posteingang", "team", "wissen", "agenten"]);
   const moved = placeAct(DEFAULT_LAYOUT, "projekte", "bottom", 1);
-  assert.deepEqual([moved.actTop, moved.actBottom], [["team", "wissen", "agenten", "befehle"], ["konto", "projekte", "einstellungen"]]);
-  const hidden = { ...DEFAULT_LAYOUT, actHidden: ["team" as const] };
-  assert.deepEqual(placeAct(hidden, "agenten", "top", 1).actTop, ["projekte", "team", "agenten", "wissen", "befehle"], "vor «Wissen», das sichtbar an Stelle 1 steht");
-  assert.deepEqual(placeAct(DEFAULT_LAYOUT, "wissen", "top", 99).actTop, ["projekte", "team", "agenten", "befehle", "wissen"]);
+  assert.deepEqual([moved.actTop, moved.actBottom], [["uebersicht", "posteingang", "team", "wissen", "agenten", "befehle"], ["konto", "projekte", "einstellungen"]]);
+  const hidden = { ...DEFAULT_LAYOUT, actHidden: ["uebersicht" as const, "posteingang" as const, "team" as const] };
+  assert.deepEqual(placeAct(hidden, "agenten", "top", 1).actTop, ["uebersicht", "projekte", "posteingang", "team", "agenten", "wissen", "befehle"], "vor «Wissen», das sichtbar an Stelle 1 steht");
+  assert.deepEqual(placeAct(DEFAULT_LAYOUT, "wissen", "top", 99).actTop, ["uebersicht", "projekte", "posteingang", "team", "agenten", "befehle", "wissen"]);
 });
