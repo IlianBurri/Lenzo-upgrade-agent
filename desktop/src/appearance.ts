@@ -3,9 +3,9 @@
 // Breite der Seitenleiste, Bewegung. Wird als data-Attribute und CSS-Variablen auf <html> gesetzt.
 
 export type Theme = "dunkel" | "hell" | "system";
-export type Accent = "messing" | "petrol" | "violett" | "rose" | "gruen" | "blau" | "orange" | "systemblau" | "eigene";
+export type Accent = "neutral" | "messing" | "petrol" | "violett" | "rose" | "gruen" | "blau" | "orange" | "systemblau" | "eigene";
 export type FontSize = "klein" | "normal" | "gross";
-export type Palette = "lenzo" | "apple" | "nord" | "mitternacht" | "graphit" | "wald" | "papier";
+export type Palette = "ruhig" | "lenzo" | "apple" | "nord" | "mitternacht" | "graphit" | "wald" | "papier";
 export type Font = "geist" | "apple" | "system" | "serif" | "mono";
 export type Radius = "eckig" | "normal" | "rund";
 export type Density = "kompakt" | "normal" | "luftig";
@@ -17,14 +17,15 @@ export interface Appearance {
   palette: Palette; customAccent: string; font: Font; radius: Radius; density: Density; sidebar: SidebarWidth; motion: Motion;
 }
 
-// Standard: schlicht und flach, Farbwelt Lenzo mit Messing, folgt Hell/Dunkel des Systems
+// Standard: ruhig wie Linear, neutrale Grautöne, Akzent nur für Hauptknöpfe und Auswahl, dicht, folgt Hell/Dunkel des Systems
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: "system", accent: "messing", fontSize: "normal",
-  palette: "lenzo", customAccent: "#d9a866", font: "geist", radius: "normal", density: "normal", sidebar: "normal", motion: "an",
+  theme: "system", accent: "neutral", fontSize: "normal",
+  palette: "ruhig", customAccent: "#d9a866", font: "geist", radius: "normal", density: "kompakt", sidebar: "normal", motion: "an",
 };
 
 // Je Akzent eine Farbe für dunkle und eine dunklere für helle Flächen (Kontrast für Text)
 export const ACCENTS: Record<Exclude<Accent, "eigene">, { label: string; dark: string; light: string }> = {
+  neutral: { label: "Neutral", dark: "#e8e8ea", light: "#18181b" },
   messing: { label: "Messing", dark: "#d9a866", light: "#8a5a14" },
   petrol: { label: "Petrol", dark: "#7fc4c8", light: "#2f6f73" },
   violett: { label: "Violett", dark: "#a99bf0", light: "#5b47c9" },
@@ -38,6 +39,9 @@ export const ACCENTS: Record<Exclude<Accent, "eigene">, { label: string; dark: s
 type Surface = { bg: string; panel: string; raised: string; hover: string; line: string; text: string; muted: string };
 /** Farbwelten: Flächen und Text für Dunkel und Hell */
 export const PALETTES: Record<Palette, { label: string; dark: Surface; light: Surface }> = {
+  ruhig: { label: "Ruhig",
+    dark: { bg: "#0e0e10", panel: "#131316", raised: "#1a1a1e", hover: "#212126", line: "#25252b", text: "#e8e8ea", muted: "#8b8b94" },
+    light: { bg: "#fafafa", panel: "#ffffff", raised: "#f4f4f5", hover: "#ececee", line: "#e4e4e7", text: "#18181b", muted: "#6b6b74" } },
   lenzo: { label: "Lenzo",
     dark: { bg: "#0f1013", panel: "#15161a", raised: "#1c1e23", hover: "#23252b", line: "#26282f", text: "#e9e7e2", muted: "#8d909b" },
     light: { bg: "#f7f6f3", panel: "#ffffff", raised: "#f1efea", hover: "#e9e6df", line: "#e2dfd8", text: "#16171d", muted: "#62656f" } },
@@ -72,13 +76,14 @@ export const FONTS: Record<Font, { label: string; css: string }> = {
   serif: { label: "Serif", css: `"Iowan Old Style", "Palatino Linotype", Georgia, serif` },
   mono: { label: "Mono", css: `ui-monospace, "Geist Mono", "JetBrains Mono", Consolas, monospace` },
 };
-export const RADII: Record<Radius, { label: string; sm: number; lg: number }> = { eckig: { label: "Eckig", sm: 3, lg: 5 }, normal: { label: "Normal", sm: 8, lg: 12 }, rund: { label: "Rund", sm: 12, lg: 18 } };
+export const RADII: Record<Radius, { label: string; sm: number; lg: number }> = { eckig: { label: "Eckig", sm: 3, lg: 5 }, normal: { label: "Normal", sm: 6, lg: 10 }, rund: { label: "Rund", sm: 12, lg: 18 } };
 export const DENSITIES: [Density, string][] = [["kompakt", "Kompakt"], ["normal", "Normal"], ["luftig", "Luftig"]];
 export const SIDEBARS: Record<SidebarWidth, { label: string; px: number }> = { schmal: { label: "Schmal", px: 210 }, normal: { label: "Normal", px: 240 }, breit: { label: "Breit", px: 290 } };
 export const MOTIONS: [Motion, string][] = [["an", "Animationen an"], ["reduziert", "Reduziert"]];
 
 /** Fertige Stile: setzen mehrere Einstellungen auf einmal, alles bleibt danach einzeln änderbar */
 export const STYLES: { id: string; label: string; set: Partial<Appearance> }[] = [
+  { id: "ruhig", label: "Ruhig", set: { palette: "ruhig", accent: "neutral", font: "geist", radius: "normal", density: "kompakt" } },
   { id: "apple", label: "Apple", set: { palette: "apple", accent: "systemblau", font: "apple", radius: "rund", density: "normal" } },
   { id: "lenzo", label: "Lenzo", set: { palette: "lenzo", accent: "messing", font: "geist", radius: "normal", density: "normal" } },
   { id: "nord", label: "Nord", set: { palette: "nord", accent: "petrol", font: "geist", radius: "normal" } },

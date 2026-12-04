@@ -652,6 +652,16 @@ export function App() {
             <span>{active ? "Team" : "Agenten"}</span>
             <button className="icon-btn" title="Teamkollegen einrichten" aria-label="Teamkollegen einrichten" onClick={() => setWizard({})}><Plus size={15} /></button>
           </div>
+          {/* Manager dieses Projekts: verteilt Aufträge, schlägt Agenten vor, sammelt Fragen (projects.ts) */}
+          {active && (personal || team.length > 0) && (
+            <label className="manager-pick">
+              <span>Manager</span>
+              <select id="manager-select" value={currentManager ?? ""} onChange={(e) => setManager(e.target.value || null)}>
+                {personal ? <option value={personal.id}>{personal.name} (Buddy)</option> : <option value="">Keiner</option>}
+                {team.map((p) => <option key={p.id} value={p.id}>{p.name}{p.title ? ` · ${p.title}` : ""}</option>)}
+              </select>
+            </label>
+          )}
           {(active ? team : profiles.filter((p) => !p.personal)).map((p) => (
             <button key={p.id} className={`side-item ${snap?.win === p.id ? "on" : ""}`}
               title={`Fenster von ${p.name} öffnen · Rechtsklick für mehr`} onClick={() => pickAgent(p.id)}
@@ -699,7 +709,7 @@ export function App() {
         <div className="workbench-pane" hidden={leftPage === null}>
         {leftPage === "uebersicht" && <Dashboard projects={dashProjects} visible={page === "uebersicht"}
           onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => openFromDash(id, (h) => h?.openChat(agent))} onInbox={() => setPage("posteingang")}
-          onManager={(id) => { openFromDash(id); setSideView("team"); setSidebarOpen(true); }}
+          onManager={(id) => { openFromDash(id); setSideView("team"); setSidebarOpen(true); setTimeout(() => document.getElementById("manager-select")?.focus(), 50); }}
           onNew={() => void pickFolder(true)} onFolder={() => void pickFolder(false)} onClone={() => setCloneOpen(true)} />}
         {leftPage === "posteingang" && <InboxView items={inbox} managerName={managerName} onAnswer={answerInbox} onDecide={decideInbox} onOpen={openInboxItem} />}
         {leftPage === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
