@@ -91,7 +91,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Das Feld schwebt über dem Chat: ein Klick daneben oder Esc schliesst es
   useEffect(() => {
     if (!panel) return;
-    const down = (e: MouseEvent) => { if (!(e.target as Element).closest?.(".chat-panel, .agent-chip, .model-menu")) setPanel(false); };
+    const down = (e: MouseEvent) => { if (!(e.target as Element).closest?.(".chat-panel, .agent-chip, .mp-panel, .mp-surface")) setPanel(false); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(false); };
     addEventListener("mousedown", down);
     addEventListener("keydown", key);
