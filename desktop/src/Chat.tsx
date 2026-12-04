@@ -8,7 +8,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderMark } from "./providerLogos";
-import { ArrowUp, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
+import { UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
@@ -24,6 +24,12 @@ import { agenda } from "./calendar";
 import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { groupItems, workLabel } from "./chatGroups";
+import { FluidOrb } from "./rare/FluidOrb";
+import { AiStatus, stateOfStep } from "./rare/AiStatus";
+import { WebSearch } from "./rare/WebSearch";
+import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
+import { EFFORTS, SendButton, effortSuffix, flyAway, useCharge, useRotatingPlaceholder } from "./rare/PromptBox";
+import { resolveAvatar } from "./avatar";
 import { parseDelegations, parseTeamProposal, teamBrief } from "./delegation";
 import { PROJECT_MD, projectBrief } from "./intro";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
@@ -43,7 +49,9 @@ const CMD: Record<"claude" | "codex", { event: string; start: string; send: stri
 type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verworfen" };
 /** Vorschlag des Managers, wer für den Auftrag ins Team kommt */
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
-type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory"; text: string; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard };
+/** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
+type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
+type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
@@ -142,7 +150,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const onBrowseRef = useRef(onBrowse);
   onBrowseRef.current = onBrowse;
 
-  const push = (it: Item) => setItems((p) => [...p, it]);
+  const push = (it: Item) => setItems((p) => [...p, { at: Date.now(), ...it }]);
   // Protokoll: jede Aktion als Zeile in .lenzo/protokoll.jsonl (Fehler beim Schreiben stören den Chat nicht)
   const agentKey = () => fixedProfile ?? profileRef.current?.id ?? "";
   const log = (kind: LogKind, text: string, cost?: number) => {
@@ -221,9 +229,27 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       const last = p[p.length - 1];
       return last?.kind === "assistant" && last.open
         ? [...p.slice(0, -1), { ...last, text: last.text + t }]
-        : [...p, { kind: "assistant", text: t, open: true }];
+        : [...p, { kind: "assistant", text: t, open: true, at: Date.now() }];
     });
   const closeText = () => setItems((p) => p.map((i) => (i.open ? { ...i, open: false } : i)));
+  // Websuche: abgerufene Seite zur letzten Suche dieses Auftrags legen, sonst eine eigene Karte
+  const addFetched = (toolId: string, url: string) => setItems((list) => {
+    const lastUser = list.map((x) => x.kind).lastIndexOf("user");
+    const i = list.map((x) => x.kind).lastIndexOf("search");
+    const source = { id: url, title: hostOf(url), url };
+    if (i > lastUser && list[i].search) {
+      const sc = list[i].search!;
+      const next = [...list];
+      next[i] = { ...list[i], search: { ...sc, searching: true, tools: [...sc.tools, toolId], sources: sc.sources.some((x) => x.url === url) ? sc.sources : [...sc.sources, source] } };
+      return next;
+    }
+    return [...list, { kind: "search" as const, text: "", at: Date.now(), search: { sources: [source], searching: true, tools: [toolId] } }];
+  });
+  const finishSearch = (toolId: string, text: string) => setItems((list) => list.map((it) => {
+    if (!it.search?.tools.includes(toolId)) return it;
+    const found = parseSearchLinks(text).filter((x) => !it.search!.sources.some((y) => y.url === x.url));
+    return { ...it, search: { ...it.search, sources: [...it.search.sources, ...found], searching: false } };
+  }));
 
   const handleClaude = (line: string) => {
     let e: any;
@@ -245,10 +271,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         log("werkzeug", `${b.name} ${short(b.input)}`);
         // Ruft der Agent eine Webseite ab, zeigt der Browser-Reiter sie mit
         if ((b.name === "WebFetch" || /browser_(navigate|open)$/.test(b.name)) && typeof b.input?.url === "string") onBrowseRef.current?.(b.input.url);
+        // Websuche als Karte mit den Quellen (die Ergebnisse kommen mit dem tool_result)
+        if (b.name === "WebSearch") push({ kind: "search", text: "", search: { query: String(b.input?.query ?? ""), sources: [], searching: true, tools: [String(b.id)] } });
+        if (b.name === "WebFetch" && typeof b.input?.url === "string") addFetched(String(b.id), b.input.url);
       }
+    } else if (e.type === "user") {
+      // Ergebnisse der Werkzeuge: Quellen einer Websuche eintragen
+      for (const c of e.message?.content ?? []) if (c?.type === "tool_result") finishSearch(String(c.tool_use_id), resultText(c.content));
     } else if (e.type === "result") {
       closeText();
       setBusy(false);
+      setItems((list) => list.map((it) => (it.search?.searching ? { ...it, search: { ...it.search, searching: false } } : it)));
       if (typeof e.result === "string") lastAnswer.current = e.result;
       finishTurn(!e.is_error, e.total_cost_usd ?? 0);
       setCost((c) => c + (e.total_cost_usd ?? 0));
@@ -619,7 +652,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const renderItem = (it: Item, i: number) => (
           <div key={i} className="msg-wrap">
             {it.from && <span className="msg-from">Auftrag von {it.from}</span>}
-            {it.kind === "assistant"
+            {it.kind === "search" && it.search
+              ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
+              : it.kind === "assistant"
               ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
               : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>}
             {it.team && (
@@ -648,6 +683,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             ))}
           </div>
   );
+  // Fluid Orb (Rare UI): denkt in der Farbe des Agenten, im allgemeinen Chat in Blau
+  const orbColor = profile ? resolveAvatar(profile.name, profile.avatar).color : "#7fb1f0";
   // Aufgeklappte Arbeitsblöcke (Schlüssel aus chatGroups.ts)
   const [openWork, setOpenWork] = useState<Set<number>>(new Set());
 
@@ -672,6 +709,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
   }, [input]);
+  // Eingabe wie die PromptBox (rare/PromptBox.tsx): halten = gründlicher, nur Claude Code kennt die Stufen
+  const canSend = !locked && !busy && sid.current !== null && (input.trim().length > 0 || files.length > 0);
+  const efforts = agent === "claude" ? EFFORTS : EFFORTS.slice(0, 1);
+  const charge = useCharge(efforts, canSend, (e) => send(undefined, undefined, e.id));
+  const placeholder = useRotatingPlaceholder(locked ? ["Plan zuerst ausfüllen"] : [
+    profile ? `Schreib ${profile.name} einen Auftrag oder eine Frage` : "Auftrag oder Frage zum Projekt",
+    ...(agent === "claude" ? ["Senden gedrückt halten: gründlicher nachdenken"] : []),
+    "Dateien hierher ziehen, um sie anzuhängen",
+  ], !input && !locked);
   const attach = async (paths: string[]) => {
     for (const path of paths) {
       try {
@@ -701,13 +747,13 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [budgetExtra, setBudgetExtra] = useState(0);
   const budgetHit = () => !!profile && overBudget(spentToday(profile.id), profile.budget, budgetExtra);
 
-  const send = (preset?: string, req?: RunRequest) => {
+  const send = (preset?: string, req?: RunRequest, effort = "quick") => {
     const typed = (preset ?? input).trim();
     const withFiles = !preset && files.length > 0;
     if ((!typed && !withFiles) || busy || locked || sid.current === null) return;
     if (budgetHit()) return;
     const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${f}`).join("\n")}` : typed;
-    if (!preset) { setInput(""); setFiles([]); }
+    if (!preset) { flyAway(inputRef.current, input); setInput(""); setFiles([]); }
     setBusy(true);
     push({ kind: "user", text, from: req?.fromName });
     // Offene Fragen beantwortest nur du (im Chat, im Posteingang oder vom Handy), nicht ein Ergebnis, ein Job oder eine Routine
@@ -728,7 +774,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
     if (!briefed.current) brief.push(memoryBrief(memoryRef.current, agentKey()));
     if (!briefed.current && hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
-    const outgoing = brief.length ? `${brief.join("\n\n")}\n\n${text}` : text;
+    // Gründlicher nachdenken (gehalten beim Senden): Claude Code bekommt den Hinweis, der Chat zeigt nur deinen Text
+    const withEffort = agent === "claude" ? text + effortSuffix(effort) : text;
+    const outgoing = brief.length ? `${brief.join("\n\n")}\n\n${withEffort}` : withEffort;
     briefed.current = true;
     if (isApi(agent)) {
       if (!(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return; }
@@ -833,21 +881,28 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
 
       <div className="chat-log">
         {items.length === 0 && !busy && (profile
-          ? <div className="chat-hello"><AgentAvatar name={profile.name} size={56} /><p>{greeting(profile, loadUser())}</p></div>
+          ? <div className="chat-hello"><FluidOrb size={72} color={orbColor} title={profile.name} /><p>{greeting(profile, loadUser())}</p></div>
           : <div className="chat-empty muted">Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.</div>)}
-        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.proposals?.length })), busy).map((seg) => {
+        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
           if (seg.type === "item") return renderItem(items[seg.index], seg.index);
-          // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge
+          // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge.
+          // Die Zeile ist ein Inline-Status (rare/AiStatus.tsx): was der Agent gerade tut, der letzte Schritt und die Zeit.
           const shown = openWork.has(seg.key);
-          const lastStep = [...seg.indices].reverse().map((i) => items[i]).find((x) => x.kind !== "assistant");
+          const steps = seg.indices.map((i) => items[i]);
+          const lastStep = [...steps].reverse().find((x) => x.kind === "tool");
+          // Beginn: deine Nachricht vor dem Block
+          const first = seg.indices[0] ?? items.length;
+          let begun: number | undefined;
+          for (let k = first - 1; k >= 0; k--) if (items[k].kind === "user") { begun = items[k].at; break; }
+          const ended = steps.length ? steps[steps.length - 1].at : undefined;
+          const state = seg.running ? (status === "schreibt" ? "writing" : stateOfStep(lastStep?.text)) : "done";
+          const detail = seg.running ? lastStep?.text.replace(/\s+/g, " ").slice(0, 80) : workLabel(steps.map((x) => x.kind), false);
           return (
             <div key={`w${seg.key}`} className={`work${seg.running ? " running" : ""}${shown ? " shown" : ""}`}>
               <button className="work-head" aria-expanded={shown} disabled={seg.indices.length === 0}
                 onClick={() => setOpenWork((o) => { const n = new Set(o); if (n.has(seg.key)) n.delete(seg.key); else n.add(seg.key); return n; })}>
-                {seg.running && (profile ? <AgentAvatar name={profile.name} size={18} /> : <ProviderMark agent={agent} size={18} />)}
-                <span className="work-label">{seg.running ? (status === "arbeitet" ? "arbeitet" : "denkt nach") : workLabel(seg.indices.map((i) => items[i].kind), false)}</span>
-                {seg.running && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}
-                {seg.running && lastStep && <span className="work-last">{lastStep.text}</span>}
+                <AiStatus state={state} detail={detail} start={seg.running ? begun ?? Date.now() : undefined}
+                  elapsed={!seg.running && begun && ended ? Math.round((ended - begun) / 1000) : undefined} />
                 {seg.indices.length > 0 && <ChevronRight size={14} className="work-caret" aria-hidden="true" />}
               </button>
               {shown && <div className="work-body">{seg.indices.map((i) => renderItem(items[i], i))}</div>}
@@ -906,22 +961,18 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             value={input}
             disabled={locked}
             rows={3}
-            placeholder={locked ? "Plan zuerst ausfüllen" : profile ? `Schreib ${profile.name} einen Auftrag oder eine Frage` : "Auftrag oder Frage zum Projekt"}
+            placeholder={placeholder}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) charge.begin("key"); } }}
+            onKeyUp={(e) => { if (e.key === "Enter") charge.release(); }}
+            onBlur={() => { if (charge.pressing() === "key") charge.cancel(); }}
           />
           <div className="composer-bar">
             <button className="composer-plus" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
             {hasCalendar && <button className="composer-plus" title="Termine der nächsten 7 Tage einfügen" aria-label="Termine einfügen" disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
             {mode === "plan" && <button className="mode-pill" title="Nur planen: liest, ändert nichts. Klick schaltet zurück." onClick={() => setMode("default")}>Nur planen</button>}
             <span className="spacer" />
-            {busy ? (
-              <button className="send-btn stop" aria-label="Stoppen" title="Stoppen" onClick={stop}><Square size={13} fill="currentColor" /></button>
-            ) : (
-              <button className="send-btn" aria-label="Senden" title="Senden (Enter)" onClick={() => send()} disabled={locked || (!input.trim() && files.length === 0)}>
-                <ArrowUp size={18} strokeWidth={2.2} />
-              </button>
-            )}
+            <SendButton charge={charge} efforts={efforts} canSend={canSend} streaming={busy} onStop={stop} onClickSend={() => send()} />
           </div>
         </div>
       </div>
