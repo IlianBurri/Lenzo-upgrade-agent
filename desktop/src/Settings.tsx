@@ -28,9 +28,8 @@ function WissenToggle() {
     </label>
   );
 }
-import { WALLPAPERS, loadOwnWallpaper, previewColors, saveOwnWallpaper, shrinkWallpaper } from "./wallpapers";
 import {
-  ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, GLASSES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
+  ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
 
@@ -45,7 +44,7 @@ export const SECTIONS: [Section, string, LucideIcon, string][] = [
 const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
 const KEYWORDS: Partial<Record<Section, string>> = {
-  abo: "abo limit woche verbrauch nutzung claude", allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
+  abo: "abo limit woche verbrauch nutzung claude", allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
   verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord slack freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
@@ -201,39 +200,7 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
       <h4>Aufbau</h4>
       <Seg label="Dichte" value={look.density} options={DENSITIES} onPick={(density) => set({ density })} />
       <Seg label="Seitenleiste" value={look.sidebar} options={(Object.keys(SIDEBARS) as SidebarWidth[]).map((w) => [w, SIDEBARS[w].label])} onPick={(sidebar) => set({ sidebar })} />
-      <Seg label="Oberfläche" value={look.glass} options={GLASSES} onPick={(glass) => set({ glass })} />
       <Seg label="Bewegung" value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
-
-      <h4>Hintergrund</h4>
-      <p className="muted small">Was hinter dem Glas liegt, wie der Schreibtisch bei macOS. Gilt bei der Oberfläche «Glas» und «Liquid Glass». Bei «Liquid Glass» ohne Bild wird das Fenster durchsichtig: Desktop und Apps dahinter scheinen verschwommen durch. Dafür müssen in Windows die Transparenzeffekte an sein (Einstellungen → Personalisierung → Farben).</p>
-      <div className="wp-grid">
-        {WALLPAPERS.map(([w, label]) => {
-          const own = w === "eigenes" ? loadOwnWallpaper() : null;
-          return (
-            <button key={w} className={`wp-card ${look.wallpaper === w ? "on" : ""}`} aria-pressed={look.wallpaper === w}
-              onClick={() => { if (w === "eigenes" && !own) document.getElementById("wp-file")?.click(); else set({ wallpaper: w, ...(look.glass === "flach" && w !== "keiner" ? { glass: "liquid" as const } : {}) }); }}>
-              <span className="wp-preview" style={own ? { backgroundImage: `url("${own}")` } : { background: previewColors(w)[0] ?? "var(--bg)" }}>
-                {!own && previewColors(w).slice(1).map((c, i) => <i key={i} style={{ background: c }} />)}
-                {w === "eigenes" && !own && <em aria-hidden="true">+</em>}
-              </span>
-              <b>{label}</b>
-            </button>
-          );
-        })}
-      </div>
-      <input id="wp-file" type="file" accept="image/*" hidden onChange={async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        try { saveOwnWallpaper(await shrinkWallpaper(f)); set({ wallpaper: "eigenes", ...(look.glass === "flach" ? { glass: "liquid" as const } : {}) }); }
-        catch (err) { alert(String(err)); }
-        e.target.value = "";
-      }} />
-      {look.wallpaper === "eigenes" && loadOwnWallpaper() && (
-        <div className="settings-row-end">
-          <button onClick={() => document.getElementById("wp-file")?.click()}>Anderes Bild</button>
-          <button onClick={() => { saveOwnWallpaper(null); set({ wallpaper: "keiner" }); }}>Eigenes Bild entfernen</button>
-        </div>
-      )}
 
       <div className="settings-row-end"><button onClick={() => onLook({ ...DEFAULT_APPEARANCE })}>Zurücksetzen</button></div>
     </div>

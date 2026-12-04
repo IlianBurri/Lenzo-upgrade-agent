@@ -3,7 +3,7 @@
 // Rechtsklick ein (layout.ts). Alles Weitere bleibt in App und ProjectView.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeftRight, ArrowUp, BookOpen, Bot, CircleUserRound, Columns2, Command as CommandIcon, EyeOff, Folder, Gauge, GitBranch, Loader2, Moon, PanelLeft, PanelRight, RotateCcw, Settings as SettingsIcon, ShieldAlert, Sun, UserRound, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, BookOpen, Inbox, Bot, CircleUserRound, Columns2, Command as CommandIcon, EyeOff, Folder, Gauge, GitBranch, Loader2, Moon, PanelLeft, PanelRight, RotateCcw, Settings as SettingsIcon, ShieldAlert, Sun, UserRound, Users, X } from "lucide-react";
 import { LogoMark } from "./LogoMark";
 import { loadUser } from "./teammate";
 import type { MenuItem } from "./ContextMenu";
@@ -12,7 +12,7 @@ import {
   type ActId, type Layout, type SbId, type Side, type ToolId,
 } from "./layout";
 
-export type Activity = "projekte" | "team" | "wissen" | "agenten";
+export type Activity = "projekte" | "posteingang" | "team" | "wissen" | "agenten";
 type OnMenu = (x: number, y: number, items: MenuItem[]) => void;
 type SetLayout = (l: Layout) => void;
 
@@ -67,7 +67,9 @@ const ctx = (onMenu: OnMenu, items: () => MenuItem[]) => (e: React.MouseEvent) =
 
 // ---- Aktivitätsleiste ----
 
-export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, connected, showWissen, layout, onLayout, onMenu }: {
+export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, connected, showWissen, layout, onLayout, onMenu, inbox = 0 }: {
+  /** Offene Fragen und Freigaben (Zahl am Posteingang) */
+  inbox?: number;
   current: Activity; sidebar: boolean; onPick: (a: Activity) => void; onPalette: () => void; onSettings: (section?: string) => void; connected: boolean | null; showWissen: boolean;
   layout: Layout; onLayout: SetLayout; onMenu: OnMenu;
 }) {
@@ -119,10 +121,11 @@ export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, c
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
   };
-  const area = (id: Activity, label: string, Icon: typeof Folder, hint: string) => (
+  const area = (id: Activity, label: string, Icon: typeof Folder, hint: string, badge = 0) => (
     <button key={id} data-act={id} data-group={layout.actTop.includes(id) ? "top" : "bottom"} onPointerDown={(e) => startDrag(e, id)} className={`activity-item${current === id ? " on" : ""}${(id === "projekte" || id === "team") && !sidebar ? " closed" : ""}`} aria-pressed={current === id} title={hint} aria-label={label}
       onClick={() => onPick(id)} onContextMenu={ctx(onMenu, () => activityMenu(layout, onLayout, showWissen, id))}>
       <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
+      {badge > 0 && <span className="activity-badge" aria-label={`${badge} offen`}>{badge > 99 ? "99+" : badge}</span>}
     </button>
   );
   const dragProps = (id: ActId) => ({ "data-act": id, "data-group": layout.actTop.includes(id) ? "top" : "bottom", onPointerDown: (e: React.PointerEvent) => startDrag(e, id) });
@@ -130,6 +133,7 @@ export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, c
     if (layout.actHidden.includes(id)) return null;
     switch (id) {
       case "projekte": return area("projekte", "Projekte", Folder, "Projekte und Chats (Strg B blendet die Seitenleiste ein und aus)");
+      case "posteingang": return area("posteingang", "Posteingang", Inbox, inbox ? `Posteingang: ${inbox} offen` : "Posteingang: Fragen und Freigaben aus allen Projekten", inbox);
       case "team": return area("team", "Team", Users, "Dein Buddy, das Team dieses Projekts und das Live-Team");
       case "wissen": return showWissen ? area("wissen", "Wissen", BookOpen, "Wissen: Wiki, Tickets und Roadmap") : null;
       case "agenten": return area("agenten", "Agenten", Bot, "Alle Agenten verwalten");
@@ -169,7 +173,7 @@ export function ActivityBar({ current, sidebar, onPick, onPalette, onSettings, c
 
 const EDGE = 110;
 /** Symbol je Knopf, damit beim Ziehen das Symbol selbst an der Maus hängt */
-const ACT_ICON: Record<ActId, typeof Folder> = { projekte: Folder, team: Users, wissen: BookOpen, agenten: Bot, befehle: CommandIcon, konto: CircleUserRound, einstellungen: SettingsIcon };
+const ACT_ICON: Record<ActId, typeof Folder> = { projekte: Folder, posteingang: Inbox, team: Users, wissen: BookOpen, agenten: Bot, befehle: CommandIcon, konto: CircleUserRound, einstellungen: SettingsIcon };
 type DropTarget = { kind: "bar"; group: "top" | "bottom"; index: number; lineY: number; left: number; width: number } | { kind: "side"; side: Side };
 
 /** Während des Ziehens: wo das Symbol hin kann (Linie in der Leiste, Zonen links und rechts), dazu das Symbol an der Maus */
@@ -223,7 +227,7 @@ function AccountMenu({ anchor, right, name, connected, onClose, onSettings }: { 
 
 // ---- Reiter ----
 
-export interface WorkTab { id: string; label: string; kind: "projekt" | "wissen" | "agenten"; state?: string; draft?: boolean }
+export interface WorkTab { id: string; label: string; kind: "projekt" | "wissen" | "agenten" | "posteingang"; state?: string; draft?: boolean }
 
 /** Reiter oben: offene Projekte und Wissen. Daneben die Knöpfe Seitenleiste, Wissen daneben und Chat andocken */
 export function TabStrip({ tabs, active, onPick, onClose, split, canSplit, onSplit, dock, onDock, sidebar, onSidebar, layout, onLayout, onMenu }: {
@@ -238,7 +242,7 @@ export function TabStrip({ tabs, active, onPick, onClose, split, canSplit, onSpl
       {shows("sidebar") && layout.sidebarSide === "links" && <button className={`icon-btn tabstrip-tool${sidebar ? "" : " off"}`} title="Seitenleiste (Strg B)" aria-label="Seitenleiste ein- oder ausblenden" aria-pressed={sidebar} onClick={onSidebar}><SideIcon size={15} aria-hidden="true" /></button>}
       <div className="tabstrip-tabs" onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth) el.scrollLeft += e.deltaY; }}>
         {tabs.map((t) => {
-          const Icon = t.kind === "wissen" ? BookOpen : t.kind === "agenten" ? Bot : Folder;
+          const Icon = t.kind === "wissen" ? BookOpen : t.kind === "agenten" ? Bot : t.kind === "posteingang" ? Inbox : Folder;
           return (
             <div key={t.id} role="tab" tabIndex={0} aria-selected={t.id === active} className={`worktab${t.id === active ? " on" : ""}`} title={t.label}
               onClick={() => onPick(t.id)} onKeyDown={(e) => { if (e.key === "Enter") onPick(t.id); }}
