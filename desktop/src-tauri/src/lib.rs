@@ -162,6 +162,7 @@ pub fn run() {
             slack::sl_resume,
             slack::sl_manifest,
             power::awake_set,
+            oauth::open_link,
             workspace::ws_connect,
             workspace::ws_status,
             workspace::ws_disconnect,

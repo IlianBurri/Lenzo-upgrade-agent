@@ -122,6 +122,10 @@ pub(crate) fn open_external(url: &str) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| format!("Browser konnte nicht geöffnet werden: {e}"))
 }
 
+/// Link aus der Oberfläche im Standard-Browser öffnen (z. B. die Nennung unter «Über Lenzo»), nur https
+#[tauri::command]
+pub fn open_link(url: String) -> Result<(), String> { open_external(&url) }
+
 /// Kurzer Empfänger für die Antwort der Anmeldung: 127.0.0.1 und, wenn möglich, [::1] auf demselben Port
 /// (Microsoft verlangt «localhost», das der Browser auch als IPv6 auflösen kann).
 pub(crate) struct Loopback { v4: TcpListener, v6: Option<TcpListener>, pub port: u16 }
