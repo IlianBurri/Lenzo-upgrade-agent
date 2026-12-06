@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, Crown, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
+import { Inbox, LayoutGrid, Bot, Crown, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
   ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
@@ -490,6 +490,10 @@ export function App() {
     list.push(
       { id: "agent-new", group: "Agenten", label: "Teamkollegen einrichten…", icon: Plus, run: () => setWizard({}) },
       { id: "agents", group: "Agenten", label: "Alle Agenten verwalten", icon: Bot, run: () => setPage("agenten") },
+    );
+    list.push(
+      { id: "overview", group: "Ansicht", label: "Übersicht öffnen", detail: "Alle Projekte auf einen Blick", icon: LayoutGrid, words: "dashboard projekte", run: () => setPage("uebersicht") },
+      { id: "inbox", group: "Ansicht", label: "Posteingang öffnen", detail: inbox.length ? `${inbox.length} offen` : "Fragen und Freigaben", icon: Inbox, words: "fragen freigaben nachrichten", run: () => setPage("posteingang") },
     );
     if (wissenOn()) list.push(
       { id: "wissen", group: "Ansicht", label: "Wissen öffnen", detail: "Wiki, Tickets, Roadmap", icon: BookOpen, run: () => pickActivity("wissen") },
