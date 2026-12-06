@@ -41,6 +41,7 @@ import { Dashboard, type DashboardProject } from "./Dashboard";
 import { countByRoot } from "./inbox";
 import { applyEvent, dropProject, type InboxItem } from "./inbox";
 import { resolveAvatar } from "./avatar";
+import { VISIT_MS, errandsBetween, type Visit } from "./world/model";
 import { closeQuestion, onRemote, resolveRemote } from "./remote";
 import { notificationFor, notify } from "./notify";
 
@@ -434,6 +435,9 @@ export function App() {
 
   // Übersicht: pro offenem Projekt Manager, offene Chats mit Zustand und offene Fragen
   const openByRoot = countByRoot(inbox);
+  const [visits, setVisits] = useState<Record<string, Visit[]>>({});
+  const lastLinks = useRef(new Map<string, { id: string; open: boolean; workingFor?: string }[]>());
+  const visitN = useRef(0);
   const dashProjects: DashboardProject[] = projects.map((p) => {
     const sn = snaps[p.id];
     const mId = managerFor(p.root);
@@ -450,8 +454,17 @@ export function App() {
         return [{ id, name, title: pr?.title, role: pr?.role, color: resolveAvatar(name, pr?.avatar).color, manager: !!id && id === mId, open: !!sn?.chats.includes(id), status: sn?.statuses[id] ?? "bereit" as const, workingFor: sn?.workingFor[id] }];
       }),
       asks: inbox.filter((x) => x.root === p.root).map((x) => ({ id: x.id, agentId: x.agentId, kind: x.kind, text: x.text })).reverse(),
+      visits: visits[p.root] ?? [],
     };
   });
+  // Wer wem einen Auftrag oder ein Ergebnis bringt: immer mitschreiben, die Welt zeigt das der letzten Minute
+  const links = JSON.stringify(dashProjects.map((p) => [p.root, p.people.map(({ id, open, workingFor }) => ({ id, open, workingFor }))]));
+  useEffect(() => {
+    const now = Date.now(), next = new Map(JSON.parse(links) as [string, { id: string; open: boolean; workingFor?: string }[]][]);
+    const fresh = [...next].map(([root, people]) => [root, errandsBetween(lastLinks.current.get(root), people).map((e) => ({ ...e, id: ++visitN.current, at: now }))] as const).filter(([, v]) => v.length);
+    lastLinks.current = next;
+    if (fresh.length) setVisits((old) => ({ ...old, ...Object.fromEntries(fresh.map(([root, v]) => [root, [...(old[root] ?? []).filter((x) => now - x.at < VISIT_MS), ...v]])) }));
+  }, [links]);
   const openFromDash = (id: string, then?: (h: ProjectHandle | null | undefined) => void) => {
     const p = projects.find((x) => x.id === id);
     if (!p) return;

@@ -7,7 +7,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { STATUS_LABEL, type ChatStatus } from "./Chat";
 import { activityOf, since, sortCards, stateOf, type ProjectActivity, type ProjectState } from "./projectOverview";
 import { KIND_LABEL, LOG_PATH, parseLog } from "./log";
-import type { WorldAsk, WorldPerson } from "./world/model";
+import type { Visit, WorldAsk, WorldPerson } from "./world/model";
 
 // Die 3D-Welt ist gross und wird erst geladen, wenn man sie öffnet
 const WorldView = lazy(() => import("./world/WorldView"));
@@ -25,6 +25,7 @@ export interface DashboardProject {
   /** Für die Welt: alle im Projekt (offene Chats, Manager, Team) und was sie von dir brauchen */
   people: WorldPerson[];
   asks: WorldAsk[];
+  visits: Visit[];
 }
 
 const STATE_LABEL: Record<ProjectState, string> = { frage: "Braucht dich", problem: "Problem", arbeitet: "Arbeitet", fertig: "Fertig", ruhig: "Ruhig" };
@@ -71,8 +72,8 @@ export function Dashboard({ projects, visible, night, onAnswer, onOpen, onOpenAg
 
   const [view, setViewState] = useState<"karten" | "welt">(() => (localStorage.getItem(VIEW_KEY) === "welt" ? "welt" : "karten"));
   const setView = (v: "karten" | "welt") => { setViewState(v); localStorage.setItem(VIEW_KEY, v); };
-  const worldSig = JSON.stringify(projects.map((p) => [p.id, p.root, p.name, p.people, p.asks]));
-  const world = useMemo(() => projects.map((p) => ({ id: p.id, root: p.root, name: p.name, people: p.people, asks: p.asks })), [worldSig]);
+  const worldSig = JSON.stringify(projects.map((p) => [p.id, p.root, p.name, p.people, p.asks, p.visits]));
+  const world = useMemo(() => projects.map((p) => ({ id: p.id, root: p.root, name: p.name, people: p.people, asks: p.asks, visits: p.visits })), [worldSig]);
   const inWorld = view === "welt" && projects.length > 0;
 
   return (

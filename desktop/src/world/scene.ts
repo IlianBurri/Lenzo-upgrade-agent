@@ -6,7 +6,7 @@ import { Figure, type Pose } from "./figure";
 import { disposeTree } from "./kit";
 import { plan, type Plan } from "./ground";
 import type { Look } from "./look";
-import { errandsBetween, goalOf, islandAt, placeOf, route, seeded, type Errand, type Goal, type Place, type Pt, type WorldPerson, type WorldProject } from "./model";
+import { VISIT_MS, goalOf, islandAt, placeOf, route, seeded, type Errand, type Goal, type Place, type Pt, type WorldPerson, type WorldProject } from "./model";
 
 export interface Talk { key: string; town: string; who: string; to: string; kind: Errand["kind"] }
 export interface SceneEvents {
@@ -27,6 +27,8 @@ interface Fig {
 interface Town { data: WorldProject; at: Pt; plan: Plan; ground: THREE.Group; figs: Map<string, Fig>; beacon: THREE.Mesh; hit: THREE.Mesh; random: () => number; node: THREE.Group }
 
 const NEAR = 40, TALK_S = 3.6;
+/** Schon gezeigte Besuche, auch über das Schliessen der Welt hinweg */
+const shown = new Set<number>();
 const hidden = new THREE.MeshBasicMaterial({ visible: false });
 export const townKey = (town: string) => `t:${town}`;
 export const personKey = (town: string, person: string) => `p:${town}:${person}`;
@@ -111,9 +113,8 @@ export class WorldScene {
       let t = this.towns.get(data.id);
       if (!t) { t = this.build(data, at); this.towns.set(data.id, t); moved = true; }
       if (t.at.x !== at.x || t.at.z !== at.z) { t.at = at; t.node.position.set(at.x, 0, at.z); moved = true; }
-      const prev = t.figs.size ? t.data.people : undefined;
       t.data = data;
-      this.people(t, prev);
+      this.people(t);
     });
     if (moved) { this.limits(); if (!this.placed && this.size.w > 1) this.home(true); else if (this.near && !this.towns.has(this.near)) this.fly(null); }
     this.emitTalks();
@@ -138,7 +139,7 @@ export class WorldScene {
     for (const f of t.figs.values()) f.body.dispose();
     disposeTree(t.node); (t.beacon.material as THREE.Material).dispose(); t.node.removeFromParent();
   }
-  private people(t: Town, prev: WorldPerson[] | undefined) {
+  private people(t: Town) {
     const asks = (id: string) => t.data.asks.filter((a) => a.agentId === id).length;
     const ids = new Set(t.data.people.map((p) => p.id));
     for (const [id, f] of t.figs) if (!ids.has(id)) { f.body.dispose(); t.figs.delete(id); }
@@ -163,7 +164,7 @@ export class WorldScene {
         f.n = n; f.p = p; f.goal = goal;
       }
     });
-    for (const e of errandsBetween(prev, t.data.people)) t.figs.get(e.who)?.errands.push(e);
+    for (const v of t.data.visits) if (!shown.has(v.id) && Date.now() - v.at < VISIT_MS) { shown.add(v.id); t.figs.get(v.who)?.errands.push(v); }
   }
   private figure(t: Town, p: WorldPerson, place: Place) {
     const body = new Figure(p.name, p.color, place, this.look);

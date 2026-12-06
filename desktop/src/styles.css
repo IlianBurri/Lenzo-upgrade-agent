@@ -1957,9 +1957,9 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 .world-talk, .world-ask { position: relative; margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); color: var(--text); font-size: 12.5px; box-shadow: 0 4px 18px rgba(0, 0, 0, .2); }
 .world-talk { width: max-content; max-width: 220px; padding: 6px 11px; }
 .world-talk::after, .world-ask::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; background: var(--panel); border: solid var(--line); border-width: 0 1px 1px 0; transform: rotate(45deg); }
-.world-ask { width: 270px; padding: 9px 10px; border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.world-ask { width: 290px; padding: 9px 10px; border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
 .world-ask::after { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
-.world-ask p { display: flex; gap: 7px; margin: 0 0 8px; max-height: 96px; overflow: auto; line-height: 1.4; }
+.world-ask p { display: flex; gap: 7px; margin: 0 0 8px; max-height: 160px; overflow: auto; line-height: 1.4; }
 .world-ask p svg { flex: none; margin-top: 2px; color: var(--warn-text); }
 .world-ask div { display: flex; gap: 5px; }
 .world-ask input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12.5px; }
