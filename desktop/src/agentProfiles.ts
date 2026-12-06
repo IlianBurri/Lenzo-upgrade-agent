@@ -60,6 +60,8 @@ export interface AgentProfile {
   budget?: number;
   /** «Dein Buddy», dein persönlicher Manager: steht in der Seitenleiste über allen anderen. Höchstens einer. */
   personal?: boolean;
+  /** Arbeitet direkt im Projektordner statt in einer eigenen Arbeitskopie (workCopy.ts) */
+  direct?: boolean;
 }
 
 /** Browser-Zugriff: aus den Rechten, bei älteren Profilen ohne Rechte nur für den Researcher */

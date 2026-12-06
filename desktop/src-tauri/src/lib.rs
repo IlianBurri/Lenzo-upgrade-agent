@@ -5,6 +5,7 @@ mod browser;
 mod chats;
 mod claude;
 mod codex;
+mod copies;
 mod drafts;
 mod files;
 mod git;
@@ -67,6 +68,13 @@ pub fn run() {
             files::write_file,
             files::create_dir,
             files::append_line,
+            copies::copy_prepare,
+            copies::copy_changes,
+            copies::copy_diff,
+            copies::copy_take,
+            copies::copy_discard,
+            copies::copy_catch_up,
+            copies::copy_release,
             chats::chats_list,
             chats::chats_read,
             chats::chats_save,
