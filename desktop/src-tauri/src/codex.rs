@@ -91,7 +91,7 @@ fn spawn_codex(args: &[String], dir: &Path, key: Option<&str>) -> io::Result<Chi
 // Die Argumente kommen einzeln aus der Oberfläche (invoke)
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn codex_start(root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, web: bool, sandbox: String, effort: Option<String>) -> Result<u32, String> {
+pub fn codex_start(root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, web: bool, sandbox: String, effort: Option<String>, resume: Option<String>) -> Result<u32, String> {
     crate::model::check(&model)?;
     let effort = effort.unwrap_or_default();
     crate::model::effort(&effort)?;
@@ -101,9 +101,10 @@ pub fn codex_start(root: State<Root>, sessions: State<Sessions>, dir: String, mo
     if !matches!(sandbox.as_str(), "read-only" | "workspace-write" | "full") {
         return Err("Unbekannte Sandbox.".into());
     }
+    let thread = crate::model::session(resume.as_deref())?.map(String::from);
     let dir = root.project(&dir)?;
     let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
-    sessions.map.lock().unwrap().insert(id, Chat { mode, model, effort, web, sandbox, dir, thread_id: Arc::default(), child: None });
+    sessions.map.lock().unwrap().insert(id, Chat { mode, model, effort, web, sandbox, dir, thread_id: Arc::new(Mutex::new(thread)), child: None });
     Ok(id)
 }
 
