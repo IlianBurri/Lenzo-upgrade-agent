@@ -29,6 +29,15 @@ pub fn codex_effort(e: &str) -> Option<&'static str> {
     }
 }
 
+/// Nummer einer früheren Sitzung zum Fortsetzen. Nur Buchstaben, Ziffern und Bindestriche, nie am Anfang ein «-»: landet in den Argumenten.
+pub fn session(id: Option<&str>) -> Result<Option<&str>, String> {
+    match id {
+        None | Some("") => Ok(None),
+        Some(s) if s.len() <= 64 && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => Ok(Some(s)),
+        _ => Err("Ungültige Sitzung.".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{check, codex_effort, effort};
@@ -50,5 +59,12 @@ mod tests {
         assert!(check("--dangerously").is_err());
         assert!(check("a b").is_err());
         assert!(check("x;rm").is_err());
+    }
+
+    #[test]
+    fn session_ids_cannot_be_options() {
+        assert_eq!(super::session(Some("0199-ab")).unwrap(), Some("0199-ab"));
+        assert_eq!(super::session(Some("")).unwrap(), None);
+        for bad in ["--dangerously-skip-permissions", "a b", "a;b"] { assert!(super::session(Some(bad)).is_err()); }
     }
 }

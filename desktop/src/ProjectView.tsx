@@ -38,6 +38,7 @@ import { ChangesView } from "./ChangesView";
 import { CoEditor } from "./CoEditor";
 import { Markdown } from "./Markdown";
 import { CoDoc, colorFor, isCoMsg, type CoMsg } from "./coDoc";
+import { loadOpenChats, saveOpenChats } from "./chatStore";
 import { MEMORY_PATH, parseMemory } from "./memory";
 import { PROJECT_MD, introPrompt, shouldOfferIntro, skipIntro } from "./intro";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
@@ -180,7 +181,10 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [statuses, setStatuses] = useState<Record<string, ChatStatus>>({});
   const setStatus = useCallback((id: string, st: ChatStatus) => setStatuses((m) => (m[id] === st ? m : { ...m, [id]: st })), []);
   // Offene Chats: "" ist der allgemeine Chat im Projekt, sonst die ID eines Agenten. `win` ist das sichtbare Agenten-Fenster.
-  const [chats, setChats] = useState<string[]>(() => (props.initialAgent ? ["", props.initialAgent] : [""]));
+  const [chats, setChats] = useState<string[]>(() => [...new Set(["", ...loadOpenChats(props.root, loadProfiles().map((p) => p.id)), ...(props.initialAgent ? [props.initialAgent] : [])])]);
+  useEffect(() => saveOpenChats(root, chats), [root, chats]);
+  // «Neuer Chat» beginnt leer, sonst lädt ein Fenster den letzten Chat des Agenten
+  const [freshChats, setFreshChats] = useState<Record<string, boolean>>({});
   const [win, setWin] = useState<string | null>(props.initialAgent ?? null);
   const [chatGen, setChatGen] = useState<Record<string, number>>({});
   const [stops, setStops] = useState<Record<string, number>>({});
@@ -505,6 +509,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       if (chats.includes(from)) giveTask(from, { text: `${chatName(id)} wurde beendet, bevor der Auftrag fertig war.`, fromName: chatName(id) });
     }
     setChats((c) => c.filter((x) => x !== id));
+    setFreshChats((f) => ({ ...f, [id]: false }));
     setStatuses((m) => { const { [id]: _, ...rest } = m; return rest; });
     setWin((w) => (w === id ? null : w));
   };
@@ -597,7 +602,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     openChat,
     closeChat,
     stop: (id) => setStops((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 })),
-    newChat: (id) => { setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); if (id) openChat(id); },
+    newChat: (id) => { setFreshChats((f) => ({ ...f, [id]: true })); setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); if (id) openChat(id); },
     setWin,
     ask: (id, text, from) => {
       if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
@@ -777,7 +782,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
         {/* Der Chat bleibt offen, auch wenn ein anderer Reiter aktiv ist: so läuft die Sitzung weiter */}
         <div className="project-body" hidden={projectTab !== "chat"}>
           <div key={chatGen[""] ?? 0} className="chat-wrap">
-            <Chat {...chatProps} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
+            <Chat {...chatProps} fresh={!!freshChats[""]} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
               visible={active && !win && projectTab === "chat"} onStatus={(st) => setStatus("", st)}
               onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
           </div>
@@ -956,7 +961,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                     runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
                     onJoinTeam={(names) => joinFromManager(id, names)}
                     visible={active && win === id} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
-                    fixedProfile={id} stopRequest={stops[id] ?? 0} onOpenPlan={() => { setWin(null); setProjectTab("plan"); }} onItems={(it) => shareItems(id, it)} />
+                    fixedProfile={id} fresh={!!freshChats[id]} stopRequest={stops[id] ?? 0} onOpenPlan={() => { setWin(null); setProjectTab("plan"); }} onItems={(it) => shareItems(id, it)} />
                   {split && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
                 </div>
               </section>

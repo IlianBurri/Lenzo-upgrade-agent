@@ -5,7 +5,7 @@ export interface GroupItem { kind: string; open?: boolean; hasCard?: boolean }
 export type Segment = { type: "item"; index: number } | { type: "work"; key: number; indices: number[]; running: boolean };
 
 /** Immer sichtbar, nie im Block */
-const visible = (it: GroupItem) => it.kind === "user" || it.kind === "error" || !!it.hasCard;
+const visible = (it: GroupItem) => it.kind === "user" || it.kind === "error" || it.kind === "note" || !!it.hasCard;
 
 /** Verlauf in Abschnitte teilen. `busy`: der letzte Auftrag läuft noch (dann bleibt nur der Text sichtbar, der gerade entsteht). */
 export function groupItems(items: GroupItem[], busy: boolean): Segment[] {

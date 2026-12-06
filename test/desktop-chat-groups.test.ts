@@ -30,3 +30,8 @@ test("Fehler und Karten bleiben sichtbar, laufender Auftrag zeigt nur den Text, 
   assert.deepEqual(justStarted.at(-1), { type: "work", key: -1, indices: [], running: true });
   assert.equal(workLabel([], true), "Arbeitet");
 });
+
+test("Hinweise wie «Unterbrochen» bleiben sichtbar", () => {
+  const seg = groupItems([{ kind: "user" }, { kind: "tool" }, { kind: "note" }], false);
+  assert.deepEqual(seg.map((x) => x.type), ["item", "work", "item"]);
+});
