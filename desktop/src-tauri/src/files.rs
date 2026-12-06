@@ -1,13 +1,15 @@
 // Dateizugriff nur innerhalb der geöffneten Projekte (die Oberfläche bekommt keine freien Pfade).
 // Mehrere Projekte können gleichzeitig offen sein; eins davon ist das aktive (das gerade sichtbare).
 use serde::Serialize;
-use std::{fs, path::PathBuf, sync::Mutex};
+use std::{fs, path::{Path, PathBuf}, sync::Mutex};
 use tauri::State;
 
 #[derive(Default)]
 pub struct Projects {
     pub active: Option<PathBuf>,
     pub open: Vec<PathBuf>,
+    /// Arbeitskopien der Agenten (Projekt, Kopie). Nur copies.rs trägt sie ein, sie gelten, solange das Projekt offen ist.
+    pub copies: Vec<(PathBuf, PathBuf)>,
 }
 
 #[derive(Default)]
@@ -22,7 +24,14 @@ impl Root {
     /// Ein bestimmtes offenes Projekt (für Agenten und Terminals, die fest zu einem Projekt gehören)
     pub fn project(&self, dir: &str) -> Result<PathBuf, String> {
         let p = PathBuf::from(dir).canonicalize().map_err(|e| e.to_string())?;
-        if self.0.lock().unwrap().open.contains(&p) { Ok(p) } else { Err("Dieses Projekt ist nicht offen.".into()) }
+        let g = self.0.lock().unwrap();
+        if g.open.contains(&p) || g.copies.iter().any(|(_, c)| c == &p) { Ok(p) } else { Err("Dieses Projekt ist nicht offen.".into()) }
+    }
+
+    pub fn add_copy(&self, project: &Path, copy: &Path) {
+        let mut g = self.0.lock().unwrap();
+        let pair = (project.to_path_buf(), copy.to_path_buf());
+        if !g.copies.contains(&pair) { g.copies.push(pair); }
     }
 
     /// Ein Projekt wurde verschoben (Entwurf gespeichert): alter Pfad raus, neuer rein und aktiv
@@ -35,8 +44,9 @@ impl Root {
 
     /// Löst den Pfad auf und prüft, dass er in einem offenen Projekt liegt. Existiert die Datei noch nicht, zählt ihr Elternordner.
     fn inside(&self, path: &str) -> Result<PathBuf, String> {
-        let open = self.0.lock().unwrap().open.clone();
+        let mut open = self.0.lock().unwrap().open.clone();
         if open.is_empty() { return Err("Kein Ordner geöffnet.".into()); }
+        open.extend(self.0.lock().unwrap().copies.iter().map(|(_, c)| c.clone()));
         let p = PathBuf::from(path);
         let resolved = match p.canonicalize() {
             Ok(c) => c,
@@ -62,6 +72,7 @@ pub fn close_root(root: State<Root>, path: String) {
     let p = PathBuf::from(&path).canonicalize().unwrap_or_else(|_| PathBuf::from(&path));
     let mut g = root.0.lock().unwrap();
     g.open.retain(|x| x != &p);
+    g.copies.retain(|(x, _)| x != &p);
     if g.active.as_ref() == Some(&p) { g.active = g.open.last().cloned(); }
 }
 
