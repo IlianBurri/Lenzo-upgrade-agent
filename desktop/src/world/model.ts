@@ -22,7 +22,10 @@ export interface WorldPerson {
   workingFor?: string;
 }
 export interface WorldAsk { id: string; agentId: string; kind: "frage" | "freigabe"; text: string }
-export interface WorldProject { id: string; root: string; name: string; people: WorldPerson[]; asks: WorldAsk[] }
+/** Besuch mit Zeitpunkt. App.tsx schreibt sie immer mit, denn Aufträge schickst du im Chat los, wenn die Welt zu ist. */
+export interface Visit extends Errand { id: number; at: number }
+export const VISIT_MS = 60_000;
+export interface WorldProject { id: string; root: string; name: string; people: WorldPerson[]; asks: WorldAsk[]; visits: Visit[] }
 
 const RULES: [Place, RegExp][] = [
   ["leitung", /manager|leitung|leiter|planer|planung|organis|koordin|product owner|scrum|buddy/],
@@ -52,7 +55,8 @@ export function goalOf(p: Pick<WorldPerson, "status">, asks: number): Goal {
 
 /** Ein Besuch: jemand bringt einen Auftrag vorbei oder liefert das Ergebnis ab */
 export interface Errand { who: string; to: string; kind: "auftrag" | "ergebnis" }
-export function errandsBetween(prev: WorldPerson[] | undefined, next: WorldPerson[]): Errand[] {
+type Link = Pick<WorldPerson, "id" | "open" | "workingFor">;
+export function errandsBetween(prev: Link[] | undefined, next: Link[]): Errand[] {
   if (!prev) return [];
   const out: Errand[] = [];
   const here = new Map(next.map((p) => [p.id, p]));
