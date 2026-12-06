@@ -40,6 +40,8 @@ import { GithubArt, SparkArt } from "./StartArt";
 import { Dashboard, type DashboardProject } from "./Dashboard";
 import { countByRoot } from "./inbox";
 import { applyEvent, dropProject, type InboxItem } from "./inbox";
+import { resolveAvatar } from "./avatar";
+import { VISIT_MS, errandsBetween, type Visit } from "./world/model";
 import { closeQuestion, onRemote, resolveRemote } from "./remote";
 import { notificationFor, notify } from "./notify";
 
@@ -433,6 +435,9 @@ export function App() {
 
   // Übersicht: pro offenem Projekt Manager, offene Chats mit Zustand und offene Fragen
   const openByRoot = countByRoot(inbox);
+  const [visits, setVisits] = useState<Record<string, Visit[]>>({});
+  const lastLinks = useRef(new Map<string, { id: string; open: boolean; workingFor?: string }[]>());
+  const visitN = useRef(0);
   const dashProjects: DashboardProject[] = projects.map((p) => {
     const sn = snaps[p.id];
     const mId = managerFor(p.root);
@@ -442,8 +447,24 @@ export function App() {
       manager: mId && mName ? { id: mId, name: mName } : null,
       agents: (sn?.chats ?? []).map((c) => ({ id: c, name: chatName(c), status: sn?.statuses[c] ?? "bereit" })),
       questions: openByRoot[p.root] ?? 0,
+      people: [...new Set([...(sn?.chats ?? [""]), ...(mId ? [mId] : []), ...(teams[p.root] ?? [])])].flatMap((id) => {
+        const pr = profiles.find((x) => x.id === id);
+        if (id && !pr) return [];
+        const name = chatName(id);
+        return [{ id, name, title: pr?.title, role: pr?.role, color: resolveAvatar(name, pr?.avatar).color, manager: !!id && id === mId, open: !!sn?.chats.includes(id), status: sn?.statuses[id] ?? "bereit" as const, workingFor: sn?.workingFor[id] }];
+      }),
+      asks: inbox.filter((x) => x.root === p.root).map((x) => ({ id: x.id, agentId: x.agentId, kind: x.kind, text: x.text })).reverse(),
+      visits: visits[p.root] ?? [],
     };
   });
+  // Wer wem einen Auftrag oder ein Ergebnis bringt: immer mitschreiben, die Welt zeigt das der letzten Minute
+  const links = JSON.stringify(dashProjects.map((p) => [p.root, p.people.map(({ id, open, workingFor }) => ({ id, open, workingFor }))]));
+  useEffect(() => {
+    const now = Date.now(), next = new Map(JSON.parse(links) as [string, { id: string; open: boolean; workingFor?: string }[]][]);
+    const fresh = [...next].map(([root, people]) => [root, errandsBetween(lastLinks.current.get(root), people).map((e) => ({ ...e, id: ++visitN.current, at: now }))] as const).filter(([, v]) => v.length);
+    lastLinks.current = next;
+    if (fresh.length) setVisits((old) => ({ ...old, ...Object.fromEntries(fresh.map(([root, v]) => [root, [...(old[root] ?? []).filter((x) => now - x.at < VISIT_MS), ...v]])) }));
+  }, [links]);
   const openFromDash = (id: string, then?: (h: ProjectHandle | null | undefined) => void) => {
     const p = projects.find((x) => x.id === id);
     if (!p) return;
@@ -716,8 +737,8 @@ export function App() {
 
         <div className={`workbench${split ? " split" : ""}`}>
         <div className="workbench-pane" hidden={leftPage === null}>
-        {leftPage === "uebersicht" && <Dashboard projects={dashProjects} visible={page === "uebersicht"}
-          onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => openFromDash(id, (h) => h?.openChat(agent))} onInbox={() => setPage("posteingang")}
+        {leftPage === "uebersicht" && <Dashboard projects={dashProjects} visible={page === "uebersicht"} night={resolved === "dark"} onAnswer={(id, text) => { const it = inbox.find((x) => x.id === id); if (it) answerInbox(it, text); }}
+          onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => openFromDash(id, (h) => (agent ? h?.openChat(agent) : h?.showGeneral()))} onInbox={() => setPage("posteingang")}
           onManager={(id) => { openFromDash(id); setSideView("team"); setSidebarOpen(true); setTimeout(() => document.getElementById("manager-select")?.focus(), 50); }}
           onNew={() => void pickFolder(true)} onFolder={() => void pickFolder(false)} onClone={() => setCloneOpen(true)} />}
         {leftPage === "posteingang" && <InboxView items={inbox} managerName={managerName} onAnswer={answerInbox} onDecide={decideInbox} onOpen={openInboxItem} />}

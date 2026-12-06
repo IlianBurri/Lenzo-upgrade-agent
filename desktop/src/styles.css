@@ -1924,3 +1924,54 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 @media (prefers-reduced-motion: reduce) { .start-art * { transition: none !important; animation: none !important; } }
 :root[data-motion="reduziert"] .start-art * { transition: none !important; animation: none !important; }
 .start-card { align-content: start; justify-content: start; }
+
+/* ---- Übersicht als Welt (world/WorldView.tsx) ---- */
+.dash-view { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius); align-self: center; }
+.dash-view button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--muted); font-size: 12.5px; }
+.dash-view button:hover { color: var(--text); }
+.dash-view button.on { background: var(--hover); color: var(--text); }
+.dash.in-world { display: flex; flex-direction: column; max-width: none; height: 100%; padding: 12px 12px 12px; overflow: hidden; box-sizing: border-box; }
+.dash.in-world .dash-head { margin: 0 4px 10px; }
+.world { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.world canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.world-load, .world-fail { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; }
+.world-fail p { max-width: 420px; margin: 0; }
+.world-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.world-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; visibility: hidden; will-change: transform; }
+.world-pin.top { z-index: 99999 !important; }
+.world-pin > * { flex: none; pointer-events: auto; }
+.world-town { display: grid; gap: 1px; justify-items: center; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); white-space: nowrap; font-size: 13px; box-shadow: 0 2px 10px rgba(0, 0, 0, .16); }
+.world-town b { font-weight: 600; }
+.world-town span { color: var(--muted); font-size: 11.5px; }
+.world-town:hover, .world-town.hover { border-color: color-mix(in srgb, var(--text) 35%, var(--line)); }
+.world-town.asks { border-color: var(--warn); }
+.world-town.asks span { color: var(--warn-text); }
+.world-name { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text); font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.world-name i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.world-name.st-denkt i, .world-name.st-schreibt i, .world-name.st-arbeitet i { background: var(--busy); }
+.world-name.st-wartet i, .world-name.st-freigabe i { background: var(--warn); }
+.world-name.st-fertig i { background: var(--ok); }
+.world-name.st-fehler i { background: var(--danger); }
+.world-name span { display: none; color: var(--muted); font-weight: 400; }
+.world-name:hover span, .world-name.hover span, .world-name:focus-visible span { display: inline; }
+.world-talk, .world-ask { position: relative; margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); color: var(--text); font-size: 12.5px; box-shadow: 0 4px 18px rgba(0, 0, 0, .2); }
+.world-talk { width: max-content; max-width: 220px; padding: 6px 11px; }
+.world-talk::after, .world-ask::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; background: var(--panel); border: solid var(--line); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.world-ask { width: 290px; padding: 9px 10px; border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.world-ask::after { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.world-ask p { display: flex; gap: 7px; margin: 0 0 8px; max-height: 160px; overflow: auto; line-height: 1.4; }
+.world-ask p svg { flex: none; margin-top: 2px; color: var(--warn-text); }
+.world-ask div { display: flex; gap: 5px; }
+.world-ask input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12.5px; }
+.world-ask button { display: inline-grid; place-items: center; width: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--muted); }
+.world-ask button:hover { color: var(--text); background: var(--hover); }
+.world-ask button.send:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.world-ask button.wide { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 5px; }
+.world-bar { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; z-index: 2; }
+.world-bar button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); font-size: 12.5px; }
+.world-bar button:hover { background: var(--hover); }
+.world-looks { position: absolute; right: 10px; top: 10px; z-index: 2; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.world-looks button { padding: 3px 10px; border: 0; border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--muted); font-size: 12.5px; }
+.world-looks button:hover { color: var(--text); }
+.world-looks button.on { background: var(--hover); color: var(--text); }
+.world-hint { position: absolute; left: 12px; bottom: 10px; margin: 0; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); font-size: 11.5px; pointer-events: none; }
