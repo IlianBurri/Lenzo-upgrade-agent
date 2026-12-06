@@ -1548,6 +1548,10 @@ body.resizing * { cursor: col-resize !important; }
 .team-proposal-faces { display: flex; flex: none; }
 .team-proposal-faces > * + * { margin-left: -6px; }
 /* Projekt kennenlernen (intro.ts): ruhiger Hinweis unter dem Projektkopf */
+/* Projekt kennenlernen im Kopf: ruhig, bei wenig Platz nur das Symbol */
+.head-intro { padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.head-intro:hover { color: var(--text); background: var(--hover); }
+@media (max-width: 1200px) { .head-intro { padding: 6px; border-color: transparent; } .head-intro span { display: none; } }
 .intro-offer { display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: 13px; }
 .intro-offer > svg { flex: none; color: var(--accent); }
 .intro-offer > span { flex: 1; min-width: 0; color: var(--muted); }
