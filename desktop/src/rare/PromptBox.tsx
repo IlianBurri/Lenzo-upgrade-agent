@@ -157,7 +157,7 @@ export function SendButton({ charge, efforts, canSend, streaming, onStop, onClic
           title={streaming ? "Stoppen" : "Senden (Enter), halten für gründlicheres Nachdenken"}
           style={{ "--pb-fill": `${(1 - charge.fill) * 100}%`, "--pb-tint": effort.color ?? "var(--muted)", transform: `scale(${1 - 0.08 * charge.fill})` } as React.CSSProperties}
           onMouseDown={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()}
-          onPointerDown={(e) => { if (e.button !== 0 || streaming) return; pointered.current = true; e.currentTarget.setPointerCapture(e.pointerId); charge.begin("pointer"); }}
+          onPointerDown={(e) => { pointered.current = false; if (e.button !== 0 || streaming) return; pointered.current = true; e.currentTarget.setPointerCapture(e.pointerId); charge.begin("pointer"); }}
           onPointerUp={(e) => {
             if (charge.pressing() !== "pointer") return;
             const b = e.currentTarget.getBoundingClientRect();
@@ -165,7 +165,13 @@ export function SendButton({ charge, efforts, canSend, streaming, onStop, onClic
             if (inside) charge.release(); else charge.cancel();
           }}
           onPointerCancel={() => charge.cancel()}
-          onClick={() => { const fromPointer = pointered.current; pointered.current = false; if (streaming) onStop(); else if (!fromPointer) onClickSend(); }}>
+          onClick={(e) => {
+            // Loslassen hat schon gesendet, und der Knopf ist jetzt «Stoppen»: dieser Klick gehört noch zum Senden (detail 0 = Tastatur)
+            const fromPointer = pointered.current && e.detail !== 0;
+            pointered.current = false;
+            if (fromPointer) return;
+            if (streaming) onStop(); else onClickSend();
+          }}>
           <span className="pb-liquid" aria-hidden="true" />
           {streaming ? <span className="pb-stop" aria-hidden="true" /> : <ArrowUp size={17} strokeWidth={2.3} className="pb-arrow" />}
         </button>

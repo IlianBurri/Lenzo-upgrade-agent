@@ -409,6 +409,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   // Projekt kennenlernen: der Manager (sonst der allgemeine Chat) liest es durch und legt Übersicht und Gedächtnis an
   const introduce = () => {
+    // Neues Projekt ohne Plan: der Agent ist gesperrt, der Auftrag würde nur still warten
+    if (planMissingRef.current) { setWin(null); setProjectTab("plan"); onError("In diesem neuen Projekt gibt es noch nichts kennenzulernen. Füll zuerst den Plan aus oder öffne ein bestehendes Projekt."); return; }
     setIntroOffer(false);
     skipIntro(root);
     const target = props.manager && profiles.some((p) => p.id === props.manager) ? props.manager : "";
