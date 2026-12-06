@@ -2,6 +2,7 @@ mod agents;
 mod ai;
 mod calendar;
 mod browser;
+mod chats;
 mod claude;
 mod codex;
 mod drafts;
@@ -66,6 +67,10 @@ pub fn run() {
             files::write_file,
             files::create_dir,
             files::append_line,
+            chats::chats_list,
+            chats::chats_read,
+            chats::chats_save,
+            chats::chats_delete,
             llm::llm_request,
             llm::run_command,
             llm::search_files,

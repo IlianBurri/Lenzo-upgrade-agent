@@ -51,5 +51,7 @@ export function moveProject(oldRoot: string, newRoot: string, s: Store = localSt
   saveTeam(newRoot, loadTeam(oldRoot, s), s);
   const m = loadManager(oldRoot, s);
   if (m) saveManager(newRoot, m, s);
+  const chats = s.getItem(`lenzo.openChats:${oldRoot}`);
+  if (chats) s.setItem(`lenzo.openChats:${newRoot}`, chats);
   saveOpenProjects(loadOpenProjects(s).map((r) => (r === oldRoot ? newRoot : r)), s);
 }

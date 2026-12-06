@@ -29,7 +29,7 @@ pub struct Sessions {
 // Die Argumente kommen einzeln aus der Oberfläche (invoke), deshalb mehr als Clippy gern hätte
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>, effort: Option<String>) -> Result<u32, String> {
+pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>, effort: Option<String>, resume: Option<String>) -> Result<u32, String> {
     // Der Agent arbeitet fest in seinem Projekt, auch wenn später ein anderes vorne ist
     let dir = root.project(&dir)?;
     // «default»: Claude Code fragt vor jedem Werkzeug die App (Rechte und Freigaben, permissions.ts)
@@ -39,7 +39,12 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
     crate::model::check(&model)?;
     let effort = effort.unwrap_or_default();
     let effort = crate::model::effort(&effort)?;
+    let resume = crate::model::session(resume.as_deref())?;
     let mut cmd = Command::new("claude");
+    // Frühere Sitzung fortsetzen (gespeicherter Chat, chatStore.ts)
+    if let Some(s) = resume {
+        cmd.args(["--resume", s]);
+    }
     if !model.is_empty() {
         cmd.args(["--model", &model]);
     }

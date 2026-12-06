@@ -33,6 +33,8 @@ import { EFFORTS, SendButton, effortSuffix, flyAway, useCharge, useRotatingPlace
 import { resolveAvatar } from "./avatar";
 import { parseDelegations, parseTeamProposal, teamBrief, withoutBlocks } from "./delegation";
 import { PROJECT_MD, projectBrief } from "./intro";
+import { ChatHistory } from "./ChatHistory";
+import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
 
@@ -52,7 +54,7 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
@@ -79,7 +81,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems }: { manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems }: { manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -143,6 +145,19 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const projectMdRef = useRef("");
   // Offene Fragen dieses Chats an dich (Posteingang): erledigt, sobald die nächste Nachricht an den Agenten geht
   const openQuestions = useRef<string[]>([]);
+  const askTexts = useRef<string[]>([]);
+  // Gespeicherter Chat (chatStore.ts): Nummer der Datei und Sitzung des CLI, die der nächste Auftrag fortsetzt
+  const slot = fixedProfile ?? "";
+  const chatId = useRef(crypto.randomUUID() as string);
+  const session = useRef<ChatSession | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const itemsRef = useRef<Item[]>([]);
+  itemsRef.current = items;
+  // Letzter Auftrag, falls die alte Sitzung nicht mehr existiert und er in einer neuen nochmals losgeht
+  const pending = useRef<{ text: string; prior: Item[] } | null>(null);
+  const lostSession = useRef(false);
+  // Von Claude Code seit dem Start des Prozesses gemeldete Kosten
+  const processCost = useRef(0);
   const onTaskDoneRef = useRef(onTaskDone);
   onTaskDoneRef.current = onTaskDone;
   const turnError = useRef(false);
@@ -258,6 +273,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const handleClaude = (line: string) => {
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
+    // Die fortzusetzende Sitzung gibt es nicht mehr: der Prozess endet gleich, dann geht es in einer neuen weiter
+    if (e.type === "result" && e.startup_failure_reason === "resume_target_not_found") { lostSession.current = true; return; }
+    if (typeof e.session_id === "string" && e.session_id !== session.current?.id) session.current = { provider: "claude", profile: profileIdRef.current, id: e.session_id };
     const limits = parseLimits(e);
     if (limits) { rememberLimits(limits); return; }
     if (e.type === "control_request" && e.request?.subtype === "can_use_tool") {
@@ -287,8 +305,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       setBusy(false);
       setItems((list) => list.map((it) => (it.search?.searching ? { ...it, search: { ...it.search, searching: false } } : it)));
       if (typeof e.result === "string") lastAnswer.current = e.result;
-      finishTurn(!e.is_error, e.total_cost_usd ?? 0);
-      setCost((c) => c + (e.total_cost_usd ?? 0));
+      const total = e.total_cost_usd ?? 0, spent = turnCost(total, processCost.current);
+      processCost.current = total;
+      finishTurn(!e.is_error, spent);
+      setCost((c) => c + spent);
       if (e.is_error) push({ kind: "error", text: String(e.result ?? "Fehler") });
       onDoneRef.current();
     }
@@ -340,6 +360,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       for (const text of q.questions) {
         const id = crypto.randomUUID();
         openQuestions.current.push(id);
+        askTexts.current.push(text);
         announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: agentKey(), project: projectName(), root, text });
         log("frage", text);
       }
@@ -396,6 +417,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
     const item = e.item;
+    if (e.type === "thread.started" && typeof e.thread_id === "string") session.current = { provider: "codex", profile: profileIdRef.current, id: e.thread_id };
     if (e.type === "item.started") {
       const label =
         item?.type === "command_execution" ? `Bash  ${short(item.command)}` :
@@ -499,6 +521,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       });
       if (run.stopped) return;
       apiHistory.current = r.history;
+      session.current = { provider: agent, profile: profileIdRef.current, id: "api" };
       lastAnswer.current = r.text;
       if (r.usage.input + r.usage.output > 0) push({ kind: "tool", text: `${r.steps} Schritt(e) · ${r.usage.input.toLocaleString("de-CH")} Token rein, ${r.usage.output.toLocaleString("de-CH")} raus` });
       finishTurn(true);
@@ -519,6 +542,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
   const [profileId, setProfileId] = useState(() => fixedProfile ?? localStorage.getItem("lenzo.profile") ?? "");
   const profile = profiles.find((p) => p.id === profileId);
+  const profileIdRef = useRef(profileId);
+  profileIdRef.current = profileId;
   const profileRef = useRef(profile);
   profileRef.current = profile;
   // Agent im Assistenten bearbeitet: neu lesen. Ändern sich Modell oder Rechte, startet die Sitzung neu.
@@ -546,7 +571,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setModel(p.model);
     if (!fixedProfile) { localStorage.setItem("lenzo.agent", a); localStorage.setItem(`lenzo.model.${a}`, p.model); }
     // Skills des Agenten ins Projekt legen, damit Claude Code sie lädt
-    installSkills(root, p).then((n) => { if (n) push({ kind: "tool", text: `${n} Skill(s) für «${p.name}» ins Projekt gelegt (.claude/skills)` }); },
+    installSkills(root, p).then((n) => { if (n && !itemsRef.current.some((x) => x.kind === "user")) push({ kind: "tool", text: `${n} Skill(s) für «${p.name}» ins Projekt gelegt (.claude/skills)` }); },
       (err) => push({ kind: "error", text: `Skills konnten nicht geschrieben werden: ${err}` }));
   };
   // Fenster eines Agenten: beim Öffnen die Skills ins Projekt legen
@@ -556,7 +581,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setGen((g) => g + 1);
     setQueued([]);
     if (currentTask.current) { onTaskDoneRef.current?.({ ...currentTask.current, result: "Der Nutzer hat die Arbeit gestoppt.", ok: false }); currentTask.current = null; }
-    push({ kind: "tool", text: "Gestoppt. Die nächste Nachricht startet eine neue Sitzung." });
+    push({ kind: "tool", text: "Gestoppt. Mit der nächsten Nachricht geht es hier weiter." });
     log("gestoppt", "Arbeit gestoppt");
   };
   const firstStop = useRef(stopRequest);
@@ -571,6 +596,74 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     try { await invoke("lenzo_disconnect"); setLenzo(false); } catch (err) { push({ kind: "error", text: String(err) }); }
   };
 
+  // Offene Fragen aus dem gespeicherten Chat (oder nach einem Neustart der Sitzung) wieder in den Posteingang
+  const announceAsks = () => {
+    if (openQuestions.current.length) return;
+    for (const text of askTexts.current) {
+      const id = crypto.randomUUID();
+      openQuestions.current.push(id);
+      announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: agentKey(), project: projectName(), root, text, restored: true });
+    }
+  };
+  const withdrawAsks = () => { for (const id of openQuestions.current) closeQuestion(id); openQuestions.current = []; };
+  // ---------- Gespeicherter Chat ----------
+  const stateRef = useRef({ root, cost, busy, loaded });
+  stateRef.current = { root, cost, busy, loaded };
+  const saveTimer = useRef(0);
+  const saveFailed = useRef(false);
+  const flush = async () => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = 0;
+    const st = stateRef.current, list = itemsRef.current;
+    if (!st.loaded || !list.some((x) => x.kind === "user")) return;
+    try {
+      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, busy: st.busy });
+    } catch (err) {
+      console.warn("Chat speichern:", err);
+      if (!saveFailed.current) { saveFailed.current = true; push({ kind: "error", text: `Dieser Chat konnte nicht gespeichert werden: ${err}` }); }
+    }
+  };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  // Beim Schreiben höchstens etwa jede Sekunde, beim Schliessen sofort
+  useEffect(() => { if (loaded && !saveTimer.current) saveTimer.current = window.setTimeout(() => void flushRef.current(), 1000); }, [items, cost, busy, loaded]);
+  useEffect(() => () => void flushRef.current(), []);
+  const show = (c: StoredChat | null) => {
+    withdrawAsks();
+    chatId.current = c?.id ?? crypto.randomUUID();
+    session.current = c?.session ?? null;
+    apiHistory.current = c?.api ?? [];
+    askTexts.current = c?.asks ?? [];
+    pending.current = null;
+    setCost(c?.cost ?? 0);
+    const note: Item[] = c?.busy ? [{ kind: "note", text: "Unterbrochen, als der Chat geschlossen wurde. Schreib «weiter», dann geht es dort weiter.", at: Date.now() }] : [];
+    setItems(c ? [...c.items, ...note] : []);
+  };
+  useEffect(() => {
+    if (fresh) { setLoaded(true); return; }
+    let gone = false;
+    (async () => {
+      try {
+        const last = (await listChats(root, slot))[0];
+        const c = last ? await readChat(root, last.id) : null;
+        if (!gone && c) { show(c); announceAsks(); }
+      } catch (err) { console.warn("Chat laden:", err); }
+      if (!gone) setLoaded(true);
+    })();
+    return () => { gone = true; };
+  }, []);
+  // Anderer Chat aus der Liste oder ein neuer: die Sitzung startet neu (gen) und setzt beim nächsten Auftrag dort an
+  const switchTo = async (id: string | null) => {
+    if (busy || queued.length) return;
+    await flush();
+    try {
+      const c = id ? await readChat(root, id) : null;
+      if (id && !c) throw new Error("Der Chat lässt sich nicht lesen.");
+      show(c);
+      setGen((g) => g + 1);
+    } catch (err) { push({ kind: "error", text: String(err) }); }
+  };
+
   // Bereit für Aufträge aus der Schlange: Sitzung angelegt, Gedächtnis und Übersicht gelesen
   const [ready, setReady] = useState(false);
   // Neue Sitzung bei Ordner-, Agent-, Modus- oder Lenzo-Wechsel (die MCP-Konfiguration gilt ab Start).
@@ -583,8 +676,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       setApprovals([]);
       for (const id of remoteIds.current) withdrawApproval(id);
       remoteIds.current.clear();
-      for (const id of openQuestions.current) closeQuestion(id);
-      openQuestions.current = [];
+      withdrawAsks();
       sessionAllowed.current.clear();
     };
     void Promise.allSettled([
@@ -595,8 +687,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (isApi(agent)) {
       const run = { stopped: false };
       apiRun.current = run;
-      apiHistory.current = [];
+      if (!resumeId(session.current, agent, profileId)) apiHistory.current = [];
       sid.current = -1;
+      announceAsks();
       return () => {
         run.stopped = true;
         for (const resolve of apiAsk.current.values()) resolve(false);
@@ -612,22 +705,36 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean }>(cmd.event, ({ payload: p }) => {
       if (p.id !== id) return;
       if (p.line) (agent === "codex" ? handleCodex : handleClaude)(p.line);
-      else if (p.turnEnd) codexTurnEnd(!!p.ok);
+      else if (p.turnEnd) {
+        // Die Fehlermeldung von Codex kommt über einen zweiten Kanal und manchmal etwas später
+        if (p.ok) codexTurnEnd(true);
+        else setTimeout(() => {
+          if (cancelled) return;
+          if (!lostSession.current) { codexTurnEnd(false); return; }
+          void invoke(cmd.stop, { id }); id = 0; starting = null; sid.current = IDLE;
+          resendRef.current();
+        }, 250);
+      }
       // Prozess beendet: beim nächsten Auftrag startet er neu
-      else if (p.closed) { setBusy(false); id = 0; starting = null; sid.current = IDLE; }
-      else if (p.err) console.warn(`${agent}:`, p.err);
+      else if (p.closed) {
+        id = 0; starting = null; sid.current = IDLE;
+        if (lostSession.current) resendRef.current(); else setBusy(false);
+      }
+      else if (p.err) { if (agent === "codex" && /no rollout found/i.test(p.err)) lostSession.current = true; console.warn(`${agent}:`, p.err); }
     });
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
       ? Promise.resolve({ dir: root, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), effort })
       : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
-    lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, args)).then((n) => {
+    lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, { ...args, resume: resumeId(session.current, agent, profileId) })).then((n) => {
       if (cancelled) { void invoke(cmd.stop, { id: n }); throw new Error("Die Sitzung wurde inzwischen beendet."); }
       id = n; sid.current = n;
+      processCost.current = 0;
       return n;
     }, (err) => { starting = null; throw err; });
     sid.current = IDLE;
+    announceAsks();
     return () => {
       cancelled = true;
       lazyStart.current = null;
@@ -656,12 +763,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     onRunTaken?.();
   }, [runRequest?.n]);
   useEffect(() => {
-    if (!ready || busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
+    if (!ready || !loaded || busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
     const [next, ...rest] = queued;
     setQueued(rest);
     send(next.text, next);
     // `ready`: ein eben geöffnetes Fenster hat den Auftrag schon, bevor die Sitzung steht. `budgetExtra`: freigegebenes Budget startet, was wartet.
-  }, [busy, locked, queued, items, ready, budgetExtra]);
+  }, [busy, locked, queued, items, ready, loaded, budgetExtra]);
 
   // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
   const renderItem = (it: Item, i: number) => (
@@ -725,7 +832,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
   }, [input]);
   // Eingabe wie die PromptBox (rare/PromptBox.tsx): halten = gründlicher, nur Claude Code kennt die Stufen
-  const canSend = !locked && !busy && sid.current !== null && (input.trim().length > 0 || files.length > 0);
+  const canSend = loaded && !locked && !busy && sid.current !== null && (input.trim().length > 0 || files.length > 0);
   const efforts = agent === "claude" ? EFFORTS : EFFORTS.slice(0, 1);
   const charge = useCharge(efforts, canSend, (e) => send(undefined, undefined, e.id));
   const placeholder = useRotatingPlaceholder(locked ? ["Plan zuerst ausfüllen"] : [
@@ -758,10 +865,39 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     return () => { un.then((f) => f()); };
   }, [locked]);
 
+  /** Auftrag mit allem, was der Agent am Anfang einer neuen Sitzung wissen muss */
+  const compose = (text: string, prior: Item[], known: boolean) => {
+    if (known) return text;
+    const brief: string[] = [];
+    if (profile) brief.push(teammateBrief(profile, loadUser()));
+    // Der Manager kennt sein Team und weiss, wie er Aufträge vorschlägt; alle wissen, wie sie dich etwas fragen
+    if (isManager()) brief.push(teamBrief(teamProfiles(), poolProfiles()));
+    if (projectMdRef.current) brief.push(projectBrief(projectMdRef.current));
+    brief.push(questionBrief());
+    // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
+    brief.push(memoryBrief(memoryRef.current, agentKey()));
+    if (hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
+    // Neue Sitzung in einem alten Chat (Anbieter gewechselt, Sitzung gelöscht): das bisherige Gespräch als Auszug
+    brief.push(recap(prior));
+    return [...brief.filter(Boolean), text].join("\n\n");
+  };
+  const dispatch = (outgoing: string) => {
+    const ready = sid.current === IDLE && lazyStart.current ? lazyStart.current() : Promise.resolve(sid.current!);
+    ready.then((n) => invoke(CMD[agent as "claude" | "codex"].send, { id: n, text: outgoing })).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
+  };
+  const resendRef = useRef(() => {});
+  resendRef.current = () => {
+    lostSession.current = false;
+    session.current = null;
+    const p = pending.current;
+    if (!p) { setBusy(false); return; }
+    dispatch(compose(p.text, p.prior, false));
+  };
+
   const send = (preset?: string, req?: RunRequest, effort = "quick") => {
     const typed = (preset ?? input).trim();
     const withFiles = !preset && files.length > 0;
-    if ((!typed && !withFiles) || busy || locked || sid.current === null) return;
+    if ((!typed && !withFiles) || !loaded || busy || locked || sid.current === null) return;
     if (budgetHit()) return;
     const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${f}`).join("\n")}` : typed;
     if (!preset) { flyAway(inputRef.current, input); setInput(""); setFiles([]); }
@@ -771,31 +907,25 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (answersQuestion(req?.fromName)) {
       for (const id of openQuestions.current) closeQuestion(id);
       openQuestions.current = [];
+      askTexts.current = [];
     }
     routineRun.current = req?.fromName === "Routine";
     log("auftrag", req?.fromName ? `von ${req.fromName}: ${text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";
-    const brief: string[] = [];
-    if (!briefed.current && profile) brief.push(teammateBrief(profile, loadUser()));
-    // Der Manager kennt sein Team und weiss, wie er Aufträge vorschlägt; alle wissen, wie sie dich etwas fragen
-    if (!briefed.current && isManager()) brief.push(teamBrief(teamProfiles(), poolProfiles()));
-    if (!briefed.current && projectMdRef.current) brief.push(projectBrief(projectMdRef.current));
-    if (!briefed.current) brief.push(questionBrief());
-    // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
-    if (!briefed.current) brief.push(memoryBrief(memoryRef.current, agentKey()));
-    if (!briefed.current && hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
     // Gründlicher nachdenken (gehalten beim Senden): Claude Code bekommt den Hinweis, der Chat zeigt nur deinen Text
     const withEffort = agent === "claude" ? text + effortSuffix(effort) : text;
-    const outgoing = brief.length ? `${brief.join("\n\n")}\n\n${withEffort}` : withEffort;
+    // Läuft die Sitzung schon oder wird sie fortgesetzt, kennt der Agent Rolle, Projekt und Gespräch bereits
+    const known = briefed.current || !!resumeId(session.current, agent, profileId);
+    pending.current = { text: withEffort, prior: items };
+    const outgoing = compose(withEffort, items, known);
     briefed.current = true;
     if (isApi(agent)) {
       if (!(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return; }
       void runApi(agent, outgoing);
       return;
     }
-    const session = sid.current === IDLE && lazyStart.current ? lazyStart.current() : Promise.resolve(sid.current!);
-    session.then((n) => invoke(CMD[agent].send, { id: n, text: outgoing })).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
+    dispatch(outgoing);
   };
 
   // «Fertig» bleibt stehen, bis der Chat angesehen wird oder die nächste Nachricht kommt
@@ -833,6 +963,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           {!isApi(agent) && info && !info.installed && <span className="status-dot bad" title={cliStatus} />}
           <ChevronDown size={14} aria-hidden="true" className="chip-caret" />
         </button>
+        <ChatHistory root={root} agent={slot} current={chatId.current} busy={busy || queued.length > 0} beforeOpen={flush}
+          onPick={(id) => void switchTo(id)} onNew={() => void switchTo(null)}
+          onDeleted={(id) => { if (id === chatId.current) { show(null); setGen((g) => g + 1); } }} />
       </div>
 
       {panel && (

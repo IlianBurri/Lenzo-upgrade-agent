@@ -4,7 +4,10 @@
 /** `root` und `agentId` führen vom Posteingang zurück zum Chat ("" = allgemeiner Chat) */
 export interface RemoteApproval { id: string; agent: string; project: string; title: string; detail: string; critical: boolean; root?: string; agentId?: string }
 /** Ein Agent braucht eine Antwort von dir, bevor er sinnvoll weitermachen kann */
-export interface RemoteQuestion { id: string; agent: string; agentId: string; project: string; root: string; text: string }
+export interface RemoteQuestion { id: string; agent: string; agentId: string; project: string; root: string; text: string;
+  /** Aus einem gespeicherten Chat: gehört in den Posteingang, aber ohne neue Benachrichtigung */
+  restored?: boolean;
+}
 export interface RemoteDone { agent: string; project: string; text: string; ok: boolean; visible: boolean; /** Ergebnis einer Routine, z. B. Morgenbericht */ routine?: boolean }
 export type RemoteEvent =
   | { type: "approval"; approval: RemoteApproval }

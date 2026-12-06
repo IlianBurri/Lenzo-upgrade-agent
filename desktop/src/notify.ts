@@ -10,6 +10,7 @@ const cut = (t: string) => (t.length > MAX_BODY ? `${t.slice(0, MAX_BODY)}…` :
 /** Inhalt der Benachrichtigung zu einem Ereignis, oder null, wenn es keine braucht */
 export function notificationFor(e: RemoteEvent, managerName: (root: string) => string | null): { title: string; body: string; root: string } | null {
   if (e.type === "question") {
+    if (e.question.restored) return null;
     const q = e.question;
     return { title: senderLine(q.project, managerName(q.root)), body: cut(`${q.agent} fragt: ${q.text}`), root: q.root };
   }
