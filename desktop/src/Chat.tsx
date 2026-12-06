@@ -31,7 +31,7 @@ import { WebSearch } from "./rare/WebSearch";
 import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
 import { EFFORTS, SendButton, effortSuffix, flyAway, useCharge, useRotatingPlaceholder } from "./rare/PromptBox";
 import { resolveAvatar } from "./avatar";
-import { parseDelegations, parseTeamProposal, teamBrief } from "./delegation";
+import { parseDelegations, parseTeamProposal, teamBrief, withoutBlocks } from "./delegation";
 import { PROJECT_MD, projectBrief } from "./intro";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
@@ -344,8 +344,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         log("frage", text);
       }
     }
-    log(ok ? "fertig" : "fehler", answer || (ok ? "Antwort ohne Text" : "Fehler"), cost);
-    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: answer, ok, visible: visibleRef.current && document.hasFocus(), routine: routineRun.current });
+    // Protokoll und Nachrichten zeigen nur den Text, die Blöcke für Team und Aufträge werden unten zu Karten
+    const plain = withoutBlocks(answer);
+    log(ok ? "fertig" : "fehler", plain || (ok ? "Antwort ohne Text" : "Fehler"), cost);
+    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: plain, ok, visible: visibleRef.current && document.hasFocus(), routine: routineRun.current });
     if (cost > 0) addSpend(agentKey() || "own", cost);
     if (currentTask.current) {
       onTaskDoneRef.current?.({ ...currentTask.current, result: answer, ok });
@@ -569,6 +571,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     try { await invoke("lenzo_disconnect"); setLenzo(false); } catch (err) { push({ kind: "error", text: String(err) }); }
   };
 
+  // Bereit für Aufträge aus der Schlange: Sitzung angelegt, Gedächtnis und Übersicht gelesen
+  const [ready, setReady] = useState(false);
   // Neue Sitzung bei Ordner-, Agent-, Modus- oder Lenzo-Wechsel (die MCP-Konfiguration gilt ab Start).
   useEffect(() => {
     if (lenzo === null) return;
@@ -583,8 +587,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       openQuestions.current = [];
       sessionAllowed.current.clear();
     };
-    invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; });
-    invoke<string>("read_file", { path: `${root}/${PROJECT_MD}` }).then((t) => { projectMdRef.current = t; }, () => { projectMdRef.current = ""; });
+    void Promise.allSettled([
+      invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; }),
+      invoke<string>("read_file", { path: `${root}/${PROJECT_MD}` }).then((t) => { projectMdRef.current = t; }, () => { projectMdRef.current = ""; }),
+    ]).then(() => setReady(true));
     // API-Agent: kein Prozess, die Sitzung ist der Verlauf. -1 heisst «bereit».
     if (isApi(agent)) {
       const run = { stopped: false };
@@ -638,6 +644,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   onItemsRef.current = onItems;
   useEffect(() => { onItemsRef.current?.(items); }, [items]);
 
+  // Tagesbudget des Agenten (Rechte): erreicht = keine neuen Aufträge, bis du heute einmal freigibst
+  const [budgetExtra, setBudgetExtra] = useState(0);
+  const budgetHit = () => !!profile && overBudget(spentToday(profile.id), profile.budget, budgetExtra);
+
   // Jobs warten in einer Schlange, wenn der Agent gerade arbeitet, und laufen nacheinander
   // Die App gibt Aufträge ab, der Chat übernimmt sie und meldet das (so geht beim Öffnen eines Fensters nichts verloren)
   useEffect(() => {
@@ -646,16 +656,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     onRunTaken?.();
   }, [runRequest?.n]);
   useEffect(() => {
-    if (busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
+    if (!ready || busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
     const [next, ...rest] = queued;
     setQueued(rest);
     send(next.text, next);
-  }, [busy, locked, queued, items]);
+    // `ready`: ein eben geöffnetes Fenster hat den Auftrag schon, bevor die Sitzung steht. `budgetExtra`: freigegebenes Budget startet, was wartet.
+  }, [busy, locked, queued, items, ready, budgetExtra]);
 
   // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
   const renderItem = (it: Item, i: number) => (
           <div key={i} className="msg-wrap">
-            {it.from && <span className="msg-from">Auftrag von {it.from}</span>}
+            {it.from && <span className="msg-from">{it.from === "Du" ? "Deine Antwort" : `Auftrag von ${it.from}`}</span>}
             {it.kind === "search" && it.search
               ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
               : it.kind === "assistant"
@@ -747,10 +758,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     return () => { un.then((f) => f()); };
   }, [locked]);
 
-  // Tagesbudget des Agenten (Rechte): erreicht = keine neuen Aufträge, bis du heute einmal freigibst
-  const [budgetExtra, setBudgetExtra] = useState(0);
-  const budgetHit = () => !!profile && overBudget(spentToday(profile.id), profile.budget, budgetExtra);
-
   const send = (preset?: string, req?: RunRequest, effort = "quick") => {
     const typed = (preset ?? input).trim();
     const withFiles = !preset && files.length > 0;
@@ -787,8 +794,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       void runApi(agent, outgoing);
       return;
     }
-    const ready = sid.current === IDLE && lazyStart.current ? lazyStart.current() : Promise.resolve(sid.current!);
-    ready.then((n) => invoke(CMD[agent].send, { id: n, text: outgoing })).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
+    const session = sid.current === IDLE && lazyStart.current ? lazyStart.current() : Promise.resolve(sid.current!);
+    session.then((n) => invoke(CMD[agent].send, { id: n, text: outgoing })).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
   };
 
   // «Fertig» bleibt stehen, bis der Chat angesehen wird oder die nächste Nachricht kommt

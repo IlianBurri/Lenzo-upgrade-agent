@@ -39,6 +39,9 @@ export function teamBrief(team: Brief[], others: Brief[] = []): string {
   ].join("\n");
 }
 
+/** Antwort ohne die Blöcke für Team und Aufträge (für Protokoll und Nachrichten) */
+export const withoutBlocks = (text: string) => text.replace(/```lenzo-(?:team|auftrag)\s*\n[\s\S]*?```/g, "").replace(/\n{3,}/g, "\n\n").trim();
+
 /** Vorschläge aus einer Antwort lesen. Nur Namen aus dem Team, ohne Gross-/Kleinschreibung. Der Text kommt ohne die Blöcke zurück. */
 export function parseDelegations(text: string, teamNames: string[]): { text: string; delegations: Delegation[] } {
   const delegations: Delegation[] = [];
