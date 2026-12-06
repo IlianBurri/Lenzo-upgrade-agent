@@ -1,12 +1,17 @@
 // Übersicht «Alle Projekte»: eine Karte pro offenem Projekt mit Manager, Agenten, offenen Fragen, Kosten heute und
 // der letzten Aktivität. Projekte, die etwas von dir brauchen, stehen oben. Klick auf eine Karte öffnet das Projekt.
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CircleHelp, FolderOpen, Github, Plus, Sparkles } from "lucide-react";
+import { CircleHelp, Earth, FolderOpen, Github, LayoutGrid, Plus, Sparkles } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { STATUS_LABEL, type ChatStatus } from "./Chat";
 import { activityOf, since, sortCards, stateOf, type ProjectActivity, type ProjectState } from "./projectOverview";
 import { KIND_LABEL, LOG_PATH, parseLog } from "./log";
+import type { WorldAsk, WorldPerson } from "./world/model";
+
+// Die 3D-Welt ist gross und wird erst geladen, wenn man sie öffnet
+const WorldView = lazy(() => import("./world/WorldView"));
+const VIEW_KEY = "lenzo.overview";
 
 export interface DashboardProject {
   id: string;
@@ -17,15 +22,20 @@ export interface DashboardProject {
   /** Offene Chats mit Zustand ("" = allgemeiner Chat) */
   agents: { id: string; name: string; status: ChatStatus }[];
   questions: number;
+  /** Für die Welt: alle im Projekt (offene Chats, Manager, Team) und was sie von dir brauchen */
+  people: WorldPerson[];
+  asks: WorldAsk[];
 }
 
 const STATE_LABEL: Record<ProjectState, string> = { frage: "Braucht dich", problem: "Problem", arbeitet: "Arbeitet", fertig: "Fertig", ruhig: "Ruhig" };
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet"];
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
 
-export function Dashboard({ projects, visible, onOpen, onOpenAgent, onInbox, onManager, onNew, onFolder, onClone }: {
+export function Dashboard({ projects, visible, night, onAnswer, onOpen, onOpenAgent, onInbox, onManager, onNew, onFolder, onClone }: {
   projects: DashboardProject[];
   visible: boolean;
+  night: boolean;
+  onAnswer: (askId: string, text: string) => void;
   onOpen: (id: string) => void;
   onOpenAgent: (id: string, agentId: string) => void;
   onInbox: () => void;
@@ -59,8 +69,14 @@ export function Dashboard({ projects, visible, onOpen, onOpenAgent, onInbox, onM
   const working = projects.reduce((n, p) => n + p.agents.filter((a) => BUSY.includes(a.status)).length, 0);
   const questions = projects.reduce((n, p) => n + p.questions, 0);
 
+  const [view, setViewState] = useState<"karten" | "welt">(() => (localStorage.getItem(VIEW_KEY) === "welt" ? "welt" : "karten"));
+  const setView = (v: "karten" | "welt") => { setViewState(v); localStorage.setItem(VIEW_KEY, v); };
+  const worldSig = JSON.stringify(projects.map((p) => [p.id, p.root, p.name, p.people, p.asks]));
+  const world = useMemo(() => projects.map((p) => ({ id: p.id, root: p.root, name: p.name, people: p.people, asks: p.asks })), [worldSig]);
+  const inWorld = view === "welt" && projects.length > 0;
+
   return (
-    <div className="dash">
+    <div className={`dash${inWorld ? " in-world" : ""}`}>
       <header className="dash-head">
         <h2>Alle Projekte</h2>
         <div className="dash-sum">
@@ -71,6 +87,12 @@ export function Dashboard({ projects, visible, onOpen, onOpenAgent, onInbox, onM
             : <span><b>0</b> Fragen offen</span>}
           <span><b>{usd(totalCost)}</b> heute</span>
         </div>
+        {projects.length > 0 && (
+          <div className="dash-view" role="group" aria-label="Ansicht">
+            <button className={view === "karten" ? "on" : ""} aria-pressed={view === "karten"} onClick={() => setView("karten")}><LayoutGrid size={14} aria-hidden="true" />Karten</button>
+            <button className={view === "welt" ? "on" : ""} aria-pressed={view === "welt"} onClick={() => setView("welt")}><Earth size={14} aria-hidden="true" />Welt</button>
+          </div>
+        )}
       </header>
 
       {projects.length === 0 ? (
@@ -82,6 +104,10 @@ export function Dashboard({ projects, visible, onOpen, onOpenAgent, onInbox, onM
             <button onClick={onClone}><Github size={15} aria-hidden="true" />Von GitHub</button>
           </div>
         </div>
+      ) : inWorld ? (
+        <Suspense fallback={<div className="world-load muted">Die Welt wird aufgebaut…</div>}>
+          <WorldView projects={world} night={night} visible={visible} onOpen={onOpen} onOpenAgent={onOpenAgent} onAnswer={onAnswer} onCards={() => setView("karten")} />
+        </Suspense>
       ) : (
         <div className="dash-grid">
           {cards.map((p) => {
