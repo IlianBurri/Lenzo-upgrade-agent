@@ -39,6 +39,7 @@ import { CoEditor } from "./CoEditor";
 import { Markdown } from "./Markdown";
 import { CoDoc, colorFor, isCoMsg, type CoMsg } from "./coDoc";
 import { loadOpenChats, saveOpenChats } from "./chatStore";
+import { releaseCopy } from "./workCopy";
 import { MEMORY_PATH, parseMemory } from "./memory";
 import { PROJECT_MD, introPrompt, shouldOfferIntro, skipIntro } from "./intro";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
@@ -182,6 +183,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const setStatus = useCallback((id: string, st: ChatStatus) => setStatuses((m) => (m[id] === st ? m : { ...m, [id]: st })), []);
   // Offene Chats: "" ist der allgemeine Chat im Projekt, sonst die ID eines Agenten. `win` ist das sichtbare Agenten-Fenster.
   const [chats, setChats] = useState<string[]>(() => [...new Set(["", ...loadOpenChats(props.root, loadProfiles().map((p) => p.id)), ...(props.initialAgent ? [props.initialAgent] : [])])]);
+  const chatsRef = useRef(chats);
+  chatsRef.current = chats;
   useEffect(() => saveOpenChats(root, chats), [root, chats]);
   // «Neuer Chat» beginnt leer, sonst lädt ein Fenster den letzten Chat des Agenten
   const [freshChats, setFreshChats] = useState<Record<string, boolean>>({});
@@ -510,6 +513,8 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     }
     setChats((c) => c.filter((x) => x !== id));
     setFreshChats((f) => ({ ...f, [id]: false }));
+    // Arbeitskopie aufräumen, wenn nichts offen ist (der Prozess des Agenten braucht einen Moment, bis er weg ist)
+    if (id) setTimeout(() => { if (!chatsRef.current.includes(id)) void releaseCopy(root, id).catch(() => {}); }, 3000);
     setStatuses((m) => { const { [id]: _, ...rest } = m; return rest; });
     setWin((w) => (w === id ? null : w));
   };
