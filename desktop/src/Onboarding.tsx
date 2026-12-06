@@ -15,6 +15,8 @@ import { ACCENTS, STYLES, THEMES, type Accent, type Appearance } from "./appeara
 import { DEFAULT_PERMS, saveDefaultPerms } from "./permissions";
 import { AUTONOMY, DEFAULT_PREFS, loadUser, permsForAutonomy, saveUser, suggestNames } from "./teammate";
 import { TEAM, USAGES, saveUsage, type Usage } from "./usage";
+import { ThemeSelector } from "./rare/ThemeSelector";
+import { previewPalette } from "./Settings";
 import { saveDefaultTeam } from "./projects";
 
 type Step = "hallo" | "nutzung" | "aussehen" | "du" | "anbieter" | "arbeitsweise" | "buddy" | "fertig";
@@ -138,16 +140,11 @@ export function Onboarding({ look, onLook, onFinish }: { look: Appearance; onLoo
           <>
             <h2>Wie soll Lenzo aussehen?</h2>
             <p className="muted">Die Vorschau ist schon echt: Lenzo ändert sich, während du wählst.</p>
-            <div className="setup-looks">
-              {LOOKS.map((l) => (
-                <button key={l.id} className={`setup-look ${lookId === l.id ? "on" : ""}`} aria-pressed={lookId === l.id} onClick={() => pickLook(l.set)}>
-                  <span className="setup-look-preview" style={{ background: l.swatch[0] }}>
-                    <i style={{ background: l.swatch[1] }} /><i style={{ background: l.swatch[2] }} />
-                  </span>
-                  {l.label}
-                </button>
-              ))}
-            </div>
+            <ThemeSelector label="Aussehen" size="sm" value={lookId ?? null} onChange={(id) => { const l = LOOKS.find((x) => x.id === id); if (l) pickLook(l.set); }}
+              options={LOOKS.map((l) => {
+                const mode = l.set.theme === "hell" ? "light" : l.set.theme === "dunkel" ? "dark" : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+                return { value: l.id, label: l.label, colors: previewPalette(l.set.palette ?? look.palette, l.set.accent ?? look.accent, mode) };
+              })} />
             <div className="setup-row">
               <span>Hell oder dunkel</span>
               <div className="segmented">{THEMES.map(([t, label]) => <button key={t} className={look.theme === t ? "on" : ""} onClick={() => pickLook({ theme: t })}>{label}</button>)}</div>

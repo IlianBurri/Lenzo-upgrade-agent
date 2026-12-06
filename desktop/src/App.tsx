@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, Crown, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
+import { Inbox, LayoutGrid, Bot, Crown, ChevronDown, Github, ChevronRight, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
   ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
@@ -35,6 +35,8 @@ import { ProjectView, folderName, type ProjectHandle, type ProjectSnapshot } fro
 import { useTelegram } from "./useTelegram";
 import { addToTeam, loadOpenProjects, loadTeam, managerOf, moveProject, removeFromTeam, saveManager, saveOpenProjects } from "./projects";
 import { InboxView } from "./InboxView";
+import { Folder as RareFolder } from "./rare/Folder";
+import { GithubArt, SparkArt } from "./StartArt";
 import { Dashboard, type DashboardProject } from "./Dashboard";
 import { countByRoot } from "./inbox";
 import { applyEvent, dropProject, type InboxItem } from "./inbox";
@@ -127,6 +129,9 @@ export function App() {
   // Einstellungen: eigenes Fenster über Lenzo
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
+  // Startkarte «Lokaler Ordner»: der Ordner fächert sich beim Darüberfahren auf und öffnet sich beim Klick (rare/Folder.tsx)
+  const [folderHover, setFolderHover] = useState(false);
+  const [folderOpen, setFolderOpen] = useState(false);
   // «+» neben dem Logo: ein Menü statt drei grosser Knöpfe (Neu, Lokaler Ordner, Von GitHub)
   const [newMenu, setNewMenu] = useState(false);
   const newRef = useRef<HTMLButtonElement>(null);
@@ -486,6 +491,10 @@ export function App() {
       { id: "agent-new", group: "Agenten", label: "Teamkollegen einrichten…", icon: Plus, run: () => setWizard({}) },
       { id: "agents", group: "Agenten", label: "Alle Agenten verwalten", icon: Bot, run: () => setPage("agenten") },
     );
+    list.push(
+      { id: "overview", group: "Ansicht", label: "Übersicht öffnen", detail: "Alle Projekte auf einen Blick", icon: LayoutGrid, words: "dashboard projekte", run: () => setPage("uebersicht") },
+      { id: "inbox", group: "Ansicht", label: "Posteingang öffnen", detail: inbox.length ? `${inbox.length} offen` : "Fragen und Freigaben", icon: Inbox, words: "fragen freigaben nachrichten", run: () => setPage("posteingang") },
+    );
     if (wissenOn()) list.push(
       { id: "wissen", group: "Ansicht", label: "Wissen öffnen", detail: "Wiki, Tickets, Roadmap", icon: BookOpen, run: () => pickActivity("wissen") },
       { id: "split", group: "Ansicht", label: split ? "Wissen daneben schliessen" : "Wissen daneben öffnen", keys: "Strg \\", icon: Columns2, run: toggleSplit },
@@ -721,13 +730,13 @@ export function App() {
             {pendingAgent && <p className="muted start-note">Wähl ein Projekt, dann öffnet sich der Chat mit «{chatName(pendingAgent)}».</p>}
             <div className="start-cards">
               <button className="start-card" onClick={() => void pickFolder(true)}>
-                <Sparkles size={22} className="start-icon" aria-hidden="true" /><b>Neues Projekt</b><span className="muted">Sofort loslegen: erst planen, dann baut dein Agent. Wo es gespeichert wird, wählst du später.</span>
+                <SparkArt /><b>Neues Projekt</b><span className="muted">Sofort loslegen: erst planen, dann baut dein Agent. Wo es gespeichert wird, wählst du später.</span>
               </button>
-              <button className="start-card" onClick={() => void pickFolder(false)}>
-                <FolderOpen size={22} className="start-icon" aria-hidden="true" /><b>Lokaler Ordner</b><span className="muted">Einen Ordner auf deinem Rechner öffnen und direkt weiterarbeiten.</span>
+              <button className="start-card start-card-folder" onMouseEnter={() => setFolderHover(true)} onMouseLeave={() => { setFolderHover(false); setFolderOpen(false); }} onFocus={() => setFolderHover(true)} onBlur={() => setFolderHover(false)} onClick={() => { setFolderOpen(true); setTimeout(() => { void pickFolder(false); setFolderOpen(false); }, 420); }}>
+                <RareFolder scale={0.22} hovered={folderHover} open={folderOpen} /><b>Lokaler Ordner</b><span className="muted">Einen Ordner auf deinem Rechner öffnen und direkt weiterarbeiten.</span>
               </button>
               <button className="start-card" onClick={() => setCloneOpen(true)}>
-                <Github size={22} className="start-icon" aria-hidden="true" /><b>Von GitHub</b><span className="muted">Eins deiner Repos klonen und gleich damit arbeiten.</span>
+                <GithubArt /><b>Von GitHub</b><span className="muted">Eins deiner Repos klonen und gleich damit arbeiten.</span>
               </button>
             </div>
           </div>

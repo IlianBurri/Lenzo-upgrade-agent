@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../desktop/src/delegation.ts";
+import { parseDelegations, resultMessage, taskMessage, teamBrief, withoutBlocks } from "../desktop/src/delegation.ts";
 
 const team = ["Mila", "Finn"];
 
@@ -37,4 +37,10 @@ test("Team-Vorschlag des Managers", async () => {
   const brief = teamBrief([], [{ name: "Mila", title: "Frontend", role: "Baut Oberflächen. Mag Tests." }]);
   assert.ok(brief.includes("lenzo-team") && brief.includes("lenzo-auftrag") && brief.includes("- Mila (Frontend): Baut Oberflächen."));
   assert.ok(!teamBrief([], []).includes("lenzo-team"), "ohne weitere Agenten kein Team-Vorschlag");
+});
+
+test("Protokoll und Nachrichten zeigen die Antwort ohne Team- und Auftragsblöcke", () => {
+  const answer = "Der Auftrag geht raus.\n\n```lenzo-auftrag\n{\"an\": \"Mila\", \"auftrag\": \"x\"}\n```\n```lenzo-team\n{\"dazu\": [\"Finn\"]}\n```";
+  assert.equal(withoutBlocks(answer), "Der Auftrag geht raus.");
+  assert.equal(withoutBlocks("Code:\n```ts\nlet a = 1;\n```"), "Code:\n```ts\nlet a = 1;\n```");
 });

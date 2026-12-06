@@ -157,6 +157,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [draft, setDraft] = useState(false);
   // Bestehendes Projekt ohne Übersicht und Gedächtnis: einmal fragen, ob Lenzo es kennenlernen soll
   const [introOffer, setIntroOffer] = useState(false);
+  // Gibt es schon eine Übersicht oder ein Gedächtnis? null = noch nicht gelesen
+  const [known, setKnown] = useState<boolean | null>(null);
   // Plan-Reiter: nach dem ersten Ausfüllen das freie Dokument, sonst die Knöpfe. `planFresh` zeigt den Hinweis «Dein Plan steht».
   const [planView, setPlanView] = useState<"doc" | "form">("doc");
   const [planFresh, setPlanFresh] = useState(false);
@@ -383,6 +385,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         const fresh = localStorage.getItem(`lenzo.new:${root}`) === "1";
         setEntries(list); setBauplan(plan); setDraft(isDraft);
         setIsNew(fresh);
+        setKnown(hasProjectMd || hasMemory);
         setIntroOffer(shouldOfferIntro({ draft: isDraft, isNew: fresh, hasProjectMd, hasMemory, root }));
       } catch (e) { fail(e); }
     })();
@@ -409,12 +412,21 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   // Projekt kennenlernen: der Manager (sonst der allgemeine Chat) liest es durch und legt Übersicht und Gedächtnis an
   const introduce = () => {
+    // Neues Projekt ohne Plan: der Agent ist gesperrt, der Auftrag würde nur still warten
+    if (planMissingRef.current) { setWin(null); setProjectTab("plan"); onError("In diesem neuen Projekt gibt es noch nichts kennenzulernen. Füll zuerst den Plan aus oder öffne ein bestehendes Projekt."); return; }
     setIntroOffer(false);
+    setKnown(true);
     skipIntro(root);
     const target = props.manager && profiles.some((p) => p.id === props.manager) ? props.manager : "";
     if (target) { setChats((c) => (c.includes(target) ? c : [...c, target])); setWin(target); }
     else { setWin(null); setProjectTab("chat"); }
     giveTask(target, { text: introPrompt(folderName(root)), fromName: "Lenzo" });
+  };
+
+  // Knopf im Kopf: beim zweiten Mal nachfragen, ein Durchlauf dauert ein paar Minuten und kostet
+  const introduceFromHead = () => {
+    if (known && !confirm(`«${folderName(root)}» nochmals einlesen? Ein Agent liest das Projekt durch und schreibt die Übersicht neu. Am Code ändert sich nichts.`)) return;
+    introduce();
   };
 
   // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
@@ -713,6 +725,11 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
             </div>, document.body)}
           <div className="head-right">
             {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
+            {!draft && !planMissing && !introOffer && known !== null && (
+              <button className="with-icon head-intro" onClick={introduceFromHead} title={known ? "Projekt nochmals einlesen: Übersicht und Gedächtnis auffrischen" : "Ein Agent liest das Projekt durch, schreibt eine Übersicht und merkt sich das Wichtigste"} aria-label={known ? "Projekt neu einlesen" : "Projekt kennenlernen"}>
+                <Sparkles size={15} aria-hidden="true" /><span>{known ? "Neu einlesen" : "Kennenlernen"}</span>
+              </button>
+            )}
             {!draft && <LiveTeamButton live={live} onClick={() => setLiveOpen(true)} />}
             {!draft && bauplan && <button className="icon-btn head-deploy" title={deployFor(bauplan.hosting) ? `Veröffentlichen auf ${deployFor(bauplan.hosting)!.provider}` : "Veröffentlichen"} aria-label="Veröffentlichen" onClick={publish}><Rocket size={16} aria-hidden="true" /></button>}
             <button className="icon-btn head-new" onClick={props.onNewProject} title="Neues Projekt (Strg+N)" aria-label="Neues Projekt"><Plus size={17} aria-hidden="true" /></button>
@@ -725,7 +742,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
             <Sparkles size={15} aria-hidden="true" />
             <span><b>Lenzo kennt dieses Projekt noch nicht.</b> {props.manager ? profiles.find((p) => p.id === props.manager)?.name ?? "Ein Agent" : "Ein Agent"} liest es durch, schreibt eine kurze Übersicht und merkt sich das Wichtigste. Am Code ändert sich nichts.</span>
             <button className="primary-btn" onClick={introduce}>Kennenlernen</button>
-            <button className="icon-btn" onClick={() => { setIntroOffer(false); skipIntro(root); }} title="Nicht jetzt (später über die Befehle)" aria-label="Nicht jetzt"><X size={14} aria-hidden="true" /></button>
+            <button className="icon-btn" onClick={() => { setIntroOffer(false); skipIntro(root); }} title="Nicht jetzt (später über den Knopf oben rechts)" aria-label="Nicht jetzt"><X size={14} aria-hidden="true" /></button>
           </div>
         )}
 
