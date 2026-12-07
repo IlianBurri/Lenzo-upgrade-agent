@@ -17,7 +17,7 @@ const en = {
     secondary: "See them at work",
     news: "New: every agent works in its own copy",
     alt: "Lenzo with the project shop open. On the left all projects with their agents, in the middle the chat: Mila has added a rate limit, and a card lists three changed files with the buttons Übernehmen (take over) and Verwerfen (discard). The code is open on the right.",
-    caption: "A real screenshot of the Lenzo desktop app. The project and the task are a demo. The app speaks German for now.",
+    caption: "The real interface of the Lenzo desktop app. The project and the task are a demo. The app speaks German for now.",
   },
   world: {
     title: "Watch them at work",
