@@ -1,4 +1,4 @@
-// Rechte Seite im Agenten-Fenster: die Seiten, die der Agent geöffnet hat, als Reiter und als Lesetext (reader.rs).
+// Neben dem Gespräch: die Seiten, die der Agent geöffnet hat, als Reiter und als Lesetext (reader.rs).
 // So sieht man direkt neben dem Chat, was der Agent liest. Die volle Seite öffnet das Browserfenster.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
