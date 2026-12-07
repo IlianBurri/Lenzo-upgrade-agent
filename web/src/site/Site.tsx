@@ -1,4 +1,4 @@
-// Die Startseite von Lenzo (Desktop-App, dazu Lenzo IDE). Englisch unter /, Deutsch unter /de.
+// Die Startseite von Lenzo (Desktop-App). Englisch unter /, Deutsch unter /de.
 // Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard, Formensprache nach Linear: ruhig, dicht, Haarlinien.
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { COPY, type Lang } from "./copy";
@@ -304,15 +304,6 @@ export function Site({ lang }: { lang: Lang }) {
                 {c.facts.items.map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
               </div>
             </div>
-          </div>
-        </section>
-
-        <section className="lz-section" id="ide" aria-labelledby="lz-ide-title">
-          <div className="lz-wrap">
-            <Head id="lz-ide-title" title={c.ide.title} lead={c.ide.lead} points={c.ide.points} />
-            <figure className="lz-shotbox lz-wide" data-reveal>
-              <div className="lz-frame"><Shot src="/site/ide-git.webp" alt={c.ide.alt} width={1440} height={900} /></div>
-            </figure>
           </div>
         </section>
 

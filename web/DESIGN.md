@@ -1,6 +1,6 @@
 # Lenzo – Website (lenzo.fun)
 
-Stand: 7. Dezember 2026. Vorne steht die Desktop-App, Lenzo IDE hat einen eigenen Abschnitt. Gilt für die Startseite in `web/src/site/` (Englisch unter `/`, Deutsch unter `/de`,
+Stand: 7. Dezember 2026. Die Seite zeigt nur die Desktop-App, Lenzo IDE ist zurückgestellt. Gilt für die Startseite in `web/src/site/` (Englisch unter `/`, Deutsch unter `/de`,
 vorgerendert von `scripts/prerender.mjs`). Das Dashboard (`app.html`) behält vorerst sein eigenes System «Linse» in
 `web/src/tokens.css`.
 
@@ -52,7 +52,7 @@ Schibsted Grotesk Variable für Text, Geist Mono Variable für Code, Daten und k
   teilen. Kleine Titel 15px, Text 14px.
 - Warteliste als Band, das sich vom Rest abhebt: im hellen Thema Tinte (dunkle Tokens nur in `.lz-wait`), im dunklen
   eine Stufe heller (`#1b1e21`).
-- Screenshots sind echte Aufnahmen der Desktop-App und von Lenzo IDE (`public/site/`, WebP in 1x und 2x), mit einem
+- Screenshots sind echte Aufnahmen der Desktop-App (`public/site/`, WebP in 1x und 2x), mit einem
   Demo-Projekt und einem Skript statt echtem Claude. Die App spricht im Moment nur Deutsch, das steht auf der
   englischen Seite dabei.
 - Bewegung nur für Hover, Druck und den Wechsel der aktiven Stufe; eine Kurve: cubic-bezier(0.22, 1, 0.36, 1).
@@ -83,7 +83,7 @@ Sprache im `lang`-Attribut, Screenshots mit ausführlichem Alt-Text.
 Aus der Recherche (Dez. 2026) zu Linear, Zed, Cursor, Resend und der Studie von Evil Martians über 100 Dev-Tool-Seiten:
 
 - Diese Datei zuerst lesen; Farben nur über die Tokens in `site.css`, keine neue Schicht mit `!important` darüber.
-- Produkt zeigen statt beschreiben: jede Behauptung hat einen echten Screenshot oder eine echte Zeile aus Lenzo IDE
+- Produkt zeigen statt beschreiben: jede Behauptung hat einen echten Screenshot oder eine echte Zeile aus Lenzo
   daneben. Keine Icon-Karten, keine runden Zahlen, keine Logo-Wand ohne echte Kunden.
 - Nach jeder Änderung selbst ansehen: 1440, 768 und 375 px, hell und dunkel, `/` und `/de`, kein seitliches
   Scrollen, keine Fehler in der Konsole, Bilder geladen. Dann erst committen.

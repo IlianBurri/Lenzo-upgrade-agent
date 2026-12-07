@@ -1,4 +1,4 @@
-// Texte der Startseite von Lenzo, Englisch zuerst, Deutsch unter /de. Vorne steht die Desktop-App, Lenzo IDE hat einen eigenen Abschnitt.
+// Texte der Startseite von Lenzo, Englisch zuerst, Deutsch unter /de. Es geht nur um die Desktop-App, Lenzo IDE ist zurückgestellt.
 // Regeln: nichts erfinden (keine Kundenlogos, Zitate, Zahlen, Preise, keine Aussagen über andere Produkte), nur nennen, was es
 // in der App gibt. Überschriften, Knöpfe und Labels ohne Schlusspunkt.
 
@@ -79,12 +79,6 @@ const en = {
       ["Quiet until you write", "Opening a project starts nothing. An agent begins with your first message."],
     ] as [string, string][],
   },
-  ide: {
-    title: "Prefer an editor? There's Lenzo IDE",
-    lead: "Our second product is a code editor on the open-source core of VS Code, with the Lenzo agent built in. It follows the same three levels.",
-    points: ["Language support, debugging, search and terminal from Code-OSS", "Extensions from Open VSX, the open extension registry", "Still an early build, the waitlist covers both"],
-    alt: "Lenzo IDE source control: three changed files, and the diff of checkout.ts with the new rate limit, next to the agent chat.",
-  },
   changelog: {
     title: "Changelog",
     items: [
@@ -92,8 +86,7 @@ const en = {
       ["Dec 6, 2026", "Chats that survive a restart", "Continue any earlier chat, with its session and open questions."],
       ["Dec 6, 2026", "The world of your agents", "A 3D view of all projects, as a village, an office or in space."],
       ["Dec 4, 2026", "Overview, inbox and a manager per project", "All projects at a glance, and one place for every question."],
-      ["Dec 1, 2026", "Lenzo IDE: model choice and Codex", "Pick the provider and model in the chat or per buddy."],
-      ["Nov 25, 2026", "Lenzo IDE: first build", "Runs on Code-OSS 1.147 with Open VSX and the agent chat."],
+      ["Nov 24, 2026", "Wiki, tickets, roadmap and contacts", "Your knowledge as Markdown, with agents that can read it and create tickets."],
     ] as [string, string, string][],
   },
   faq: {
@@ -194,12 +187,6 @@ const de: Copy = {
       ["Still, bis du schreibst", "Ein Projekt zu öffnen startet nichts. Ein Agent beginnt mit deiner ersten Nachricht."],
     ],
   },
-  ide: {
-    title: "Lieber ein Editor? Es gibt Lenzo IDE",
-    lead: "Unser zweites Produkt ist ein Code-Editor auf dem quelloffenen Kern von VS Code, mit eingebautem Lenzo-Agenten. Er folgt denselben drei Stufen.",
-    points: ["Sprachunterstützung, Debugging, Suche und Terminal aus Code-OSS", "Erweiterungen aus Open VSX, der offenen Registry für Erweiterungen", "Noch ein früher Build, die Warteliste gilt für beide"],
-    alt: "Quellcodeverwaltung in Lenzo IDE: drei geänderte Dateien und der Diff von checkout.ts mit dem neuen Rate-Limit, daneben der Agent-Chat.",
-  },
   changelog: {
     title: "Neuigkeiten",
     items: [
@@ -207,8 +194,7 @@ const de: Copy = {
       ["6. Dez. 2026", "Chats überstehen den Neustart", "Jeden früheren Chat fortsetzen, samt Sitzung und offenen Fragen."],
       ["6. Dez. 2026", "Die Welt deiner Agenten", "Eine 3D-Ansicht aller Projekte, als Dorf, Büro oder im Weltraum."],
       ["4. Dez. 2026", "Übersicht, Posteingang und ein Manager pro Projekt", "Alle Projekte auf einen Blick und ein Ort für jede Frage."],
-      ["1. Dez. 2026", "Lenzo IDE: Modellwahl und Codex", "Anbieter und Modell im Chat oder pro Buddy wählen."],
-      ["25. Nov. 2026", "Lenzo IDE: erster Build", "Läuft auf Code-OSS 1.147, mit Open VSX und dem Agent-Chat."],
+      ["24. Nov. 2026", "Wiki, Tickets, Roadmap und Kontakte", "Dein Wissen als Markdown, mit Agenten, die es lesen und Tickets anlegen."],
     ],
   },
   faq: {
