@@ -372,6 +372,8 @@ mod tests {
         fs::create_dir_all(p.join(".lenzo")).unwrap();
         let project = p.canonicalize().unwrap();
         git(&project, &["init", "-q", "-b", "main"]).unwrap();
+        // Unter Windows wandelt git Zeilenenden oft um. Die Tests vergleichen genau, darum hier fest; CRLF hat einen eigenen Test.
+        git(&project, &["config", "core.autocrlf", "false"]).unwrap();
         w(&project, "a.txt", "eins\nzwei\ndrei\nvier\nfünf\nsechs\nsieben\nacht\n");
         w(&project, "weg.txt", "alt\n");
         w(&project, ".gitignore", "node_modules/\n.env\n");
@@ -440,6 +442,23 @@ mod tests {
         c.refresh().unwrap();
         w(&c.path, "zweites.txt", "2\n");
         assert_eq!(c.changes().unwrap().unwrap().files.len(), 1);
+    }
+
+    /// Wie auf vielen Windows-Rechnern: im Ordner CRLF, in git LF. Übernehmen darf die Zeilenenden nicht durcheinanderbringen.
+    #[test]
+    fn keeps_windows_line_endings() {
+        let (_d, c) = setup("crlf");
+        git(&c.project, &["config", "core.autocrlf", "true"]).unwrap();
+        w(&c.project, "a.txt", "eins\r\nzwei\r\ndrei\r\nvier\r\n");
+        ready(&c);
+        assert_eq!(r(&c.path, "a.txt"), "eins\r\nzwei\r\ndrei\r\nvier\r\n");
+        assert!(c.changes().unwrap().is_none());
+        w(&c.path, "a.txt", "EINS\r\nzwei\r\ndrei\r\nvier\r\n");
+        w(&c.project, "a.txt", "eins\r\nzwei\r\ndrei\r\nVIER\r\n");
+        let ch = c.changes().unwrap().unwrap();
+        assert_eq!(ch.files.iter().map(|f| (f.path.as_str(), f.added)).collect::<Vec<_>>(), [("a.txt", Some(1))]);
+        assert!(c.take(&ch.tree).unwrap().is_empty());
+        assert_eq!(r(&c.project, "a.txt"), "EINS\r\nzwei\r\ndrei\r\nVIER\r\n");
     }
 
     #[test]
