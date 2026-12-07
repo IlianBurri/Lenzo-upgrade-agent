@@ -76,7 +76,13 @@ fn snapshot(dir: &Path) -> Result<String, String> {
     let n = TEMP.fetch_add(1, Ordering::Relaxed);
     let index = std::env::temp_dir().join(format!("lenzo-index-{}-{n}", std::process::id()));
     let real = dir.join(git(dir, &["rev-parse", "--git-path", "index"])?);
-    if real.exists() { fs::copy(&real, &index).map_err(|e| e.to_string())?; }
+    if real.exists() {
+        // Die Uhrzeit muss mit: Git vergleicht sie mit den Dateien und liest jede neu, die gleich alt oder jünger ist als der
+        // Index. Mit einer neueren Kopie übersähe es Änderungen gleicher Länge, die direkt nach dem letzten «git add» kamen.
+        let at = fs::metadata(&real).and_then(|m| m.modified()).map_err(|e| e.to_string())?;
+        fs::copy(&real, &index).map_err(|e| e.to_string())?;
+        fs::File::options().write(true).open(&index).and_then(|f| f.set_modified(at)).map_err(|e| e.to_string())?;
+    }
     let tree = (|| {
         let mut args = vec!["add", "-A", "--", "."];
         args.extend(SKIP);
@@ -617,6 +623,24 @@ mod tests {
         let aside = fs::read_dir(c.path.parent().unwrap()).unwrap().flatten().find(|e| e.file_name().to_string_lossy().contains("alt-")).unwrap();
         assert_eq!(r(&aside.path(), "fremd.txt"), "behalten\n");
         for bad in ["", "-x", "../a", "a/b"] { assert!(valid(bad).is_err()); }
+    }
+
+    #[test]
+    fn sees_a_change_of_same_length_made_right_after_git_add() {
+        let (_d, c) = setup("gleichzeitig");
+        // Nur Zeit und Grösse zählen, wie bei Dateisystemen mit grober Uhr
+        git(&c.project, &["config", "core.trustctime", "false"]).unwrap();
+        git(&c.project, &["config", "core.checkStat", "minimal"]).unwrap();
+        let at = SystemTime::now() - std::time::Duration::from_secs(60);
+        let stamp = |f: &Path| fs::File::options().write(true).open(f).unwrap().set_modified(at).unwrap();
+        w(&c.project, "a.txt", "vorher\n");
+        stamp(&c.project.join("a.txt"));
+        git(&c.project, &["add", "a.txt"]).unwrap();
+        w(&c.project, "a.txt", "danach\n");
+        stamp(&c.project.join("a.txt"));
+        stamp(&c.project.join(".git/index"));
+        let tree = snapshot(&c.project).unwrap();
+        assert_eq!(git(&c.project, &["show", &format!("{tree}:a.txt")]).unwrap(), "danach");
     }
 
     #[test]
