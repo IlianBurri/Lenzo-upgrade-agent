@@ -1,4 +1,4 @@
-// Ansicht «Welt» in der Übersicht: jedes offene Projekt ist eine Insel, jeder Agent eine Figur mit Beruf. Die Szene zeichnet
+// Seite «Welt»: jedes offene Projekt ist eine Insel, jeder Agent eine Figur mit Beruf. Die Szene zeichnet
 // scene.ts; hier sitzen Schilder, Namen und Sprechblasen als normales HTML, damit sie lesbar und mit der Tastatur bedienbar sind.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, CircleHelp, ExternalLink, Map as MapIcon, MessageSquare, ShieldAlert } from "lucide-react";
@@ -18,7 +18,7 @@ export default function WorldView({ projects, night, visible, onOpen, onOpenAgen
   onOpenAgent: (project: string, agentId: string) => void;
   /** Frage beantworten (ID aus dem Posteingang) */
   onAnswer: (askId: string, text: string) => void;
-  /** Zurück zu den Karten, wenn 3D nicht geht */
+  /** Zurück zu Heute, wenn 3D nicht geht */
   onCards: () => void;
 }) {
   const [look, setLook] = useState(() => loadLook());
@@ -63,7 +63,7 @@ export default function WorldView({ projects, night, visible, onOpen, onOpenAgen
   if (failed) return (
     <div className="world-fail">
       <p><b>Die 3D-Welt lässt sich hier nicht zeigen.</b> Die Grafik dieses Geräts unterstützt sie nicht oder hat den Dienst eingestellt.</p>
-      <button className="primary-btn" onClick={onCards}>Karten zeigen</button>
+      <button className="primary-btn" onClick={onCards}>Heute öffnen</button>
     </div>
   );
   const town = projects.find((p) => p.id === near);

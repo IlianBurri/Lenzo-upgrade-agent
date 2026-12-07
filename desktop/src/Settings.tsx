@@ -51,7 +51,7 @@ const KEYWORDS: Partial<Record<Section, string>> = {
 const SHORTCUTS: [string, string][] = [
   ["Strg K", "Befehle: alles suchen und ausführen (auch Strg Umschalt P)"], ["Strg B", "Seitenleiste ein- und ausblenden"], ["Strg ,", "Einstellungen"], ["Strg \\", "Wissen daneben öffnen"],
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
-  ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Agenten-Fenster weglegen, Menüs schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
+  ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Menüs und Fenster schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
 ];
 
 export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUsage }: { onAccountChange: () => void; look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void; usage?: Usage; onUsage?: (u: Usage) => void }) {

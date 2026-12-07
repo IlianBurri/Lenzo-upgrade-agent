@@ -1,5 +1,5 @@
-// Griff zum Ziehen zwischen zwei Flächen (Seitenleiste, Wissen daneben, Dateibaum). Die Breite wird pro Rechner gemerkt,
-// ein Doppelklick setzt sie zurück. Der angedockte Chat hat seinen eigenen Griff (ProjectView).
+// Griff zum Ziehen zwischen zwei Flächen (Seitenleiste, rechte Seite im Projekt, Wissen daneben, Dateibaum).
+// Die Breite wird pro Rechner gemerkt, ein Doppelklick setzt sie zurück.
 import { useState, type CSSProperties } from "react";
 
 /** Gemerkte Breite in Pixeln, `null` = Standard aus dem Design */
