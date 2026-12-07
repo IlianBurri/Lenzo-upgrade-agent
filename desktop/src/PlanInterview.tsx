@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowRight, Check, LoaderCircle, Sparkles, X } from "lucide-react";
 import type { Bauplan, FieldKey } from "./bauplan";
+import { PixelButton } from "./PixelButton";
 import { EXPERIENCE, MAX_ROUNDS, PRIORITY, STACK_GROUPS, interviewPrompt, parseInterview, type InterviewQuestion, type InterviewTurn, type Preferences } from "./planCatalog";
 
 const LANG_PICKS = STACK_GROUPS.find((g) => g.id === "sprachen")!.options.slice(0, 12);
@@ -105,9 +106,11 @@ export function PlanInterview({ idea: initialIdea, onDone, onClose }: { idea: st
         <footer className="wizard-foot">
           {questions && <button className="link-btn" disabled={busy} onClick={() => void ask(turns, MAX_ROUNDS)}>Keine Fragen mehr, Plan schreiben</button>}
           <span className="spacer" />
-          {!questions
-            ? <button className="primary-btn with-icon" disabled={busy || !idea.trim()} onClick={() => void ask([], 1)}>Los geht's<ArrowRight size={15} aria-hidden="true" /></button>
-            : <button className="primary-btn with-icon" disabled={busy} onClick={submitAnswers}>{round >= MAX_ROUNDS - 1 ? <><Check size={15} aria-hidden="true" />Plan schreiben</> : <>Weiter<ArrowRight size={15} aria-hidden="true" /></>}</button>}
+          <PixelButton busy={busy} disabled={!questions && !idea.trim()} onClick={() => (questions ? submitAnswers() : void ask([], 1))}>
+            {!questions ? <>Los geht's<ArrowRight size={15} aria-hidden="true" /></>
+              : round >= MAX_ROUNDS - 1 ? <><Check size={15} aria-hidden="true" />Plan schreiben</>
+              : <>Weiter<ArrowRight size={15} aria-hidden="true" /></>}
+          </PixelButton>
         </footer>
       </section>
     </div>
