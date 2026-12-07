@@ -22,6 +22,8 @@ import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
 import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
+import { openBrief, parseOpen, proofNote, proofText, repairPrompt, repairShown } from "./proof";
+import { useProof } from "./useProof";
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { groupItems, workLabel } from "./chatGroups";
 import { FluidOrb } from "./rare/FluidOrb";
@@ -59,7 +61,7 @@ type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
 export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
-export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string };
+export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
 type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
@@ -170,6 +172,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (!fixedProfile) return null;
     try { const c = await copyChanges(root, fixedProfile); setChanges(c); return c; } catch (err) { console.warn("Arbeitskopie:", err); return null; }
   };
+  const proof = useProof(root, fixedProfile ?? "", fixed?.name ?? "Der Agent", team ?? []);
   // Von Claude Code seit dem Start des Prozesses gemeldete Kosten
   const processCost = useRef(0);
   const onTaskDoneRef = useRef(onTaskDone);
@@ -359,9 +362,24 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       });
       if (r.notes.length) void remember(r.notes);
     }
+    // Was laut Agent offen bleibt: steht auf der Karte zum Übernehmen statt im Text
+    let left: string[] = [], asked = false;
+    if (answer.includes("lenzo-offen")) {
+      const o = parseOpen(answer);
+      answer = o.text;
+      left = o.open;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: o.text || "Fertig." };
+        return next;
+      });
+    }
     // Fragen an dich: im Chat als Frage markieren, an den Posteingang melden
     if (answer.includes("lenzo-frage")) {
       const q = parseQuestions(answer);
+      asked = q.questions.length > 0;
       answer = q.text;
       const shown = [q.text, ...q.questions.map((x) => `**Frage an dich:** ${x}`)].filter(Boolean).join("\n\n");
       setItems((list) => {
@@ -387,7 +405,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Was hat der Agent in seiner Kopie geändert? Der Auftraggeber erfährt, dass es noch nicht im Projekt ist.
     const task = currentTask.current, result = answer;
     currentTask.current = null;
-    void loadChanges().then((c) => { if (task) onTaskDoneRef.current?.({ ...task, result: result + pendingNote(profileRef.current?.name ?? "Der Agent", c), ok }); });
+    void afterTurn.current({ task, result, ok, asked, open: left });
     if (!isManager()) return;
     // Team-Vorschlag: wer für den Auftrag dazukommen soll (du bestätigst)
     if (answer.includes("lenzo-team")) {
@@ -413,6 +431,25 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       next[i] = { ...next[i], open: false, text: text || next[i].text || "Ich schlage diese Aufträge vor:", proposals: delegations.map((d) => ({ ...d, state: "offen" as const })) };
       return next;
     });
+  };
+  /** Nach einem Auftrag: Änderungen prüfen, bei neuen Fehlern einmal nachbessern lassen, dann erst dem Auftraggeber antworten */
+  const afterTurn = useRef<(t: { task: typeof currentTask.current; result: string; ok: boolean; asked: boolean; open: string[] }) => Promise<void>>(async () => {});
+  afterTurn.current = async ({ task, result, ok, asked, open }) => {
+    const before = changes?.tree;
+    const c = await loadChanges();
+    // Beim Nachbessern gilt weiter, was der Agent zum eigentlichen Auftrag offen liess
+    if (c && (open.length || (c.tree !== before && proof.mayRepair()))) proof.setOpen(open);
+    // Wartet der Agent auf eine Antwort oder gab es einen Fehler, ist die Arbeit nicht fertig: dann nichts prüfen
+    const old = c && proof.kept.proof?.tree === c.tree ? proof.kept.proof : null;
+    const again = !old || old.state === "rot" || old.state === "unklar";
+    const p = c && ok && !asked && again ? await proof.check(c) : old;
+    if (p && p !== old && p.state !== "fragen") log("ergebnis", `Prüfung: ${proofText(p).title}`);
+    if (c && p?.state === "rot" && proof.mayRepair() && !budgetHit() && (await loadChanges())?.tree === c.tree) {
+      proof.markRepair();
+      setQueued((q) => [...q, { text: repairPrompt(p), shown: repairShown(p), n: 0, fromName: "Lenzo", from: task?.from, task: task?.task }]);
+      return;
+    }
+    if (task) onTaskDoneRef.current?.({ ...task, result: result + pendingNote(profileRef.current?.name ?? "Der Agent", c) + proofNote(p), ok: ok && p?.state !== "rot" });
   };
   const decideTeam = (itemIndex: number, take: boolean) => {
     const card = items[itemIndex]?.team;
@@ -889,7 +926,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (known) return text;
     const brief: string[] = [];
     if (profile) brief.push(teammateBrief(profile, loadUser()));
-    if (workDir.current !== root) brief.push(copyBrief(root));
+    if (workDir.current !== root) brief.push(copyBrief(root), openBrief());
     // Der Manager kennt sein Team und weiss, wie er Aufträge vorschlägt; alle wissen, wie sie dich etwas fragen
     if (isManager()) brief.push(teamBrief(teamProfiles(), poolProfiles()));
     if (projectMdRef.current) brief.push(projectBrief(projectMdRef.current));
@@ -948,15 +985,16 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${fixedProfile && !profile?.direct ? `${root}/${f}` : f}`).join("\n")}` : typed;
     if (!preset) { flyAway(inputRef.current, input); setInput(""); setFiles([]); }
     setBusy(true);
-    push({ kind: "user", text, from: req?.fromName });
+    push({ kind: "user", text: req?.shown ?? text, from: req?.fromName });
     // Offene Fragen beantwortest nur du (im Chat, im Posteingang oder vom Handy), nicht ein Ergebnis, ein Job oder eine Routine
     if (answersQuestion(req?.fromName)) {
       for (const id of openQuestions.current) closeQuestion(id);
       openQuestions.current = [];
       askTexts.current = [];
     }
+    if (req?.fromName !== "Lenzo") proof.newTask();
     routineRun.current = req?.fromName === "Routine";
-    log("auftrag", req?.fromName ? `von ${req.fromName}: ${text}` : text);
+    log("auftrag", req?.fromName ? `von ${req.fromName}: ${req.shown ?? text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";
     // Gründlicher nachdenken (gehalten beim Senden): Claude Code bekommt den Hinweis, der Chat zeigt nur deinen Text
@@ -1109,8 +1147,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           );
         })}
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
-          onTaken={(n) => { setChanges(null); push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.` }); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
-          onDiscarded={() => { setChanges(null); push({ kind: "note", text: "Änderungen verworfen. Dein Projekt ist unverändert." }); log("abgelehnt", "Änderungen in der Arbeitskopie verworfen"); }}
+          proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
+          onTaken={(n) => { proof.clear(); setChanges(null); push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.` }); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
+          onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: "Änderungen verworfen. Dein Projekt ist unverändert." }); log("abgelehnt", "Änderungen in der Arbeitskopie verworfen"); }}
           onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}
         {queued.length > 0 && <div className="msg muted waiting">{queued.length} Auftrag/Aufträge warten, bis {profile?.name ?? agentLabel} frei ist.</div>}
         {approvals.map((a) => (

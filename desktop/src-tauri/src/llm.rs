@@ -66,7 +66,7 @@ fn clip(mut s: String) -> String {
 }
 
 #[derive(Serialize)]
-pub struct CommandResult { code: Option<i32>, stdout: String, stderr: String, timed_out: bool }
+pub struct CommandResult { pub code: Option<i32>, pub stdout: String, pub stderr: String, pub timed_out: bool }
 
 /// Befehl im Projektordner ausführen (Shell), höchstens `timeout` Sekunden (bis 600)
 #[tauri::command]
@@ -74,16 +74,17 @@ pub async fn run_command(root: State<'_, Root>, dir: String, command: String, ti
     let dir = root.project(&dir)?;
     if command.trim().is_empty() || command.len() > 10_000 { return Err("Leerer oder zu langer Befehl.".into()); }
     let limit = Duration::from_secs(timeout.unwrap_or(120).clamp(1, 600));
-    tauri::async_runtime::spawn_blocking(move || run(&dir, &command, limit)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || run(&dir, &command, limit, &[])).await.map_err(|e| e.to_string())?
 }
 
-fn run(dir: &Path, command: &str, limit: Duration) -> Result<CommandResult, String> {
+/// `env`: zusätzliche Umgebungsvariablen, z. B. CI=1 für Prüfungen
+pub(crate) fn run(dir: &Path, command: &str, limit: Duration, env: &[(&str, &str)]) -> Result<CommandResult, String> {
     #[cfg(windows)]
     let mut cmd = { let mut c = Command::new("cmd"); c.args(["/C", command]); c };
     // Eigene Prozessgruppe: beim Abbruch stoppen auch Unterprozesse (z. B. ein Server, den der Befehl startet)
     #[cfg(not(windows))]
     let mut cmd = { use std::os::unix::process::CommandExt; let mut c = Command::new("sh"); c.args(["-c", command]).process_group(0); c };
-    let mut child = cmd.current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).no_window()
+    let mut child = cmd.current_dir(dir).envs(env.iter().copied()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).no_window()
         .spawn().map_err(|e| format!("Befehl konnte nicht starten: {e}"))?;
     let mut out = child.stdout.take().unwrap();
     let mut err = child.stderr.take().unwrap();
@@ -165,9 +166,9 @@ mod tests {
     #[test]
     fn runs_commands_with_limit() {
         let dir = std::env::temp_dir();
-        let r = run(&dir, "echo hallo && echo fehler 1>&2", Duration::from_secs(10)).unwrap();
+        let r = run(&dir, "echo hallo && echo fehler 1>&2", Duration::from_secs(10), &[]).unwrap();
         assert_eq!((r.code, r.stdout.trim(), r.stderr.trim(), r.timed_out), (Some(0), "hallo", "fehler", false));
-        let slow = run(&dir, "sleep 5", Duration::from_millis(300)).unwrap();
+        let slow = run(&dir, "sleep 5", Duration::from_millis(300), &[]).unwrap();
         assert!(slow.timed_out);
         assert!(clip("x".repeat(70_000)).len() < 31_000);
     }
