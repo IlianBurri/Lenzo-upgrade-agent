@@ -221,8 +221,9 @@ impl Copy {
     }
 
     /// Die Änderungen des Agenten mit dem jetzigen Stand des Projekts zusammenführen, nur in der Datenbank von git
-    fn merge(&self, ours: &str, theirs: &str) -> Result<Merged, String> {
-        match run(&self.project, &["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", &format!("--merge-base={}", self.base()?), ours, theirs], None, None) {
+    fn merge(&self, ours: &str, theirs: &str) -> Result<Merged, String> { self.merge_from(&self.base()?, ours, theirs) }
+    fn merge_from(&self, base: &str, ours: &str, theirs: &str) -> Result<Merged, String> {
+        match run(&self.project, &["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", &format!("--merge-base={base}"), ours, theirs], None, None) {
             Ok(out) => Ok(Merged { tree: String::from_utf8_lossy(&out).split('\0').next().unwrap_or("").trim().to_string(), conflicts: vec![] }),
             Err(f) if f.code == 1 => {
                 let mut p = f.out.split('\0').map(String::from).filter(|s| !s.is_empty());
@@ -244,11 +245,53 @@ impl Copy {
         let ours = project_commit(&self.project)?;
         let merged = self.merge(&ours, &theirs)?;
         if !merged.conflicts.is_empty() { return Ok(merged.conflicts); }
-        let patch = run(&self.project, &["diff", "--binary", "--full-index", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", &ours, &merged.tree], None, None)?;
-        // git apply schreibt erst, wenn alles passt. Den Index lässt es in Ruhe: die Änderungen liegen wie selbst gemacht im Ordner.
-        if !patch.is_empty() { run(&self.project, &["apply", "--whitespace=nowarn", "-"], None, Some(&patch)).map_err(|f| format!("Nicht übernommen, im Projekt ist alles wie vorher: {}", String::from(f)))?; }
+        if self.apply(&ours, &merged.tree).map_err(|e| format!("Nicht übernommen, im Projekt ist alles wie vorher: {e}"))? {
+            // Für «Rückgängig»: der Stand danach, sein Vorgänger ist der Stand davor
+            let after = commit(&self.project, &merged.tree, &ours, "Lenzo: übernommen")?;
+            git(&self.project, &["update-ref", &self.taken_ref(), &after])?;
+        } else {
+            // Stand schon alles im Projekt, gibt es nichts zurückzunehmen, auch nicht das Übernehmen davor
+            let _ = git(&self.project, &["update-ref", "-d", &self.taken_ref()]);
+        }
         self.reset(&project_commit(&self.project)?)?;
         Ok(vec![])
+    }
+
+    /// Das Projekt vom Stand `from` auf `to` bringen. Gibt false zurück, wenn es keinen Unterschied gibt.
+    fn apply(&self, from: &str, to: &str) -> Result<bool, String> {
+        let patch = run(&self.project, &["diff", "--binary", "--full-index", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", from, to], None, None)?;
+        // git apply schreibt erst, wenn alles passt. Den Index lässt es in Ruhe: die Änderungen liegen wie selbst gemacht im Ordner.
+        if !patch.is_empty() { run(&self.project, &["apply", "--whitespace=nowarn", "-"], None, Some(&patch))?; }
+        Ok(!patch.is_empty())
+    }
+
+    fn taken_ref(&self) -> String { format!("refs/lenzo/{}/uebernommen", self.agent) }
+    /// Das letzte Übernehmen, das sich noch zurücknehmen lässt
+    fn taken(&self) -> Option<String> { git(&self.project, &["rev-parse", "--verify", "-q", &self.taken_ref()]).ok() }
+
+    /// Das letzte Übernehmen zurücknehmen. Was seither im Projekt dazukam, bleibt. Wurden dieselben Stellen weiterbearbeitet,
+    /// passiert nichts. Danach liegen die Änderungen wieder offen in der Arbeitskopie, samt dem, was der Agent seither getan hat.
+    fn undo(&self, id: &str) -> Result<Undone, String> {
+        if self.taken().as_deref() != Some(id) { return Err("Das lässt sich nicht mehr zurücknehmen, inzwischen wurde etwas anderes übernommen.".into()); }
+        let now = project_commit(&self.project)?;
+        let back = self.merge_from(id, &now, &format!("{id}^"))?;
+        if !back.conflicts.is_empty() { return Ok(Undone { conflicts: back.conflicts, open: false }); }
+        // Zuerst die Kopie vorbereiten: geht dabei etwas schief, ist im Projekt noch nichts passiert
+        self.create()?;
+        let theirs = match self.pending()? { Some(t) => self.backup(&t)?, None => self.base()? };
+        let copy = self.merge(&now, &theirs)?;
+        if !self.apply(&now, &back.tree).map_err(|e| format!("Nicht zurückgenommen, im Projekt ist alles wie vorher: {e}"))? { return Err("Diese Änderungen sind nicht mehr im Projekt.".into()); }
+        git(&self.project, &["update-ref", "-d", &self.taken_ref()])?;
+        // Passt die neue Arbeit des Agenten nicht dazu, bleibt seine Kopie, wie sie ist
+        let open = copy.conflicts.is_empty() && self.reopen(&copy.tree).is_ok();
+        Ok(Undone { conflicts: vec![], open })
+    }
+    /// Kopie auf den Stand des Projekts setzen und `tree` als offene Änderung hineinlegen
+    fn reopen(&self, tree: &str) -> Result<(), String> {
+        self.reset(&project_commit(&self.project)?)?;
+        git(&self.path, &["read-tree", "--reset", "-u", tree])?;
+        git(&self.path, &["reset", "-q"])?;
+        self.refresh()
     }
 
     fn discard(&self) -> Result<(), String> {
@@ -331,6 +374,9 @@ pub struct Clue { name: String, hash: String, text: Option<String> }
 pub struct Clues { now: Vec<Clue>, before: Vec<Clue> }
 #[derive(Serialize)]
 pub struct CheckRun { code: Option<i32>, timed_out: bool, stdout: String, stderr: String, seconds: u64 }
+/// Nach «Rückgängig»: Dateien mit Konflikt (dann ist nichts passiert), und ob die Änderungen wieder offen in der Kopie liegen
+#[derive(Serialize)]
+pub struct Undone { conflicts: Vec<String>, open: bool }
 /// Wo der Agent arbeitet. Ohne Kopie: `path` ist das Projekt, `reason` sagt, warum.
 #[derive(Serialize)]
 pub struct Place { path: String, copy: bool, reason: String }
@@ -425,6 +471,18 @@ pub fn copy_take(app: AppHandle, root: State<Root>, dir: String, agent: String, 
     let c = copy_of(&app, &root, &dir, &agent)?;
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     c.take(&tree)
+}
+
+/// Kennung des letzten Übernehmens, solange es sich zurücknehmen lässt
+#[tauri::command(async)]
+pub fn copy_taken(app: AppHandle, root: State<Root>, dir: String, agent: String) -> Result<Option<String>, String> { Ok(copy_of(&app, &root, &dir, &agent)?.taken()) }
+
+#[tauri::command(async)]
+pub fn copy_undo(app: AppHandle, root: State<Root>, dir: String, agent: String, id: String) -> Result<Undone, String> {
+    valid_tree(&id)?;
+    let c = copy_of(&app, &root, &dir, &agent)?;
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    c.undo(&id)
 }
 
 #[tauri::command(async)]
@@ -623,6 +681,65 @@ mod tests {
         let aside = fs::read_dir(c.path.parent().unwrap()).unwrap().flatten().find(|e| e.file_name().to_string_lossy().contains("alt-")).unwrap();
         assert_eq!(r(&aside.path(), "fremd.txt"), "behalten\n");
         for bad in ["", "-x", "../a", "a/b"] { assert!(valid(bad).is_err()); }
+    }
+
+    #[test]
+    fn undo_takes_back_only_the_agents_part_and_reopens_it() {
+        let (_d, c) = setup("zurueck");
+        ready(&c);
+        assert!(c.taken().is_none());
+        let a = r(&c.project, "a.txt");
+        let (index, head) = (git(&c.project, &["diff", "--cached"]).unwrap(), git(&c.project, &["rev-parse", "HEAD"]).unwrap());
+        w(&c.path, "a.txt", &a.replace("eins", "EINS"));
+        w(&c.path, "vom agenten.txt", "neu\n");
+        fs::remove_file(c.path.join("weg.txt")).unwrap();
+        fs::write(c.path.join("bild.bin"), [0u8, 159, 146, 150]).unwrap();
+        let first = c.changes().unwrap().unwrap().tree;
+        assert!(c.take(&first).unwrap().is_empty());
+        let id = c.taken().unwrap();
+        // Seither: ich ändere eine andere Stelle derselben Datei und lege eine Datei an, der Agent arbeitet weiter
+        w(&c.project, "a.txt", &r(&c.project, "a.txt").replace("ACHT", "acht von mir"));
+        w(&c.project, "meins.txt", "bleibt\n");
+        w(&c.path, "spaeter.txt", "weiter\n");
+        let u = c.undo(&id).unwrap();
+        assert!(u.conflicts.is_empty() && u.open);
+        assert_eq!(r(&c.project, "a.txt"), a.replace("ACHT", "acht von mir"));
+        assert_eq!((r(&c.project, "weg.txt"), r(&c.project, "meins.txt")), ("alt\n".into(), "bleibt\n".into()));
+        assert!(!c.project.join("vom agenten.txt").exists() && !c.project.join("bild.bin").exists() && !c.project.join("spaeter.txt").exists());
+        assert_eq!((git(&c.project, &["diff", "--cached"]).unwrap(), git(&c.project, &["rev-parse", "HEAD"]).unwrap()), (index, head));
+        // Alles vom Agenten liegt wieder offen da, meine Änderungen gehören nicht dazu
+        let again = c.changes().unwrap().unwrap();
+        let mut names: Vec<_> = again.files.iter().map(|f| f.path.as_str()).collect();
+        names.sort();
+        assert_eq!(names, ["a.txt", "bild.bin", "spaeter.txt", "vom agenten.txt", "weg.txt"]);
+        assert!(c.undo(&id).is_err());
+        assert!(c.take(&again.tree).unwrap().is_empty());
+        assert_eq!(r(&c.project, "a.txt"), a.replace("ACHT", "acht von mir").replace("eins", "EINS"));
+    }
+
+    #[test]
+    fn undo_leaves_everything_alone_when_the_same_place_changed() {
+        let (_d, c) = setup("zurueck-konflikt");
+        ready(&c);
+        w(&c.path, "a.txt", &r(&c.path, "a.txt").replace("eins", "EINS"));
+        w(&c.path, "n.txt", "neu\n");
+        let t = c.changes().unwrap().unwrap().tree;
+        c.take(&t).unwrap();
+        let id = c.taken().unwrap();
+        w(&c.project, "a.txt", &r(&c.project, "a.txt").replace("EINS", "ganz anders"));
+        let before = (state(&c.project), r(&c.project, "a.txt"));
+        let u = c.undo(&id).unwrap();
+        assert_eq!((u.conflicts, u.open), (vec!["a.txt".to_string()], false));
+        assert_eq!((state(&c.project), r(&c.project, "a.txt")), before);
+        assert!(c.project.join("n.txt").exists() && c.changes().unwrap().is_none());
+        // Stelle wieder hergestellt, committet und Kopie aufgeräumt: dann geht es
+        w(&c.project, "a.txt", &r(&c.project, "a.txt").replace("ganz anders", "EINS"));
+        git(&c.project, &["add", "-A"]).unwrap();
+        git(&c.project, &["commit", "-q", "-m", "Übernommen"]).unwrap();
+        assert!(c.release().unwrap());
+        assert!(c.undo(&id).unwrap().open);
+        assert!(!c.project.join("n.txt").exists() && r(&c.project, "a.txt").starts_with("eins"));
+        assert_eq!(c.changes().unwrap().unwrap().files.len(), 2);
     }
 
     #[test]

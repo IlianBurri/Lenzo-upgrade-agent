@@ -8,7 +8,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderMark } from "./providerLogos";
-import { UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
+import { Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
@@ -38,7 +38,7 @@ import { PROJECT_MD, projectBrief } from "./intro";
 import { ChatHistory } from "./ChatHistory";
 import type { ChatStatus } from "./chatStatus";
 import { CopyCard } from "./CopyCard";
-import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, type CopyChanges, type CopyPlace } from "./workCopy";
+import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, takenCopy, undoCopy, undoNote, type CopyChanges, type CopyPlace } from "./workCopy";
 import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
@@ -59,7 +59,7 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
@@ -168,8 +168,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const runN = useRef(0);
   const [place, setPlace] = useState<CopyPlace | null>(null);
   const [changes, setChanges] = useState<CopyChanges | null>(null);
+  // Nur das letzte Übernehmen lässt sich zurücknehmen: der Knopf steht bei dem Hinweis mit dieser Kennung
+  const [taken, setTaken] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const loadTaken = async () => {
+    const id = fixedProfile ? await takenCopy(root, fixedProfile).catch(() => null) : null;
+    setTaken(id);
+    return id;
+  };
   const loadChanges = async (): Promise<CopyChanges | null> => {
     if (!fixedProfile) return null;
+    void loadTaken();
     try { const c = await copyChanges(root, fixedProfile); setChanges(c); return c; } catch (err) { console.warn("Arbeitskopie:", err); return null; }
   };
   const proof = useProof(root, fixedProfile ?? "", fixed?.name ?? "Der Agent", team ?? []);
@@ -827,6 +836,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   }, [busy, locked, queued, items, ready, loaded, budgetExtra]);
 
   // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
+  const undoTake = async (id: string) => {
+    if (!fixedProfile || undoing) return;
+    setUndoing(true);
+    try {
+      const r = await undoCopy(root, fixedProfile, id);
+      push({ kind: "note", text: undoNote(r) });
+      if (!r.conflicts.length) { proof.clear(); log("abgelehnt", "Übernommene Änderungen zurückgenommen"); onDoneRef.current(); }
+    } catch (e) { push({ kind: "error", text: String(e) }); }
+    await loadChanges();
+    setUndoing(false);
+  };
   const renderItem = (it: Item, i: number) => (
           <div key={i} className="msg-wrap">
             {it.from && <span className="msg-from">{it.from === "Du" ? "Deine Antwort" : `Auftrag von ${it.from}`}</span>}
@@ -834,7 +854,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
               ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
               : it.kind === "assistant"
               ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
-              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>}
+              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? "Geht, sobald der Agent fertig ist" : "Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt."} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
             {it.team && (
               <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
                 <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
@@ -977,11 +997,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     void dispatch(() => compose(p.text, p.prior, false));
   };
 
-  const send = (preset?: string, req?: RunRequest, effort = "quick") => {
+  /** Gibt zurück, ob die Nachricht hinausging */
+  const send = (preset?: string, req?: RunRequest, effort = "quick"): boolean => {
     const typed = (preset ?? input).trim();
     const withFiles = !preset && files.length > 0;
-    if ((!typed && !withFiles) || !loaded || busy || locked || sid.current === null) return;
-    if (budgetHit()) return;
+    if ((!typed && !withFiles) || !loaded || busy || locked || sid.current === null) return false;
+    if (budgetHit()) return false;
     const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${fixedProfile && !profile?.direct ? `${root}/${f}` : f}`).join("\n")}` : typed;
     if (!preset) { flyAway(inputRef.current, input); setInput(""); setFiles([]); }
     setBusy(true);
@@ -1003,8 +1024,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const known = briefed.current || !!resumeId(session.current, agent, profileId);
     pending.current = { text: withEffort, prior: items };
     briefed.current = true;
-    if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return; }
+    if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return false; }
     void dispatch(() => compose(withEffort, items, known));
+    return true;
   };
 
   // «Fertig» bleibt stehen, bis der Chat angesehen wird oder die nächste Nachricht kommt
@@ -1148,7 +1170,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         })}
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
-          onTaken={(n) => { proof.clear(); setChanges(null); push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.` }); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
+          onNotes={(text, shown) => send(text, { text: "", n: 0, shown })}
+          onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.`, ...(id ? { taken: id } : {}) })); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
           onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: "Änderungen verworfen. Dein Projekt ist unverändert." }); log("abgelehnt", "Änderungen in der Arbeitskopie verworfen"); }}
           onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}
         {queued.length > 0 && <div className="msg muted waiting">{queued.length} Auftrag/Aufträge warten, bis {profile?.name ?? agentLabel} frei ist.</div>}
