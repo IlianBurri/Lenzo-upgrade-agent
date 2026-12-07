@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{atomic::{AtomicU32, Ordering}, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -25,6 +25,10 @@ const KEEP_BACKUPS: usize = 30;
 const DOCS: [&str; 2] = ["projekt.md", "bauplan.md"];
 /// Gehört nie zu den Änderungen eines Agenten
 const SKIP: [&str; 3] = [":(exclude).lenzo", ":(exclude,glob)**/node_modules", ":(exclude,glob)**/node_modules/**"];
+
+const CLUES: [&str; 13] = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "tsconfig.json", "Cargo.toml", "go.mod", "pyproject.toml", "pytest.ini", "requirements.txt"];
+/// So lange darf eine Prüfung dauern
+const CHECK_LIMIT: Duration = Duration::from_secs(600);
 
 struct Failed { code: i32, out: String, err: String }
 impl From<Failed> for String {
@@ -258,9 +262,50 @@ impl Copy {
         Ok(merged.conflicts)
     }
 
+    /// Prüf-Kopie: ein eigener Worktree genau auf dem Stand `tree`. Was Tests schreiben, landet so nie in den Änderungen, und der
+    /// Agent kann nebenher weiterarbeiten. Ignorierte Dateien (Build, Cache) bleiben für den nächsten Lauf.
+    fn check_copy(&self) -> Copy {
+        let path = self.path.parent().unwrap_or(&self.path).join(".pruefung").join(&self.agent);
+        Copy { project: self.project.clone(), path, agent: self.agent.clone() }
+    }
+    fn prepare_check(&self, tree: &str) -> Result<PathBuf, String> {
+        let rev = commit(&self.project, tree, &self.base()?, "Lenzo: Stand der Prüfung")?;
+        let c = self.check_copy();
+        if c.exists() {
+            git(&c.path, &["checkout", "-q", "-f", "--detach", &rev])?;
+            git(&c.path, &["clean", "-fdq", "-e", "node_modules"])?;
+        } else {
+            c.remove_check()?;
+            if let Some(d) = c.path.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
+            git(&c.project, &["worktree", "add", "-f", "--detach", &c.path.to_string_lossy(), &rev])?;
+        }
+        c.link_modules(Path::new(""), 0);
+        Ok(c.path)
+    }
+    /// Nur für die Prüf-Kopie: darin liegt nie eigene Arbeit
+    fn remove_check(&self) -> Result<(), String> {
+        if !self.path.exists() { return Ok(()); }
+        Self::unlink_modules(&self.path, 0);
+        if git(&self.project, &["worktree", "remove", "--force", &self.path.to_string_lossy()]).is_err() { fs::remove_dir_all(&self.path).map_err(|e| e.to_string())?; }
+        Ok(())
+    }
+    /// Dateien, an denen Lenzo erkennt, womit geprüft wird. Text nur, wo er gebraucht wird, sonst reicht der Hash.
+    fn clues(&self, tree: &str) -> Result<Vec<Clue>, String> {
+        let mut args = vec!["ls-tree", "-z", tree, "--"];
+        args.extend(CLUES);
+        let list = run(&self.project, &args, None, None)?;
+        Ok(String::from_utf8_lossy(&list).split('\0').filter_map(|l| {
+            let (meta, name) = l.split_once('\t')?;
+            let hash = meta.split(' ').nth(2)?.to_string();
+            let text = if name == "package.json" || name == "pyproject.toml" { git(&self.project, &["cat-file", "blob", &hash]).ok() } else { None };
+            Some(Clue { name: name.into(), hash, text })
+        }).collect())
+    }
+
     /// Kopie entfernen, wenn nichts offen ist (beim nächsten Auftrag entsteht sie am selben Ort neu)
     fn release(&self) -> Result<bool, String> {
         if !self.exists() || self.changes()?.is_some() { return Ok(false); }
+        let _ = self.check_copy().remove_check();
         // Verknüpfungen zuerst, damit beim Löschen nie die echten node_modules erwischt werden
         Self::unlink_modules(&self.path, 0);
         git(&self.project, &["worktree", "remove", "--force", &self.path.to_string_lossy()])?;
@@ -273,6 +318,13 @@ struct Merged { tree: String, conflicts: Vec<String> }
 pub struct Change { path: String, status: String, added: Option<u32>, removed: Option<u32> }
 #[derive(Serialize)]
 pub struct Changes { tree: String, files: Vec<Change> }
+#[derive(Serialize)]
+pub struct Clue { name: String, hash: String, text: Option<String> }
+/// Vorher und nachher: daran sieht man auch, ob der Agent Skripte oder Pakete geändert hat
+#[derive(Serialize)]
+pub struct Clues { now: Vec<Clue>, before: Vec<Clue> }
+#[derive(Serialize)]
+pub struct CheckRun { code: Option<i32>, timed_out: bool, stdout: String, stderr: String, seconds: u64 }
 /// Wo der Agent arbeitet. Ohne Kopie: `path` ist das Projekt, `reason` sagt, warum.
 #[derive(Serialize)]
 pub struct Place { path: String, copy: bool, reason: String }
@@ -319,11 +371,43 @@ pub fn copy_changes(app: AppHandle, root: State<Root>, dir: String, agent: Strin
     if c.path.is_dir() && c.exists() { c.changes() } else { Ok(None) }
 }
 
-/// Unterschied einer Datei, höchstens 200 kB
+fn valid_tree(tree: &str) -> Result<(), String> {
+    if tree.is_empty() || !tree.chars().all(|x| x.is_ascii_hexdigit()) { Err("Ungültiger Stand.".into()) } else { Ok(()) }
+}
+
+/// Womit lässt sich dieser Stand prüfen?
+#[tauri::command(async)]
+pub fn copy_clues(app: AppHandle, root: State<Root>, dir: String, agent: String, tree: String) -> Result<Clues, String> {
+    valid_tree(&tree)?;
+    let c = copy_of(&app, &root, &dir, &agent)?;
+    Ok(Clues { now: c.clues(&tree)?, before: c.clues(&tree_of(&c.project, &c.base()?)?)? })
+}
+
+/// Einen Befehl in der Prüf-Kopie ausführen, genau auf dem Stand `tree` (`before`: auf dem Ausgangsstand ohne die Änderungen).
+/// Die Oberfläche fragt vorher um Erlaubnis. Die Sperre gilt nur fürs Vorbereiten, nicht während der Befehl läuft.
+#[tauri::command]
+pub async fn copy_check(app: AppHandle, root: State<'_, Root>, dir: String, agent: String, tree: String, before: bool, command: String) -> Result<CheckRun, String> {
+    valid_tree(&tree)?;
+    if command.trim().is_empty() || command.len() > 2000 { return Err("Leerer oder zu langer Befehl.".into()); }
+    let c = copy_of(&app, &root, &dir, &agent)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = {
+            let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let t = if before { tree_of(&c.project, &c.base()?)? } else { tree };
+            c.prepare_check(&t)?
+        };
+        let start = Instant::now();
+        // CI=1: kein Beobachten von Dateien, keine Rückfragen
+        let r = crate::llm::run(&path, &command, CHECK_LIMIT, &[("CI", "1"), ("NO_COLOR", "1"), ("FORCE_COLOR", "0")])?;
+        Ok(CheckRun { code: r.code, timed_out: r.timed_out, stdout: r.stdout, stderr: r.stderr, seconds: start.elapsed().as_secs() })
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Unterschied einer Datei (oder mit «.» aller Dateien), höchstens 200 kB
 #[tauri::command(async)]
 pub fn copy_diff(app: AppHandle, root: State<Root>, dir: String, agent: String, tree: String, path: String) -> Result<String, String> {
     let c = copy_of(&app, &root, &dir, &agent)?;
-    if tree.is_empty() || !tree.chars().all(|x| x.is_ascii_hexdigit()) { return Err("Ungültiger Stand.".into()); }
+    valid_tree(&tree)?;
     let mut out = git(&c.project, &["--literal-pathspecs", "diff", "--no-renames", "--no-ext-diff", "--no-color", &c.base()?, &tree, "--", &path])?;
     out.truncate(out.floor_char_boundary(200_000));
     Ok(out)
@@ -533,5 +617,35 @@ mod tests {
         let aside = fs::read_dir(c.path.parent().unwrap()).unwrap().flatten().find(|e| e.file_name().to_string_lossy().contains("alt-")).unwrap();
         assert_eq!(r(&aside.path(), "fremd.txt"), "behalten\n");
         for bad in ["", "-x", "../a", "a/b"] { assert!(valid(bad).is_err()); }
+    }
+
+    #[test]
+    fn checks_exactly_the_seen_state_and_leaves_no_trace() {
+        let (_d, c) = setup("pruefung");
+        ready(&c);
+        w(&c.path, "a.txt", "vom agenten\n");
+        w(&c.path, "package.json", "{\"scripts\":{\"test\":\"x\"}}");
+        let seen = c.changes().unwrap().unwrap().tree;
+        let before = state(&c.project);
+        // Der Agent arbeitet schon weiter: geprüft wird trotzdem der gesehene Stand
+        w(&c.path, "a.txt", "schon weiter\n");
+        let p = c.prepare_check(&seen).unwrap();
+        assert_eq!(r(&p, "a.txt"), "vom agenten\n");
+        assert_eq!(r(&p, "node_modules/x/i.js"), "1\n");
+        // Was Tests schreiben oder kaputt machen, ist beim nächsten Mal weg und nie eine Änderung des Agenten
+        w(&p, "coverage.txt", "muell\n");
+        w(&p, "a.txt", "von tests\n");
+        w(&c.path, "a.txt", "vom agenten\n");
+        assert_eq!(c.changes().unwrap().unwrap().tree, seen);
+        let p = c.prepare_check(&tree_of(&c.project, &c.base().unwrap()).unwrap()).unwrap();
+        assert!(!p.join("coverage.txt").exists() && !p.join("package.json").exists());
+        assert_eq!(r(&p, "a.txt"), r(&c.project, "a.txt"));
+        assert_eq!(state(&c.project), before);
+        let clues = c.clues(&seen).unwrap();
+        assert_eq!((clues.len(), clues[0].name.as_str(), clues[0].text.as_deref()), (1, "package.json", Some("{\"scripts\":{\"test\":\"x\"}}")));
+        // Übernehmen geht danach wie gewohnt, beim Aufräumen bleiben die echten Pakete liegen
+        assert!(c.take(&seen).unwrap().is_empty());
+        assert!(c.release().unwrap() && !p.exists());
+        assert_eq!(r(&c.project, "node_modules/x/i.js"), "1\n");
     }
 }
