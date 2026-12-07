@@ -1889,3 +1889,24 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 @container talk (max-width: 640px) { .chat-tools .area-nav button span, .head-branch span { display: none; } }
 .shell.no-sidebar:not(.side-right) .talk .chat-head, .shell.no-sidebar:not(.side-right) .covered .panel-head { padding-left: 48px; }
 .shell.no-sidebar.side-right .project-frame:not(.with-panel) .chat-head, .shell.no-sidebar.side-right .panel-head { padding-right: 48px; }
+
+/* ---- Geprüftes Ergebnis auf der Karte (ProofRows.tsx): Farbe nur für bestanden, Warnung und Fehler ---- */
+.proof { display: grid; border-top: 1px solid var(--line); }
+.copy-card .proof-row { display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 9px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+.proof-row > svg { margin-top: 2px; color: var(--muted); }
+.proof-row.is-gut > svg { color: var(--ok); }
+.proof-row.is-rot > svg { color: var(--danger); }
+.proof-row.is-vorher > svg, .proof-row.is-fragen > svg, .proof-row.is-offen > svg { color: var(--warn-text); }
+.proof-row > div { display: grid; gap: 2px; min-width: 0; justify-items: start; }
+.proof-row b { font-weight: 550; }
+.proof-row .muted { font-size: 12.5px; overflow-wrap: anywhere; }
+.proof-cmd, .proof-out { width: 100%; box-sizing: border-box; margin: 5px 0 2px; padding: 8px 10px; border-radius: var(--radius); background: var(--raised); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
+.proof-cmd { max-height: 160px; }
+.proof-out { max-height: 260px; }
+.copy-card .proof-list { display: grid; gap: 4px; margin: 2px 0; padding-left: 16px; list-style: disc; font-size: 12.5px; line-height: 1.5; }
+.proof-list code { font-size: 11.5px; overflow-wrap: anywhere; }
+.proof-do, .proof-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.proof-edit { width: 100%; }
+.proof-edit input { flex: 1 1 160px; min-width: 0; padding: 4px 8px; font: 12.5px var(--mono); }
+.proof-do .proof-link { padding: 4px 6px; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; }
+.proof-do .proof-link:hover { color: var(--text); }
