@@ -60,21 +60,14 @@ export function AboLimits() {
   );
 }
 
-/** Klein in der Seitenleiste: Wochenlimit, sobald ein Wert da ist */
-export function LimitsMini({ onOpen, compact }: { onOpen: () => void; compact?: boolean }) {
+/** Klein unten in der Seitenleiste: Wochenlimit als Zahl und Balken, sobald ein Wert da ist */
+export function LimitsMini({ onOpen }: { onOpen: () => void }) {
   const l = useLimits();
   const week = usedNow(l?.week);
   if (week === undefined) return null;
-  // Statusleiste: «Abo 62 %» mit kleinem Balken
-  if (compact) return (
+  return (
     <button className="sb-item sb-limits" onClick={onOpen} title="Abo & Limits: Verbrauch diese Woche">
       Abo {Math.round(week * 100)} %
-      <span className="limit-bar"><span className={`limit-fill ${tone(week)}`} style={{ width: `${week * 100}%` }} /></span>
-    </button>
-  );
-  return (
-    <button className="limits-mini" onClick={onOpen} title="Abo & Limits">
-      <span>Woche {Math.round(week * 100)} %</span>
       <span className="limit-bar"><span className={`limit-fill ${tone(week)}`} style={{ width: `${week * 100}%` }} /></span>
     </button>
   );
