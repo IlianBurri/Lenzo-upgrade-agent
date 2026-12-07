@@ -24,11 +24,13 @@ export function Terminal({ root, command }: { root: string; command?: string }) 
       else if (p.closed) term.write("\r\n[Terminal beendet]\r\n");
     });
     invoke<number>("term_start", { dir: root, rows: term.rows, cols: term.cols })
-      .then((n) => { if (dead) { invoke("term_stop", { id: n }); return; } id = n; if (command) invoke("term_write", { id, data: `${command}` }); })
+      .then((n) => { if (dead) { invoke("term_stop", { id: n }); return; } id = n; if (command) invoke("term_write", { id, data: `${command}
+` }); })
       .catch((e) => term.write(`\r\n${e}\r\n`));
 
     term.onData((d) => { if (id) invoke("term_write", { id, data: d }); });
     const ro = new ResizeObserver(() => {
+      if (!host.current?.clientWidth) return; // gerade nicht zu sehen
       fit.fit();
       if (id) invoke("term_resize", { id, rows: term.rows, cols: term.cols });
     });

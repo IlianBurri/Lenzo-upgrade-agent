@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { parseLimits, rememberLimits } from "./limits";
 import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from "./autoReview";
 import { invoke } from "@tauri-apps/api/core";
@@ -84,7 +84,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems }: { manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu }: { /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -991,7 +991,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
 
   return (
     <div className="chat">
-      <div className="chat-head">
+      <div className="chat-head" onContextMenu={onHeadMenu && ((e) => { e.preventDefault(); onHeadMenu(e.clientX, e.clientY); })}>
         <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title="Agent, Modell und Verbindung">
           {profile
             ? <AgentAvatar name={profile.name} size={28} />
@@ -999,7 +999,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           {/* Nur das Nötige: Name und was der Agent gerade tut. Modell, Rechte und Kosten stehen im Feld darunter. */}
           <span className="agent-chip-text">
             <b>{profile?.name ?? agentLabel}</b>
-            <small className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}</small>
+            <small className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}{where && `, ${where}`}</small>
           </span>
           {!isApi(agent) && info && !info.installed && <span className="status-dot bad" title={cliStatus} />}
           <ChevronDown size={14} aria-hidden="true" className="chip-caret" />
@@ -1007,7 +1007,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         <ChatHistory root={root} agent={slot} current={chatId.current} busy={busy || queued.length > 0} beforeOpen={flush}
           onPick={(id) => void switchTo(id)} onNew={() => void switchTo(null)}
           onDeleted={(id) => { if (id === chatId.current) { show(null); setGen((g) => g + 1); } }} />
+        {tools && <div className="chat-tools">{tools}</div>}
       </div>
+      {notice}
 
       {panel && (
         <div className="chat-panel">
@@ -1107,7 +1109,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           );
         })}
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
-          onTaken={(n) => { setChanges(null); push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du im Git-Reiter.` }); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
+          onTaken={(n) => { setChanges(null); push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.` }); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
           onDiscarded={() => { setChanges(null); push({ kind: "note", text: "Änderungen verworfen. Dein Projekt ist unverändert." }); log("abgelehnt", "Änderungen in der Arbeitskopie verworfen"); }}
           onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}
         {queued.length > 0 && <div className="msg muted waiting">{queued.length} Auftrag/Aufträge warten, bis {profile?.name ?? agentLabel} frei ist.</div>}
