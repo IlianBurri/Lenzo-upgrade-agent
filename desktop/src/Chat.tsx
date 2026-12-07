@@ -34,6 +34,7 @@ import { resolveAvatar } from "./avatar";
 import { parseDelegations, parseTeamProposal, teamBrief, withoutBlocks } from "./delegation";
 import { PROJECT_MD, projectBrief } from "./intro";
 import { ChatHistory } from "./ChatHistory";
+import type { ChatStatus } from "./chatStatus";
 import { CopyCard } from "./CopyCard";
 import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, type CopyChanges, type CopyPlace } from "./workCopy";
 import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
@@ -62,7 +63,7 @@ export type RunRequest = { text: string; n: number; from?: string; fromName?: st
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
 type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
-export type ChatStatus = "bereit" | "denkt" | "schreibt" | "arbeitet" | "wartet" | "freigabe" | "fertig" | "fehler";
+export type { ChatStatus } from "./chatStatus";
 export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: "Bereit", denkt: "Denkt nach", schreibt: "Schreibt", arbeitet: "Arbeitet", wartet: "Wartet", freigabe: "Wartet auf dich", fertig: "Fertig", fehler: "Fehler" };
 
 // Was der Agent darf, steht in seinen Rechten (permissions.ts). «Nur planen» liest höchstens.
