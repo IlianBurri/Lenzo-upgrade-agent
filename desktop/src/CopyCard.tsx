@@ -1,14 +1,21 @@
-// Karte unter der letzten Antwort: was der Agent in seiner Arbeitskopie geändert hat, mit Vergleich, «Übernehmen» und «Verwerfen».
+// Karte unter der letzten Antwort: was der Agent in seiner Arbeitskopie geändert hat, mit Vergleich, dem Ergebnis der Prüfung
+// (ProofRows.tsx), «Übernehmen» und «Verwerfen».
 // Passt es nicht mehr zum Projekt, bleibt das Projekt unberührt und der Agent gleicht seine Änderungen an.
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, GitMerge, LoaderCircle, TriangleAlert } from "lucide-react";
 import { diffKind } from "./git";
 import { catchUpCopy, copyDiff, discardCopy, filesLabel, takeCopy, type CopyChanges } from "./workCopy";
+import { ProofRows } from "./ProofRows";
+import type { ProofHandle } from "./useProof";
 
 const SHOWN = 6;
 
-export function CopyCard({ root, agent, name, changes, onTaken, onDiscarded, onCaughtUp, reload }: {
+export function CopyCard({ root, agent, name, changes, proof, working, onAsk, onTaken, onDiscarded, onCaughtUp, reload }: {
   root: string; agent: string; name: string; changes: CopyChanges;
+  proof: ProofHandle;
+  /** Der Agent arbeitet gerade: dann nichts an ihn schicken */
+  working: boolean;
+  onAsk: (text: string, shown?: string) => void;
   onTaken: (files: number) => void; onDiscarded: () => void;
   /** Der neue Stand liegt in der Kopie: jetzt soll der Agent angleichen */
   onCaughtUp: (conflicts: string[]) => void;
@@ -44,6 +51,8 @@ export function CopyCard({ root, agent, name, changes, onTaken, onDiscarded, onC
     if (!confirm(`Die Änderungen von ${name} an ${filesLabel(changes.files.length)} verwerfen? Dein Projekt bleibt, wie es ist.`)) return;
     void act("discard", async () => { await discardCopy(root, agent); onDiscarded(); });
   };
+  const red = proof.kept.proof?.tree === changes.tree && proof.kept.proof.state === "rot";
+  const review = proof.kept.review?.tree === changes.tree ? proof.kept.review.state : null;
   const files = all ? changes.files : changes.files.slice(0, SHOWN);
   return (
     <section ref={box} className={`copy-card${conflicts.length ? " conflict" : ""}`} aria-label={`Änderungen von ${name}`}>
@@ -61,6 +70,7 @@ export function CopyCard({ root, agent, name, changes, onTaken, onDiscarded, onC
         ))}
       </ul>
       {changes.files.length > SHOWN && <button type="button" className="copy-all" onClick={() => setAll(!all)}>{all ? "Weniger zeigen" : `${changes.files.length - SHOWN} weitere zeigen`}</button>}
+      <ProofRows proof={proof} changes={changes} root={root} name={name} busy={working} onAsk={onAsk} />
       {error && <p className="copy-error" role="alert">{error}</p>}
       {conflicts.length > 0 ? (
         <div className="copy-conflict" role="status">
@@ -73,7 +83,8 @@ export function CopyCard({ root, agent, name, changes, onTaken, onDiscarded, onC
         </div>
       ) : (
         <div className="copy-actions">
-          <button type="button" className="primary-btn with-icon" disabled={!!busy} onClick={() => void take()}>{busy === "take" ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}Übernehmen</button>
+          <button type="button" className={`${red ? "" : "primary-btn "}with-icon`} disabled={!!busy} onClick={() => void take()}>{busy === "take" ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}{red ? "Trotzdem übernehmen" : "Übernehmen"}</button>
+          {review !== "fertig" && <button type="button" disabled={!!busy || review === "laeuft"} title="Ein anderer Agent liest die Änderungen und ändert nichts. Das verbraucht etwas vom Abo." onClick={() => void proof.review(changes)}>Gegenlesen lassen</button>}
           <button type="button" disabled={!!busy} onClick={discard}>Verwerfen</button>
         </div>
       )}

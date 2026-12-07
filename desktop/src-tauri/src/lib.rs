@@ -71,6 +71,8 @@ pub fn run() {
             copies::copy_prepare,
             copies::copy_changes,
             copies::copy_diff,
+            copies::copy_clues,
+            copies::copy_check,
             copies::copy_take,
             copies::copy_discard,
             copies::copy_catch_up,
