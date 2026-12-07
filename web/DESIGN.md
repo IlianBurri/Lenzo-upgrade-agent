@@ -52,8 +52,8 @@ Schibsted Grotesk Variable für Text, Geist Mono Variable für Code, Daten und k
   teilen. Kleine Titel 15px, Text 14px.
 - Warteliste als Band, das sich vom Rest abhebt: im hellen Thema Tinte (dunkle Tokens nur in `.lz-wait`), im dunklen
   eine Stufe heller (`#1b1e21`).
-- Screenshots sind echte Aufnahmen der Desktop-App (`public/site/`, WebP in 1x und 2x), mit einem
-  Demo-Projekt und einem Skript statt echtem Claude. Die App spricht im Moment nur Deutsch, das steht auf der
+- Screenshots zeigen die echte Oberfläche der Desktop-App (`public/site/`, WebP in 1x und 2x), mit einem
+  Demo-Projekt und Beispieldaten statt echtem Claude. Die App spricht im Moment nur Deutsch, das steht auf der
   englischen Seite dabei.
 - Bewegung nur für Hover, Druck und den Wechsel der aktiven Stufe; eine Kurve: cubic-bezier(0.22, 1, 0.36, 1).
   `prefers-reduced-motion` schaltet sie ab.
