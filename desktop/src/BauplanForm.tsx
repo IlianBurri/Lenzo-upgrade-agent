@@ -2,10 +2,11 @@
 // «KI-Vorschlag» fragt das lokale Claude Code und füllt nur Felder, die noch leer sind.
 // «Mit KI planen» führt ein kurzes Interview mit Rückfragen und schreibt den ganzen Plan.
 // Stack und Hosting haben einen Katalog nach Gruppen mit Suche (planCatalog.ts).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, CloudDownload, MessagesSquare, Search, Sparkles } from "lucide-react";
 import { GROUPED, filterGroups } from "./planCatalog";
+import { PixelButton } from "./PixelButton";
 import { PlanInterview } from "./PlanInterview";
 import {
   CHOICES, OPTIONAL, REQUIRED, emptyBauplan, fromWeb, isChosen, isComplete, mergeSuggestion, parseSuggestion, suggestionPrompt, toggleChoice,
@@ -21,6 +22,13 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [interview, setInterview] = useState(false);
+  // Kurz ein Haken im Knopf, wenn die KI den Plan geschrieben hat
+  const [planned, setPlanned] = useState(false);
+  useEffect(() => {
+    if (!planned) return;
+    const t = setTimeout(() => setPlanned(false), 2500);
+    return () => clearTimeout(t);
+  }, [planned]);
   // Begründungen der KI pro Feld (aus dem Interview)
   const [reasons, setReasons] = useState<Partial<Record<FieldKey, string>>>({});
   const [search, setSearch] = useState<Partial<Record<FieldKey, string>>>({});
@@ -117,9 +125,9 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
           <p className="muted">Klick an, was passt, oder schreib es selbst. Der Agent liest diesen Plan bei jedem Auftrag.</p>
         </div>
         <div className="plan-ai-btns">
-        <button type="button" className="ai-btn primary" onClick={() => setInterview(true)} title="Die KI stellt Rückfragen und schreibt den ganzen Plan">
-          <MessagesSquare size={15} /> Mit KI planen
-        </button>
+        <PixelButton onClick={() => setInterview(true)} title="Die KI stellt Rückfragen und schreibt den ganzen Plan">
+          {planned ? <Check size={15} aria-hidden="true" /> : <MessagesSquare size={15} aria-hidden="true" />}Mit KI planen
+        </PixelButton>
         <button type="button" className="ai-btn" onClick={() => void suggest()} disabled={thinking || !bp.idee.trim()} title={bp.idee.trim() ? "Die KI schlägt die leeren Felder vor" : "Erst die Idee angeben"}>
           <Sparkles size={15} /> {thinking ? "Denkt nach…" : "Leere Felder vorschlagen"}
         </button>
@@ -144,6 +152,7 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
           setBp((p) => ({ ...p, ...plan }));
           setReasons(why);
           setInterview(false);
+          setPlanned(true);
           setNote("Die KI hat den Plan geschrieben. Prüf ihn, ändere, was nicht passt, und speichere dann.");
         }} />
       )}
