@@ -405,7 +405,7 @@ body {
   border-radius: var(--lz-radius-s);
 }
 
-/* Übergabe im Chat und Posteingang nebeneinander, beide in lesbarer Grösse */
+/* Übergabe im Chat und «Braucht dich» nebeneinander, beide in lesbarer Grösse */
 .lz-stage--team .lz-stage__a {
   width: 429px;
 }
@@ -1319,15 +1319,15 @@ body {
   }
 
   /* Auf dem Handy wäre die ganze App unlesbar klein: nur der Chat mit der Karte zum Übernehmen.
-     Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 1001, 439 breit, y 34 bis 560. */
+     Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 250, 484 breit, y 0 bis 456. */
   .lz-hero__frame {
-    aspect-ratio: 439 / 526;
+    aspect-ratio: 484 / 456;
   }
 
   .lz-hero__frame .lz-shot {
-    width: calc(100% * 1440 / 439);
+    width: calc(100% * 1440 / 484);
     max-width: none;
-    margin: calc(-100% * 34 / 439) 0 0 calc(-100% * 1001 / 439);
+    margin: 0 0 0 calc(-100% * 250 / 484);
   }
 
   .lz-section,
@@ -1340,7 +1340,7 @@ body {
     padding: 32px 16px;
   }
 
-  /* Der Posteingang wäre in voller Breite unlesbar klein: nur die linke Hälfte mit den Fragen */
+  /* «Braucht dich» wäre in voller Breite unlesbar klein: nur die linke Hälfte mit den Fragen */
   .lz-stage--team .lz-stage__b .lz-shot {
     width: 190%;
     max-width: none;

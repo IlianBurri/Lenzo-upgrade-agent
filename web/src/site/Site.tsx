@@ -275,7 +275,7 @@ export function Site({ lang }: { lang: Lang }) {
             {/* Echte Ausschnitte aus der App, in Originalgrösse auf einer ruhigen Fläche */}
             <div className="lz-stage lz-stage--team" data-reveal>
               <div className="lz-frame lz-stage__a"><Shot src="/site/desktop-team.webp" alt={c.team.alt} width={427} height={309} /></div>
-              <div className="lz-frame lz-stage__b"><Shot src="/site/desktop-inbox.webp" alt={c.team.inboxAlt} width={808} height={267} /></div>
+              <div className="lz-frame lz-stage__b"><Shot src="/site/desktop-inbox.webp" alt={c.team.inboxAlt} width={744} height={316} /></div>
             </div>
           </div>
         </section>

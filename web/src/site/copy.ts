@@ -16,7 +16,7 @@ const en = {
     primary: "Join the waitlist",
     secondary: "See them at work",
     news: "New: every agent works in its own copy",
-    alt: "Lenzo with the project shop open. On the right, the agent Mila has added a rate limit, and a card lists three changed files with the buttons Übernehmen (take over) and Verwerfen (discard).",
+    alt: "Lenzo with the project shop open. On the left all projects with their agents, in the middle the chat: Mila has added a rate limit, and a card lists three changed files with the buttons Übernehmen (take over) and Verwerfen (discard). The code is open on the right.",
     caption: "A real screenshot of the Lenzo desktop app. The project and the task are a demo. The app speaks German for now.",
   },
   world: {
@@ -45,9 +45,9 @@ const en = {
   team: {
     title: "A manager who hands out the work",
     lead: "Set up agents with their own name, role, rights and model. Your manager splits a job, suggests who should do what, and collects the results. You approve each handover.",
-    points: ["Start from a template like backend, tests or reviewer, then adjust it", "Rights per area: files, commands, web and apps, each off, ask or free", "Questions from all projects land in one inbox"],
+    points: ["Start from a template like backend, tests or reviewer, then adjust it", "Rights per area: files, commands, web and apps, each off, ask or free", "Questions from all projects land on one page"],
     alt: "Chat with the manager Noah: the task for Mila has been sent, the task for Tom waits for approval.",
-    inboxAlt: "Inbox in Lenzo with two open questions, from the projects shop and app, each with a field for the answer.",
+    inboxAlt: "The section Braucht dich (needs you) on the start page of Lenzo, with two open questions from the projects shop and app, each with a field for the answer.",
   },
   copies: {
     title: "Nothing lands in your code unseen",
@@ -82,6 +82,7 @@ const en = {
   changelog: {
     title: "Changelog",
     items: [
+      ["Dec 7, 2026", "One sidebar, the chat in the middle", "A start page shows what needs you. Plan, code and browser open next to the chat."],
       ["Dec 6, 2026", "Own copies for every agent", "Agents on the team no longer share a folder. You review their changes on a card and take them over."],
       ["Dec 6, 2026", "Chats that survive a restart", "Continue any earlier chat, with its session and open questions."],
       ["Dec 6, 2026", "The world of your agents", "A 3D view of all projects, as a village, an office or in space."],
@@ -124,8 +125,8 @@ const de: Copy = {
     primary: "Auf die Warteliste",
     secondary: "Bei der Arbeit zusehen",
     news: "Neu: Jeder Agent arbeitet in seiner eigenen Kopie",
-    alt: "Lenzo mit dem geöffneten Projekt shop. Rechts hat die Agentin Mila ein Rate-Limit eingebaut, eine Karte listet drei geänderte Dateien mit den Knöpfen Übernehmen und Verwerfen.",
-    caption: "Ein echter Screenshot der Desktop-App. Projekt und Auftrag sind eine Demo.",
+    alt: "Lenzo mit dem geöffneten Projekt shop. Links alle Projekte mit ihren Agenten, in der Mitte das Gespräch: Mila hat ein Rate-Limit eingebaut, eine Karte listet drei geänderte Dateien mit den Knöpfen Übernehmen und Verwerfen. Rechts ist der Code offen.",
+    caption: "Die echte Oberfläche der Desktop-App. Projekt und Auftrag sind eine Demo.",
   },
   world: {
     title: "Sieh ihnen bei der Arbeit zu",
@@ -153,9 +154,9 @@ const de: Copy = {
   team: {
     title: "Ein Manager, der die Arbeit verteilt",
     lead: "Richte Agenten mit eigenem Namen, eigener Rolle, eigenen Rechten und eigenem Modell ein. Dein Manager teilt einen Auftrag auf, schlägt vor, wer was macht, und sammelt die Ergebnisse. Jede Übergabe bestätigst du.",
-    points: ["Aus einer Vorlage wie Backend, Tests oder Reviewer starten und anpassen", "Rechte pro Bereich: Dateien, Befehle, Web und Apps, jeweils aus, fragen oder frei", "Fragen aus allen Projekten landen in einem Posteingang"],
+    points: ["Aus einer Vorlage wie Backend, Tests oder Reviewer starten und anpassen", "Rechte pro Bereich: Dateien, Befehle, Web und Apps, jeweils aus, fragen oder frei", "Fragen aus allen Projekten landen auf einer Seite"],
     alt: "Chat mit dem Manager Noah: Der Auftrag an Mila ist losgeschickt, der Auftrag an Tom wartet auf Bestätigung.",
-    inboxAlt: "Posteingang in Lenzo mit zwei offenen Fragen aus den Projekten shop und app, jeweils mit einem Feld für die Antwort.",
+    inboxAlt: "Abschnitt «Braucht dich» auf der Startseite von Lenzo mit zwei offenen Fragen aus den Projekten shop und app, jeweils mit einem Feld für die Antwort.",
   },
   copies: {
     title: "Nichts landet ungesehen in deinem Code",
@@ -190,6 +191,7 @@ const de: Copy = {
   changelog: {
     title: "Neuigkeiten",
     items: [
+      ["7. Dez. 2026", "Eine Seitenleiste, das Gespräch in der Mitte", "Die Startseite zeigt, was dich braucht. Plan, Code und Browser öffnen sich neben dem Gespräch."],
       ["6. Dez. 2026", "Eigene Kopien für jeden Agenten", "Agenten im Team teilen sich keinen Ordner mehr. Ihre Änderungen prüfst du auf einer Karte und übernimmst sie."],
       ["6. Dez. 2026", "Chats überstehen den Neustart", "Jeden früheren Chat fortsetzen, samt Sitzung und offenen Fragen."],
       ["6. Dez. 2026", "Die Welt deiner Agenten", "Eine 3D-Ansicht aller Projekte, als Dorf, Büro oder im Weltraum."],
