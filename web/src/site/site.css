@@ -1,4 +1,4 @@
-/* Startseite von Lenzo IDE. Formensprache nach Linear, aber eigen: fast schwarzer Grund, helle Schrift in zwei
+/* Startseite von Lenzo. Formensprache nach Linear, aber eigen: fast schwarzer Grund, helle Schrift in zwei
    Stufen, Haarlinien statt Flächen, Überschriften links und Einleitung rechts, echte Screenshots in ruhigen Rahmen.
    Keine Verläufe, kein Leuchten, keine Schatten. Farbe tragen nur die drei Stufen, nach denen Lenzo jede Handlung
    des Agenten entscheidet (desktop/src/permissions.ts). Dunkel ist Standard, hell umschaltbar.
@@ -357,25 +357,8 @@ body {
   margin-top: 72px;
 }
 
-/* Bild plus herausspringende Freigabe-Karte, rechts unten über dem Rahmen */
 .lz-hero__stage {
   position: relative;
-}
-
-.lz-pop {
-  position: absolute;
-  right: -20px;
-  bottom: 56px;
-  width: 344px;
-  overflow: hidden;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: var(--lz-radius-s);
-  background: var(--lz-shot-bg);
-}
-
-.lz-pop .lz-shot {
-  border: 0;
-  border-radius: 0;
 }
 
 /* ----------------------------------------------------------- Screenshots */
@@ -418,33 +401,252 @@ body {
 
 .lz-stage .lz-frame {
   flex: none;
+  max-width: 100%;
   border-radius: var(--lz-radius-s);
 }
 
-/* Zwei Ausschnitte, leicht überlappend und versetzt */
-.lz-stage--pair .lz-stage__a {
-  width: 300px;
+/* Übergabe im Chat und Posteingang nebeneinander, beide in lesbarer Grösse */
+.lz-stage--team .lz-stage__a {
+  width: 429px;
 }
 
-.lz-stage--pair .lz-stage__b {
+.lz-stage--team .lz-stage__b {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lz-stage__one {
+  width: 520px;
+}
+
+/* ----------------------------------------------------------------- Die Welt */
+
+.lz-world {
+  margin: 0;
+}
+
+.lz-world figcaption {
+  margin-top: 14px;
+  color: var(--lz-muted);
+  font-size: 13px;
+}
+
+.lz-world__frame {
   position: relative;
-  width: 243px;
-  margin: 96px 0 0 -48px;
+  aspect-ratio: 1136 / 640;
 }
 
-.lz-stage--models {
-  gap: 48px;
-}
-
-.lz-stage--models .lz-frame {
-  width: 244px;
-}
-
-.lz-stage--models .lz-models {
+.lz-world__poster,
+.lz-world__stage,
+.lz-world__stage canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-width: 400px;
+  height: 100%;
 }
 
+.lz-world__poster {
+  object-fit: cover;
+}
+
+[data-theme="dark"] .lz-if-light,
+:root:not([data-theme="dark"]) .lz-if-dark {
+  display: none;
+}
+
+/* Die Szene löst das Bild weich ab, sobald sie gezeichnet ist */
+.lz-world__stage {
+  opacity: 0;
+  transition: opacity 0.5s var(--lz-ease);
+}
+
+.is-ready .lz-world__stage {
+  opacity: 1;
+}
+
+.lz-world__stage canvas {
+  display: block;
+  cursor: grab;
+}
+
+.lz-world__stage canvas:active {
+  cursor: grabbing;
+}
+
+.lz-world__labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lz-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+}
+
+.lz-pin.is-top {
+  z-index: 99999 !important; /* über den Werten, die die Szene als Inline-Stil setzt */
+}
+
+.lz-pin > * {
+  flex: none;
+}
+
+.lz-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--lz-bg);
+  color: var(--lz-text);
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.lz-person i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lz-muted);
+}
+
+.lz-person.is-busy i {
+  background: var(--lz-level-1);
+}
+
+.lz-bubble,
+.lz-town {
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-bg);
+  color: var(--lz-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.lz-bubble {
+  width: max-content;
+  max-width: 220px;
+  margin-bottom: 6px;
+  padding: 7px 11px;
+}
+
+.lz-bubble--ask {
+  border-color: var(--lz-level-2);
+  pointer-events: auto;
+}
+
+.lz-bubble--ask div {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lz-town {
+  display: grid;
+  justify-items: center;
+  padding: 6px 12px;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.lz-town span {
+  color: var(--lz-muted);
+  font-size: 12px;
+}
+
+.lz-bubble--ask button,
+.lz-world__bar button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 999px;
+  background: var(--lz-bg);
+  color: var(--lz-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.16s var(--lz-ease);
+}
+
+.lz-bubble--ask button:hover,
+.lz-world__bar button:hover {
+  background: var(--lz-surface-2);
+}
+
+.lz-world__bar {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.lz-world__bar > * {
+  pointer-events: auto;
+}
+
+.lz-world__bar > div {
+  display: flex;
+  gap: 4px;
+}
+
+.lz-world__bar button[aria-pressed="true"] {
+  background: var(--lz-button);
+  border-color: var(--lz-button);
+  color: var(--lz-on-button);
+}
+
+/* ------------------------------------------------------------ Modellanbieter */
+
+.lz-models {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--lz-line);
+  border-left: 1px solid var(--lz-line);
+  list-style: none;
+}
+
+.lz-models li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 22px 24px 26px;
+  border-right: 1px solid var(--lz-line);
+  border-bottom: 1px solid var(--lz-line);
+}
+
+.lz-models b {
+  font-size: 15px;
+  font-weight: 510;
+}
+
+.lz-models small {
+  color: var(--lz-muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* Zwei Ausschnitte, leicht überlappend und versetzt */
 /* -------------------------------------------------------------- Abschnitte */
 
 .lz-section {
@@ -574,6 +776,7 @@ body {
 
 .lz-levels__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -636,7 +839,7 @@ body {
 /* Die echte Freigabe-Karte (287x113) in Originalgrösse */
 .lz-level__shot {
   overflow: hidden;
-  width: 289px;
+  width: 409px;
   max-width: 100%;
   margin-top: 20px;
   border: 1px solid var(--lz-line-strong);
@@ -645,55 +848,6 @@ body {
 }
 
 /* ------------------------------------------------------------- Modelle */
-
-.lz-models {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--lz-line);
-  border-radius: var(--lz-radius-s);
-  background: var(--lz-bg);
-}
-
-.lz-models li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 18px;
-}
-
-.lz-models li + li {
-  border-top: 1px solid var(--lz-line);
-}
-
-.lz-models li > span {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.lz-models b {
-  font-size: 14px;
-  font-weight: 510;
-}
-
-.lz-models small {
-  color: var(--lz-muted);
-  font-size: 13px;
-}
-
-.lz-models em {
-  flex: none;
-  color: var(--lz-muted);
-  font-family: var(--lz-mono);
-  font-size: 12px;
-  font-style: normal;
-}
-
-.lz-models li.ready em {
-  color: var(--lz-green);
-}
 
 /* ------------------------------------------------------ Was drin ist, was kommt */
 
@@ -707,15 +861,6 @@ body {
 .lz-facts {
   display: grid;
   gap: 48px;
-}
-
-.lz .lz-facts__head {
-  margin: 0 0 16px;
-  color: var(--lz-muted);
-  font-family: var(--lz-mono);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0;
 }
 
 .lz-facts__grid {
@@ -1050,18 +1195,6 @@ body {
 }
 
 /* Die Freigabe-Karte springt nach dem Bild heraus, so wie sie im Chat erscheint */
-.lz-motion .lz-hero__shot .lz-pop {
-  opacity: 0;
-  transform: translateY(12px) scale(0.96);
-  transform-origin: 80% 100%;
-  transition: opacity 0.5s var(--lz-ease) 0.75s, transform 0.5s var(--lz-ease) 0.75s;
-}
-
-.lz-motion .lz-hero__shot[data-in] .lz-pop {
-  opacity: 1;
-  transform: none;
-}
-
 /* Die gestaffelten Stufen-Karten: Rahmenfarbe darf ohne Verzögerung wechseln */
 .lz-motion .lz-level[data-reveal] {
   transition: opacity 0.7s var(--lz-ease) calc(var(--i, 0) * 80ms), transform 0.7s var(--lz-ease) calc(var(--i, 0) * 80ms), border-color 0.5s var(--lz-ease);
@@ -1095,19 +1228,23 @@ body {
     gap: 72px;
   }
 
-  .lz-facts__grid {
+  .lz-facts__grid,
+  .lz-models {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lz-stage--team {
+    flex-direction: column;
+  }
+
+  .lz-stage--team .lz-stage__b {
+    flex: none;
   }
 
   .lz-wait__card {
     padding: 32px;
   }
 
-  .lz-pop {
-    right: 16px;
-    bottom: 40px;
-    width: 287px;
-  }
 }
 
 @media (max-width: 860px) {
@@ -1152,10 +1289,6 @@ body {
     font-size: 15px;
   }
 
-  .lz-stage--models {
-    flex-direction: column;
-    gap: 32px;
-  }
 }
 
 @media (max-width: 760px) {
@@ -1185,20 +1318,16 @@ body {
     margin-top: 48px;
   }
 
-  /* Auf dem Handy wäre der ganze Editor unlesbar klein: nur der Agent-Chat mit der Freigabe-Karte, ohne
-     herausspringende Kopie. Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 1145, 290 breit, y 35 bis 500. */
+  /* Auf dem Handy wäre die ganze App unlesbar klein: nur der Chat mit der Karte zum Übernehmen.
+     Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 1001, 439 breit, y 34 bis 560. */
   .lz-hero__frame {
-    aspect-ratio: 290 / 465;
+    aspect-ratio: 439 / 526;
   }
 
   .lz-hero__frame .lz-shot {
-    width: calc(100% * 1440 / 290);
+    width: calc(100% * 1440 / 439);
     max-width: none;
-    margin: calc(-100% * 35 / 290) 0 0 calc(-100% * 1145 / 290);
-  }
-
-  .lz-pop {
-    display: none;
+    margin: calc(-100% * 34 / 439) 0 0 calc(-100% * 1001 / 439);
   }
 
   .lz-section,
@@ -1211,14 +1340,22 @@ body {
     padding: 32px 16px;
   }
 
-  /* Zwei Ausschnitte untereinander statt überlappend */
-  .lz-stage--pair {
-    flex-direction: column;
-    gap: 16px;
+  /* Der Posteingang wäre in voller Breite unlesbar klein: nur die linke Hälfte mit den Fragen */
+  .lz-stage--team .lz-stage__b .lz-shot {
+    width: 190%;
+    max-width: none;
   }
 
-  .lz-stage--pair .lz-stage__b {
-    margin: 0;
+  .lz-world__frame {
+    aspect-ratio: 4 / 5;
+  }
+
+  .lz-world__bar {
+    flex-wrap: wrap;
+  }
+
+  .lz-models {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lz-wait__card {

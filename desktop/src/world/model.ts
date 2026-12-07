@@ -1,7 +1,7 @@
 // Die Welt der Agenten, ohne 3D: wer welchen Beruf hat, wohin jemand geht, wer wen besucht und wo die Inseln liegen.
 // Arbeit, Besuche und Fragen kommen aus den echten Zuständen der Chats (ProjectSnapshot, Posteingang); nur das Spazieren
 // ohne Auftrag ist Dekoration. Agenten verschiedener Projekte reden nicht miteinander, darum reist niemand zwischen Inseln.
-import type { ChatStatus } from "../Chat";
+import type { ChatStatus } from "../chatStatus";
 
 /** Aufgabenbereich. Jeder Look macht daraus einen eigenen Ort (Backend: im Dorf die Schmiede) */
 export type Place = "leitung" | "backend" | "design" | "tests" | "recherche" | "werkstatt";

@@ -55,7 +55,7 @@ export class WorldScene {
   private talks: Talk[] = [];
   private drop: (() => void)[] = [];
 
-  constructor(private canvas: HTMLCanvasElement, private look: Look, private night: boolean, private still: boolean, private ev: SceneEvents) {
+  constructor(private canvas: HTMLCanvasElement, private look: Look, private night: boolean, private still: boolean, private ev: SceneEvents, embedded = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -76,6 +76,8 @@ export class WorldScene {
 
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: !still, dampingFactor: 0.09, minDistance: 11, maxPolarAngle: 1.3, minPolarAngle: 0.25, zoomSpeed: 0.8, screenSpacePanning: false });
+    // Auf einer Webseite gehören Mausrad und senkrechtes Wischen der Seite, gedreht wird nur durch Ziehen zur Seite
+    if (embedded) { this.controls.enableZoom = false; this.controls.enablePan = false; canvas.style.touchAction = "pan-y"; }
     this.controls.addEventListener("start", () => { this.flight = null; });
     this.controls.addEventListener("change", () => { this.active = performance.now(); if (this.still) this.draw(); });
     this.camera.position.set(0, 40, 50);

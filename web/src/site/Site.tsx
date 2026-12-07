@@ -1,8 +1,9 @@
-// Die Startseite von Lenzo IDE. Englisch unter /, Deutsch unter /de.
+// Die Startseite von Lenzo (Desktop-App, dazu Lenzo IDE). Englisch unter /, Deutsch unter /de.
 // Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard, Formensprache nach Linear: ruhig, dicht, Haarlinien.
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { COPY, type Lang } from "./copy";
-import { Icon, Mark, ModelsMock, Shot } from "./mock";
+import { Icon, Mark, Models, Shot } from "./mock";
+import { World } from "./World";
 
 const THEME_KEY = "lenzo:site-theme";
 type Theme = "dark" | "light";
@@ -95,8 +96,8 @@ function Levels({ c }: { c: (typeof COPY)[Lang] }) {
               <h3>{title}</h3>
               <p>{text}</p>
               <code>{code.map((line) => <span key={line}>{line}</span>)}</code>
-              {/* Die echte Freigabe-Karte aus Lenzo IDE statt nachgebauter Knöpfe: unterer Ausschnitt von ide-approval */}
-              {i === 2 && <div className="lz-level__shot"><Shot src="/site/ide-approval.webp" alt={c.control.alt} width={287} height={113} /></div>}
+              {/* Die echte Freigabe-Karte aus der App statt nachgebauter Knöpfe */}
+              {i === 2 && <div className="lz-level__shot"><Shot src="/site/desktop-approval.webp" alt={c.levels.alt} width={407} height={172} /></div>}
             </li>
           ))}
         </ol>
@@ -183,8 +184,9 @@ export function Site({ lang }: { lang: Lang }) {
   useReveal();
 
   const nav = [
+    ["#world", c.nav.world],
     ["#why", c.nav.features],
-    ["#buddies", c.nav.buddies],
+    ["#team", c.nav.team],
     ["#models", c.nav.models],
     ["#changelog", c.nav.changelog],
     ["#faq", c.nav.faq],
@@ -196,7 +198,7 @@ export function Site({ lang }: { lang: Lang }) {
       <header className="lz-nav">
         <div className="lz-wrap lz-nav__inner">
           <a className="lz-logo" href={lang === "de" ? "/de" : "/"} aria-label={c.nav.home}>
-            <Mark size={22} /> Lenzo IDE
+            <Mark size={22} /> Lenzo
           </a>
           <nav aria-label="Primary">
             <ul className="lz-nav__links">
@@ -244,71 +246,73 @@ export function Site({ lang }: { lang: Lang }) {
             </div>
             <div className="lz-hero__actions" data-reveal style={{ "--i": 2 } as CSSProperties}>
               <a className="lz-btn lz-btn--primary" href="#waitlist">{c.hero.primary}</a>
-              <a className="lz-btn lz-btn--ghost" href="#why">{c.hero.secondary}</a>
+              <a className="lz-btn lz-btn--ghost" href="#world">{c.hero.secondary}</a>
             </div>
-            {/* Das Produkt gleich im ersten Bild. Die Freigabe-Karte springt vergrössert heraus, so wie sie im Chat erscheint.
+            {/* Das Produkt gleich im ersten Bild.
                 Auf dem Handy nur der Agent-Chat. */}
             <figure className="lz-shotbox lz-hero__shot" data-reveal style={{ "--i": 3 } as CSSProperties}>
               <div className="lz-hero__stage">
-                <div className="lz-frame lz-hero__frame"><Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
-                <div className="lz-pop" aria-hidden="true"><Shot src="/site/ide-approval.webp" alt="" width={287} height={113} priority /></div>
+                <div className="lz-frame lz-hero__frame"><Shot src="/site/desktop-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
               </div>
               <figcaption>{c.hero.caption}</figcaption>
             </figure>
           </div>
         </section>
 
+        <section className="lz-section" id="world" aria-labelledby="lz-world-title">
+          <div className="lz-wrap">
+            <Head id="lz-world-title" title={c.world.title} lead={c.world.lead} points={c.world.points} />
+            <World c={c} dark={theme === "dark"} />
+          </div>
+        </section>
+
         {/* Das Signaturelement: die drei Stufen, nach denen Lenzo jede Handlung entscheidet (desktop/src/permissions.ts) */}
         <Levels c={c} />
 
-        <section className="lz-section" id="buddies" aria-labelledby="lz-buddies-title">
+        <section className="lz-section" id="team" aria-labelledby="lz-team-title">
           <div className="lz-wrap">
-            <Head id="lz-buddies-title" title={c.buddies.title} lead={c.buddies.lead} points={c.buddies.points} />
-            {/* Zwei echte Ausschnitte aus Lenzo IDE, in Originalgrösse auf einer ruhigen Fläche */}
-            <div className="lz-stage lz-stage--pair" data-reveal>
-              <div className="lz-frame lz-stage__a"><Shot src="/site/ide-team.webp" alt={c.buddies.teamAlt} width={300} height={291} /></div>
-              <div className="lz-frame lz-stage__b"><Shot src="/site/ide-buddies.webp" alt={c.buddies.pickAlt} width={243} height={216} /></div>
+            <Head id="lz-team-title" title={c.team.title} lead={c.team.lead} points={c.team.points} />
+            {/* Echte Ausschnitte aus der App, in Originalgrösse auf einer ruhigen Fläche */}
+            <div className="lz-stage lz-stage--team" data-reveal>
+              <div className="lz-frame lz-stage__a"><Shot src="/site/desktop-team.webp" alt={c.team.alt} width={427} height={309} /></div>
+              <div className="lz-frame lz-stage__b"><Shot src="/site/desktop-inbox.webp" alt={c.team.inboxAlt} width={808} height={267} /></div>
             </div>
           </div>
         </section>
 
-        <section className="lz-section" aria-labelledby="lz-editor-title">
+        <section className="lz-section" id="copies" aria-labelledby="lz-copies-title">
           <div className="lz-wrap">
-            <Head id="lz-editor-title" title={c.editor.title} lead={c.editor.lead} points={c.editor.points} />
-            <figure className="lz-shotbox lz-wide" data-reveal>
-              <div className="lz-frame"><Shot src="/site/ide-git.webp" alt={c.editor.alt} width={1440} height={900} /></div>
-            </figure>
+            <Head id="lz-copies-title" title={c.copies.title} lead={c.copies.lead} points={c.copies.points} />
+            <div className="lz-stage" data-reveal>
+              <div className="lz-frame lz-stage__one"><Shot src="/site/desktop-copy.webp" alt={c.copies.alt} width={407} height={363} /></div>
+            </div>
           </div>
         </section>
 
         <section className="lz-section" id="models" aria-labelledby="lz-models-title">
           <div className="lz-wrap">
             <Head id="lz-models-title" title={c.models.title} lead={c.models.lead} />
-            <div className="lz-stage lz-stage--models" data-reveal>
-              <div className="lz-frame"><Shot src="/site/ide-models.webp" alt={c.models.alt} width={244} height={215} /></div>
-              <ModelsMock c={c} />
+            <div data-reveal><Models c={c} /></div>
+          </div>
+        </section>
+
+        <section className="lz-section" aria-labelledby="lz-facts-title">
+          <div className="lz-wrap">
+            <h2 id="lz-facts-title" className="lz-facts__title" data-reveal>{c.facts.title}</h2>
+            <div className="lz-facts" data-reveal>
+              <div className="lz-facts__grid">
+                {c.facts.items.map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Alles, was es gibt, und alles, was kommt, an einer Stelle statt Abzeichen an jedem Punkt */}
-        <section className="lz-section" aria-labelledby="lz-next-title">
+        <section className="lz-section" id="ide" aria-labelledby="lz-ide-title">
           <div className="lz-wrap">
-            <h2 id="lz-next-title" className="lz-facts__title" data-reveal>{c.next.title}</h2>
-            <div className="lz-facts" data-reveal>
-              <div>
-                <h3 className="lz-facts__head">{c.next.now}</h3>
-                <div className="lz-facts__grid">
-                  {c.why.items.filter(([, , soon]) => !soon).map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
-                </div>
-              </div>
-              <div>
-                <h3 className="lz-facts__head">{c.next.later}</h3>
-                <div className="lz-facts__grid">
-                  {[...c.why.items.filter(([, , soon]) => soon).map(([t, x]) => [t, x]), [c.knowledge.title, c.knowledge.lead], ...c.more.items].map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
-                </div>
-              </div>
-            </div>
+            <Head id="lz-ide-title" title={c.ide.title} lead={c.ide.lead} points={c.ide.points} />
+            <figure className="lz-shotbox lz-wide" data-reveal>
+              <div className="lz-frame"><Shot src="/site/ide-git.webp" alt={c.ide.alt} width={1440} height={900} /></div>
+            </figure>
           </div>
         </section>
 
@@ -348,7 +352,7 @@ export function Site({ lang }: { lang: Lang }) {
       <footer className="lz-foot">
         <div className="lz-wrap lz-foot__inner">
           <div className="lz-foot__brand">
-            <span className="lz-logo"><Mark size={20} /> Lenzo IDE</span>
+            <span className="lz-logo"><Mark size={20} /> Lenzo</span>
             <p>{c.footer.tagline}</p>
           </div>
           <nav aria-label="Legal">

@@ -1,20 +1,20 @@
-# Lenzo IDE – Website (lenzo.fun)
+# Lenzo – Website (lenzo.fun)
 
-Stand: 2. Dezember 2026. Gilt für die Startseite in `web/src/site/` (Englisch unter `/`, Deutsch unter `/de`,
+Stand: 7. Dezember 2026. Vorne steht die Desktop-App, Lenzo IDE hat einen eigenen Abschnitt. Gilt für die Startseite in `web/src/site/` (Englisch unter `/`, Deutsch unter `/de`,
 vorgerendert von `scripts/prerender.mjs`). Das Dashboard (`app.html`) behält vorerst sein eigenes System «Linse» in
 `web/src/tokens.css`.
 
 ## Richtung
 
-Tinte und Papier, flach wie eine IDE. Überschrift «The agent works. You decide», darunter gleich das Produkt als echter
+Tinte und Papier, flach wie eine IDE. Überschrift «Your agents work. You decide», darunter gleich das Produkt als echter
 Screenshot, dann je Abschnitt links die Überschrift und rechts der Inhalt.
 
 - Keine Verläufe, kein Leuchten (auch kein farbiger `box-shadow`), kein Glas, keine Schatten. Tiefe nur über
   Flächenstufen und Linien.
 - Farbe tragen nur die drei Stufen (grün, gelb, rot), nach denen Lenzo jede Handlung entscheidet
   (`desktop/src/permissions.ts`). Sonst nur Tinte und Papier; der blaue Funke im Logo ist die einzige Ausnahme.
-- Keine erfundenen Kundenlogos, Zitate, Zahlen oder Preise und keine Aussagen über andere Produkte ohne Quelle. Was es
-  in Lenzo IDE noch nicht gibt, steht unter «Coming» / «Kommt».
+- Keine erfundenen Kundenlogos, Zitate, Zahlen oder Preise und keine Aussagen über andere Produkte ohne Quelle. Genannt
+  wird nur, was es in der App gibt.
 - Hell, wenn das System hell will, sonst dunkel; der Knopf in der Navigation merkt sich die Wahl.
 
 ## Farben (Tokens in `site.css`)
@@ -46,21 +46,29 @@ Schibsted Grotesk Variable für Text, Geist Mono Variable für Code, Daten und k
 - Abstände auf dem 4px-Raster. Inhalt höchstens 1280px breit, Seitenrand 40px (Handy 20px). Abschnitte 120px oben und
   unten (Handy 72px), getrennt durch eine Haarlinie.
 - Raster: links die Überschrift (4/12), rechts der Inhalt (8/12), eine linke Kante für alles. Unter 960px untereinander.
-- Hero: Text links, darunter der Screenshot `ide-agent.webp` über die volle Breite, vom unteren Rand des ersten Bildes
-  angeschnitten. Auf dem Handy nur der Agent-Chat mit der Freigabe-Karte als Ausschnitt.
-- «Was drin ist, und was kommt»: Überschrift über der ganzen Breite, darunter zwei bündige Raster (4/2/1 Spalten),
-  deren Zellen sich die Haarlinien teilen. Kleine Titel 16px, Text 14px.
+- Hero: Text links, darunter der Screenshot `desktop-agent.webp` über die volle Breite, vom unteren Rand des ersten Bildes
+  angeschnitten. Auf dem Handy nur der Chat mit der Karte zum Übernehmen als Ausschnitt.
+- «Was sonst noch drin ist» und die Modellanbieter: bündige Raster (4/2/1 Spalten), deren Zellen sich die Haarlinien
+  teilen. Kleine Titel 15px, Text 14px.
 - Warteliste als Band, das sich vom Rest abhebt: im hellen Thema Tinte (dunkle Tokens nur in `.lz-wait`), im dunklen
   eine Stufe heller (`#1b1e21`).
-- Screenshots sind echte Aufnahmen von Lenzo IDE (`public/site/`, WebP in 1x und 2x, 1440×900), mit einem
-  Demo-Projekt und einem Skript statt echtem Claude.
+- Screenshots sind echte Aufnahmen der Desktop-App und von Lenzo IDE (`public/site/`, WebP in 1x und 2x), mit einem
+  Demo-Projekt und einem Skript statt echtem Claude. Die App spricht im Moment nur Deutsch, das steht auf der
+  englischen Seite dabei.
 - Bewegung nur für Hover, Druck und den Wechsel der aktiven Stufe; eine Kurve: cubic-bezier(0.22, 1, 0.36, 1).
   `prefers-reduced-motion` schaltet sie ab.
+
+## Die Welt
+
+`World.tsx` zeigt zuerst ein Bild (`world-dark/light.webp`) und lädt die echte Szene aus `desktop/src/world`, kurz bevor sie
+ins Bild kommt. `WorldStage.tsx` spielt einen kurzen Ablauf mit Beispiel-Agenten ab. Mausrad und senkrechtes Wischen
+gehören der Seite, gedreht wird durch Ziehen. Ohne WebGL2 oder mit Datensparen bleibt das Bild, bei reduzierter Bewegung
+läuft kein Ablauf. Hier darf die Seite bunt sein, das ist die einzige Ausnahme von Tinte und Papier neben den Stufen.
 
 ## Signatur: die drei Stufen
 
 Links eine Ampel, die beim Scrollen stehen bleibt, rechts drei Karten (Lesen ist frei, Ändern nach deinen Regeln,
-Wichtiges fragt immer). Stufe 3 zeigt die echte Freigabe-Karte als Ausschnitt aus `ide-approval.webp`,
+Wichtiges fragt immer). Stufe 3 zeigt die echte Freigabe-Karte als Ausschnitt aus `desktop-approval.webp`,
 keine nachgebauten Knöpfe. Die Karte in der Mitte des Bildschirms schaltet ihre Lampe ein und bekommt einen Rahmen in
 ihrer Farbe. Alle Karten bleiben voll lesbar; der Zustand steckt nur in Lampe und Rahmen. Ohne JavaScript ist Stufe 1
 an. Unter 960px fällt die Ampel weg, die Punkte in den Karten tragen die Farbe.
