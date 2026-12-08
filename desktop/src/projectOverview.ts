@@ -48,3 +48,40 @@ export function since(iso: string, now = new Date()): string {
   const d = Math.round(h / 24);
   return d === 1 ? "gestern" : `vor ${d} Tagen`;
 }
+
+// ---- Woche und letzte Aktivität über alle Projekte (Today.tsx) ----
+
+export interface DayStat { day: string; /** «Mo» */ short: string; /** «Montag, 7. Dezember» */ long: string; done: number; cost: number }
+/** Erledigte Aufträge und Kosten der letzten 7 Tage, heute zuletzt */
+export function weekOf(logs: LogEntry[][], now = new Date()): DayStat[] {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
+    return { day: localDay(d), short: d.toLocaleDateString("de-CH", { weekday: "short" }).replace(".", ""), long: d.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" }), done: 0, cost: 0 };
+  });
+  const by = new Map(days.map((d) => [d.day, d]));
+  for (const log of logs) for (const e of log) {
+    const d = by.get(dayOf(e.t));
+    if (!d) continue;
+    if (e.kind === "fertig") d.done++;
+    d.cost += e.cost ?? 0;
+  }
+  return days;
+}
+
+/** Was im Verlauf steht: Aufträge und wie sie ausgingen, keine einzelnen Werkzeuge und Freigaben */
+const FEED: LogEntry["kind"][] = ["auftrag", "auftrag-vergeben", "fertig", "fehler", "gestoppt", "frage"];
+/** Die neuesten Einträge aller Projekte (jedes Protokoll neueste zuerst, wie parseLog) */
+export const feedOf = <P,>(logs: { project: P; entries: LogEntry[] }[], max = 8): (LogEntry & { project: P })[] => logs
+  .flatMap(({ project, entries }) => { const out: (LogEntry & { project: P })[] = []; for (const e of entries) { if (FEED.includes(e.kind)) out.push({ ...e, project }); if (out.length === max) break; } return out; })
+  .sort((a, b) => b.t.localeCompare(a.t)).slice(0, max);
+
+export const greeting = (now = new Date()) => { const h = now.getHours(); return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Guten Tag" : "Guten Abend"; };
+/** Der Satz unter der Begrüssung */
+export function summaryLine(n: { asks: number; open: number; working: number }): string {
+  const parts = [
+    n.asks && `${n.asks} ${n.asks === 1 ? "Anfrage wartet" : "Anfragen warten"} auf dich`,
+    n.open && `${n.open} ${n.open === 1 ? "Ergebnis ist" : "Ergebnisse sind"} bereit zum Übernehmen`,
+    n.working && `${n.working} ${n.working === 1 ? "Agent arbeitet" : "Agenten arbeiten"}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : "Nichts offen.";
+}

@@ -400,7 +400,7 @@ export function App() {
     const mId = managerFor(p.root);
     const mName = mId ? profiles.find((x) => x.id === mId)?.name : undefined;
     return {
-      id: p.id, root: p.root, name: sn?.name ?? folderName(p.root), draft: sn?.draft,
+      id: p.id, root: p.root, name: sn?.name ?? folderName(p.root), draft: sn?.draft, locked: sn?.locked,
       manager: mId && mName ? { id: mId, name: mName } : null,
       agents: (sn?.chats ?? []).map((c) => ({ id: c, name: chatName(c), status: sn?.statuses[c] ?? "bereit" })),
       questions: openByRoot[p.root] ?? 0,
@@ -568,7 +568,8 @@ export function App() {
           </div>
         )}
         {leftPage === "heute" && <Today projects={dashProjects} inbox={inbox} managerName={managerName} start={restoring ? null : start} onAnswer={answerInbox} onDecide={decideInbox} onOpenItem={openInboxItem}
-          onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => { const p = byId(id); if (p) openPerson(p, agent); }} onManager={(project, x, y) => setMenu({ x, y, project })} />}
+          onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => { const p = byId(id); if (p) openPerson(p, agent); }} onManager={(project, x, y) => setMenu({ x, y, project })}
+          onTask={(id, agent, text) => handles.current[id]?.ask(agent, text, "Dashboard")} />}
         {leftPage === "welt" && (projects.length === 0 ? <div className="world-fail"><p>Noch ist die Welt leer. Öffne ein Projekt, dann bekommt es hier seinen Ort.</p></div> : (
           <div className="world-page">
             <Suspense fallback={<div className="world-load muted">Die Welt wird aufgebaut…</div>}>
