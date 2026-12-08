@@ -62,6 +62,8 @@ const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "freigabe"];
 export interface ProjectSnapshot {
   name: string;
   draft: boolean;
+  /** Ohne fertigen Plan nimmt ein neues Projekt noch keine Aufträge an */
+  locked: boolean;
   chats: string[];
   statuses: Record<string, ChatStatus>;
   workingFor: Record<string, string>;
@@ -89,7 +91,7 @@ export interface ProjectHandle {
   openChanges(): void;
   /** Live-Team: Chat eines Agenten von jemand anderem mitlesen */
   openRemote(member: string, agent: string): void;
-  /** Auftrag von aussen (Handy) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
+  /** Auftrag von aussen (Handy, Dashboard) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
   ask(agentId: string, text: string, from: string): void;
   /** Bereich öffnen (Befehlspalette) */
   setTab(area: Area): void;
@@ -655,8 +657,8 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
 
   // Die Seitenleiste zeigt Chats, Status und Freigaben dieses Projekts
   useEffect(() => {
-    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, chats, statuses, workingFor, win, tab: projectTab, remote, remoteWin, branch: gitBar?.branch, changed: gitBar?.changed });
-  }, [root, draft, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin, gitBar?.branch, gitBar?.changed]);
+    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, locked: planMissing, chats, statuses, workingFor, win, tab: projectTab, remote, remoteWin, branch: gitBar?.branch, changed: gitBar?.changed });
+  }, [root, draft, planMissing, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin, gitBar?.branch, gitBar?.changed]);
 
   // Menü «…»: schliesst bei Klick daneben oder Escape
   const [more, setMore] = useState<{ top: number; right: number } | null>(null);
