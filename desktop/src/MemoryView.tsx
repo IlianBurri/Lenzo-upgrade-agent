@@ -32,7 +32,7 @@ export function MemoryView({ root, agents, visible, onShare }: { root: string; a
       <h2><Brain size={18} aria-hidden="true" /> Gedächtnis
         {onShare && <button className="with-icon mem-share" onClick={onShare} title="Die Gedächtnis-Datei mit dem Live-Team gleichzeitig bearbeiten"><Users size={14} aria-hidden="true" />Gemeinsam bearbeiten</button>}
       </h2>
-      <p className="muted">Was deine Agenten in diesem Projekt wissen. Sie lesen es zu Beginn jeder Sitzung und merken sich Neues selbst. Alles hier kannst du ändern oder löschen. Es liegt in <code>{MEMORY_PATH}</code>.</p>
+      <p className="muted">Was deine Agenten in diesem Projekt wissen. Sie lesen es vor jedem Auftrag und merken sich Neues selbst. Korrigierst du einen Agenten, fragt er, ob er sich die Regel merken soll. Alles hier kannst du ändern oder löschen. Es liegt in <code>{MEMORY_PATH}</code>.</p>
 
       <form className="mem-add" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { void save(addMemory(list, scope, text, "du")); setText(""); } }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Etwas zum Merken, z. B. «Kunden sprechen wir per Sie an»" />
@@ -59,7 +59,7 @@ export function MemoryView({ root, agents, visible, onShare }: { root: string; a
                 ) : (
                   <>
                     <span className="mem-text">{m.text}</span>
-                    <small className="muted">{m.by === "du" ? "von dir" : m.by}{m.at ? ` · ${new Date(m.at).toLocaleDateString("de-CH")}` : ""}</small>
+                    <small className="muted">{m.fix ? "aus deiner Korrektur" : m.by === "du" ? "von dir" : m.by}{m.at ? ` · ${new Date(m.at).toLocaleDateString("de-CH")}` : ""}</small>
                     <button className="icon-btn" aria-label="Ändern" onClick={() => setEditing({ id: m.id, text: m.text })}><Pencil size={14} /></button>
                     <button className="icon-btn danger" aria-label="Vergessen" title="Vergessen" onClick={() => void save(list.filter((x) => x.id !== m.id))}><Trash2 size={14} /></button>
                   </>
