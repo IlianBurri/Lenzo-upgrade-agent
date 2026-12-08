@@ -646,6 +646,77 @@ body {
   line-height: 21px;
 }
 
+/* ------------------------------------------------- Tools zum Verbinden (Tools.tsx) */
+
+.lz-tools {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--lz-line);
+  border-left: 1px solid var(--lz-line);
+  list-style: none;
+  perspective: 900px;
+}
+
+/* Das Feld zeichnet seine Linien selbst, damit sie beim Anheben mitgehen. Tiefe nur durch Grösse und Linie, ohne Schatten. */
+.lz-tool {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-width: 0;
+  height: 132px;
+  padding: 0 8px;
+  background: var(--lz-bg);
+  border-right: 1px solid var(--lz-line);
+  border-bottom: 1px solid var(--lz-line);
+  color: var(--lz-muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  transition: transform 0.45s var(--lz-ease), color 0.2s var(--lz-ease), outline-color 0.2s var(--lz-ease);
+  outline: 1px solid transparent;
+}
+
+.lz-tool svg {
+  width: 28px;
+  height: 28px;
+  transition: color 0.2s var(--lz-ease);
+}
+
+.lz-tool svg.is-word {
+  width: 52px;
+  height: 52px;
+  margin: -12px 0;
+}
+
+/* Mit Textfarbe gemischt, damit auch sehr dunkle und sehr helle Marken in beiden Themen zu sehen sind */
+.lz-tool.is-up svg {
+  color: color-mix(in srgb, var(--brand, var(--lz-text)) 72%, var(--lz-text));
+}
+
+.lz-tool b {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lz-tool.is-near {
+  z-index: 1;
+  transform: translateZ(34px);
+  outline-color: var(--lz-line);
+}
+
+.lz-tool.is-up {
+  z-index: 2;
+  transform: translateZ(96px);
+  color: var(--lz-text);
+  outline-color: var(--lz-line-strong);
+}
+
 /* Zwei Ausschnitte, leicht überlappend und versetzt */
 /* -------------------------------------------------------------- Abschnitte */
 
@@ -1203,6 +1274,10 @@ body {
 /* ------------------------------------------------------------- Anpassungen */
 
 @media (max-width: 960px) {
+  .lz-tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .lz-head,
   .lz-levels__grid,
   .lz-wait__card {
@@ -1292,6 +1367,13 @@ body {
 }
 
 @media (max-width: 760px) {
+  .lz-tool {
+    height: 104px;
+    gap: 10px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
   .lz-wrap {
     padding: 0 16px;
   }
@@ -1389,6 +1471,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lz-tool.is-up,
+  .lz-tool.is-near {
+    transform: none;
+  }
+
   .lz *,
   .lz *::before,
   .lz *::after {

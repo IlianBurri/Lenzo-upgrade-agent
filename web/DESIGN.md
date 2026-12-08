@@ -65,6 +65,13 @@ ins Bild kommt. `WorldStage.tsx` spielt einen kurzen Ablauf mit Beispiel-Agenten
 gehören der Seite, gedreht wird durch Ziehen. Ohne WebGL2 oder mit Datensparen bleibt das Bild, bei reduzierter Bewegung
 läuft kein Ablauf. Hier darf die Seite bunt sein, das ist die einzige Ausnahme von Tinte und Papier neben den Stufen.
 
+## Tools zum Verbinden
+
+`Tools.tsx` zeigt die Verbindungen aus dem Katalog der App (`desktop/src/connectors.ts`), keine Kunden und keine Partner. Die
+Logos stehen in Tinte. Nur das Feld unter der Maus zeigt seine Markenfarbe, hebt sich und zieht die vier Nachbarn mit, ohne
+Schatten und Leuchten. Acht Spalten, unter 960px vier, das letzte Feld zählt die übrigen Verbindungen. Bei reduzierter
+Bewegung bleibt das Raster flach.
+
 ## Signatur: die drei Stufen
 
 Links eine Ampel, die beim Scrollen stehen bleibt, rechts drei Karten (Lesen ist frei, Ändern nach deinen Regeln,
