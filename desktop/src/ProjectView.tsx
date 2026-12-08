@@ -18,6 +18,7 @@ import { Jobs } from "./Jobs";
 import { Manage } from "./Manage";
 import { PlanDoc } from "./PlanDoc";
 import { Terminal } from "./Terminal";
+import { terminalPrompt, terminalShown } from "./terminalTask";
 import { Tree, type Entry } from "./Tree";
 import { deployFor } from "./deploy";
 import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
@@ -817,7 +818,9 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
 
         {projectTab === "git" && (
           <div className="project-body">
-            <GitView root={root} visible={active} onOpenSettings={() => props.onOpenSettings?.("github")} />
+            <GitView root={root} visible={active} agent={win ?? ""} agents={[...profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name })), { id: "", name: "Allgemein" }]}
+              onTask={planMissing ? undefined : (id, text, shown) => { giveTask(id, { text, shown }); if (id) openChat(id); else { setWin(null); uncover(); } }}
+              onOpenSettings={() => props.onOpenSettings?.("github")} />
           </div>
         )}
 
@@ -924,7 +927,8 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
               <div className="term-bar">
                 <button className="with-icon" onClick={() => setShowTerm(!showTerm)}><SquareTerminal size={15} aria-hidden="true" />{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
               </div>
-              {showTerm && <Terminal key={termCommand?.n ?? 0} root={root} command={termCommand?.cmd} />}
+              {showTerm && <Terminal key={termCommand?.n ?? 0} root={root} command={termCommand?.cmd} to={win ? chatName(win) : "den Chat"}
+                onSend={planMissing ? undefined : (text) => { giveTask(win ?? "", { text: terminalPrompt(text), shown: terminalShown(text) }); uncover(); }} />}
             </section>
           </div>
         )}

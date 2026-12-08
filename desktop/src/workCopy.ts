@@ -11,6 +11,10 @@ export const copyChanges = (dir: string, agent: string) => invoke<CopyChanges | 
 export const copyDiff = (dir: string, agent: string, tree: string, path: string) => invoke<string>("copy_diff", { dir, agent, tree, path });
 /** Gibt die Dateien mit Konflikt zurück; leer = alles ist im Projekt */
 export const takeCopy = (dir: string, agent: string, tree: string) => invoke<string[]>("copy_take", { dir, agent, tree });
+/** Kennung des letzten Übernehmens, solange es sich zurücknehmen lässt */
+export const takenCopy = (dir: string, agent: string) => invoke<string | null>("copy_taken", { dir, agent });
+/** conflicts: dieselben Stellen wurden weiterbearbeitet, dann ist nichts passiert. open: die Änderungen liegen wieder auf der Karte. */
+export const undoCopy = (dir: string, agent: string, id: string) => invoke<{ conflicts: string[]; open: boolean }>("copy_undo", { dir, agent, id });
 export const discardCopy = (dir: string, agent: string) => invoke<void>("copy_discard", { dir, agent });
 export const catchUpCopy = (dir: string, agent: string) => invoke<string[]>("copy_catch_up", { dir, agent });
 /** Kopie aufräumen, wenn nichts offen ist */
@@ -18,6 +22,11 @@ export const releaseCopy = (dir: string, agent: string) => invoke<boolean>("copy
 
 export const filesLabel = (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`;
 const some = (files: string[], max = 8) => files.slice(0, max).join(", ") + (files.length > max ? ` und ${files.length - max} weitere` : "");
+
+/** Was nach «Rückgängig» im Chat steht */
+export const undoNote = (r: { conflicts: string[]; open: boolean }) => (r.conflicts.length
+  ? `Nicht zurückgenommen: Dieselben Stellen wurden inzwischen weiterbearbeitet (${some(r.conflicts)}). Dein Projekt ist unverändert.`
+  : `Zurückgenommen. Was du seither selbst geändert hast, ist geblieben. ${r.open ? "Die Änderungen des Agenten liegen wieder offen auf der Karte." : "Die neue Arbeit des Agenten passt nicht dazu, darum ist seine Kopie unverändert."}`);
 
 /** Was der Agent über seinen Arbeitsort wissen muss (am Anfang einer Sitzung) */
 export const copyBrief = (project: string) => [

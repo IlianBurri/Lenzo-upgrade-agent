@@ -4,10 +4,18 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, CloudUpload, GitBranch, GitCommitHorizontal, GitPullRequest, LoaderCircle, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { fileIcon } from "./fileIcons";
+import { GitHubWork } from "./GitHubWork";
+import { clearIssues, loadIssues, prDraft } from "./ghTasks";
 import { PrReviews } from "./PrReviews";
 import { PROTECTED_BRANCHES, branchSlug, cleanCommitMessage, commitPrompt, diffKind, type GitStatus } from "./git";
 
-export function GitView({ root, visible, onOpenSettings }: { root: string; visible: boolean; onOpenSettings?: () => void }) {
+export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }: {
+  root: string; visible: boolean;
+  agents: { id: string; name: string }[]; agent: string;
+  /** Auftrag aus einer roten Prüfung oder einem Issue */
+  onTask?: (agent: string, text: string, shown: string) => void;
+  onOpenSettings?: () => void;
+}) {
   const [st, setSt] = useState<GitStatus | null>(null);
   const [branches, setBranches] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -16,6 +24,7 @@ export function GitView({ root, visible, onOpenSettings }: { root: string; visib
   const [newBranch, setNewBranch] = useState("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  const [pushes, setPushes] = useState(0);
   const [error, setError] = useState("");
   const [pr, setPr] = useState<{ title: string; body: string } | null>(null);
 
@@ -125,14 +134,16 @@ export function GitView({ root, visible, onOpenSettings }: { root: string; visib
       <div className="git-actions git-bottom">
         <button className="with-icon" disabled={onMain || !st.remote || !!busy} title={onMain ? "Nicht direkt auf main pushen" : ""} onClick={() => void act("push", async () => {
           const b = await invoke<string>("git_push", { dir: root });
+          setPushes((n) => n + 1);
           return `«${b}» ist gepusht.`;
         })}>{busy === "push" ? <LoaderCircle size={14} className="spin" /> : <CloudUpload size={14} aria-hidden="true" />}Pushen</button>
         {isGithub && !onMain && (pr === null
-          ? <button className="with-icon" disabled={!!busy} onClick={() => setPr({ title: message.split("\n")[0] || st.branch, body: "" })}><GitPullRequest size={14} aria-hidden="true" />Pull Request öffnen</button>
+          ? <button className="with-icon" disabled={!!busy} onClick={() => setPr(prDraft(loadIssues(root, st.branch), message.split("\n")[0] || st.branch))}><GitPullRequest size={14} aria-hidden="true" />Pull Request öffnen</button>
           : (
             <form className="git-pr" onSubmit={(e) => { e.preventDefault(); void act("pr", async () => {
               const url = await invoke<string>("gh_create_pr", { dir: root, title: pr.title, body: pr.body });
               setPr(null);
+              clearIssues(root, st.branch);
               void invoke("browser_open", { url });
               return `Pull Request geöffnet: ${url}`;
             }); }}>
@@ -146,6 +157,7 @@ export function GitView({ root, visible, onOpenSettings }: { root: string; visib
           ))}
       </div>
       {note && <p className="ok-msg">{note}</p>}
+      {isGithub && <GitHubWork root={root} branch={st.branch} head={`${st.branch}:${st.upstream}:${pushes}`} agents={agents} agent={agent} onTask={onTask} onBranch={load} onOpenSettings={onOpenSettings} />}
       {isGithub && <PrReviews root={root} />}
       {error && <p className="error">{error}{/GitHub|Anmeldung|verbunden/.test(error) && onOpenSettings && <button className="link-btn" onClick={onOpenSettings}>GitHub verbinden</button>}</p>}
     </div>
