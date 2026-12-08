@@ -4,7 +4,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
-  ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, Sun, Moon, type LucideIcon } from "lucide-react";
+  ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, LayoutDashboard, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
@@ -561,6 +561,12 @@ export function App() {
 
         <div className={`workbench${split ? " split" : ""}`}>
         <div className="workbench-pane" hidden={leftPage === null}>
+        {(leftPage === "heute" || leftPage === "welt") && (
+          <div className="view-switch" role="group" aria-label="Ansicht">
+            <button aria-pressed={leftPage === "heute"} className={leftPage === "heute" ? "on" : ""} onClick={() => setPage("heute")}><LayoutDashboard size={14} aria-hidden="true" />Dashboard</button>
+            <button aria-pressed={leftPage === "welt"} className={leftPage === "welt" ? "on" : ""} onClick={() => setPage("welt")}><Earth size={14} aria-hidden="true" />Welt</button>
+          </div>
+        )}
         {leftPage === "heute" && <Today projects={dashProjects} inbox={inbox} managerName={managerName} start={restoring ? null : start} onAnswer={answerInbox} onDecide={decideInbox} onOpenItem={openInboxItem}
           onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => { const p = byId(id); if (p) openPerson(p, agent); }} onManager={(project, x, y) => setMenu({ x, y, project })} />}
         {leftPage === "welt" && (projects.length === 0 ? <div className="world-fail"><p>Noch ist die Welt leer. Öffne ein Projekt, dann bekommt es hier seinen Ort.</p></div> : (

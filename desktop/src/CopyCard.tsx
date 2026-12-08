@@ -2,20 +2,25 @@
 // (ProofRows.tsx), «Übernehmen» und «Verwerfen».
 // Passt es nicht mehr zum Projekt, bleibt das Projekt unberührt und der Agent gleicht seine Änderungen an.
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, GitMerge, LoaderCircle, TriangleAlert } from "lucide-react";
-import { diffKind } from "./git";
+import { Check, ChevronDown, GitMerge, LoaderCircle, MessageSquare, TriangleAlert } from "lucide-react";
+import { DiffLines } from "./DiffLines";
+import { notesLabel, notesPrompt, notesShown, sameLine, type LineNote } from "./diffNotes";
 import { catchUpCopy, copyDiff, discardCopy, filesLabel, takeCopy, type CopyChanges } from "./workCopy";
 import { ProofRows } from "./ProofRows";
 import type { ProofHandle } from "./useProof";
 
 const SHOWN = 6;
+const kept = new Map<string, { tree: string; notes: LineNote[] }>();
+const keptNotes = (root: string, agent: string, tree: string) => { const k = kept.get(`${root}:${agent}`); return k?.tree === tree ? k.notes : []; };
 
-export function CopyCard({ root, agent, name, changes, proof, working, onAsk, onTaken, onDiscarded, onCaughtUp, reload }: {
+export function CopyCard({ root, agent, name, changes, proof, working, onAsk, onNotes, onTaken, onDiscarded, onCaughtUp, reload }: {
   root: string; agent: string; name: string; changes: CopyChanges;
   proof: ProofHandle;
   /** Der Agent arbeitet gerade: dann nichts an ihn schicken */
   working: boolean;
   onAsk: (text: string, shown?: string) => void;
+  /** Kommentare zu einzelnen Zeilen: kommen von dir, nicht von Lenzo */
+  onNotes: (text: string, shown: string) => boolean;
   onTaken: (files: number) => void; onDiscarded: () => void;
   /** Der neue Stand liegt in der Kopie: jetzt soll der Agent angleichen */
   onCaughtUp: (conflicts: string[]) => void;
@@ -27,7 +32,10 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
   const [busy, setBusy] = useState("");
   const [conflicts, setConflicts] = useState<string[]>([]);
   const [error, setError] = useState("");
-  useEffect(() => { setConflicts([]); setError(""); setOpen(""); }, [changes.tree]);
+  // Kommentare gehören zu genau diesem Stand. Sie bleiben, auch wenn die Karte zwischendurch verschwindet.
+  const [notes, setNotesRaw] = useState<LineNote[]>(() => keptNotes(root, agent, changes.tree));
+  const setNotes = (n: LineNote[]) => { kept.set(`${root}:${agent}`, { tree: changes.tree, notes: n }); setNotesRaw(n); };
+  useEffect(() => { setConflicts([]); setError(""); setOpen(""); setNotesRaw(keptNotes(root, agent, changes.tree)); }, [changes.tree]);
   useEffect(() => {
     if (!open) return;
     let gone = false;
@@ -62,10 +70,11 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
           <li key={f.path}>
             <button type="button" className="copy-file" aria-expanded={open === f.path} title={f.path} onClick={() => setOpen(open === f.path ? "" : f.path)}>
               <ChevronDown size={13} aria-hidden="true" className="copy-caret" /><span className="copy-path">{f.path}</span>
+              {notes.some((n) => n.path === f.path) && <small className="copy-notes">{notesLabel(notes.filter((n) => n.path === f.path).length)}</small>}
               {f.status !== "geändert" && <small className="muted">{f.status}</small>}
               {f.added !== null && <small className="plus">+{f.added}</small>}{f.removed !== null && <small className="minus">−{f.removed}</small>}
             </button>
-            {open === f.path && <div className="git-diff"><pre>{(diff || "Lädt…").split("\n").filter((l) => !/^(diff|index|---|\+\+\+) /.test(l)).map((l, i) => <span key={i} className={`d-${diffKind(l)}`}>{l || " "}{"\n"}</span>)}</pre></div>}
+            {open === f.path && <DiffLines path={f.path} diff={diff || "Lädt…"} notes={notes} onNote={(n) => setNotes([...notes.filter((x) => !sameLine(x, n)), n])} onRemove={(n) => setNotes(notes.filter((x) => !sameLine(x, n)))} />}
           </li>
         ))}
       </ul>
@@ -83,7 +92,8 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
         </div>
       ) : (
         <div className="copy-actions">
-          <button type="button" className={`${red ? "" : "primary-btn "}with-icon`} disabled={!!busy} onClick={() => void take()}>{busy === "take" ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}{red ? "Trotzdem übernehmen" : "Übernehmen"}</button>
+          {notes.length > 0 && <button type="button" className="primary-btn with-icon" disabled={!!busy || working} onClick={() => { if (onNotes(notesPrompt(notes), notesShown(notes))) setNotes([]); }}><MessageSquare size={14} aria-hidden="true" />{notesLabel(notes.length)} an {name} schicken</button>}
+          <button type="button" className={`${red || notes.length ? "" : "primary-btn "}with-icon`} disabled={!!busy} onClick={() => void take()}>{busy === "take" ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}{red ? "Trotzdem übernehmen" : "Übernehmen"}</button>
           {review !== "fertig" && <button type="button" disabled={!!busy || review === "laeuft"} title="Ein anderer Agent liest die Änderungen und ändert nichts. Das verbraucht etwas vom Abo." onClick={() => void proof.review(changes)}>Gegenlesen lassen</button>}
           <button type="button" disabled={!!busy} onClick={discard}>Verwerfen</button>
         </div>
