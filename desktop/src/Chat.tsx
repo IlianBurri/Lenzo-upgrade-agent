@@ -8,7 +8,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderMark } from "./providerLogos";
-import { Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
+import { GraduationCap, Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
@@ -33,6 +33,8 @@ import { WebSearch } from "./rare/WebSearch";
 import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
 import { EFFORTS, SendButton, effortSuffix, flyAway, useCharge, useRotatingPlaceholder } from "./rare/PromptBox";
 import { resolveAvatar } from "./avatar";
+import { ExerciseCard, type ExerciseAction } from "./ExerciseCard";
+import { LEVELS, canLearn, checkPrompt, checkShown, hideDraft, hintPrompt, hintShown, learnNote, loadLevel, parseExercise, parseGrade, saveLevel, solutionPrompt, solutionShown, type Exercise, type Level } from "./learn";
 import { parseDelegations, parseTeamProposal, teamBrief, withoutBlocks } from "./delegation";
 import { PROJECT_MD, projectBrief } from "./intro";
 import { ChatHistory } from "./ChatHistory";
@@ -59,8 +61,10 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
+/** Die neueste Übung im Gespräch, -1 ohne */
+const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
 type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean };
@@ -159,7 +163,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const itemsRef = useRef<Item[]>([]);
   itemsRef.current = items;
   // Letzter Auftrag, falls die alte Sitzung nicht mehr existiert und er in einer neuen nochmals losgeht
-  const pending = useRef<{ text: string; prior: Item[] } | null>(null);
+  const pending = useRef<{ text: string; prior: Item[]; learn: Level | null } | null>(null);
   const lostSession = useRef(false);
   // Arbeitsort (workCopy.ts): Agenten im Team haben eine eigene Kopie. Protokoll, Gedächtnis und Chats bleiben beim Projekt (root).
   const workDir = useRef(root);
@@ -171,6 +175,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Nur das letzte Übernehmen lässt sich zurücknehmen: der Knopf steht bei dem Hinweis mit dieser Kennung
   const [taken, setTaken] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
+  // Lernmodus (learn.ts): Stufe für diesen Chat, null = aus. checking: die laufende Antwort bewertet deine Lösung.
+  const [level, setLevelRaw] = useState<Level | null>(() => loadLevel(root, fixedProfile ?? ""));
+  const setLevel = (l: Level | null) => { saveLevel(root, fixedProfile ?? "", l); setLevelRaw(l); };
+  const checking = useRef(false);
   const loadTaken = async () => {
     const id = fixedProfile ? await takenCopy(root, fixedProfile).catch(() => null) : null;
     setTaken(id);
@@ -385,10 +393,27 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         return next;
       });
     }
+    // Lernmodus: Urteil über deine Lösung und die nächste Übung
+    const checked = checking.current;
+    checking.current = false;
+    if (answer.includes("lenzo-bewertung") || answer.includes("lenzo-uebung")) {
+      const v = parseGrade(answer), x = parseExercise(v.text);
+      answer = x.text;
+      // Eine Übung wartet auf dich: der Auftrag ist nicht fertig, also noch nichts prüfen
+      if (x.exercise) asked = true;
+      setItems((list) => {
+        const i = list.map((y) => y.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list], at = checked && v.right ? lastExercise(list) : -1;
+        if (at >= 0) next[at] = { ...next[at], exercise: { ...next[at].exercise!, state: "richtig" } };
+        next[i] = { ...next[i], open: false, text: x.text || (x.exercise ? "Hier ist deine Übung:" : next[i].text), ...(x.exercise ? { exercise: x.exercise } : {}) };
+        return next;
+      });
+    }
     // Fragen an dich: im Chat als Frage markieren, an den Posteingang melden
     if (answer.includes("lenzo-frage")) {
       const q = parseQuestions(answer);
-      asked = q.questions.length > 0;
+      asked = asked || q.questions.length > 0;
       answer = q.text;
       const shown = [q.text, ...q.questions.map((x) => `**Frage an dich:** ${x}`)].filter(Boolean).join("\n\n");
       setItems((list) => {
@@ -836,6 +861,22 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   }, [busy, locked, queued, items, ready, loaded, budgetExtra]);
 
   // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
+  // Übung: deine Lösung prüfen lassen, einen Tipp holen oder die Lösung ansehen
+  const practise = (at: number, what: ExerciseAction, answers: string[]) => {
+    const old = items[at]?.exercise;
+    if (!old) return;
+    const e: Exercise = { ...old, answers, tries: old.tries + (what === "pruefen" ? 1 : 0), hints: old.hints + (what === "tipp" ? 1 : 0), state: what === "loesung" ? "loesung" : old.state };
+    const [text, shown] = what === "pruefen" ? [checkPrompt(e), checkShown(e)] : what === "tipp" ? [hintPrompt(e), hintShown(e)] : [solutionPrompt(e), solutionShown(e)];
+    if (!send(text, { text: "", n: 0, shown })) return;
+    checking.current = what === "pruefen";
+    setItems((list) => list.map((x, j) => (j === at ? { ...x, exercise: e } : x)));
+  };
+  // Die offene Übung steht immer unten, damit du sie neben Tipps und Antworten siehst. Erledigt kommt sie an ihren Platz im Gespräch.
+  const newest = lastExercise(items), openExercise = newest >= 0 && items[newest].exercise!.state === "offen" ? newest : -1;
+  const exerciseCard = (i: number) => (
+    <ExerciseCard key={`uebung:${i}`} exercise={items[i].exercise!} busy={busy} current={i === openExercise}
+      onSave={(answers) => setItems((list) => list.map((x, j) => (j === i && x.exercise ? { ...x, exercise: { ...x.exercise, answers } } : x)))} onAct={(what, answers) => practise(i, what, answers)} />
+  );
   const undoTake = async (id: string) => {
     if (!fixedProfile || undoing) return;
     setUndoing(true);
@@ -853,8 +894,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             {it.kind === "search" && it.search
               ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
               : it.kind === "assistant"
-              ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
+              ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.open ? hideDraft(it.text) : it.text} />
               : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? "Geht, sobald der Agent fertig ist" : "Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt."} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
+            {it.exercise && i !== openExercise && exerciseCard(i)}
             {it.team && (
               <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
                 <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
@@ -942,7 +984,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   }, [locked]);
 
   /** Auftrag mit allem, was der Agent am Anfang einer neuen Sitzung wissen muss */
-  const compose = (text: string, prior: Item[], known: boolean) => {
+  const compose = (body: string, prior: Item[], known: boolean, learn: Level | null) => {
+    const text = [body, learnNote(root, fixedProfile ?? "", learn, known)].filter(Boolean).join("\n\n");
     if (known) return text;
     const brief: string[] = [];
     if (profile) brief.push(teammateBrief(profile, loadUser()));
@@ -994,7 +1037,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     session.current = null;
     const p = pending.current;
     if (!p) { setBusy(false); return; }
-    void dispatch(() => compose(p.text, p.prior, false));
+    void dispatch(() => compose(p.text, p.prior, false, p.learn));
   };
 
   /** Gibt zurück, ob die Nachricht hinausging */
@@ -1022,10 +1065,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const withEffort = agent === "claude" ? text + effortSuffix(effort) : text;
     // Läuft die Sitzung schon oder wird sie fortgesetzt, kennt der Agent Rolle, Projekt und Gespräch bereits
     const known = briefed.current || !!resumeId(session.current, agent, profileId);
-    pending.current = { text: withEffort, prior: items };
+    const learn = canLearn(req?.fromName) ? level : null;
+    pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
     if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return false; }
-    void dispatch(() => compose(withEffort, items, known));
+    void dispatch(() => compose(withEffort, items, known, learn));
     return true;
   };
 
@@ -1142,7 +1186,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {items.length === 0 && !busy && (profile
           ? <div className="chat-hello"><FluidOrb size={72} color={orbColor} title={profile.name} /><p>{greeting(profile, loadUser())}</p></div>
           : <div className="chat-empty muted">Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.</div>)}
-        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
+        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
           if (seg.type === "item") return renderItem(items[seg.index], seg.index);
           // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge.
           // Die Zeile ist ein Inline-Status (rare/AiStatus.tsx): was der Agent gerade tut, der letzte Schritt und die Zeit.
@@ -1168,6 +1212,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             </div>
           );
         })}
+        {openExercise >= 0 && exerciseCard(openExercise)}
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
           onNotes={(text, shown) => send(text, { text: "", n: 0, shown })}
@@ -1236,6 +1281,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             <button className="composer-plus" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
             {hasCalendar && <button className="composer-plus" title="Termine der nächsten 7 Tage einfügen" aria-label="Termine einfügen" disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
             {mode === "plan" && <button className="mode-pill" title="Nur planen: liest, ändert nichts. Klick schaltet zurück." onClick={() => setMode("default")}>Nur planen</button>}
+            <button type="button" className={`learn-btn${level ? " on" : ""}`} aria-pressed={!!level} disabled={locked} title={level ? "Lernmodus ausschalten" : "Lernmodus: Der Agent erklärt einfach und lässt dich den wichtigen Teil selbst schreiben"} onClick={() => setLevel(level ? null : "mittel")}><GraduationCap size={16} aria-hidden="true" />Lernen</button>
+            {level && <select className="learn-level" aria-label="Wie viel Hilfe?" title={LEVELS.find((l) => l.id === level)?.hint} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>}
             <span className="spacer" />
             <SendButton charge={charge} efforts={efforts} canSend={canSend} streaming={busy} onStop={stop} onClickSend={() => send()} />
           </div>
