@@ -66,6 +66,12 @@ const en = {
       { name: "Ollama", detail: "Local models on your machine" },
     ],
   },
+  tools: {
+    title: "Connect your favourite tools easily",
+    lead: "Pick a tool, sign in once in the browser, done. Your agents can then read tickets, look up errors or check a design, as far as you allow it.",
+    points: ["No copying of keys for most tools", "You decide per agent: off, ask or free", "Your own MCP servers work too"],
+    label: "Tools you can connect in Lenzo", more: "more",
+  },
   facts: {
     title: "What else is in it",
     items: [
@@ -174,6 +180,12 @@ const de: Copy = {
       { name: "API-Schlüssel", detail: "Anthropic, OpenAI, OpenRouter, Gemini" },
       { name: "Ollama", detail: "Lokale Modelle auf deinem Rechner" },
     ],
+  },
+  tools: {
+    title: "Verbinde deine Lieblings-Tools ganz einfach",
+    lead: "Tool wählen, einmal im Browser anmelden, fertig. Danach können deine Agenten Tickets lesen, Fehler nachschlagen oder ein Design ansehen, so weit du es erlaubst.",
+    points: ["Bei den meisten Tools ohne Schlüssel zu kopieren", "Du entscheidest pro Agent: aus, fragen oder frei", "Auch deine eigenen MCP-Server gehen"],
+    label: "Tools, die du in Lenzo verbinden kannst", more: "weitere",
   },
   facts: {
     title: "Was sonst noch drin ist",
