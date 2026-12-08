@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { COPY, type Lang } from "./copy";
 import { Icon, Mark, Models, Shot } from "./mock";
+import { Tools } from "./Tools";
 import { World } from "./World";
 
 const THEME_KEY = "lenzo:site-theme";
@@ -293,6 +294,13 @@ export function Site({ lang }: { lang: Lang }) {
           <div className="lz-wrap">
             <Head id="lz-models-title" title={c.models.title} lead={c.models.lead} />
             <div data-reveal><Models c={c} /></div>
+          </div>
+        </section>
+
+        <section className="lz-section" id="tools" aria-labelledby="lz-tools-title">
+          <div className="lz-wrap">
+            <Head id="lz-tools-title" title={c.tools.title} lead={c.tools.lead} points={c.tools.points} />
+            <div data-reveal><Tools c={c} /></div>
           </div>
         </section>
 
