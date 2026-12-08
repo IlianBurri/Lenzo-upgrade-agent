@@ -849,7 +849,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   };
   const renderItem = (it: Item, i: number) => (
           <div key={i} className="msg-wrap">
-            {it.from && <span className="msg-from">{it.from === "Du" ? "Deine Antwort" : `Auftrag von ${it.from}`}</span>}
+            {it.from && <span className="msg-from">{it.from === "Du" ? "Deine Antwort" : it.from === "Dashboard" ? "Dein Auftrag vom Dashboard" : `Auftrag von ${it.from}`}</span>}
             {it.kind === "search" && it.search
               ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
               : it.kind === "assistant"
