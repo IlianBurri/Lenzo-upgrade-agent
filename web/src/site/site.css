@@ -1078,101 +1078,55 @@ body {
   gap: 16px;
 }
 
+/* Rechte Seite der Karte «Lenzo installieren»: zwei Wege, durch eine Haarlinie getrennt */
+.lz-get {
+  display: grid;
+  align-content: start;
+}
+
+.lz-get__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--lz-line);
+}
+
+.lz-get__row:first-child {
+  padding-top: 0;
+}
+
+.lz-get__row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.lz-get__row--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.lz-get__row > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.lz-get__row b {
+  font-size: 15px;
+  font-weight: 590;
+}
+
+.lz-get__row span {
+  color: var(--lz-muted);
+  font-size: 14px;
+}
+
 .lz-wait__lead {
   color: var(--lz-muted);
   font-size: 16px;
   line-height: 24px;
   text-wrap: pretty;
-}
-
-.lz-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.lz-form label {
-  display: grid;
-  gap: 8px;
-}
-
-.lz-form label span {
-  color: var(--lz-muted);
-  font-size: 13px;
-}
-
-.lz-form input,
-.lz-form textarea {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: var(--lz-radius-s);
-  background: var(--lz-bg);
-  color: var(--lz-text);
-  font: inherit;
-  font-size: 14px;
-  resize: vertical;
-  transition: border-color 0.16s var(--lz-ease);
-}
-
-.lz-form input:hover,
-.lz-form textarea:hover {
-  border-color: var(--lz-muted);
-}
-
-.lz-form input::placeholder,
-.lz-form textarea::placeholder {
-  color: var(--lz-muted);
-  opacity: 0.9;
-}
-
-.lz-form__wide {
-  grid-column: 1 / -1;
-}
-
-.lz-form__foot {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.lz-form__note {
-  color: var(--lz-muted);
-  font-size: 13px;
-}
-
-.lz .lz-form__note a {
-  color: var(--lz-text-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.lz-form__error {
-  grid-column: 1 / -1;
-  color: var(--lz-red);
-  font-size: 14px;
-}
-
-.lz-wait__done {
-  align-self: start;
-  padding: 16px;
-  border: 1px solid color-mix(in oklab, var(--lz-green) 40%, transparent);
-  border-radius: var(--lz-radius-s);
-  color: var(--lz-green);
-  font-size: 15px;
-}
-
-/* Für Menschen unsichtbar, nur Bots füllen das Feld (Spamschutz) */
-.lz-hp {
-  position: absolute;
-  left: -9999px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
 }
 
 /* ------------------------------------------------------------------ Footer */
@@ -1499,7 +1453,6 @@ body {
   }
 
   .lz-facts__grid,
-  .lz-form,
   .lz-log li {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1509,13 +1462,8 @@ body {
   }
 }
 
-/* Handy: unter 16px zoomt das iPhone beim Antippen in das Feld; Links im Footer brauchen 44px zum Antippen */
+/* Handy: Links im Footer brauchen 44px zum Antippen */
 @media (pointer: coarse) {
-  .lz-form input,
-  .lz-form textarea {
-    font-size: 16px;
-  }
-
   .lz-foot nav a,
   .lz-foot a {
     display: inline-flex;

@@ -1,6 +1,6 @@
 // Die Startseite von Lenzo (Desktop-App). Englisch unter /, Deutsch unter /de.
 // Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard, Formensprache nach Linear: ruhig, dicht, Haarlinien.
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { COPY, type Lang } from "./copy";
 import { Install } from "./Install";
 import { Icon, Mark, Models, Shot } from "./mock";
@@ -108,71 +108,30 @@ function Levels({ c }: { c: (typeof COPY)[Lang] }) {
   );
 }
 
-function Waitlist({ lang, c }: { lang: Lang; c: (typeof COPY)[Lang] }) {
-  const t = c.waitlist;
-  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
-  const [error, setError] = useState("");
+// Wo es Lenzo gibt: Desktop-App aus den GitHub-Releases, Terminal mit einer Zeile. Kein Konto, nichts wird gesammelt.
+const REPO = "https://github.com/IlianBurri/Lenzo-upgrade-agent";
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    setState("busy");
-    setError("");
-    try {
-      const res = await fetch("/api/public/waitlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...Object.fromEntries(form), lang }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? t.error);
-      setState("done");
-    } catch (err) {
-      // Server-Meldungen sind deutsch; auf Englisch lieber der allgemeine Satz
-      setError(lang === "de" ? (err as Error).message || t.error : t.error);
-      setState("idle");
-    }
-  };
-
+function GetLenzo({ c }: { c: (typeof COPY)[Lang] }) {
+  const t = c.get;
   return (
-    <section className="lz-wait" id="waitlist" aria-labelledby="lz-wait-title">
+    <section className="lz-wait" id="install" aria-labelledby="lz-get-title">
       <div className="lz-wrap">
         <div className="lz-wait__card" data-reveal>
           <div className="lz-wait__intro">
-            <h2 id="lz-wait-title">{t.title}</h2>
+            <h2 id="lz-get-title">{t.title}</h2>
             <p className="lz-wait__lead">{t.lead}</p>
+            <a className="lz-link" href={REPO}>{t.source}</a>
           </div>
-          {state === "done" ? (
-            <p className="lz-wait__done" role="status">{t.done}</p>
-          ) : (
-            <form className="lz-form" onSubmit={submit}>
-              <label>
-                <span>{t.email}</span>
-                <input name="email" type="email" required autoComplete="email" maxLength={200} />
-              </label>
-              <label>
-                <span>{t.name}</span>
-                <input name="name" autoComplete="name" maxLength={80} />
-              </label>
-              <label className="lz-form__wide">
-                <span>{t.idea}</span>
-                <textarea name="idea" rows={3} maxLength={1000} placeholder={t.ideaHint} />
-              </label>
-              {/* Für Menschen unsichtbar, nur Bots füllen das Feld (Spamschutz) */}
-              <div className="lz-hp" aria-hidden="true">
-                <input name="website" tabIndex={-1} autoComplete="off" />
-              </div>
-              {error && <p className="lz-form__error" role="alert">{error}</p>}
-              <div className="lz-form__foot">
-                <button type="submit" className="lz-btn lz-btn--primary" disabled={state === "busy"}>
-                  {state === "busy" ? t.sending : t.send}
-                </button>
-                <span className="lz-form__note">
-                  {t.privacy} <a href="/datenschutz">{t.privacyLink}</a>
-                </span>
-              </div>
-            </form>
-          )}
+          <div className="lz-get">
+            <div className="lz-get__row">
+              <div><b>{t.desktop}</b><span>{t.desktopNote}</span></div>
+              <a className="lz-btn lz-btn--primary" href={`${REPO}/releases/latest`}>{t.download}</a>
+            </div>
+            <div className="lz-get__row lz-get__row--stack">
+              <div><b>{t.terminal}</b><span>{t.terminalNote}</span></div>
+              <Install c={c} />
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -209,8 +168,8 @@ export function Site({ lang }: { lang: Lang }) {
           </nav>
           <span className="lz-nav__spacer" />
           <div className="lz-nav__actions">
-            <a className="lz-nav__plain lz-nav__signin" href="/app">{c.nav.signIn}</a>
-            <a className="lz-btn lz-btn--small lz-btn--primary lz-nav__cta" href="#waitlist">{c.nav.waitlist}</a>
+            <a className="lz-nav__plain lz-nav__signin" href={REPO}>GitHub</a>
+            <a className="lz-btn lz-btn--small lz-btn--primary lz-nav__cta" href="#install">{c.nav.install}</a>
             <a className="lz-icon-btn lz-icon-btn--text" href={c.nav.langHref} hrefLang={lang === "de" ? "en" : "de"} aria-label={c.nav.lang}>
               {lang === "de" ? "EN" : "DE"}
             </a>
@@ -232,8 +191,8 @@ export function Site({ lang }: { lang: Lang }) {
         <div className="lz-nav__panel" id="lz-menu" hidden={!menu}>
           <ul>
             {nav.map(([href, label]) => <li key={href}><a href={href} onClick={() => setMenu(false)}>{label}</a></li>)}
-            <li><a href="/app" onClick={() => setMenu(false)}>{c.nav.signIn}</a></li>
-            <li><a href="#waitlist" onClick={() => setMenu(false)}>{c.nav.waitlist}</a></li>
+            <li><a href={REPO} onClick={() => setMenu(false)}>GitHub</a></li>
+            <li><a href="#install" onClick={() => setMenu(false)}>{c.nav.install}</a></li>
           </ul>
         </div>
       </header>
@@ -247,7 +206,7 @@ export function Site({ lang }: { lang: Lang }) {
               <a className="lz-news" href="#changelog">{c.hero.news} <Icon name="arrow" size={14} /></a>
             </div>
             <div className="lz-hero__actions" data-reveal style={{ "--i": 2 } as CSSProperties}>
-              <a className="lz-btn lz-btn--primary" href="#waitlist">{c.hero.primary}</a>
+              <a className="lz-btn lz-btn--primary" href="#install">{c.hero.primary}</a>
               <a className="lz-btn lz-btn--ghost" href="#world">{c.hero.secondary}</a>
             </div>
             {/* Das Produkt gleich im ersten Bild.
@@ -308,7 +267,6 @@ export function Site({ lang }: { lang: Lang }) {
         <section className="lz-section" id="terminal" aria-labelledby="lz-terminal-title">
           <div className="lz-wrap">
             <Head id="lz-terminal-title" title={c.terminal.title} lead={c.terminal.lead} points={c.terminal.points} />
-            <div data-reveal><Install c={c} /></div>
           </div>
         </section>
 
@@ -353,7 +311,7 @@ export function Site({ lang }: { lang: Lang }) {
           </div>
         </section>
 
-        <Waitlist lang={lang} c={c} />
+        <GetLenzo c={c} />
       </main>
 
       <footer className="lz-foot">
