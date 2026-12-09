@@ -15,5 +15,3 @@ const root = document.getElementById("root")!;
 const app = <StrictMode><Site lang={lang} /></StrictMode>;
 if (root.hasChildNodes()) hydrateRoot(root, app);
 else createRoot(root).render(app);
-// Fehler-Überwachung (Sentry) erst, wenn der Browser Luft hat, damit die Startseite nicht wartet
-(window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 2000)))(() => void import("../monitor").then((m) => m.startMonitoring()));
