@@ -5,6 +5,7 @@
 import { Codex, type ThreadItem } from "@openai/codex-sdk";
 import { childEnv } from "./shell.js";
 import type { AgentOutcome, AgentTask } from "./agent.js";
+import { env } from "./env.js";
 
 const short = (s: string) => (s.length > 80 ? s.slice(0, 77) + "…" : s);
 
@@ -15,9 +16,9 @@ export async function runCodexAgent(t: AgentTask, prompt: string): Promise<Agent
     workingDirectory: t.cwd,
     model: t.model || undefined,
     // Ohne Rückfragen arbeiten (wie acceptEdits bei Claude); Schreiben nur im Projekt.
-    // In Containern ohne Landlock-Unterstützung: RELVO_CODEX_SANDBOX=danger-full-access
+    // In Containern ohne Landlock-Unterstützung: LENZO_CODEX_SANDBOX=danger-full-access
     // (der Container selbst ist dann die Grenze).
-    sandboxMode: (process.env.RELVO_CODEX_SANDBOX as "workspace-write" | "danger-full-access" | undefined) ?? "workspace-write",
+    sandboxMode: (env("CODEX_SANDBOX") as "workspace-write" | "danger-full-access" | undefined) ?? "workspace-write",
     approvalPolicy: "never",
     networkAccessEnabled: true,
     webSearchMode: tools.includes("WebSearch") || tools.includes("WebFetch") ? "live" : "disabled",

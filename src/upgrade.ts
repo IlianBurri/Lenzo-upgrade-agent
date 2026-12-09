@@ -194,7 +194,7 @@ export async function runUpgrade(o: UpgradeOptions): Promise<UpgradeResult> {
 
     // 6) Report + Commit
     const report = buildReport(o.pkg, from, to, results, summaries, totalCost);
-    const reportDir = path.join(root, ".relvo");
+    const reportDir = path.join(root, ".lenzo");
     mkdirSync(reportDir, { recursive: true });
     writeFileSync(path.join(reportDir, `${branch.replace(/\//g, "_")}.md`), report);
 

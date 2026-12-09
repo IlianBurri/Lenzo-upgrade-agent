@@ -1,6 +1,6 @@
 # HTTPS für Lenzo auf einem eigenen Server (Weg A). Caddy holt das Zertifikat
 # automatisch, sobald die Domain auf den Server zeigt.
-{$RELVO_DOMAIN} {
+{$LENZO_DOMAIN} {
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -9,7 +9,7 @@
 		-Server
 	}
 	# flush_interval -1: Live-Log (Server-Sent Events) sofort durchreichen
-	reverse_proxy relvo:4317 {
+	reverse_proxy lenzo:4317 {
 		flush_interval -1
 	}
 }

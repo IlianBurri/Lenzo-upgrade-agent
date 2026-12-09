@@ -29,20 +29,20 @@ Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
 ## Weg A: eigener Server mit HTTPS
 
 1. Server mieten (Ubuntu 24.04, 2 GB RAM reichen, mit Browser-Tests 4 GB).
-2. Bei deinem Domain-Anbieter einen A-Eintrag setzen, z. B. `relvo.deinedomain.ch` → IP des Servers.
+2. Bei deinem Domain-Anbieter einen A-Eintrag setzen, z. B. `lenzo.deinedomain.ch` → IP des Servers.
 3. Auf dem Server:
    ```bash
    curl -fsSL https://get.docker.com | sh
-   git clone https://github.com/IlianBurri/RELVO-upgrade-agent.git relvo && cd relvo
+   git clone https://github.com/IlianBurri/Lenzo-upgrade-agent.git lenzo && cd lenzo
    cp .env.example .env && nano .env
    ```
-   In `.env`: `RELVO_PASSWORD`, `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `RELVO_DOMAIN=relvo.deinedomain.ch`,
-   `RELVO_TRUST_PROXY=1` und `RELVO_ALLOWED_HOSTS=relvo.deinedomain.ch`.
+   In `.env`: `LENZO_PASSWORD`, `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `LENZO_DOMAIN=lenzo.deinedomain.ch`,
+   `LENZO_TRUST_PROXY=1` und `LENZO_ALLOWED_HOSTS=lenzo.deinedomain.ch`.
 4. Starten:
    ```bash
    docker compose --profile https up -d --build
    ```
-   Caddy holt das HTTPS-Zertifikat automatisch. Danach `https://relvo.deinedomain.ch` öffnen.
+   Caddy holt das HTTPS-Zertifikat automatisch. Danach `https://lenzo.deinedomain.ch` öffnen.
 5. Firewall: nur die Ports 22, 80 und 443 offen lassen (`ufw allow 22,80,443/tcp && ufw enable`).
 
 ## Weg B: Gerät zu Hause mit Tailscale
@@ -51,8 +51,8 @@ Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
 2. Tailscale auch auf dem Handy installieren und mit demselben Konto anmelden.
 3. Auf dem Gerät:
    ```bash
-   git clone https://github.com/IlianBurri/RELVO-upgrade-agent.git relvo && cd relvo
-   cp .env.example .env && nano .env          # RELVO_PASSWORD, CLAUDE_CODE_OAUTH_TOKEN, GITHUB_TOKEN
+   git clone https://github.com/IlianBurri/Lenzo-upgrade-agent.git lenzo && cd lenzo
+   cp .env.example .env && nano .env          # LENZO_PASSWORD, CLAUDE_CODE_OAUTH_TOKEN, GITHUB_TOKEN
    docker compose up -d --build
    tailscale serve --bg 4317
    ```
@@ -60,8 +60,8 @@ Geheimnisse wie das Dashboard-Passwort und das GitHub-Token sieht der Agent nie.
    Die öffnest du auf dem Handy. Sie ist nur in deinem Tailscale-Netz erreichbar.
    Falls `tailscale serve` HTTPS ablehnt: in der Tailscale-Verwaltung unter DNS «MagicDNS» und
    «HTTPS Certificates» einschalten.
-5. In `.env` zusätzlich `RELVO_TRUST_PROXY=1` (Tailscale leitet weiter) und
-   `RELVO_ALLOWED_HOSTS=mein-pc.tail1234.ts.net` (deine Adresse aus Schritt 4) setzen,
+5. In `.env` zusätzlich `LENZO_TRUST_PROXY=1` (Tailscale leitet weiter) und
+   `LENZO_ALLOWED_HOSTS=mein-pc.tail1234.ts.net` (deine Adresse aus Schritt 4) setzen,
    dann `docker compose up -d`.
 
 ### Gerät wach halten
@@ -97,7 +97,7 @@ sich den Kernel mit dem Host). Docker und Tailscale laufen in der VM ohne Sonder
 2. **Per SSH in die VM**, dann wie bei Weg B: Docker, Tailscale, `git clone`, `.env`, `docker compose up -d --build`,
    `tailscale serve --bg 4317`. Den Abschnitt «Gerät wach halten» brauchst du nicht.
 3. **Backups**: In Proxmox unter «Datacenter → Backup» einen täglichen Job für die VM anlegen.
-   Damit sind auch alle Lenzo-Daten (Volume `relvo-data`) gesichert.
+   Damit sind auch alle Lenzo-Daten (Volume `lenzo-data`) gesichert.
 
 **Alternative LXC-Container** (spart etwas RAM, ist aber weniger getrennt): unprivilegierter Debian-12-Container
 mit den Optionen `nesting=1,keyctl=1`. Für Tailscale zusätzlich auf dem Proxmox-Host in
@@ -124,7 +124,7 @@ wählen kannst, braucht Lenzo einmalig eine OAuth-App:
 2. Name `Lenzo`, Homepage URL und Authorization callback URL: die Adresse deines Dashboards
    (z. B. `https://revel.tail342b4e.ts.net`)
 3. Nach dem Anlegen **Enable Device Flow** anhaken und speichern
-4. Die **Client ID** (kein Secret nötig) in `.env` als `RELVO_GITHUB_CLIENT_ID=` eintragen,
+4. Die **Client ID** (kein Secret nötig) in `.env` als `LENZO_GITHUB_CLIENT_ID=` eintragen,
    dann `docker compose up -d --force-recreate`
 
 Die Anmeldung fragt nach dem Bereich `repo`. Das erlaubt Lesen und Schreiben in deinen Repos,
@@ -141,7 +141,7 @@ Agents können statt Claude auch OpenAI Codex nutzen (Agents → Anbieter «Code
   kannst du dich auf deinem Laptop anmelden (`codex`, «Sign in with ChatGPT») und die Datei
   `~/.codex/auth.json` in den Container kopieren. Das ist nicht offiziell dokumentiert, ungetestet:
   ```bash
-  docker compose cp ~/.codex/auth.json relvo:/home/node/.codex/auth.json
+  docker compose cp ~/.codex/auth.json lenzo:/home/node/.codex/auth.json
   ```
   Behandle die Datei wie ein Passwort.
 
@@ -155,13 +155,16 @@ setzen und neu bauen: `docker compose up -d --build`. Das Image wird dadurch run
 ## Wartung
 
 ```bash
-docker compose logs -f relvo       # Live-Log des Servers
+docker compose logs -f lenzo       # Live-Log des Servers
 git pull && docker compose up -d --build   # Lenzo aktualisieren
-docker compose down                # stoppen (Daten bleiben im Volume relvo-data)
+docker compose down                # stoppen (Daten bleiben im Volume lenzo-data)
 ```
 
-Die Daten (Repos, Agents, Jobs, Läufe) liegen im Docker-Volume `relvo-data`.
-Sichern: `docker run --rm -v relvo_relvo-data:/data -v "$PWD":/backup alpine tar czf /backup/relvo-backup.tgz -C /data .`
+Die Daten (Repos, Agents, Jobs, Läufe) liegen im Docker-Volume `lenzo-data`.
+Vor dem 9. Dezember 2026 hiess es `relvo-data`. Wer schon Daten darin hat, kopiert sie einmal um, bevor er den neuen
+Stand startet: `docker run --rm -v relvo_relvo-data:/from -v lenzo_lenzo-data:/to alpine cp -a /from/. /to/`.
+Die alten Namen der Umgebungsvariablen (`RELVO_…`) gelten weiter.
+Sichern: `docker run --rm -v lenzo_lenzo-data:/data -v "$PWD":/backup alpine tar czf /backup/lenzo-backup.tgz -C /data .`
 
 ## Was bewusst (noch) nicht geht
 

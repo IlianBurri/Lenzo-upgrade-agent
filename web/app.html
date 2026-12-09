@@ -5,7 +5,7 @@
     <script>
       // Hell oder dunkel vor dem ersten Bild setzen (Wahl aus theme.ts, sonst System)
       try {
-        var t = localStorage.getItem("relvo:theme");
+        var t = localStorage.getItem("lenzo:theme");
         var d = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = d ? "dark" : "light";
       } catch (e) {}

@@ -14,8 +14,8 @@ ein paar Besucher, aber selten echte Nutzer, und danach kommen viele Angebote, f
   echten Upgrades (zum Beispiel emberfall, three 0.170 auf 0.171).
 
 **Repo-Checkliste für Open Source** (Anstoss: Beitrag «16 Fixes für ein Repo mit null Sternen»)
-Das Haupt-Repo bleibt privat. Für die öffentliche Action `relvo-action` gilt die Liste trotzdem:
-Demo-GIF im README, Installation in einem Schritt, Lizenz (MIT, vorhanden), «good first issue»-Labels.
+Das Repo wird Open Source (Apache-2.0). Offen aus der Liste: Demo-GIF im README und «good first issue»-Labels.
+Erledigt: Installation in einem Schritt, Lizenz.
 
 ## Betrieb und Kosten
 

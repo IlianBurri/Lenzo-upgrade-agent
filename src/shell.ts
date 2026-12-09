@@ -22,7 +22,7 @@ const MAX_OUTPUT = 12_000;
 export function childEnv(extra: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined && !["PORT", "HOST", "RELVO_HOME", "UPGRADE_AGENT_HOME", "RELVO_PASSWORD", "RELVO_HOST", "RELVO_PORT", "GITHUB_TOKEN", "GH_TOKEN", "RELVO_RUN_TOKEN", "RELVO_CALLBACK_URL", "RELVO_RUN_CONFIG",
+    if (v !== undefined && !["PORT", "HOST", "LENZO_UPGRADE_HOME", "RELVO_HOME", "UPGRADE_AGENT_HOME", "LENZO_PASSWORD", "RELVO_PASSWORD", "LENZO_HOST", "RELVO_HOST", "LENZO_PORT", "RELVO_PORT", "GITHUB_TOKEN", "GH_TOKEN",
       // In GitHub Actions: damit liessen sich von GitHub signierte Nachweise ausstellen
       "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN"].includes(k)) env[k] = v;
   }

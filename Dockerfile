@@ -18,14 +18,14 @@ RUN npm run build && npm prune --omit=dev \
 FROM node:20-bookworm-slim
 ARG WITH_BROWSER=false
 ENV NODE_ENV=production \
-    RELVO_HOME=/data \
-    RELVO_HOST=0.0.0.0 \
-    RELVO_PORT=4317 \
+    LENZO_UPGRADE_HOME=/data \
+    LENZO_HOST=0.0.0.0 \
+    LENZO_PORT=4317 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     # Codex: der Container ist die Sandbox (Landlock steht in Docker/LXC oft nicht zur Verfügung)
-    RELVO_CODEX_SANDBOX=danger-full-access \
-    GIT_AUTHOR_NAME=Lenzo GIT_AUTHOR_EMAIL=relvo@localhost \
-    GIT_COMMITTER_NAME=Lenzo GIT_COMMITTER_EMAIL=relvo@localhost
+    LENZO_CODEX_SANDBOX=danger-full-access \
+    GIT_AUTHOR_NAME=Lenzo GIT_AUTHOR_EMAIL=lenzo@localhost \
+    GIT_COMMITTER_NAME=Lenzo GIT_COMMITTER_EMAIL=lenzo@localhost
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates tini \
@@ -44,6 +44,6 @@ RUN mkdir -p /data /home/node/.codex && chown node:node /data /home/node/.codex
 USER node
 VOLUME /data
 EXPOSE 4317
-HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:'+(process.env.RELVO_PORT||4317)+'/api/session').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:'+(process.env.LENZO_PORT||4317)+'/api/session').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "dist/cli.js", "serve"]

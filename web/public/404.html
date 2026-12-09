@@ -9,7 +9,7 @@
   <script>
     // Gleiche Wahl wie auf der Startseite (hell/dunkel), sonst die des Systems
     try {
-      var s = localStorage.getItem("relvo:theme");
+      var s = localStorage.getItem("lenzo:theme");
       var dark = s === "dark" || ((!s || s === "system") && matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
     } catch (e) {}

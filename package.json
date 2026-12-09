@@ -1,12 +1,12 @@
 {
-  "name": "relvo",
+  "name": "lenzo-upgrade",
   "version": "0.2.0",
   "description": "Lenzo: planen wie ein AI-Engineer, Projekte managen mit Library-Upgrades, Aufträgen und Zeitplänen",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "bin": {
-    "relvo": "./dist/cli.js"
+    "lenzo-upgrade": "./dist/cli.js"
   },
   "engines": {
     "node": ">=20"

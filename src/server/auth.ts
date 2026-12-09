@@ -1,12 +1,12 @@
 // Anmeldung für das Dashboard, sobald es nicht nur auf localhost läuft
-// (eigener Server, Tailscale). Ein Passwort aus RELVO_PASSWORD, Sitzungen als
+// (eigener Server, Tailscale). Ein Passwort aus LENZO_PASSWORD, Sitzungen als
 // HttpOnly-Cookie. Gespeichert wird nur der Hash eines Sitzungs-Tokens.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type http from "node:http";
 
-const COOKIE = "relvo_session";
+const COOKIE = "lenzo_session";
 const SESSION_DAYS = 30;
 const MAX_FAILS = 10;
 const FAIL_WINDOW_MS = 15 * 60_000;

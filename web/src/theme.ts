@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 export type ThemeChoice = "system" | "light" | "dark";
-const KEY = "relvo:theme";
+const KEY = "lenzo:theme";
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)");
 
 export function storedTheme(): ThemeChoice {

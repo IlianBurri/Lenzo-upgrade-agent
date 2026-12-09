@@ -72,7 +72,7 @@ export function GitHubConnect() {
             <li>{t("github.com → Settings → Developer settings → OAuth Apps → «New OAuth App»")}</li>
             <li>{t("Name «Lenzo», Homepage und Callback-URL: die Adresse deines Dashboards")}</li>
             <li>{t("Nach dem Anlegen «Enable Device Flow» anhaken")}</li>
-            <li>{t("Die Client-ID als RELVO_GITHUB_CLIENT_ID in .env eintragen und Lenzo neu starten")}</li>
+            <li>{t("Die Client-ID als LENZO_GITHUB_CLIENT_ID in .env eintragen und Lenzo neu starten")}</li>
           </ol>
         </>
       ) : flow ? (

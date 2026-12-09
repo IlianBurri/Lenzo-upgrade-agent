@@ -25,6 +25,7 @@ import { cloneRepo, repoNameFromUrl, setCloneTokenProvider, updateRepo, validRep
 import { GitHub } from "./github.js";
 import { setGithubTokenProvider } from "../changelog.js";
 import { mkdirSync } from "node:fs";
+import { env } from "../env.js";
 
 const WEB_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
 const MIME: Record<string, string> = {
@@ -40,24 +41,24 @@ class HttpError extends Error {
 
 type Handler = (req: http.IncomingMessage, params: Record<string, string>, body: any) => unknown | Promise<unknown>;
 
-export function startServer({ port, host = process.env.RELVO_HOST ?? "127.0.0.1" }: { port: number; host?: string }) {
+export function startServer({ port, host = env("HOST") ?? "127.0.0.1" }: { port: number; host?: string }) {
   // Lokal (Standard) wie bisher. Sobald Lenzo von aussen erreichbar ist (eigener
   // Server, Docker, Tailscale), ist ein Passwort Pflicht.
   const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
-  const password = process.env.RELVO_PASSWORD || undefined;
+  const password = env("PASSWORD") || undefined;
   if (!local && !password) {
-    console.error("\nLenzo soll auf " + host + " lauschen, aber RELVO_PASSWORD ist nicht gesetzt.");
+    console.error("\nLenzo soll auf " + host + " lauschen, aber LENZO_PASSWORD ist nicht gesetzt.");
     console.error("Ohne Passwort könnte jeder im Netz Agents in deinen Repos starten. Abbruch.\n");
     process.exit(1);
   }
   if (password && password.length < 12) {
-    console.error("\nRELVO_PASSWORD ist zu kurz (mindestens 12 Zeichen). Abbruch.\n");
+    console.error("\nLENZO_PASSWORD ist zu kurz (mindestens 12 Zeichen). Abbruch.\n");
     process.exit(1);
   }
-  // Erlaubte Hostnamen im Fernbetrieb, z. B. «relvo.example.ch,mein-pc.tail1234.ts.net». Leer = alle.
-  const allowedHosts = new Set((process.env.RELVO_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
+  // Erlaubte Hostnamen im Fernbetrieb, z. B. «lenzo.example.ch,mein-pc.tail1234.ts.net». Leer = alle.
+  const allowedHosts = new Set((env("ALLOWED_HOSTS") ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
   const store = new Store();
-  const auth = new Auth(HOME, password, process.env.RELVO_TRUST_PROXY === "1");
+  const auth = new Auth(HOME, password, env("TRUST_PROXY") === "1");
   const github = new GitHub(HOME);
   setCloneTokenProvider(() => github.token());
   setGithubTokenProvider(() => github.token());

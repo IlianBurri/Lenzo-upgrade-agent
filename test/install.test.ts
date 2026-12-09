@@ -18,7 +18,7 @@ test("Installationsbefehle lassen Änderungen am Lockfile zu", () => {
 });
 
 test("pnpm installiert mit CI=1 trotz veraltetem Lockfile, fehlt es, holt Lenzo es", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "relvo-pnpm-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "lenzo-pnpm-"));
   try {
     ensurePackageManager(dir, "pnpm");
     assert.ok((await run("pnpm --version", dir)).ok, "pnpm ist danach aufrufbar, auch für Kindprozesse");
@@ -40,7 +40,7 @@ test("pnpm installiert mit CI=1 trotz veraltetem Lockfile, fehlt es, holt Lenzo 
 });
 
 test("Version von pnpm und Yarn: Feld packageManager, sonst passend zum Lockfile", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "relvo-pm-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "lenzo-pm-"));
   try {
     assert.equal(packageManagerSpec(dir, "pnpm"), "pnpm@9");
     writeFileSync(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: '6.0'\n");

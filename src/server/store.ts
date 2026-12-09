@@ -12,15 +12,17 @@ import type { AgentProfile, Job, LogLine, Repo, Run, RunDetail, Settings } from 
 export { DEFAULT_SETTINGS };
 
 /**
- * Datenordner: $RELVO_HOME, sonst ~/.relvo. Wer schon Daten im alten Ordner
- * ~/.upgrade-agent hat (Name vor Relvo), behält ihn, bis ~/.relvo existiert.
+ * Datenordner: $LENZO_UPGRADE_HOME (alt: $RELVO_HOME), sonst ~/.lenzo/upgrade, neben dem Gedächtnis und den Buddies
+ * von Lenzo im Terminal. Wer schon Daten in einem alten Ordner hat (~/.relvo, davor ~/.upgrade-agent), behält ihn,
+ * bis der neue existiert.
  */
 function dataHome(): string {
-  const fromEnv = process.env.RELVO_HOME ?? process.env.UPGRADE_AGENT_HOME;
+  const fromEnv = process.env.LENZO_UPGRADE_HOME ?? process.env.RELVO_HOME ?? process.env.UPGRADE_AGENT_HOME;
   if (fromEnv) return fromEnv;
-  const current = path.join(os.homedir(), ".relvo");
-  const legacy = path.join(os.homedir(), ".upgrade-agent");
-  return !existsSync(current) && existsSync(legacy) ? legacy : current;
+  const current = path.join(os.homedir(), ".lenzo", "upgrade");
+  if (existsSync(current)) return current;
+  const legacy = [path.join(os.homedir(), ".relvo"), path.join(os.homedir(), ".upgrade-agent")].find((d) => existsSync(d));
+  return legacy ?? current;
 }
 export const HOME = dataHome();
 const RUNS_DIR = path.join(HOME, "runs");

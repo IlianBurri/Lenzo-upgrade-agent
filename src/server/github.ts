@@ -1,9 +1,10 @@
 // Anmeldung bei GitHub per Gerätecode (Device Flow) und Liste der eigenen Repos.
 // Voraussetzung: eine OAuth-App mit aktiviertem «Device Flow», deren öffentliche
-// Client-ID in RELVO_GITHUB_CLIENT_ID steht. Ohne Anmeldung wird GITHUB_TOKEN
+// Client-ID in LENZO_GITHUB_CLIENT_ID steht. Ohne Anmeldung wird GITHUB_TOKEN
 // aus der Umgebung benutzt. Das Token sieht der Agent nie.
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { env } from "../env.js";
 
 const UA = { "User-Agent": "Lenzo", Accept: "application/json" };
 
@@ -25,7 +26,7 @@ export class GitHub {
   private saved: Saved | null = null;
   private pending = new Map<string, Pending>();
 
-  constructor(home: string, private clientId = process.env.RELVO_GITHUB_CLIENT_ID || "") {
+  constructor(home: string, private clientId = env("GITHUB_CLIENT_ID") || "") {
     this.file = path.join(home, "github.json");
     try { this.saved = JSON.parse(readFileSync(this.file, "utf8")); } catch { this.saved = null; }
   }
@@ -46,7 +47,7 @@ export class GitHub {
   }
 
   async startDeviceFlow() {
-    if (!this.clientId) throw new Error("RELVO_GITHUB_CLIENT_ID ist nicht gesetzt.");
+    if (!this.clientId) throw new Error("LENZO_GITHUB_CLIENT_ID ist nicht gesetzt.");
     const res = await fetch("https://github.com/login/device/code", {
       method: "POST",
       headers: { ...UA, "Content-Type": "application/json" },

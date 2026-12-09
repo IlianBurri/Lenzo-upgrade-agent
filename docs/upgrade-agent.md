@@ -1,6 +1,6 @@
-# Upgrade-Agent (relvo)
+# Upgrade-Agent (lenzo-upgrade)
 
-Der erste Teil von Lenzo: ein Agent, der Library-Updates samt Breaking Changes selbst einbaut. Lokal als CLI und Dashboard, in der Cloud auf lenzo.fun.
+Der erste Teil von Lenzo: ein Agent, der Library-Updates samt Breaking Changes selbst einbaut. Lokal als CLI und Dashboard auf deinem Rechner.
 
 **Planen wie ein AI-Engineer, Projekte managen mit Lenzo.**
 
@@ -19,9 +19,7 @@ Der erste Teil von Lenzo: ein Agent, der Library-Updates samt Breaking Changes s
 
 | Wo | Was |
 |---|---|
-| Web (Cloud) | Repo hinzufügen, «Einrichten» schlägt den Workflow per PR vor, Läufe laufen in deinen eigenen GitHub Actions. |
-| Lokal (CLI und Dashboard) | `relvo three --repo ../emberfall --check "node scripts/smoke.mjs"`, siehe [Einrichten](#einrichten). |
-| GitHub Action | [IlianBurri/relvo-action](https://github.com/IlianBurri/relvo-action), öffentlich, wird von «Einrichten» eingebunden. |
+| Lokal (CLI und Dashboard) | `lenzo-upgrade three --repo ../emberfall --check "node scripts/smoke.mjs"`, siehe [Einrichten](#einrichten). |
 
 📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](README.md) · 🔒 **Sicherheit:** [SECURITY.md](../SECURITY.md) · ⚖️ **Lizenz:** [Apache-2.0](../LICENSE)
 
@@ -33,7 +31,7 @@ Der erste Teil von Lenzo: ein Agent, der Library-Updates samt Breaking Changes s
 4. Er hebt die Version an und installiert.
 5. Er lässt die Checks laufen, gibt die Fehler und das Changelog an Claude (Agent SDK) weiter, und Claude repariert den Code.
 6. **Lenzo prüft selbst nochmal** (er glaubt dem Agent nicht einfach) und wiederholt das bis zu 3 Runden.
-7. Am Ende schreibt er einen Report nach `.relvo/…md` und macht einen Commit.
+7. Am Ende schreibt er einen Report nach `.lenzo/…md` und macht einen Commit.
 
 ## Einrichten
 
@@ -51,7 +49,7 @@ Voraussetzungen: Node 20+, Git und Zugang zu Claude, auf eine dieser zwei Arten:
 cd upgrade-agent  # Ordnername bleibt
 npm install
 npm run build
-npm link            # danach gibt es den Befehl "relvo" überall
+npm link            # danach gibt es den Befehl "lenzo-upgrade" überall
 ```
 
 API-Key setzen (nicht nötig, wenn du den Claude-Code-Login nutzt). Ist er gesetzt, hat er Vorrang:
@@ -85,16 +83,16 @@ git add -A && git commit -m "test: smoke test"
 
 Dann zuerst ohne Änderungen schauen, was kommt:
 ```bash
-relvo three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
+lenzo-upgrade three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
 ```
 Und dann wirklich:
 ```bash
-relvo three --repo ../emberfall --check "node scripts/smoke.mjs"
+lenzo-upgrade three --repo ../emberfall --check "node scripts/smoke.mjs"
 ```
 Danach `npm start` und eine Runde **selbst spielen**. Der Smoke-Test findet Abstürze,
 aber keine Grafikfehler (z. B. falsche Farben oder Licht).
 
-**Tipp:** Fang mit einem kleinen Schritt an (`relvo three 0.171.0 …`) und
+**Tipp:** Fang mit einem kleinen Schritt an (`lenzo-upgrade three 0.171.0 …`) und
 mach erst danach den grossen Sprung auf die neueste Version.
 
 ### Test 2: Hoverwing (pnpm-Monorepo)
@@ -104,8 +102,8 @@ Gute erste Kandidaten sind Pakete mit vielen Breaking Changes, z. B. `openai`, `
 oder `@modelcontextprotocol/sdk`:
 
 ```bash
-relvo openai --repo ../Hoverwing-Agent-First-IDE --dry-run
-relvo openai --repo ../Hoverwing-Agent-First-IDE
+lenzo-upgrade openai --repo ../Hoverwing-Agent-First-IDE --dry-run
+lenzo-upgrade openai --repo ../Hoverwing-Agent-First-IDE
 ```
 E2E-Tests (`test:e2e`) laufen nicht automatisch mit. Starte sie danach von Hand.
 
@@ -128,13 +126,13 @@ Landingpage («Three.js-Upgrade in 4 Minuten statt 2 Stunden»).
 | `--dry-run` | Nur Changelog holen, nichts ändern |
 | `--no-commit` | Nicht automatisch committen |
 
-Als Version geht auch `next` (nur bis zur nächsten Version, z. B. `relvo three next`).
+Als Version geht auch `next` (nur bis zur nächsten Version, z. B. `lenzo-upgrade three next`).
 
 ## Weboberfläche
 
 ```bash
 npm run build           # einmal, baut auch die Oberfläche
-relvo serve     # oder: npm run serve
+lenzo-upgrade serve     # oder: npm run serve
 ```
 
 Dann http://localhost:4317 öffnen. Dort kannst du:
@@ -152,9 +150,9 @@ Wichtig zu wissen:
   Der Branch `upgrade/…` bleibt im Repo, gemergt wird nur von dir.
 - Es läuft immer nur **ein Lauf gleichzeitig**, weitere warten in der Warteschlange.
 - Geplante Jobs laufen nur, **solange `serve` läuft**. Verpasste Termine werden beim Start einmal nachgeholt.
-- Daten (Repos, Agents, Jobs, Läufe, Logs) liegen in `~/.relvo/`, nicht in deinen Projekten.
-  Anderer Ort: `RELVO_HOME=/pfad relvo serve`.
-  Wer schon Daten im alten Ordner `~/.upgrade-agent/` hat (Name vor Relvo), behält ihn, bis `~/.relvo/` existiert.
+- Daten (Repos, Agents, Jobs, Läufe, Logs) liegen in `~/.lenzo/upgrade/`, nicht in deinen Projekten.
+  Anderer Ort: `LENZO_UPGRADE_HOME=/pfad lenzo-upgrade serve`.
+  Wer schon Daten in einem alten Ordner hat (`~/.relvo/` oder `~/.upgrade-agent/`), behält ihn, bis der neue existiert.
 - Der Server hört nur auf `127.0.0.1` und lehnt Anfragen von anderen Webseiten ab, denn der Agent darf
   in deinen Repos Befehle ausführen. Nicht ins Netz freigeben.
 

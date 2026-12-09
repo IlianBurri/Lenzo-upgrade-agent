@@ -24,7 +24,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), appRoutes()],
   build: { outDir: "dist", emptyOutDir: true, ...(isSsrBuild ? {} : { rollupOptions: { input: {
     index: path.join(__dirname, "index.html"), legal: path.join(__dirname, "legal.html"),
-    // Das Dashboard des Upgrade-Agents läuft nur lokal (relvo serve), auf lenzo.fun gibt es keins
+    // Das Dashboard des Upgrade-Agents läuft nur lokal (lenzo-upgrade serve), auf lenzo.fun gibt es keins
     ...(process.env.VERCEL ? {} : { app: path.join(__dirname, "app.html") }),
   } } }) },
   server: { proxy: { "/api": "http://localhost:4317" } },

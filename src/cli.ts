@@ -1,23 +1,24 @@
 #!/usr/bin/env node
-// relvo <paket> [version] [--repo pfad] [--check "befehl"] [--dry-run]
-// relvo serve [--port 4317]
+// lenzo-upgrade <paket> [version] [--repo pfad] [--check "befehl"] [--dry-run]
+// lenzo-upgrade serve [--port 4317]
 import { parseArgs } from "node:util";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { runUpgrade } from "./upgrade.js";
+import { env } from "./env.js";
 
 const HELP = `
 Lenzo – baut Library-Updates inklusive Breaking Changes selbst ein
 
 Verwendung:
-  relvo <paket> [version] [optionen]
-  relvo serve [--port 4317]     Weboberfläche (Repos, Agents, Zeitplan, Reports)
+  lenzo-upgrade <paket> [version] [optionen]
+  lenzo-upgrade serve [--port 4317]     Weboberfläche (Repos, Agents, Zeitplan, Reports)
 
 Beispiele:
-  relvo three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
-  relvo three next --repo ../emberfall       # nur bis zur nächsten Version
-  relvo zod 4.7.0 --repo ../Hoverwing-Agent-First-IDE --worktree
+  lenzo-upgrade three --repo ../emberfall --check "node scripts/smoke.mjs" --dry-run
+  lenzo-upgrade three next --repo ../emberfall       # nur bis zur nächsten Version
+  lenzo-upgrade zod 4.7.0 --repo ../Hoverwing-Agent-First-IDE --worktree
 
 Optionen:
   --repo <pfad>       Projektordner (Standard: aktueller Ordner)
@@ -29,8 +30,8 @@ Optionen:
   --worktree          In eigenem Git-Worktree arbeiten (dein Checkout bleibt unberührt)
   --dry-run           Nur anzeigen, was passieren würde (holt Changelog, ändert nichts)
   --no-commit         Änderungen nicht committen
-  --port <n>          Nur für serve (Standard: 4317 oder RELVO_PORT)
-  --host <adresse>    Nur für serve: 0.0.0.0 für Server/Docker (braucht RELVO_PASSWORD)
+  --port <n>          Nur für serve (Standard: 4317 oder LENZO_PORT)
+  --host <adresse>    Nur für serve: 0.0.0.0 für Server/Docker (braucht LENZO_PASSWORD)
   -h, --help          Diese Hilfe
 `;
 
@@ -47,7 +48,7 @@ async function main() {
       worktree: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       "no-commit": { type: "boolean", default: false },
-      port: { type: "string", default: process.env.RELVO_PORT ?? "4317" },
+      port: { type: "string", default: env("PORT") ?? "4317" },
       host: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -78,7 +79,7 @@ async function main() {
     provider: values.provider === "codex" ? "codex" : "claude",
     dryRun: values["dry-run"],
     commit: !values["no-commit"],
-    worktreeDir: values.worktree ? path.join(mkdtempSync(path.join(os.tmpdir(), "relvo-")), "wt") : undefined,
+    worktreeDir: values.worktree ? path.join(mkdtempSync(path.join(os.tmpdir(), "lenzo-")), "wt") : undefined,
   });
 
   if (result.status === "dry-run") {
@@ -87,7 +88,7 @@ async function main() {
   }
   if (result.diffStat) console.log("\n" + result.diffStat);
   if (result.branch) {
-    console.log(`Report: .relvo/${result.branch.replace(/\//g, "_")}.md (im Branch ${result.branch})`);
+    console.log(`Report: .lenzo/${result.branch.replace(/\//g, "_")}.md (im Branch ${result.branch})`);
     console.log(values.worktree
       ? `Rückgängig: git branch -D ${result.branch}`
       : `Rückgängig: git checkout - && git branch -D ${result.branch}`);

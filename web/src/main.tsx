@@ -163,8 +163,8 @@ function Root() {
   useEffect(() => {
     void check();
     const onLogout = () => setState("login");
-    window.addEventListener("relvo:logout", onLogout);
-    return () => window.removeEventListener("relvo:logout", onLogout);
+    window.addEventListener("lenzo:logout", onLogout);
+    return () => window.removeEventListener("lenzo:logout", onLogout);
   }, []);
   if (state === "checking") return null;
   if (state === "login") return <Login onDone={() => setState("app")} />;

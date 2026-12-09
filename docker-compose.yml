@@ -8,7 +8,7 @@
 # Lenzo lauscht nach aussen nur auf 127.0.0.1. Erreichbar wird es erst über
 # Caddy (Weg A) oder Tailscale (Weg B), nie direkt aus dem Internet.
 services:
-  relvo:
+  lenzo:
     build:
       context: .
       args:
@@ -16,11 +16,11 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      RELVO_TRUST_PROXY: ${RELVO_TRUST_PROXY:-0}
+      LENZO_TRUST_PROXY: ${LENZO_TRUST_PROXY:-0}
     volumes:
-      - relvo-data:/data
+      - lenzo-data:/data
       # Codex-Anmeldung (ChatGPT-Login) bleibt beim Neubauen erhalten
-      - relvo-codex:/home/node/.codex
+      - lenzo-codex:/home/node/.codex
     ports:
       - "127.0.0.1:4317:4317"
 
@@ -28,10 +28,10 @@ services:
     image: caddy:2.8.4
     profiles: ["https"]
     restart: unless-stopped
-    depends_on: [relvo]
+    depends_on: [lenzo]
     environment:
       # Nur für Weg A nötig. Ohne Wert startet Caddy nicht (Lenzo selbst schon).
-      RELVO_DOMAIN: ${RELVO_DOMAIN:-}
+      LENZO_DOMAIN: ${LENZO_DOMAIN:-}
     ports:
       - "80:80"
       - "443:443"
@@ -40,6 +40,6 @@ services:
       - caddy-data:/data
 
 volumes:
-  relvo-data:
-  relvo-codex:
+  lenzo-data:
+  lenzo-codex:
   caddy-data:

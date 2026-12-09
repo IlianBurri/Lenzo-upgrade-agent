@@ -7,7 +7,7 @@
 - [ ] EMBERFALL: Smoke-Test einrichten, three 0.170 → 0.171 → neueste
 - [ ] Hoverwing: openai, zod, @modelcontextprotocol/sdk
 - [ ] 5 Läufe messen (→ [06-testen.md](06-testen.md))
-- [x] Lokale Weboberfläche (`relvo serve`): Repos, Agent-Profile, Jobs mit Zeitplan,
+- [x] Lokale Weboberfläche (`lenzo-upgrade serve`): Repos, Agent-Profile, Jobs mit Zeitplan,
       Live-Log, Reports, Diffs. Jeder Lauf in eigenem Git-Worktree. Später die Basis für das
       Dashboard der GitHub App (Phase 4).
 
@@ -17,9 +17,9 @@
 - [ ] Pro Paket ein Branch + Pull Request, Report als PR-Beschreibung
 - [ ] API-Key als GitHub Secret, Token mit minimalen Rechten
 
-Skizze `.github/workflows/relvo.yml`:
+Skizze `.github/workflows/lenzo.yml`:
 ```yaml
-name: relvo
+name: lenzo
 on:
   schedule: [{ cron: "0 6 * * 1" }]   # jeden Montag
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx relvo three   # später: alle veralteten Pakete
+      - run: npx lenzo-upgrade three   # später: alle veralteten Pakete
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - run: gh pr create --fill --head "$(git branch --show-current)"

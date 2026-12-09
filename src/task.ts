@@ -114,7 +114,7 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
     throw new Error("Im Repo gibt es ungespeicherte Änderungen. Bitte zuerst committen oder stashen.");
   }
   // Folge-Auftrag: auf dem Stand des vorherigen Laufs weiter, der Klon hat den Branch als origin/…
-  const branch = o.branch ?? uniqueBranch(`relvo/${taskSlug(task)}`, root);
+  const branch = o.branch ?? uniqueBranch(`lenzo/${taskSlug(task)}`, root);
   git(o.branch ? ["checkout", "-B", branch, `origin/${branch}`] : ["checkout", "-b", branch], root);
   log({ kind: "step", text: `Branch: ${branch}` });
 
@@ -196,12 +196,12 @@ export async function runTask(o: TaskOptions): Promise<UpgradeResult> {
   const ok = failures.length === 0;
   const unchecked = ok && checks.length === 0;
   const report = buildTaskReport(task, results, brokenBefore, summaries, totalCost);
-  const reportDir = path.join(root, ".relvo");
+  const reportDir = path.join(root, ".lenzo");
   mkdirSync(reportDir, { recursive: true });
   writeFileSync(path.join(reportDir, `${branch.replace(/\//g, "_")}.md`), report);
 
   git(["add", "-A"], root);
-  git(["commit", "-m", `relvo: ${title}${ok ? "" : " (WIP, Checks rot)"}`], root);
+  git(["commit", "-m", `lenzo: ${title}${ok ? "" : " (WIP, Checks rot)"}`], root);
   const diff = git(["diff", "HEAD~1", "--", ".", ...LOCKFILES.map((f) => `:(exclude,glob)**/${f}`)], root);
   const result: UpgradeResult = {
     ...done, status: ok ? "green" : "red", unchecked, branch, report,

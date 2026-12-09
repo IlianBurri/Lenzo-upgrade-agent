@@ -1,5 +1,5 @@
 // Datenmodell der Weboberfläche. Der Server speichert alles als JSON in
-// ~/.relvo (oder $RELVO_HOME), nie in den Projekten selbst.
+// ~/.lenzo/upgrade (oder $LENZO_UPGRADE_HOME), nie in den Projekten selbst.
 
 export interface Repo {
   id: string;
