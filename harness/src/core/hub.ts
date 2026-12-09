@@ -4,8 +4,8 @@
 // (desktop/src/delegation.ts). Oberflächen lesen nur snapshot() und rufen send/approve/stop auf.
 import { EventEmitter } from "node:events";
 import path from "node:path";
-import { ClaudeSession, type AgentSession, type ClaudeEvent } from "../../../ide/extension/src/claude";
-import { CodexSession } from "../../../ide/extension/src/codex";
+import { ClaudeSession, type AgentSession, type ClaudeEvent } from "../agents/claude";
+import { CodexSession } from "../agents/codex";
 import { blockedTools, classify, decide, describe } from "../../../desktop/src/permissions";
 import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../../desktop/src/delegation";
 import { loadBuddies, PLAIN, type Buddy } from "./buddies";

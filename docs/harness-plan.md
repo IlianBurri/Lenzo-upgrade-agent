@@ -10,7 +10,7 @@ Lizenzhinweis. Namen, Logos und Werbemodell nicht.
 
 - **Drei Stufen:** Lesen ist frei, Ändern folgt den Rechten des Buddys, Wichtiges (git push, rm -rf, sudo,
   Deploy) fragt immer. Regeln aus `desktop/src/permissions.ts`.
-- **Buddies:** Agenten mit Name, Rolle, Farbe, Rechten, Anbieter und Modell. Gleiches Format wie in der IDE:
+- **Buddies:** Agenten mit Name, Rolle, Farbe, Rechten, Anbieter und Modell. Als JSON:
   `.lenzo/agents/<id>.json` im Projekt, eigene unter `~/.lenzo/agents/`.
 - **Dein Abo:** Claude Code und Codex laufen mit dem Konto des Nutzers. Lenzo speichert keine Schlüssel.
 - **Mehrere Sitzungen gleichzeitig**, umschaltbar zwischen Dashboard (alle Agenten als Liste mit Status) und
@@ -27,7 +27,7 @@ harness/
 
 Der Kern meldet Änderungen als Ereignisse und nimmt Befehle an (senden, freigeben, stoppen). Die Oberfläche hält
 keinen eigenen Zustand über Agenten. Damit kann später die Desktop-App denselben Kern benutzen.
-Die Sitzungen für Claude Code und Codex kommen aus `ide/extension/src/claude.ts` und `codex.ts` und ziehen
+Die Sitzungen für Claude Code und Codex liegen in `harness/src/agents/` (`claude.ts`, `codex.ts`) und ziehen
 später ganz in den Kern um.
 
 ## Schritte
@@ -58,5 +58,5 @@ Tests als Massstab (die TypeScript-Tests werden zu Fällen, die beide Fassungen 
 
 ## Prüfen
 
-Ende-zu-Ende mit den vorhandenen Fake-Agenten (`ide/extension/test/e2e/fake-claude.mjs`, `fake-codex.mjs`),
+Ende-zu-Ende mit dem Fake-Agenten (`harness/test/fake-claude.mjs`),
 nie mit echten Konten. Tests für Hub und Rechte mit `tsx --test`.

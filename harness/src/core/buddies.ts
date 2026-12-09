@@ -1,10 +1,10 @@
-// Buddies für Lenzo im Terminal: dasselbe Format wie in Lenzo IDE (ide/extension/src/buddies.ts).
+// Buddies für Lenzo im Terminal: Name, Rolle, Farbe, Rechte, Anbieter und Modell, als JSON in .lenzo/agents/.
 // Projekt-Buddies liegen als .lenzo/agents/<id>.json im Repo, eigene unter ~/.lenzo/agents/. Gibt es noch keine,
 // arbeitet ein kleines Startteam aus den Vorlagen, ohne dass etwas auf die Platte geschrieben wird.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DEFAULT_PERMS, type Perms } from "../../../desktop/src/permissions";
-import { isProvider, type Provider } from "../../../ide/extension/src/models";
+import { isProvider, type Provider } from "../agents/models";
 
 export type Scope = "user" | "project" | "start";
 
@@ -30,7 +30,7 @@ export const PLAIN: Buddy = {
   perms: { dateien: "frei", befehle: "fragen", web: "frei", apps: "fragen" }, scope: "start",
 };
 
-// Startteam aus den Vorlagen der IDE: Rechte vorsichtig, wichtige Befehle fragen sowieso immer
+// Startteam: Rechte vorsichtig, wichtige Befehle fragen sowieso immer
 export const START_TEAM: Buddy[] = [
   { id: "buddy", name: "Buddy", title: "Dein Buddy", personal: true, color: "#7fb1f0", scope: "start",
     perms: { dateien: "fragen", befehle: "fragen", web: "frei", apps: "fragen" },
@@ -43,7 +43,7 @@ export const START_TEAM: Buddy[] = [
     role: "Du schreibst Tests und lässt sie laufen. Deck das Verhalten ab, das zählt, starte die Tests und melde genau, was bestanden hat und was nicht." },
 ];
 
-/** Was aus einer Datei kommt, auf gültige Werte bringen (wie clean() in der IDE) */
+/** Was aus einer Datei kommt, auf gültige Werte bringen */
 export function cleanBuddy(x: unknown, scope: Scope): Buddy | null {
   const b = x as Partial<Buddy> | null;
   if (!b || typeof b.id !== "string" || !/^[a-z0-9-]{1,40}$/i.test(b.id) || typeof b.name !== "string" || !b.name.trim()) return null;
