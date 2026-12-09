@@ -13,7 +13,8 @@ test("Gespeichert wird nichts Laufendes, und kaputte Dateien schaden nicht", () 
   assert.equal(items[0].open, undefined);
   assert.equal(items[1].search?.searching, false);
   assert.equal(packItems(Array.from({ length: 700 }, (_, i) => ({ kind: "user" as const, text: String(i) })))[0].text, "200");
-  const c = parseChat(JSON.stringify({ version: 1, id: "c1", agent: "noah", title: "T", at: 5, items: [...items, null, { kind: 3 }], session: { provider: "claude", profile: "noah", id: "s" }, asks: ["Wohin?", 4] }));
+  const c = parseChat(JSON.stringify({ version: 1, id: "c1", agent: "noah", title: "T", at: 5, items: [...items, null, { kind: 3 }], session: { provider: "claude", profile: "noah", id: "s" }, asks: ["Wohin?", 4], knows: { m1: "Nie Tabs.", m2: 4 } }));
+  assert.deepEqual(c?.knows, { m1: "Nie Tabs." });
   assert.equal(c?.items.length, 2);
   assert.deepEqual(c?.asks, ["Wohin?"]);
   assert.deepEqual([c?.api, c?.cost, c?.busy], [[], 0, false]);
