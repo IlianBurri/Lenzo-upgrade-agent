@@ -12,7 +12,8 @@ const pending = <em className="lp-legal__pending">Angaben folgen</em>;
 const Operator = () => (
   <address className="lp-legal__address">
     {OPERATOR.name || pending}<br />
-    {OPERATOR.address || pending}<br />
+    {/* Lenzo ist kostenlos und kein Geschäft: die Postadresse ist freiwillig, ohne sie fällt die Zeile weg */}
+    {OPERATOR.address && <>{OPERATOR.address}<br /></>}
     {OPERATOR.email ? <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a> : pending}
   </address>
 );
