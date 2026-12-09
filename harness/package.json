@@ -1,6 +1,7 @@
 {
   "name": "lenzo-harness",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "description": "Lenzo im Terminal: mehrere Agenten und Buddies, mit drei Stufen für Freigaben",
   "private": true,
   "type": "module",

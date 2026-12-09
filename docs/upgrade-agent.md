@@ -23,7 +23,7 @@ Der erste Teil von Lenzo: ein Agent, der Library-Updates samt Breaking Changes s
 | Lokal (CLI und Dashboard) | `relvo three --repo ../emberfall --check "node scripts/smoke.mjs"`, siehe [Einrichten](#einrichten). |
 | GitHub Action | [IlianBurri/relvo-action](https://github.com/IlianBurri/relvo-action), öffentlich, wird von «Einrichten» eingebunden. |
 
-📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](README.md) · 🔒 **Sicherheit:** [SECURITY.md](../SECURITY.md) · ⚖️ **Lizenz:** [LICENSE](../LICENSE)
+📚 **Anleitung zum Bauen solcher Agents:** [docs/README.md](README.md) · 🔒 **Sicherheit:** [SECURITY.md](../SECURITY.md) · ⚖️ **Lizenz:** [Apache-2.0](../LICENSE)
 
 ## So funktioniert ein Upgrade
 

@@ -9,7 +9,7 @@
 Ein Team aus KI-Agenten für deine Projekte, als Desktop-App und im Terminal.<br />
 Läuft mit deinem eigenen Abo von Claude Code oder Codex. Lenzo speichert keine Schlüssel.
 
-[Website](https://lenzo.fun) · [Im Terminal installieren](#im-terminal) · [Aufbau](#aufbau) · [Mitmachen](#mitmachen)
+[Website](https://lenzo.fun) · [Apache-2.0](LICENSE) · [Im Terminal installieren](#im-terminal) · [Aufbau](#aufbau) · [Mitmachen](#mitmachen)
 
 </div>
 
@@ -97,4 +97,5 @@ Sicherheitslücken bitte nicht als Issue melden, sondern wie in [SECURITY.md](SE
 
 ## Lizenz
 
-Siehe [LICENSE](LICENSE).
+[Apache License 2.0](LICENSE). Du darfst Lenzo benutzen, ändern und weitergeben, auch kommerziell. Behalte dabei
+den Lizenztext und die Hinweise in [NOTICE](NOTICE) bei und kennzeichne, was du geändert hast.
