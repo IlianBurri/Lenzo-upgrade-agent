@@ -1,43 +1,51 @@
-/* Startseite von Lenzo IDE, Richtung «Drei Stufen»: Die Farben tragen Bedeutung. Grün, Gelb und Rot sind die drei
-   Stufen, nach denen Lenzo jede Handlung des Agenten entscheidet (desktop/src/permissions.ts), sonst gibt es nur
-   Tinte und Papier. Schwere Grotesk, harte Kanten: keine Rundungen, keine Schatten, kein Glas, keine Verläufe.
-   Hell ist Standard; dunkel, wenn das System es will oder man umschaltet. Kontraste in den Kommentaren. */
+/* Startseite von Lenzo. Formensprache nach Linear, aber eigen: fast schwarzer Grund, helle Schrift in zwei
+   Stufen, Haarlinien statt Flächen, Überschriften links und Einleitung rechts, echte Screenshots in ruhigen Rahmen.
+   Keine Verläufe, kein Leuchten, keine Schatten. Farbe tragen nur die drei Stufen, nach denen Lenzo jede Handlung
+   des Agenten entscheidet (desktop/src/permissions.ts). Dunkel ist Standard, hell umschaltbar.
+   Bewegung: nur opacity und transform, eine Kurve, aus bei reduzierter Bewegung. Kontraste in den Kommentaren. */
 
 :root {
-  --lz-bg: #ffffff;
-  --lz-surface: #f4f5f6;
-  --lz-surface-2: #e9ebee;
-  --lz-line: #e3e5e8;
-  --lz-line-strong: #0d0f12;
-  --lz-text: #0d0f12;
-  --lz-text-2: #3d434d;   /* auf Weiss 10:1 */
-  --lz-muted: #5c626d;    /* auf Weiss 6:1 */
-  --lz-accent: #0d0f12;
-  --lz-button: #0d0f12;
-  --lz-on-button: #ffffff;
+  --lz-bg: #fcfcfd;
+  --lz-surface: #f3f4f5;
+  --lz-surface-2: #e8e9eb;
+  --lz-line: #e4e5e8;
+  --lz-line-strong: #cfd1d5;
+  --lz-text: #0b0c0e;
+  --lz-text-2: #3c4049;   /* auf dem Grund 10:1 */
+  --lz-muted: #5f646e;    /* auf dem Grund 6:1 */
+  --lz-button: #0b0c0e;
+  --lz-on-button: #fcfcfd;
+  --lz-button-hover: #2a2d33;
   --lz-spark: #2f68cc;    /* Funken im Logo */
   --lz-green: #0b6b49;
-  --lz-amber: #8a5300;
   --lz-red: #b3302e;
-  --lz-font: "Schibsted Grotesk Variable", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  /* Die drei Stufen: Lampen, Punkte und Rahmen. In beiden Themen gleich, sie stehen nie als Schrift. */
+  --lz-level-1: #30a46c;
+  --lz-level-2: #f2b544;
+  --lz-level-3: #e5484d;
+  --lz-housing: #141517;  /* Gehäuse der Ampel */
+  --lz-shot-bg: #1f1f1f;  /* Grund hinter den Screenshots, solange sie laden */
+  --lz-font: "Geist Variable", "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --lz-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --lz-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lz-radius: 12px;      /* Rahmen um Bilder und Flächen */
+  --lz-radius-s: 8px;     /* Karten */
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --lz-bg: #121416;
-  --lz-surface: #1b1e21;
-  --lz-surface-2: #24282c;
-  --lz-line: #2c3035;
-  --lz-line-strong: #f2f3f5;
-  --lz-text: #f2f3f5;
-  --lz-text-2: #c3c8d0;   /* auf dem Grund 11:1 */
-  --lz-muted: #9aa0aa;    /* auf dem Grund 6.6:1 */
-  --lz-accent: #f2f3f5;
-  --lz-button: #f2f3f5;
-  --lz-on-button: #121416;
+  --lz-bg: #08090a;
+  --lz-surface: #0f1011;
+  --lz-surface-2: #17181b;
+  --lz-line: #1d1f22;
+  --lz-line-strong: #2c2e33;
+  --lz-text: #f7f8f8;
+  --lz-text-2: #d0d6e0;   /* auf dem Grund 14:1 */
+  --lz-muted: #8a8f98;    /* auf dem Grund 6.3:1 */
+  --lz-button: #f7f8f8;
+  --lz-on-button: #08090a;
+  --lz-button-hover: #d0d6e0;
   --lz-spark: #5b92ea;
-  --lz-amber: #f2b544;
   --lz-green: #3ccf8e;
   --lz-red: #ff7a72;
   color-scheme: dark;
@@ -64,7 +72,7 @@ body {
   background: var(--lz-bg);
   color: var(--lz-text);
   font-family: var(--lz-font);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -76,18 +84,14 @@ body {
 }
 
 .lz :focus-visible {
-  outline: 2px solid var(--lz-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline: 2px solid var(--lz-text);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 .lz a {
-  color: var(--lz-accent);
+  color: var(--lz-text);
   text-decoration: none;
-}
-
-.lz a:hover {
-  text-decoration: underline;
 }
 
 /* :where() hält die Grundregeln schwach, damit Klassen sie überschreiben */
@@ -95,8 +99,9 @@ body {
 :where(.lz) h2,
 :where(.lz) h3 {
   margin: 0;
-  font-weight: 500;
-  line-height: 1.12;
+  font-weight: 510;
+  line-height: 1.1;
+  letter-spacing: -0.012em;
   text-wrap: balance;
 }
 
@@ -105,9 +110,8 @@ body {
 }
 
 .lz code,
-.lz pre,
-.lz .lz-mono {
-  font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+.lz pre {
+  font-family: var(--lz-mono);
 }
 
 .lz-mark {
@@ -116,41 +120,30 @@ body {
   flex: none;
 }
 
-.lz-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .lz-wrap {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 40px;
+  padding: 0 32px;
 }
 
 /* ---------------------------------------------------------------- Knöpfe */
 
+/* Nur Knöpfe sind rund (Pille), alles andere hat leicht gerundete Ecken */
 .lz-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 40px;
+  padding: 0 18px;
   border: 1px solid var(--lz-line-strong);
   border-radius: 999px;
   background: transparent;
   color: var(--lz-text);
   font: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 510;
   line-height: 1;
   cursor: pointer;
   transition: background-color 0.16s var(--lz-ease), border-color 0.16s var(--lz-ease), transform 0.16s var(--lz-ease);
@@ -158,7 +151,6 @@ body {
 
 .lz-btn:hover {
   background: var(--lz-surface-2);
-  text-decoration: none;
 }
 
 .lz-btn:active {
@@ -168,39 +160,37 @@ body {
 .lz-btn--primary {
   background: var(--lz-button);
   border-color: var(--lz-button);
-  color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--lz-on-button);
 }
 
 .lz-btn--primary:hover {
-  background: var(--lz-accent);
-  border-color: var(--lz-accent);
+  background: var(--lz-button-hover);
+  border-color: var(--lz-button-hover);
 }
 
 .lz-btn--small {
   min-height: 32px;
-  padding: 0 16px;
-  font-size: 14px;
+  padding: 0 14px;
+  font-size: 13px;
 }
 
-/* Links sind blau, Knöpfe und Logo nicht. Diese Regeln müssen «.lz a» schlagen. */
-.lz a.lz-btn,
-.lz a.lz-btn:hover {
-  color: var(--lz-text);
-  text-decoration: none;
+.lz-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
-.lz a.lz-btn--primary,
-.lz a.lz-btn--primary:hover {
-  color: #fff;
-}
-
-.lz a.lz-logo {
-  color: var(--lz-text);
+/* Diese Regeln müssen «.lz a» schlagen */
+.lz a.lz-btn--primary {
+  color: var(--lz-on-button);
 }
 
 .lz a.lz-nav__plain {
   color: var(--lz-muted);
+}
+
+.lz .lz-link {
+  color: var(--lz-text);
+  font-weight: 510;
 }
 
 /* ------------------------------------------------------------------- Nav */
@@ -217,26 +207,22 @@ body {
   display: flex;
   align-items: center;
   gap: 32px;
-  height: 64px;
+  height: 60px;
 }
 
 .lz-logo {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--lz-text);
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.lz-logo:hover {
-  text-decoration: none;
+  font-size: 15px;
+  font-weight: 590;
+  letter-spacing: -0.01em;
 }
 
 .lz-nav__links {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -244,15 +230,21 @@ body {
 
 .lz-nav__links a,
 .lz-nav__plain {
+  display: inline-block;
+  padding: 6px 10px;
   color: var(--lz-muted);
-  font-size: 14px;
+  font-size: 13px;
   transition: color 0.16s var(--lz-ease);
+}
+
+.lz .lz-nav__links a,
+.lz a.lz-nav__plain {
+  color: var(--lz-muted);
 }
 
 .lz .lz-nav__links a:hover,
 .lz a.lz-nav__plain:hover {
   color: var(--lz-text);
-  text-decoration: none;
 }
 
 .lz-nav__spacer {
@@ -262,11 +254,11 @@ body {
 .lz-nav__actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .lz-nav__signin {
-  margin-right: 8px;
+  margin-right: 4px;
 }
 
 .lz-icon-btn {
@@ -276,25 +268,24 @@ body {
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid var(--lz-line);
-  border-radius: 8px;
+  border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--lz-muted);
   font: inherit;
   cursor: pointer;
-  transition: color 0.16s var(--lz-ease), border-color 0.16s var(--lz-ease);
+  transition: color 0.16s var(--lz-ease), background-color 0.16s var(--lz-ease);
 }
 
 .lz .lz-icon-btn--text {
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-family: var(--lz-mono);
   font-size: 12px;
 }
 
 .lz .lz-icon-btn:hover {
   color: var(--lz-text);
-  border-color: var(--lz-line-strong);
-  text-decoration: none;
+  background: var(--lz-surface-2);
 }
 
 .lz-nav__burger,
@@ -305,80 +296,476 @@ body {
 /* ------------------------------------------------------------------ Hero */
 
 .lz-hero {
-  padding: 96px 0 128px;
+  padding: 120px 0 96px;
 }
 
 .lz-hero h1 {
-  font-size: clamp(40px, 5.6vw, 68px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  max-width: 16ch;
+  font-size: clamp(44px, 5.6vw, 72px);
+  line-height: 1;
+  letter-spacing: -0.024em;
+}
+
+/* Darunter eine Zeile: links die Einleitung, rechts klein das Neueste */
+.lz-hero__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: 28px;
 }
 
 .lz-hero__lead {
-  color: var(--lz-text-2);
-  font-size: 18px;
-  line-height: 28px;
+  max-width: 50ch;
+  color: var(--lz-muted);
+  font-size: 17px;
+  line-height: 26px;
   text-wrap: pretty;
+}
+
+.lz .lz-news {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--lz-muted);
+  font-size: 13px;
+  transition: color 0.16s var(--lz-ease);
+}
+
+.lz .lz-news svg {
+  transition: transform 0.2s var(--lz-ease);
+}
+
+.lz .lz-news:hover {
+  color: var(--lz-text);
+}
+
+.lz .lz-news:hover svg {
+  transform: translateX(2px);
 }
 
 .lz-hero__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: 36px;
 }
+
+.lz-hero .lz-hero__shot {
+  margin-top: 72px;
+}
+
+.lz-hero__stage {
+  position: relative;
+}
+
+/* ----------------------------------------------------------- Screenshots */
 
 .lz-shot {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: 12px;
-  background: #1f1f1f;
+  background: var(--lz-shot-bg);
 }
 
+.lz-frame {
+  overflow: hidden;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius);
+  background: var(--lz-shot-bg);
+}
+
+.lz-shotbox {
+  margin: 0;
+}
+
+.lz-shotbox figcaption {
+  margin-top: 14px;
+  color: var(--lz-muted);
+  font-size: 13px;
+}
+
+/* Ruhige Fläche für Ausschnitte in Originalgrösse */
+.lz-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 64px 32px;
+  border: 1px solid var(--lz-line);
+  border-radius: var(--lz-radius);
+  background: var(--lz-surface);
+}
+
+.lz-stage .lz-frame {
+  flex: none;
+  max-width: 100%;
+  border-radius: var(--lz-radius-s);
+}
+
+/* Übergabe im Chat und «Braucht dich» nebeneinander, beide in lesbarer Grösse */
+.lz-stage--team .lz-stage__a {
+  width: 429px;
+}
+
+.lz-stage--team .lz-stage__b {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lz-stage__one {
+  width: 520px;
+}
+
+/* ----------------------------------------------------------------- Die Welt */
+
+.lz-world {
+  margin: 0;
+}
+
+.lz-world figcaption {
+  margin-top: 14px;
+  color: var(--lz-muted);
+  font-size: 13px;
+}
+
+.lz-world__frame {
+  position: relative;
+  aspect-ratio: 1136 / 640;
+}
+
+.lz-world__poster,
+.lz-world__stage,
+.lz-world__stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lz-world__poster {
+  object-fit: cover;
+}
+
+[data-theme="dark"] .lz-if-light,
+:root:not([data-theme="dark"]) .lz-if-dark {
+  display: none;
+}
+
+/* Die Szene löst das Bild weich ab, sobald sie gezeichnet ist */
+.lz-world__stage {
+  opacity: 0;
+  transition: opacity 0.5s var(--lz-ease);
+}
+
+.is-ready .lz-world__stage {
+  opacity: 1;
+}
+
+.lz-world__stage canvas {
+  display: block;
+  cursor: grab;
+}
+
+.lz-world__stage canvas:active {
+  cursor: grabbing;
+}
+
+.lz-world__labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lz-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+}
+
+.lz-pin.is-top {
+  z-index: 99999 !important; /* über den Werten, die die Szene als Inline-Stil setzt */
+}
+
+.lz-pin > * {
+  flex: none;
+}
+
+.lz-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--lz-bg);
+  color: var(--lz-text);
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.lz-person i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lz-muted);
+}
+
+.lz-person.is-busy i {
+  background: var(--lz-level-1);
+}
+
+.lz-bubble,
+.lz-town {
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-bg);
+  color: var(--lz-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.lz-bubble {
+  width: max-content;
+  max-width: 220px;
+  margin-bottom: 6px;
+  padding: 7px 11px;
+}
+
+.lz-bubble--ask {
+  border-color: var(--lz-level-2);
+  pointer-events: auto;
+}
+
+.lz-bubble--ask div {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lz-town {
+  display: grid;
+  justify-items: center;
+  padding: 6px 12px;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.lz-town span {
+  color: var(--lz-muted);
+  font-size: 12px;
+}
+
+.lz-bubble--ask button,
+.lz-world__bar button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 999px;
+  background: var(--lz-bg);
+  color: var(--lz-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.16s var(--lz-ease);
+}
+
+.lz-bubble--ask button:hover,
+.lz-world__bar button:hover {
+  background: var(--lz-surface-2);
+}
+
+.lz-world__bar {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.lz-world__bar > * {
+  pointer-events: auto;
+}
+
+.lz-world__bar > div {
+  display: flex;
+  gap: 4px;
+}
+
+.lz-world__bar button[aria-pressed="true"] {
+  background: var(--lz-button);
+  border-color: var(--lz-button);
+  color: var(--lz-on-button);
+}
+
+/* ------------------------------------------------------------ Modellanbieter */
+
+.lz-models {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--lz-line);
+  border-left: 1px solid var(--lz-line);
+  list-style: none;
+}
+
+.lz-models li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 22px 24px 26px;
+  border-right: 1px solid var(--lz-line);
+  border-bottom: 1px solid var(--lz-line);
+}
+
+.lz-models b {
+  font-size: 15px;
+  font-weight: 510;
+}
+
+.lz-models small {
+  color: var(--lz-muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* ------------------------------------------------- Tools zum Verbinden (Tools.tsx) */
+
+.lz-tools {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--lz-line);
+  border-left: 1px solid var(--lz-line);
+  list-style: none;
+  perspective: 900px;
+}
+
+/* Das Feld zeichnet seine Linien selbst, damit sie beim Anheben mitgehen. Tiefe nur durch Grösse und Linie, ohne Schatten. */
+.lz-tool {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-width: 0;
+  height: 132px;
+  padding: 0 8px;
+  background: var(--lz-bg);
+  border-right: 1px solid var(--lz-line);
+  border-bottom: 1px solid var(--lz-line);
+  color: var(--lz-muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  transition: transform 0.45s var(--lz-ease), color 0.2s var(--lz-ease), outline-color 0.2s var(--lz-ease);
+  outline: 1px solid transparent;
+}
+
+.lz-tool svg {
+  width: 28px;
+  height: 28px;
+  transition: color 0.2s var(--lz-ease);
+}
+
+.lz-tool svg.is-word {
+  width: 52px;
+  height: 52px;
+  margin: -12px 0;
+}
+
+/* Mit Textfarbe gemischt, damit auch sehr dunkle und sehr helle Marken in beiden Themen zu sehen sind */
+.lz-tool.is-up svg {
+  color: color-mix(in srgb, var(--brand, var(--lz-text)) 72%, var(--lz-text));
+}
+
+.lz-tool b {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lz-tool.is-near {
+  z-index: 1;
+  transform: translateZ(34px);
+  outline-color: var(--lz-line);
+}
+
+.lz-tool.is-up {
+  z-index: 2;
+  transform: translateZ(96px);
+  color: var(--lz-text);
+  outline-color: var(--lz-line-strong);
+}
+
+/* Zwei Ausschnitte, leicht überlappend und versetzt */
 /* -------------------------------------------------------------- Abschnitte */
 
 .lz-section {
   padding: 128px 0;
-  scroll-margin-top: 64px;
-}
-
-.lz-section + .lz-section {
+  scroll-margin-top: 60px;
   border-top: 1px solid var(--lz-line);
 }
 
 .lz-section h2,
-.lz-columns h2 {
-  font-size: clamp(28px, 3.2vw, 40px);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+.lz-columns h2,
+.lz-wait h2,
+.lz .lz-levels__title {
+  font-size: clamp(30px, 3.4vw, 44px);
+  line-height: 1.05;
+  letter-spacing: -0.022em;
 }
 
-.lz-section__lead {
-  color: var(--lz-text-2);
-  font-size: 18px;
-  line-height: 28px;
-  text-wrap: pretty;
-}
-
-.lz-split {
+/* Kopf jedes Abschnitts: links die Überschrift, rechts Einleitung und Punkte, darunter das Bild in voller Breite */
+.lz-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 64px;
-  align-items: center;
+  align-items: start;
+  margin-bottom: 64px;
 }
 
-.lz-split__text {
+.lz-head h2 {
+  max-width: 16ch;
+}
+
+.lz-head__text {
   display: grid;
-  gap: 16px;
+  gap: 20px;
   max-width: 520px;
+  padding-top: 6px;
+}
+
+.lz-section__lead {
+  color: var(--lz-muted);
+  font-size: 17px;
+  line-height: 26px;
+  text-wrap: pretty;
 }
 
 .lz-points {
   display: grid;
-  gap: 12px;
-  margin: 8px 0 0;
+  gap: 10px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -387,8 +774,8 @@ body {
   position: relative;
   padding-left: 20px;
   color: var(--lz-text-2);
-  font-size: 15px;
-  line-height: 24px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .lz-points li::before {
@@ -401,64 +788,178 @@ body {
   background: var(--lz-muted);
 }
 
-/* ------------------------------------------------------ Was Lenzo anders macht */
+/* ------------------------------------------------------------ Drei Stufen */
 
-/* ----------------------------------------------------------- Screenshots */
+/* Links eine Ampel, die beim Scrollen stehen bleibt, rechts die drei Stufen. Die Stufe in der Mitte des
+   Bildschirms schaltet ihre Lampe ein. Die übrigen bleiben voll lesbar; der Zustand steckt nur in Lampe und Rahmen. */
+.lz-levels {
+  padding: 128px 0;
+  border-top: 1px solid var(--lz-line);
+  scroll-margin-top: 60px;
+}
 
-/* ------------------------------------------------------------- Modelle */
+.lz-levels__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 64px;
+  align-items: start;
+}
 
-.lz-models {
+.lz-levels__side {
+  position: sticky;
+  top: 120px;
+  display: grid;
+  gap: 40px;
+  justify-items: start;
+}
+
+.lz .lz-levels__title {
+  max-width: 14ch;
+}
+
+.lz-light {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 999px;
+  background: var(--lz-housing);
+}
+
+.lz-lamp {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--c) 16%, var(--lz-housing));
+  transition: background-color 0.5s var(--lz-ease);
+}
+
+.lz-lamp.is-on {
+  background: var(--c);
+}
+
+.lz-lamp--1,
+.lz-level--1 { --c: var(--lz-level-1); }
+.lz-lamp--2,
+.lz-level--2 { --c: var(--lz-level-2); }
+.lz-lamp--3,
+.lz-level--3 { --c: var(--lz-level-3); }
+
+.lz-levels__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--lz-line);
-  border-radius: 12px;
-  background: var(--lz-surface);
 }
 
-.lz-models li {
+.lz-level {
+  padding: 28px;
+  border: 1px solid var(--lz-line);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-surface);
+  transition: border-color 0.5s var(--lz-ease);
+}
+
+/* Aktive Stufe: Rahmen in ihrer Farbe (harte Linie, kein Leuchten) */
+.lz-level.is-on {
+  border-color: var(--c);
+}
+
+.lz-level small {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-}
-
-.lz-models li + li {
-  border-top: 1px solid var(--lz-line);
-}
-
-.lz-models li > span {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.lz-models b {
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.lz-models small {
+  gap: 8px;
   color: var(--lz-muted);
+  font-family: var(--lz-mono);
+  font-size: 12px;
+}
+
+.lz-level small i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.lz-level h3 {
+  margin-top: 12px;
+  font-size: clamp(22px, 2vw, 26px);
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+}
+
+.lz-level p {
+  margin-top: 8px;
+  color: var(--lz-muted);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.lz .lz-level code {
+  display: grid;
+  gap: 4px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--lz-line);
+  color: var(--lz-text-2);
   font-size: 13px;
 }
 
-.lz-models em {
-  flex: none;
+/* Die echte Freigabe-Karte (287x113) in Originalgrösse */
+.lz-level__shot {
+  overflow: hidden;
+  width: 409px;
+  max-width: 100%;
+  margin-top: 20px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-shot-bg);
+}
+
+/* ------------------------------------------------------------- Modelle */
+
+/* ------------------------------------------------------ Was drin ist, was kommt */
+
+/* Überschrift über der ganzen Breite, darunter «Schon drin» und «Kommt» als bündiges Raster: die Zellen teilen
+   sich ihre Haarlinien, vier Spalten auf dem Desktop, zwei auf dem Tablet, eine auf dem Handy */
+.lz .lz-facts__title {
+  max-width: 20ch;
+  margin-bottom: 56px;
+}
+
+.lz-facts {
+  display: grid;
+  gap: 48px;
+}
+
+.lz-facts__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--lz-line);
+  border-left: 1px solid var(--lz-line);
+}
+
+.lz-fact {
+  padding: 22px 24px 26px;
+  border-right: 1px solid var(--lz-line);
+  border-bottom: 1px solid var(--lz-line);
+}
+
+.lz-fact b {
+  display: block;
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 22px;
+}
+
+.lz-fact p {
+  margin-top: 8px;
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
-  font-size: 12px;
-  font-style: normal;
+  font-size: 14px;
+  line-height: 22px;
 }
-
-.lz-models li.ready em {
-  color: var(--lz-green);
-}
-
-/* -------------------------------------------------------------- Board */
-
-/* ---------------------------------------------------------------- Mehr */
 
 /* --------------------------------------------------- Neuigkeiten und Fragen */
 
@@ -482,7 +983,7 @@ body {
 
 .lz-log li {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
+  grid-template-columns: 112px minmax(0, 1fr);
   gap: 16px;
   padding: 16px 0;
   border-bottom: 1px solid var(--lz-line);
@@ -490,22 +991,22 @@ body {
 
 .lz-log time {
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-family: var(--lz-mono);
   font-size: 12px;
-  line-height: 24px;
+  line-height: 22px;
 }
 
 .lz-log b {
   display: block;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 24px;
+  font-size: 14px;
+  font-weight: 510;
+  line-height: 22px;
 }
 
 .lz-log p {
-  color: var(--lz-text-2);
+  color: var(--lz-muted);
   font-size: 14px;
-  line-height: 20px;
+  line-height: 21px;
 }
 
 .lz-faq {
@@ -524,8 +1025,8 @@ body {
   gap: 16px;
   min-height: 56px;
   padding: 12px 0;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 510;
   cursor: pointer;
   list-style: none;
 }
@@ -537,7 +1038,7 @@ body {
 .lz-faq summary::after {
   content: "+";
   color: var(--lz-muted);
-  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-family: var(--lz-mono);
   font-size: 16px;
   font-weight: 400;
 }
@@ -548,9 +1049,9 @@ body {
 
 .lz-faq details p {
   padding: 0 32px 16px 0;
-  color: var(--lz-text-2);
-  font-size: 15px;
-  line-height: 24px;
+  color: var(--lz-muted);
+  font-size: 14px;
+  line-height: 22px;
 }
 
 /* ------------------------------------------------------------- Warteliste */
@@ -558,16 +1059,16 @@ body {
 .lz-wait {
   padding: 128px 0;
   border-top: 1px solid var(--lz-line);
-  scroll-margin-top: 64px;
+  scroll-margin-top: 60px;
 }
 
 .lz-wait__card {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 48px;
+  gap: 64px;
   padding: 48px;
   border: 1px solid var(--lz-line);
-  border-radius: 16px;
+  border-radius: var(--lz-radius);
   background: var(--lz-surface);
 }
 
@@ -577,14 +1078,8 @@ body {
   gap: 16px;
 }
 
-.lz-wait h2 {
-  font-size: clamp(28px, 3.2vw, 40px);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
 .lz-wait__lead {
-  color: var(--lz-text-2);
+  color: var(--lz-muted);
   font-size: 16px;
   line-height: 24px;
   text-wrap: pretty;
@@ -611,14 +1106,19 @@ body {
   width: 100%;
   min-height: 40px;
   padding: 8px 12px;
-  /* Kräftiger als die übrigen Haarlinien: ein Eingabefeld braucht 3:1 Randkontrast (AA). */
-  border: 1px solid color-mix(in oklab, var(--lz-text) 45%, transparent);
-  border-radius: 8px;
-  background: var(--lz-surface-2);
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-bg);
   color: var(--lz-text);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   resize: vertical;
+  transition: border-color 0.16s var(--lz-ease);
+}
+
+.lz-form input:hover,
+.lz-form textarea:hover {
+  border-color: var(--lz-muted);
 }
 
 .lz-form input::placeholder,
@@ -645,6 +1145,12 @@ body {
   font-size: 13px;
 }
 
+.lz .lz-form__note a {
+  color: var(--lz-text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .lz-form__error {
   grid-column: 1 / -1;
   color: var(--lz-red);
@@ -655,11 +1161,12 @@ body {
   align-self: start;
   padding: 16px;
   border: 1px solid color-mix(in oklab, var(--lz-green) 40%, transparent);
-  border-radius: 8px;
+  border-radius: var(--lz-radius-s);
   color: var(--lz-green);
   font-size: 15px;
 }
 
+/* Für Menschen unsichtbar, nur Bots füllen das Feld (Spamschutz) */
 .lz-hp {
   position: absolute;
   left: -9999px;
@@ -690,7 +1197,7 @@ body {
 
 .lz-foot__brand p {
   color: var(--lz-muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .lz-foot nav {
@@ -702,7 +1209,7 @@ body {
 .lz .lz-foot nav a {
   padding: 4px 0;
   color: var(--lz-muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .lz .lz-foot nav a:hover {
@@ -715,15 +1222,104 @@ body {
   margin-top: 8px;
   border-top: 1px solid var(--lz-line);
   color: var(--lz-muted);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+/* Sprungmarke für die Tastatur: erst sichtbar, wenn sie den Fokus hat */
+.lz-skip {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--lz-button);
+  font-weight: 510;
+}
+
+.lz .lz-skip {
+  color: var(--lz-on-button);
+}
+
+.lz-skip:focus {
+  top: 12px;
+}
+
+.lz main:focus {
+  outline: none;
+}
+
+/* ------------------------------------------------------------- Bewegung */
+
+/* Elemente kommen ruhig ins Bild: etwas von unten, eingeblendet, gestaffelt über --i.
+   lz-motion setzt das Skript in index.html nur ohne reduzierte Bewegung. */
+.lz-motion [data-reveal] {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.7s var(--lz-ease), transform 0.7s var(--lz-ease);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+
+.lz-motion [data-reveal][data-in] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Die Freigabe-Karte springt nach dem Bild heraus, so wie sie im Chat erscheint */
+/* Die gestaffelten Stufen-Karten: Rahmenfarbe darf ohne Verzögerung wechseln */
+.lz-motion .lz-level[data-reveal] {
+  transition: opacity 0.7s var(--lz-ease) calc(var(--i, 0) * 80ms), transform 0.7s var(--lz-ease) calc(var(--i, 0) * 80ms), border-color 0.5s var(--lz-ease);
 }
 
 /* ------------------------------------------------------------- Anpassungen */
 
-@media (max-width: 1024px) {
-}
-
 @media (max-width: 960px) {
+  .lz-tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .lz-head,
+  .lz-levels__grid,
+  .lz-wait__card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .lz-head {
+    margin-bottom: 48px;
+  }
+
+  .lz-levels__side {
+    position: static;
+  }
+
+  /* Schmal: die Punkte in den Stufen tragen die Farbe */
+  .lz-light {
+    display: none;
+  }
+
+  .lz-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 72px;
+  }
+
+  .lz-facts__grid,
+  .lz-models {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lz-stage--team {
+    flex-direction: column;
+  }
+
+  .lz-stage--team .lz-stage__b {
+    flex: none;
+  }
+
+  .lz-wait__card {
+    padding: 32px;
+  }
+
 }
 
 @media (max-width: 860px) {
@@ -743,9 +1339,8 @@ body {
     top: 100%;
     left: 0;
     right: 0;
-    max-height: calc(100dvh - 64px);
+    max-height: calc(100dvh - 60px);
     overflow-y: auto;
-    border-top: 1px solid var(--lz-line);
     border-bottom: 1px solid var(--lz-line);
     background: var(--lz-bg);
   }
@@ -758,7 +1353,7 @@ body {
     display: grid;
     gap: 4px;
     margin: 0;
-    padding: 8px 24px 16px;
+    padding: 8px 32px 16px;
     list-style: none;
   }
 
@@ -768,227 +1363,124 @@ body {
     color: var(--lz-text);
     font-size: 15px;
   }
+
 }
 
 @media (max-width: 760px) {
+  .lz-tool {
+    height: 104px;
+    gap: 10px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
   .lz-wrap {
     padding: 0 16px;
-  }
-
-  .lz-hero {
-    padding: 56px 0 80px;
-  }
-
-  .lz-shot {
-    border-radius: 8px;
-  }
-
-  /* Auf dem Handy wäre der ganze Editor unlesbar klein: nur der Agent-Chat mit der Freigabe-Karte.
-     Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 1145, 290 breit, y 35 bis 500. */
-  .lz-hero__frame {
-    overflow: hidden;
-    aspect-ratio: 290 / 465;
-    border: 1px solid var(--lz-line-strong);
-    border-radius: 8px;
-    background: #1f1f1f;
-  }
-
-  .lz-hero__frame .lz-shot {
-    width: calc(100% * 1440 / 290);
-    max-width: none;
-    margin: calc(-100% * 35 / 290) 0 0 calc(-100% * 1145 / 290);
-    border: 0;
-    border-radius: 0;
-  }
-
-  .lz-section,
-  .lz-wait {
-    padding: 80px 0;
   }
 
   .lz-nav__panel ul {
     padding: 8px 16px 16px;
   }
 
-  .lz-form {
+  .lz-hero {
+    padding: 64px 0 64px;
+  }
+
+  .lz-hero__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .lz-hero__actions {
+    margin-top: 28px;
+  }
+
+  .lz-hero .lz-hero__shot {
+    margin-top: 48px;
+  }
+
+  /* Auf dem Handy wäre die ganze App unlesbar klein: nur der Chat mit der Karte zum Übernehmen.
+     Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 250, 484 breit, y 0 bis 456. */
+  .lz-hero__frame {
+    aspect-ratio: 484 / 456;
+  }
+
+  .lz-hero__frame .lz-shot {
+    width: calc(100% * 1440 / 484);
+    max-width: none;
+    margin: 0 0 0 calc(-100% * 250 / 484);
+  }
+
+  .lz-section,
+  .lz-levels,
+  .lz-wait {
+    padding: 80px 0;
+  }
+
+  .lz-stage {
+    padding: 32px 16px;
+  }
+
+  /* «Braucht dich» wäre in voller Breite unlesbar klein: nur die linke Hälfte mit den Fragen */
+  .lz-stage--team .lz-stage__b .lz-shot {
+    width: 190%;
+    max-width: none;
+  }
+
+  .lz-world__frame {
+    aspect-ratio: 4 / 5;
+  }
+
+  .lz-world__bar {
+    flex-wrap: wrap;
+  }
+
+  .lz-models {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .lz-wait__card {
-    padding: 24px;
+    padding: 24px 16px;
+  }
+
+  .lz-facts__grid,
+  .lz-form,
+  .lz-log li {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lz-log li {
-    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
 }
 
+/* Handy: unter 16px zoomt das iPhone beim Antippen in das Feld; Links im Footer brauchen 44px zum Antippen */
+@media (pointer: coarse) {
+  .lz-form input,
+  .lz-form textarea {
+    font-size: 16px;
+  }
+
+  .lz-foot nav a,
+  .lz-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .lz-tool.is-up,
+  .lz-tool.is-near {
+    transform: none;
+  }
+
   .lz *,
   .lz *::before,
   .lz *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
   }
 }
-
-/* Sprungmarke für die Tastatur: erst sichtbar, wenn sie den Fokus hat */
-.lz-skip {
-  position: absolute;
-  left: 12px;
-  top: -48px;
-  z-index: 100;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: var(--lz-button);
-  color: #fff;
-  font-weight: 500;
-}
-
-.lz .lz-skip {
-  color: #fff;
-}
-
-.lz-skip:focus {
-  top: 12px;
-}
-
-.lz main:focus {
-  outline: none;
-}
-
-/* Handy: unter 16px zoomt das iPhone beim Antippen in das Feld */
-@media (pointer: coarse) { .lz-form input, .lz-form textarea { font-size: 16px; } }
-
-/* ======================================================= Richtung «Drei Stufen» */
-
-/* Harte Kanten überall: keine Rundungen, keine Schatten */
-.lz-btn, .lz-icon-btn, .lz-shot, .lz-models, .lz-wait__card, .lz-form input, .lz-form textarea, .lz-faq details, .lz-skip, .lz-hero__frame { border-radius: 0 !important; box-shadow: none !important; }
-
-.lz-btn--primary { background: var(--lz-button); border-color: var(--lz-button); color: var(--lz-on-button); font-weight: 700; }
-.lz-btn--primary:hover { background: var(--lz-text-2); border-color: var(--lz-text-2); }
-.lz a.lz-btn--primary, .lz a.lz-btn--primary:hover { color: var(--lz-on-button); }
-.lz-btn { border-width: 2px; font-weight: 700; }
-.lz-skip { background: var(--lz-button); }
-.lz .lz-skip { color: var(--lz-on-button); }
-.lz :focus-visible { outline: 3px solid var(--lz-text); outline-offset: 3px; }
-.lz .lz-link { color: var(--lz-text); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-
-.lz-logo { font-weight: 700; }
-.lz-nav { background: var(--lz-bg); border-bottom: 1px solid var(--lz-line); }
-.lz-nav__links a, .lz-nav__plain { font-size: 15px; }
-
-/* Überschriften: schwer und eng */
-.lz h1, .lz h2, .lz h3 { font-weight: 800; letter-spacing: -0.025em; }
-.lz-section h2, .lz-columns h2 { font-size: clamp(32px, 3.4vw, 48px); line-height: 1; }
-
-.lz-hero { padding: 72px 0 56px; }
-.lz-hero h1 { font-size: clamp(48px, 8vw, 120px); line-height: 0.92; letter-spacing: -0.04em; max-width: 12ch; margin: 0; }
-.lz-hero__lead { max-width: 48ch; margin: 32px 0 0; font-size: 20px; color: var(--lz-text-2); }
-.lz-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; margin-top: 36px; }
-.lz-hero__actions .lz-btn { min-height: 52px; padding: 0 26px; font-size: 17px; }
-
-/* Die drei Stufen: links eine Ampel, die beim Scrollen stehen bleibt, rechts ruhige Cards. Farbe nur im Licht. */
-.lz-levels { padding: 120px 0; border-top: 1px solid var(--lz-line); }
-.lz-levels__grid { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
-.lz-levels__side { position: sticky; top: 120px; display: grid; gap: 40px; justify-items: start; }
-.lz .lz-levels__title { margin: 0; max-width: 14ch; font-size: clamp(32px, 3.4vw, 48px); line-height: 1; }
-.lz-light { display: grid; gap: 14px; padding: 16px; background: #15171a; border: 1px solid var(--lz-line); border-radius: 28px; }
-.lz-lamp { width: 72px; height: 72px; border-radius: 50%; transition: background-color 0.5s var(--lz-ease), box-shadow 0.5s var(--lz-ease); }
-.lz-lamp--3 { --c: #e5484d; }
-.lz-lamp--2 { --c: #f2b544; }
-.lz-lamp--1 { --c: #30a46c; }
-.lz-lamp { background: color-mix(in oklab, var(--c) 16%, #15171a); }
-.lz-lamp.is-on { background: var(--c); box-shadow: 0 0 36px color-mix(in oklab, var(--c) 60%, transparent) !important; }
-.lz-levels__list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.lz-level { --c: #30a46c; padding: 28px; border: 1px solid var(--lz-line); background: var(--lz-bg); opacity: 0.45; transition: opacity 0.5s var(--lz-ease), border-color 0.5s var(--lz-ease); }
-.lz-level--2 { --c: #f2b544; }
-.lz-level--3 { --c: #e5484d; }
-.lz-level.is-on { opacity: 1; border-color: color-mix(in oklab, var(--c) 70%, var(--lz-line)); }
-.lz-level small { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--lz-muted); }
-.lz-level small i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.lz-level h3 { margin: 12px 0 0; font-size: clamp(24px, 2.2vw, 32px); line-height: 1.05; }
-.lz-level p { margin: 10px 0 0; font-size: 17px; color: var(--lz-text-2); }
-.lz .lz-level code { display: grid; gap: 4px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--lz-line); font-size: 14px; color: var(--lz-muted); }
-.lz-level__ask { display: flex; gap: 8px; margin-top: 16px; }
-.lz-level__ask b { padding: 7px 14px; border: 1px solid var(--lz-line-strong); font-size: 14px; }
-.lz-level__ask b:first-child { background: var(--lz-button); color: var(--lz-on-button); }
-@media (prefers-reduced-motion: reduce) { .lz-lamp, .lz-level { transition: none; } }
-
-/* Screenshot neben dem Text, im Rahmen aus Tinte */
-.lz-section { padding: 120px 0; }
-.lz-section + .lz-section { border-top: 1px solid var(--lz-line); }
-.lz-split { grid-template-columns: 5fr 7fr; gap: 56px; align-items: start; }
-.lz-shotbox { margin: 0; }
-.lz-shotbox .lz-shot { border: 1px solid var(--lz-line-strong); }
-.lz-shotbox figcaption { margin-top: 12px; color: var(--lz-muted); font-size: 14px; }
-.lz-points li::before { border-radius: 0; background: var(--lz-text); }
-
-.lz-models { border: 1px solid var(--lz-line-strong); background: none; }
-.lz-models li.ready em { color: var(--lz-green); font-weight: 700; }
-
-/* Was drin ist, was kommt: zwei Spalten, dicke Linie über jedem Punkt */
-.lz-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; margin-top: 40px; }
-.lz-facts__head { margin: 0 0 8px; font-size: 15px !important; font-weight: 700 !important; letter-spacing: 0 !important; color: var(--lz-muted); }
-.lz-fact { padding: 22px 0; border-top: 1px solid var(--lz-line-strong); }
-.lz-fact b { font-size: 20px; }
-.lz-fact p { margin: 6px 0 0; color: var(--lz-text-2); }
-.lz-facts > div:last-child .lz-fact { border-top-color: var(--lz-line); }
-
-.lz-wait__card { background: none; border: 1px solid var(--lz-line-strong); }
-.lz-form input, .lz-form textarea { border: 1px solid var(--lz-line-strong); background: var(--lz-bg); }
-.lz-faq details { border-top: 1px solid var(--lz-line); }
-
-@media (max-width: 960px) {
-  .lz-levels__grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .lz-levels__side { position: static; }
-  .lz-light { display: none; } /* schmal: die Punkte in den Cards tragen die Farbe */
-  .lz-facts { grid-template-columns: 1fr; gap: 40px; }
-  .lz-split { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 760px) {
-  .lz-hero { padding: 48px 0 40px; }
-  .lz-section { padding: 80px 0; }
-  .lz-levels { padding: 80px 0; }
-}
-
-/* Business-Raster: jede Sektion gleich gebaut, links eine Spalte mit der Überschrift (4/12), rechts der Inhalt (8/12).
-   Eine linke Kante für alles, nichts zentriert. */
-.lz-hero { padding: 96px 0 88px; }
-.lz-hero h1 { font-size: clamp(44px, 6vw, 88px); line-height: 0.95; max-width: 13ch; }
-.lz-hero__lead { max-width: 52ch; margin-top: 28px; font-size: 19px; }
-.lz-split, .lz-levels__grid, .lz-wait__card { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 64px; align-items: start; }
-.lz-split__text { position: sticky; top: 112px; }
-.lz-section h2, .lz-columns h2, .lz-wait h2, .lz .lz-levels__title { font-size: clamp(28px, 2.6vw, 40px); line-height: 1.05; letter-spacing: -0.02em; }
-.lz-section__lead { font-size: 17px; line-height: 26px; }
-.lz-facts { grid-template-columns: 1fr 1fr; gap: 0 40px; margin-top: 0; }
-.lz-fact { border-top: 1px solid var(--lz-line); }
-.lz-wait__card { padding: 0; border: 0; }
-.lz-wait { padding: 120px 0; }
-@media (max-width: 960px) {
-  .lz-split, .lz-levels__grid, .lz-wait__card { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .lz-split__text { position: static; }
-  .lz-facts { grid-template-columns: 1fr; }
-}
-@media (max-width: 760px) { .lz-wrap { padding: 0 20px; } }
-/* Schon drin und Kommt untereinander, je zwei Spalten: sonst ist eine Spalte dreimal so lang wie die andere */
-.lz-facts { grid-template-columns: minmax(0, 1fr); gap: 48px; }
-.lz-facts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
-.lz-facts > div > h3 { grid-column: 1 / -1; }
-@media (max-width: 760px) { .lz-facts > div { grid-template-columns: minmax(0, 1fr); } }
-
-/* Unslop-Feinschliff: Gewicht 600 statt 800/700 (Hierarchie über Grösse), keine enge Laufweite bei kleinen Titeln */
-.lz h1, .lz h2 { font-weight: 600; }
-.lz h3 { font-weight: 600; letter-spacing: -0.01em; }
-.lz-btn, .lz-btn--primary, .lz .lz-link, .lz-logo, .lz-level small, .lz-models li.ready em { font-weight: 600; }
-.lz .lz-facts__head { font-weight: 600 !important; }
-
-/* Handy: muss nach dem Business-Raster stehen, sonst gelten dessen Desktop-Abstände */
-@media (max-width: 960px) { .lz-columns { grid-template-columns: minmax(0, 1fr); gap: 72px; } }
-@media (max-width: 760px) {
-  .lz-hero { padding: 48px 0 56px; }
-  .lz-section, .lz-levels, .lz-wait { padding: 72px 0; }
-  .lz-hero__actions { gap: 24px; margin-top: 32px; }
-}
-@media (pointer: coarse) { .lz-foot nav a, .lz-foot a { display: inline-flex; align-items: center; min-height: 44px; } }

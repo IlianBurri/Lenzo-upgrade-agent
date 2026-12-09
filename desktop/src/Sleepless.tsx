@@ -1,4 +1,4 @@
-// Sleepless-Schalter (power.rs): Laptop zuklappen, Agenten arbeiten weiter, solange Lenzo läuft.
+// Sleepless-Schalter (power.rs): Laptop zuklappen, Agenten arbeiten weiter, solange Lenzo läuft (Windows und Linux).
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -23,7 +23,7 @@ export function SleeplessSetting() {
     <div className="settings-card">
       <div>
         <b>Weiterarbeiten bei zugeklapptem Laptop</b>
-        <p className="muted">Solange Lenzo läuft, schläft der Laptop weder beim Zuklappen noch im Leerlauf. So arbeiten Agenten weiter, auch in der Tasche. Achtung: Der Laptop kann dabei warm werden und braucht mehr Akku. Beim Ausschalten oder Beenden von Lenzo gilt wieder deine Windows-Einstellung.</p>
+        <p className="muted">Solange Lenzo läuft, schläft der Laptop weder beim Zuklappen noch im Leerlauf. So arbeiten Agenten weiter, auch in der Tasche. Achtung: Der Laptop kann dabei warm werden und braucht mehr Akku. Beim Ausschalten oder Beenden von Lenzo gelten wieder deine Einstellungen. Unter Windows und Linux (mit systemd).</p>
         {error && <p className="error">{error}</p>}
       </div>
       <label className="switch" title={on ? "Ausschalten" : "Einschalten"}>

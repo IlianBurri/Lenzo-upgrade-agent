@@ -1,0 +1,100 @@
+# Prüfung bei jedem Pull Request und nach dem Mergen: Typen und Tests (schnell), dazu der Rust-Teil der Desktop-App
+# unter Linux und Windows, wenn sich dort etwas geändert hat (Windows-Minuten zählen in privaten Repos doppelt).
+name: Prüfung
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ein neuer Push bricht den Lauf des alten Stands ab, auf main läuft jeder zu Ende
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Typen und Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      desktop: ${{ steps.geaendert.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: Hat sich an der Desktop-App etwas geändert?
+        id: geaendert
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null || ! git diff --quiet "$BASE...HEAD" -- desktop .github/workflows; then
+            echo "desktop=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "desktop=nein" >> "$GITHUB_OUTPUT"
+          fi
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - name: Typen (Server, Website, API)
+        run: npm run typecheck
+      - name: Typen (Desktop)
+        run: npx tsc --noEmit --noUnusedLocals
+        working-directory: desktop
+      - name: Tests
+        run: npm test
+      - name: Oberfläche der Desktop-App bauen
+        run: npx vite build
+        working-directory: desktop
+
+  rust:
+    name: Rust (${{ matrix.name }})
+    needs: tests
+    if: needs.tests.outputs.desktop == 'ja'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bibliotheken für die App-Ansicht
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libdbus-1-dev libssl-dev pkg-config
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop/src-tauri
+      # Tauri bettet die gebaute Oberfläche ein. Für Prüfung und Tests reicht eine leere Seite.
+      - name: Platzhalter für die Oberfläche
+        shell: bash
+        run: mkdir -p ../dist && echo '<!doctype html>' > ../dist/index.html
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --lib

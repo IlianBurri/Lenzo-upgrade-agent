@@ -2,8 +2,10 @@ mod agents;
 mod ai;
 mod calendar;
 mod browser;
+mod chats;
 mod claude;
 mod codex;
+mod copies;
 mod drafts;
 mod files;
 mod git;
@@ -46,6 +48,7 @@ pub fn run() {
     }));
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(files::Root::default())
@@ -65,6 +68,21 @@ pub fn run() {
             files::write_file,
             files::create_dir,
             files::append_line,
+            copies::copy_prepare,
+            copies::copy_changes,
+            copies::copy_diff,
+            copies::copy_clues,
+            copies::copy_check,
+            copies::copy_take,
+            copies::copy_taken,
+            copies::copy_undo,
+            copies::copy_discard,
+            copies::copy_catch_up,
+            copies::copy_release,
+            chats::chats_list,
+            chats::chats_read,
+            chats::chats_save,
+            chats::chats_delete,
             llm::llm_request,
             llm::run_command,
             llm::search_files,
@@ -111,6 +129,9 @@ pub fn run() {
             github::gh_pulls,
             github::gh_pr_diff,
             github::gh_pr_comment,
+            github::gh_checks,
+            github::gh_check_log,
+            github::gh_issues,
             files::attach_file,
             drafts::create_draft,
             drafts::is_draft,
@@ -161,6 +182,7 @@ pub fn run() {
             slack::sl_resume,
             slack::sl_manifest,
             power::awake_set,
+            oauth::open_link,
             workspace::ws_connect,
             workspace::ws_status,
             workspace::ws_disconnect,

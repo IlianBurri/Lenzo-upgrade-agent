@@ -1,8 +1,10 @@
-// Die Startseite von Lenzo IDE. Englisch unter /, Deutsch unter /de.
-// Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard (web/DESIGN.md).
-import { useEffect, useState, type FormEvent } from "react";
+// Die Startseite von Lenzo (Desktop-App). Englisch unter /, Deutsch unter /de.
+// Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard, Formensprache nach Linear: ruhig, dicht, Haarlinien.
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { COPY, type Lang } from "./copy";
-import { Icon, Mark, ModelsMock, Shot } from "./mock";
+import { Icon, Mark, Models, Shot } from "./mock";
+import { Tools } from "./Tools";
+import { World } from "./World";
 
 const THEME_KEY = "lenzo:site-theme";
 type Theme = "dark" | "light";
@@ -29,6 +31,39 @@ function useTheme() {
   return [theme, toggle] as const;
 }
 
+/**
+ * Ruhiges Einblenden beim Scrollen: Elemente mit data-reveal bekommen data-in, sobald sie ins Bild kommen.
+ * Ein Attribut statt einer Klasse, weil React className neu setzt (die Stufen schalten ihre Klasse um).
+ * Nur wenn das Skript in index.html lz-motion gesetzt hat (keine reduzierte Bewegung); sonst ist alles sofort da.
+ */
+function useReveal() {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.revealReady = "1";
+    if (!root.classList.contains("lz-motion")) return;
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.setAttribute("data-in", "");
+      io.unobserve(e.target);
+    }), { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll("[data-reveal]").forEach((x) => io.observe(x));
+    return () => io.disconnect();
+  }, []);
+}
+
+/** Abschnittskopf wie überall auf der Seite: links die Überschrift, rechts Einleitung und Punkte */
+function Head({ id, title, lead, points }: { id: string; title: string; lead: string; points?: string[] }) {
+  return (
+    <div className="lz-head" data-reveal>
+      <h2 id={id}>{title}</h2>
+      <div className="lz-head__text">
+        <p className="lz-section__lead">{lead}</p>
+        {points && <Points items={points} />}
+      </div>
+    </div>
+  );
+}
+
 const Points = ({ items }: { items: string[] }) => (
   <ul className="lz-points">
     {items.map((x) => <li key={x}>{x}</li>)}
@@ -50,19 +85,20 @@ function Levels({ c }: { c: (typeof COPY)[Lang] }) {
     <section className="lz-levels" id="why" aria-labelledby="lz-levels-title">
       <div className="lz-wrap lz-levels__grid">
         <div className="lz-levels__side">
-          <h2 id="lz-levels-title" className="lz-levels__title">{c.levels.title}</h2>
+          <h2 id="lz-levels-title" className="lz-levels__title" data-reveal>{c.levels.title}</h2>
           <div className="lz-light" aria-hidden="true">
             {[2, 1, 0].map((i) => <span key={i} className={`lz-lamp lz-lamp--${i + 1}${on === i ? " is-on" : ""}`} />)}
           </div>
         </div>
         <ol className="lz-levels__list">
           {c.levels.items.map(([step, title, text, code], i) => (
-            <li key={step} className={`lz-level lz-level--${i + 1}${on === i ? " is-on" : ""}`}>
+            <li key={step} className={`lz-level lz-level--${i + 1}${on === i ? " is-on" : ""}`} data-reveal style={{ "--i": i } as CSSProperties}>
               <small><i aria-hidden="true" />{step}</small>
               <h3>{title}</h3>
               <p>{text}</p>
               <code>{code.map((line) => <span key={line}>{line}</span>)}</code>
-              {i === 2 && <span className="lz-level__ask" aria-hidden="true"><b>{c.levels.allow}</b><b>{c.levels.deny}</b></span>}
+              {/* Die echte Freigabe-Karte aus der App statt nachgebauter Knöpfe */}
+              {i === 2 && <div className="lz-level__shot"><Shot src="/site/desktop-approval.webp" alt={c.levels.alt} width={407} height={172} /></div>}
             </li>
           ))}
         </ol>
@@ -100,7 +136,7 @@ function Waitlist({ lang, c }: { lang: Lang; c: (typeof COPY)[Lang] }) {
   return (
     <section className="lz-wait" id="waitlist" aria-labelledby="lz-wait-title">
       <div className="lz-wrap">
-        <div className="lz-wait__card">
+        <div className="lz-wait__card" data-reveal>
           <div className="lz-wait__intro">
             <h2 id="lz-wait-title">{t.title}</h2>
             <p className="lz-wait__lead">{t.lead}</p>
@@ -146,9 +182,12 @@ export function Site({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   const [theme, toggleTheme] = useTheme();
   const [menu, setMenu] = useState(false);
+  useReveal();
 
   const nav = [
+    ["#world", c.nav.world],
     ["#why", c.nav.features],
+    ["#team", c.nav.team],
     ["#models", c.nav.models],
     ["#changelog", c.nav.changelog],
     ["#faq", c.nav.faq],
@@ -160,7 +199,7 @@ export function Site({ lang }: { lang: Lang }) {
       <header className="lz-nav">
         <div className="lz-wrap lz-nav__inner">
           <a className="lz-logo" href={lang === "de" ? "/de" : "/"} aria-label={c.nav.home}>
-            <Mark size={22} /> Lenzo IDE
+            <Mark size={22} /> Lenzo
           </a>
           <nav aria-label="Primary">
             <ul className="lz-nav__links">
@@ -201,61 +240,83 @@ export function Site({ lang }: { lang: Lang }) {
       <main id="main" tabIndex={-1}>
         <section className="lz-hero" aria-labelledby="lz-hero-title">
           <div className="lz-wrap">
-            <h1 id="lz-hero-title">{c.hero.title}</h1>
-            <p className="lz-hero__lead">{c.hero.lead}</p>
-            <div className="lz-hero__actions">
-              <a className="lz-btn lz-btn--primary" href="#waitlist">{c.hero.primary}</a>
-              <a className="lz-link" href="#why">{c.hero.secondary}</a>
+            <h1 id="lz-hero-title" data-reveal>{c.hero.title}</h1>
+            <div className="lz-hero__row" data-reveal style={{ "--i": 1 } as CSSProperties}>
+              <p className="lz-hero__lead">{c.hero.lead}</p>
+              <a className="lz-news" href="#changelog">{c.hero.news} <Icon name="arrow" size={14} /></a>
             </div>
+            <div className="lz-hero__actions" data-reveal style={{ "--i": 2 } as CSSProperties}>
+              <a className="lz-btn lz-btn--primary" href="#waitlist">{c.hero.primary}</a>
+              <a className="lz-btn lz-btn--ghost" href="#world">{c.hero.secondary}</a>
+            </div>
+            {/* Das Produkt gleich im ersten Bild.
+                Auf dem Handy nur der Agent-Chat. */}
+            <figure className="lz-shotbox lz-hero__shot" data-reveal style={{ "--i": 3 } as CSSProperties}>
+              <div className="lz-hero__stage">
+                <div className="lz-frame lz-hero__frame"><Shot src="/site/desktop-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
+              </div>
+              <figcaption>{c.hero.caption}</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section className="lz-section" id="world" aria-labelledby="lz-world-title">
+          <div className="lz-wrap">
+            <Head id="lz-world-title" title={c.world.title} lead={c.world.lead} points={c.world.points} />
+            <World c={c} dark={theme === "dark"} />
           </div>
         </section>
 
         {/* Das Signaturelement: die drei Stufen, nach denen Lenzo jede Handlung entscheidet (desktop/src/permissions.ts) */}
         <Levels c={c} />
 
-        <section className="lz-section" aria-labelledby="lz-editor-title">
-          <div className="lz-wrap lz-split">
-            <div className="lz-split__text">
-              <h2 id="lz-editor-title">{c.editor.title}</h2>
-              <p className="lz-section__lead">{c.editor.lead}</p>
-              <Points items={c.editor.points} />
+        <section className="lz-section" id="team" aria-labelledby="lz-team-title">
+          <div className="lz-wrap">
+            <Head id="lz-team-title" title={c.team.title} lead={c.team.lead} points={c.team.points} />
+            {/* Echte Ausschnitte aus der App, in Originalgrösse auf einer ruhigen Fläche */}
+            <div className="lz-stage lz-stage--team" data-reveal>
+              <div className="lz-frame lz-stage__a"><Shot src="/site/desktop-team.webp" alt={c.team.alt} width={427} height={309} /></div>
+              <div className="lz-frame lz-stage__b"><Shot src="/site/desktop-inbox.webp" alt={c.team.inboxAlt} width={744} height={316} /></div>
             </div>
-            <figure className="lz-shotbox">
-              <div className="lz-hero__frame"><Shot src="/site/ide-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
-              <figcaption>{c.hero.caption}</figcaption>
-            </figure>
+          </div>
+        </section>
+
+        <section className="lz-section" id="copies" aria-labelledby="lz-copies-title">
+          <div className="lz-wrap">
+            <Head id="lz-copies-title" title={c.copies.title} lead={c.copies.lead} points={c.copies.points} />
+            <div className="lz-stage" data-reveal>
+              <div className="lz-frame lz-stage__one"><Shot src="/site/desktop-copy.webp" alt={c.copies.alt} width={407} height={363} /></div>
+            </div>
           </div>
         </section>
 
         <section className="lz-section" id="models" aria-labelledby="lz-models-title">
-          <div className="lz-wrap lz-split">
-            <div className="lz-split__text">
-              <h2 id="lz-models-title">{c.models.title}</h2>
-              <p className="lz-section__lead">{c.models.lead}</p>
-            </div>
-            <ModelsMock c={c} />
+          <div className="lz-wrap">
+            <Head id="lz-models-title" title={c.models.title} lead={c.models.lead} />
+            <div data-reveal><Models c={c} /></div>
           </div>
         </section>
 
-        {/* Alles, was es gibt, und alles, was kommt, an einer Stelle statt Abzeichen an jedem Punkt */}
-        <section className="lz-section" aria-labelledby="lz-next-title">
-          <div className="lz-wrap lz-split">
-            <div className="lz-split__text"><h2 id="lz-next-title">{c.next.title}</h2></div>
-            <div className="lz-facts">
-              <div>
-                <h3 className="lz-facts__head">{c.next.now}</h3>
-                {c.why.items.filter(([, , soon]) => !soon).map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
-              </div>
-              <div>
-                <h3 className="lz-facts__head">{c.next.later}</h3>
-                {[...c.why.items.filter(([, , soon]) => soon).map(([t, x]) => [t, x]), [c.knowledge.title, c.knowledge.lead], ...c.more.items].map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
+        <section className="lz-section" id="tools" aria-labelledby="lz-tools-title">
+          <div className="lz-wrap">
+            <Head id="lz-tools-title" title={c.tools.title} lead={c.tools.lead} points={c.tools.points} />
+            <div data-reveal><Tools c={c} /></div>
+          </div>
+        </section>
+
+        <section className="lz-section" aria-labelledby="lz-facts-title">
+          <div className="lz-wrap">
+            <h2 id="lz-facts-title" className="lz-facts__title" data-reveal>{c.facts.title}</h2>
+            <div className="lz-facts" data-reveal>
+              <div className="lz-facts__grid">
+                {c.facts.items.map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
               </div>
             </div>
           </div>
         </section>
 
         <section className="lz-section" aria-label={`${c.changelog.title} / ${c.faq.title}`}>
-          <div className="lz-wrap lz-columns">
+          <div className="lz-wrap lz-columns" data-reveal>
             <div id="changelog">
               <h2>{c.changelog.title}</h2>
               <ol className="lz-log">
@@ -290,7 +351,7 @@ export function Site({ lang }: { lang: Lang }) {
       <footer className="lz-foot">
         <div className="lz-wrap lz-foot__inner">
           <div className="lz-foot__brand">
-            <span className="lz-logo"><Mark size={20} /> Lenzo IDE</span>
+            <span className="lz-logo"><Mark size={20} /> Lenzo</span>
             <p>{c.footer.tagline}</p>
           </div>
           <nav aria-label="Legal">

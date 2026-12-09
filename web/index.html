@@ -3,23 +3,28 @@
   <head>
     <meta charset="utf-8" />
     <script>
-      // Hell oder dunkel vor dem ersten Bild setzen: die eigene Wahl, sonst die Einstellung des Systems.
+      // Hell oder dunkel vor dem ersten Bild setzen: die eigene Wahl, sonst dunkel.
+      var d = document.documentElement;
       try {
-        var t = localStorage.getItem("lenzo:site-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-        document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
+        d.dataset.theme = localStorage.getItem("lenzo:site-theme") === "light" ? "light" : "dark";
       } catch (e) {
-        document.documentElement.dataset.theme = "dark";
+        d.dataset.theme = "dark";
+      }
+      // Einblenden beim Scrollen nur ohne reduzierte Bewegung. Kommt das Seitenskript nicht, bleibt nichts versteckt.
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        d.classList.add("lz-motion");
+        setTimeout(function () { if (!d.dataset.revealReady) d.classList.remove("lz-motion"); }, 2500);
       }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Lenzo IDE</title>
+    <title>Lenzo</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b0c0e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#08090a" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Lenzo IDE" />
+    <meta name="apple-mobile-web-app-title" content="Lenzo" />
   </head>
   <body>
     <div id="root"></div>

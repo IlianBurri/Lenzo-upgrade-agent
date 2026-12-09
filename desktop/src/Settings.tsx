@@ -28,11 +28,11 @@ function WissenToggle() {
     </label>
   );
 }
-import { WALLPAPERS, loadOwnWallpaper, previewColors, saveOwnWallpaper, shrinkWallpaper } from "./wallpapers";
 import {
-  ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, GLASSES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, THEMES, resolveTheme,
+  ACCENTS, DEFAULT_APPEARANCE, DENSITIES, FONTS, FONT_SIZES, MOTIONS, PALETTES, RADII, SIDEBARS, STYLES, resolveTheme,
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
+import { ThemeSelector, type ThemePalette } from "./rare/ThemeSelector";
 
 type Section = "allgemein" | "aussehen" | "konto" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 // Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
@@ -45,13 +45,13 @@ export const SECTIONS: [Section, string, LucideIcon, string][] = [
 const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
 const KEYWORDS: Partial<Record<Section, string>> = {
-  abo: "abo limit woche verbrauch nutzung claude", allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel glas liquid hintergrund schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
+  abo: "abo limit woche verbrauch nutzung claude", allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
   verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord slack freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
   ["Strg K", "Befehle: alles suchen und ausführen (auch Strg Umschalt P)"], ["Strg B", "Seitenleiste ein- und ausblenden"], ["Strg ,", "Einstellungen"], ["Strg \\", "Wissen daneben öffnen"],
   ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
-  ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Agenten-Fenster weglegen, Menüs schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
+  ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Menüs und Fenster schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
 ];
 
 export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUsage }: { onAccountChange: () => void; look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void; usage?: Usage; onUsage?: (u: Usage) => void }) {
@@ -106,6 +106,12 @@ export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUs
           <div className="settings-stack">
             <p><b>Lenzo Desktop</b> <span className="muted">0.1.0</span></p>
             <p className="muted">Deine Agenten laufen lokal über Claude Code oder Codex mit deinem eigenen Abo. Schlüssel liegen im Schlüsselbund des Systems, Einstellungen und Agenten auf diesem Gerät.</p>
+            <h4>Danke an</h4>
+            <p className="muted credits">
+              Modellauswahl, Fluid Orb, Ordner, Chat-Eingabe, Status, Websuche und Theme-Auswahl nach Komponenten von{" "}
+              <a href="https://rareui.com" onClick={(e) => { e.preventDefault(); void invoke("open_link", { url: "https://rareui.com" }); }}>Rare UI</a>{" "}
+              (© 2026 Swami Malode, MIT + Commons Clause + Attribution).
+            </p>
           </div>
         )}
       </div>
@@ -153,19 +159,19 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
   );
   return (
     <div className="settings-stack">
+      <h4>Farbschema</h4>
+      <ThemeSelector label="Farbschema" value={look.theme} onChange={(theme) => set({ theme: theme as Appearance["theme"] })} options={[
+        { value: "dunkel", label: "Dunkel", colors: previewPalette(look.palette, look.accent, "dark") },
+        { value: "hell", label: "Hell", colors: previewPalette(look.palette, look.accent, "light") },
+        { value: "system", label: "Wie das System", colors: previewPalette(look.palette, look.accent, "light"), split: previewPalette(look.palette, look.accent, "dark") },
+      ]} />
+
       <h4>Stile</h4>
-      <div className="style-grid">
-        {STYLES.map((st) => {
-          const pal = PALETTES[st.set.palette ?? look.palette][dark && st.set.theme !== "hell" ? "dark" : "light"];
-          const acc = st.set.accent && st.set.accent !== "eigene" ? ACCENTS[st.set.accent][dark ? "dark" : "light"] : "var(--accent)";
-          return (
-            <button key={st.id} className={`style-card ${activeStyle === st.id ? "on" : ""}`} onClick={() => set(st.set)} aria-pressed={activeStyle === st.id}>
-              <span className="style-swatch"><span style={{ background: pal.bg }} /><span style={{ background: pal.panel }} /><span style={{ background: acc }} /></span>
-              <b>{st.label}</b>
-            </button>
-          );
-        })}
-      </div>
+      <ThemeSelector label="Stil" size="sm" value={activeStyle ?? null} onChange={(id) => { const st = STYLES.find((x) => x.id === id); if (st) set(st.set); }}
+        options={STYLES.map((st) => {
+          const mode = st.set.theme === "hell" ? "light" : st.set.theme === "dunkel" ? "dark" : dark ? "dark" : "light";
+          return { value: st.id, label: st.label, colors: previewPalette(st.set.palette ?? look.palette, st.set.accent ?? look.accent, mode) };
+        })} />
 
       <h4>Vorschau</h4>
       <div className="look-preview" aria-hidden="true">
@@ -178,7 +184,6 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
       </div>
 
       <h4>Farben</h4>
-      <Seg label="Farbschema" value={look.theme} options={THEMES} onPick={(theme) => set({ theme })} />
       <Seg label="Farbwelt" value={look.palette} options={(Object.keys(PALETTES) as PaletteId[]).map((p) => [p, PALETTES[p].label])} onPick={(palette) => set({ palette })} />
       <div className="look-row">
         <span className="muted">Akzent</span>
@@ -201,39 +206,7 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
       <h4>Aufbau</h4>
       <Seg label="Dichte" value={look.density} options={DENSITIES} onPick={(density) => set({ density })} />
       <Seg label="Seitenleiste" value={look.sidebar} options={(Object.keys(SIDEBARS) as SidebarWidth[]).map((w) => [w, SIDEBARS[w].label])} onPick={(sidebar) => set({ sidebar })} />
-      <Seg label="Oberfläche" value={look.glass} options={GLASSES} onPick={(glass) => set({ glass })} />
       <Seg label="Bewegung" value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
-
-      <h4>Hintergrund</h4>
-      <p className="muted small">Was hinter dem Glas liegt, wie der Schreibtisch bei macOS. Gilt bei der Oberfläche «Glas» und «Liquid Glass». Bei «Liquid Glass» ohne Bild wird das Fenster durchsichtig: Desktop und Apps dahinter scheinen verschwommen durch. Dafür müssen in Windows die Transparenzeffekte an sein (Einstellungen → Personalisierung → Farben).</p>
-      <div className="wp-grid">
-        {WALLPAPERS.map(([w, label]) => {
-          const own = w === "eigenes" ? loadOwnWallpaper() : null;
-          return (
-            <button key={w} className={`wp-card ${look.wallpaper === w ? "on" : ""}`} aria-pressed={look.wallpaper === w}
-              onClick={() => { if (w === "eigenes" && !own) document.getElementById("wp-file")?.click(); else set({ wallpaper: w, ...(look.glass === "flach" && w !== "keiner" ? { glass: "liquid" as const } : {}) }); }}>
-              <span className="wp-preview" style={own ? { backgroundImage: `url("${own}")` } : { background: previewColors(w)[0] ?? "var(--bg)" }}>
-                {!own && previewColors(w).slice(1).map((c, i) => <i key={i} style={{ background: c }} />)}
-                {w === "eigenes" && !own && <em aria-hidden="true">+</em>}
-              </span>
-              <b>{label}</b>
-            </button>
-          );
-        })}
-      </div>
-      <input id="wp-file" type="file" accept="image/*" hidden onChange={async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        try { saveOwnWallpaper(await shrinkWallpaper(f)); set({ wallpaper: "eigenes", ...(look.glass === "flach" ? { glass: "liquid" as const } : {}) }); }
-        catch (err) { alert(String(err)); }
-        e.target.value = "";
-      }} />
-      {look.wallpaper === "eigenes" && loadOwnWallpaper() && (
-        <div className="settings-row-end">
-          <button onClick={() => document.getElementById("wp-file")?.click()}>Anderes Bild</button>
-          <button onClick={() => { saveOwnWallpaper(null); set({ wallpaper: "keiner" }); }}>Eigenes Bild entfernen</button>
-        </div>
-      )}
 
       <div className="settings-row-end"><button onClick={() => onLook({ ...DEFAULT_APPEARANCE })}>Zurücksetzen</button></div>
     </div>
@@ -289,4 +262,14 @@ function DefaultRights() {
       </div>
     </div>
   );
+}
+
+/** Farben einer Farbwelt für die kleine App-Vorschau (ThemeSelector) */
+export function previewPalette(palette: PaletteId, accent: Accent, mode: "dark" | "light"): ThemePalette {
+  const p = PALETTES[palette][mode];
+  return {
+    sidebar: p.panel, panel: p.bg, border: p.line, tile: p.raised, muted: p.hover,
+    strong: `color-mix(in srgb, ${p.muted} 70%, ${p.bg})`,
+    accent: accent === "eigene" ? "var(--accent)" : ACCENTS[accent][mode],
+  };
 }

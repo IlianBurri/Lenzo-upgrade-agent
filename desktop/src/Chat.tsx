@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { parseLimits, rememberLimits } from "./limits";
 import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from "./autoReview";
 import { invoke } from "@tauri-apps/api/core";
@@ -8,12 +8,12 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderMark } from "./providerLogos";
-import { ArrowUp, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, Paperclip, ShieldAlert, ShieldCheck, ShieldX, Square, X } from "lucide-react";
+import { GraduationCap, Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
 import { installSkills } from "./skillInstall";
-import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
+import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, saveProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
 import { TOOLS, WEB_TOOLS, WISSEN_TOOLS, applyEdit, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
 import { wissenOn } from "./wissenFlag";
 import { BROWSER, blockedTools, browserCritical, classify, codexSandbox, decide, describe, permsOf } from "./permissions";
@@ -21,8 +21,27 @@ import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
-import { announceApproval, announceDone, withdrawApproval } from "./remote";
-import { parseDelegations, teamBrief } from "./delegation";
+import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
+import { openBrief, parseOpen, proofNote, proofText, repairPrompt, repairShown } from "./proof";
+import { useProof } from "./useProof";
+import { answersQuestion, parseQuestions, questionBrief } from "./question";
+import { groupItems, workLabel } from "./chatGroups";
+import { FluidOrb } from "./rare/FluidOrb";
+import { loadEffort, saveEffort } from "./EffortSlider";
+import { AiStatus, stateOfStep } from "./rare/AiStatus";
+import { WebSearch } from "./rare/WebSearch";
+import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
+import { EFFORTS, SendButton, effortSuffix, flyAway, useCharge, useRotatingPlaceholder } from "./rare/PromptBox";
+import { resolveAvatar } from "./avatar";
+import { ExerciseCard, type ExerciseAction } from "./ExerciseCard";
+import { LEVELS, canLearn, checkPrompt, checkShown, hideDraft, hintPrompt, hintShown, learnNote, loadLevel, parseExercise, parseGrade, saveLevel, solutionPrompt, solutionShown, type Exercise, type Level } from "./learn";
+import { parseDelegations, parseTeamProposal, teamBrief, withoutBlocks } from "./delegation";
+import { PROJECT_MD, projectBrief } from "./intro";
+import { ChatHistory } from "./ChatHistory";
+import type { ChatStatus } from "./chatStatus";
+import { CopyCard } from "./CopyCard";
+import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, takenCopy, undoCopy, undoNote, type CopyChanges, type CopyPlace } from "./workCopy";
+import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
 import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
 
@@ -38,13 +57,19 @@ const CMD: Record<"claude" | "codex", { event: string; start: string; send: stri
 };
 /** Vom Buddy vorgeschlagener Auftrag an einen Spezialisten */
 type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verworfen" };
-type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory"; text: string; open?: boolean; from?: string; proposals?: Proposal[] };
+/** Vorschlag des Managers, wer für den Auftrag ins Team kommt */
+type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
+/** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
+type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
-export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string };
+/** Die neueste Übung im Gespräch, -1 ohne */
+const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
+export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
 type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
-export type ChatStatus = "bereit" | "denkt" | "schreibt" | "arbeitet" | "wartet" | "freigabe" | "fertig" | "fehler";
+export type { ChatStatus } from "./chatStatus";
 export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: "Bereit", denkt: "Denkt nach", schreibt: "Schreibt", arbeitet: "Arbeitet", wartet: "Wartet", freigabe: "Wartet auf dich", fertig: "Fertig", fehler: "Fehler" };
 
 // Was der Agent darf, steht in seinen Rechten (permissions.ts). «Nur planen» liest höchstens.
@@ -65,11 +90,14 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, onItems }: { onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu }: { /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
   const [model, setModel] = useState(() => fixed ? fixed.model : localStorage.getItem(`lenzo.model.${localStorage.getItem("lenzo.agent") ?? "claude"}`) ?? "");
+  // Denkstärke (EffortSlider in der Modellauswahl): pro Agent, im allgemeinen Chat pro Anbieter; "" = Standard des CLI
+  const effortKey = fixedProfile ?? `chat:${localStorage.getItem("lenzo.agent") ?? "claude"}`;
+  const [effort, setEffort] = useState(() => loadEffort(effortKey));
   const [agent, setAgent] = useState<Agent>(() => {
     if (fixed) return agentOf(fixed.provider);
     const saved = localStorage.getItem("lenzo.agent");
@@ -86,7 +114,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Das Feld schwebt über dem Chat: ein Klick daneben oder Esc schliesst es
   useEffect(() => {
     if (!panel) return;
-    const down = (e: MouseEvent) => { if (!(e.target as Element).closest?.(".chat-panel, .agent-chip, .model-menu")) setPanel(false); };
+    const down = (e: MouseEvent) => { if (!(e.target as Element).closest?.(".chat-panel, .agent-chip, .mp-panel, .mp-surface")) setPanel(false); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(false); };
     addEventListener("mousedown", down);
     addEventListener("keydown", key);
@@ -116,6 +144,54 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const teamRef = useRef(team ?? []);
   teamRef.current = team ?? [];
   const teamProfiles = () => loadProfiles().filter((p) => teamRef.current.includes(p.id) && p.id !== profileRef.current?.id);
+  // Manager dieses Projekts (projects.ts): er kennt das Team und vergibt Aufträge
+  const managerRef = useRef(manager ?? null);
+  managerRef.current = manager ?? null;
+  const isManager = () => !!profileRef.current && profileRef.current.id === managerRef.current;
+  // Agenten, die der Manager zusätzlich ins Team holen kann (ohne ihn selbst und ohne den Buddy)
+  const poolProfiles = () => loadProfiles().filter((p) => !teamRef.current.includes(p.id) && p.id !== profileRef.current?.id && !p.personal);
+  // Übersicht des Projekts (intro.ts), geladen zu Beginn jeder Sitzung
+  const projectMdRef = useRef("");
+  // Offene Fragen dieses Chats an dich (Posteingang): erledigt, sobald die nächste Nachricht an den Agenten geht
+  const openQuestions = useRef<string[]>([]);
+  const askTexts = useRef<string[]>([]);
+  // Gespeicherter Chat (chatStore.ts): Nummer der Datei und Sitzung des CLI, die der nächste Auftrag fortsetzt
+  const slot = fixedProfile ?? "";
+  const chatId = useRef(crypto.randomUUID() as string);
+  const session = useRef<ChatSession | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const itemsRef = useRef<Item[]>([]);
+  itemsRef.current = items;
+  // Letzter Auftrag, falls die alte Sitzung nicht mehr existiert und er in einer neuen nochmals losgeht
+  const pending = useRef<{ text: string; prior: Item[]; learn: Level | null } | null>(null);
+  const lostSession = useRef(false);
+  // Arbeitsort (workCopy.ts): Agenten im Team haben eine eigene Kopie. Protokoll, Gedächtnis und Chats bleiben beim Projekt (root).
+  const workDir = useRef(root);
+  const startedIn = useRef("");
+  const stopProcess = useRef<(() => void) | null>(null);
+  const runN = useRef(0);
+  const [place, setPlace] = useState<CopyPlace | null>(null);
+  const [changes, setChanges] = useState<CopyChanges | null>(null);
+  // Nur das letzte Übernehmen lässt sich zurücknehmen: der Knopf steht bei dem Hinweis mit dieser Kennung
+  const [taken, setTaken] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  // Lernmodus (learn.ts): Stufe für diesen Chat, null = aus. checking: die laufende Antwort bewertet deine Lösung.
+  const [level, setLevelRaw] = useState<Level | null>(() => loadLevel(root, fixedProfile ?? ""));
+  const setLevel = (l: Level | null) => { saveLevel(root, fixedProfile ?? "", l); setLevelRaw(l); };
+  const checking = useRef(false);
+  const loadTaken = async () => {
+    const id = fixedProfile ? await takenCopy(root, fixedProfile).catch(() => null) : null;
+    setTaken(id);
+    return id;
+  };
+  const loadChanges = async (): Promise<CopyChanges | null> => {
+    if (!fixedProfile) return null;
+    void loadTaken();
+    try { const c = await copyChanges(root, fixedProfile); setChanges(c); return c; } catch (err) { console.warn("Arbeitskopie:", err); return null; }
+  };
+  const proof = useProof(root, fixedProfile ?? "", fixed?.name ?? "Der Agent", team ?? []);
+  // Von Claude Code seit dem Start des Prozesses gemeldete Kosten
+  const processCost = useRef(0);
   const onTaskDoneRef = useRef(onTaskDone);
   onTaskDoneRef.current = onTaskDone;
   const turnError = useRef(false);
@@ -127,7 +203,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const onBrowseRef = useRef(onBrowse);
   onBrowseRef.current = onBrowse;
 
-  const push = (it: Item) => setItems((p) => [...p, it]);
+  const push = (it: Item) => setItems((p) => [...p, { at: Date.now(), ...it }]);
   // Protokoll: jede Aktion als Zeile in .lenzo/protokoll.jsonl (Fehler beim Schreiben stören den Chat nicht)
   const agentKey = () => fixedProfile ?? profileRef.current?.id ?? "";
   const log = (kind: LogKind, text: string, cost?: number) => {
@@ -164,7 +240,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   };
   /** Auto Review: Grund, wenn der Prüfer den Schritt für harmlos hält, sonst null (dann fragt Lenzo wie gewohnt) */
   const autoReview = async (tool: string, view: any): Promise<string | null> => {
-    if (!loadAutoReview() || !eligible(tool, view, root)) return null;
+    if (!loadAutoReview() || !eligible(tool, view, workDir.current)) return null;
     const a = describe(tool, view);
     try {
       const out = await Promise.race([
@@ -192,7 +268,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (d === "ask") {
       setApprovals((list) => [...list, a]);
       remoteIds.current.add(a.requestId);
-      announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical }, (allow) => respond(a, allow));
+      announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
     }
     else {
       if (d === "deny") push({ kind: "denied", text: `Gesperrt durch die Rechte: ${a.title}  ${a.detail}` });
@@ -206,13 +282,34 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       const last = p[p.length - 1];
       return last?.kind === "assistant" && last.open
         ? [...p.slice(0, -1), { ...last, text: last.text + t }]
-        : [...p, { kind: "assistant", text: t, open: true }];
+        : [...p, { kind: "assistant", text: t, open: true, at: Date.now() }];
     });
   const closeText = () => setItems((p) => p.map((i) => (i.open ? { ...i, open: false } : i)));
+  // Websuche: abgerufene Seite zur letzten Suche dieses Auftrags legen, sonst eine eigene Karte
+  const addFetched = (toolId: string, url: string) => setItems((list) => {
+    const lastUser = list.map((x) => x.kind).lastIndexOf("user");
+    const i = list.map((x) => x.kind).lastIndexOf("search");
+    const source = { id: url, title: hostOf(url), url };
+    if (i > lastUser && list[i].search) {
+      const sc = list[i].search!;
+      const next = [...list];
+      next[i] = { ...list[i], search: { ...sc, searching: true, tools: [...sc.tools, toolId], sources: sc.sources.some((x) => x.url === url) ? sc.sources : [...sc.sources, source] } };
+      return next;
+    }
+    return [...list, { kind: "search" as const, text: "", at: Date.now(), search: { sources: [source], searching: true, tools: [toolId] } }];
+  });
+  const finishSearch = (toolId: string, text: string) => setItems((list) => list.map((it) => {
+    if (!it.search?.tools.includes(toolId)) return it;
+    const found = parseSearchLinks(text).filter((x) => !it.search!.sources.some((y) => y.url === x.url));
+    return { ...it, search: { ...it.search, sources: [...it.search.sources, ...found], searching: false } };
+  }));
 
   const handleClaude = (line: string) => {
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
+    // Die fortzusetzende Sitzung gibt es nicht mehr: der Prozess endet gleich, dann geht es in einer neuen weiter
+    if (e.type === "result" && e.startup_failure_reason === "resume_target_not_found") { lostSession.current = true; return; }
+    if (typeof e.session_id === "string" && e.session_id !== session.current?.id) session.current = { provider: "claude", profile: profileIdRef.current, id: e.session_id };
     const limits = parseLimits(e);
     if (limits) { rememberLimits(limits); return; }
     if (e.type === "control_request" && e.request?.subtype === "can_use_tool") {
@@ -230,13 +327,22 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         log("werkzeug", `${b.name} ${short(b.input)}`);
         // Ruft der Agent eine Webseite ab, zeigt der Browser-Reiter sie mit
         if ((b.name === "WebFetch" || /browser_(navigate|open)$/.test(b.name)) && typeof b.input?.url === "string") onBrowseRef.current?.(b.input.url);
+        // Websuche als Karte mit den Quellen (die Ergebnisse kommen mit dem tool_result)
+        if (b.name === "WebSearch") push({ kind: "search", text: "", search: { query: String(b.input?.query ?? ""), sources: [], searching: true, tools: [String(b.id)] } });
+        if (b.name === "WebFetch" && typeof b.input?.url === "string") addFetched(String(b.id), b.input.url);
       }
+    } else if (e.type === "user") {
+      // Ergebnisse der Werkzeuge: Quellen einer Websuche eintragen
+      for (const c of e.message?.content ?? []) if (c?.type === "tool_result") finishSearch(String(c.tool_use_id), resultText(c.content));
     } else if (e.type === "result") {
       closeText();
       setBusy(false);
+      setItems((list) => list.map((it) => (it.search?.searching ? { ...it, search: { ...it.search, searching: false } } : it)));
       if (typeof e.result === "string") lastAnswer.current = e.result;
-      finishTurn(!e.is_error, e.total_cost_usd ?? 0);
-      setCost((c) => c + (e.total_cost_usd ?? 0));
+      const total = e.total_cost_usd ?? 0, spent = turnCost(total, processCost.current);
+      processCost.current = total;
+      finishTurn(!e.is_error, spent);
+      setCost((c) => c + spent);
       if (e.is_error) push({ kind: "error", text: String(e.result ?? "Fehler") });
       onDoneRef.current();
     }
@@ -273,23 +379,117 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       });
       if (r.notes.length) void remember(r.notes);
     }
-    log(ok ? "fertig" : "fehler", answer || (ok ? "Antwort ohne Text" : "Fehler"), cost);
-    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: answer, ok, visible: visibleRef.current && document.hasFocus(), routine: routineRun.current });
-    if (cost > 0) addSpend(agentKey() || "own", cost);
-    if (currentTask.current) {
-      onTaskDoneRef.current?.({ ...currentTask.current, result: answer, ok });
-      currentTask.current = null;
+    // Was laut Agent offen bleibt: steht auf der Karte zum Übernehmen statt im Text
+    let left: string[] = [], asked = false;
+    if (answer.includes("lenzo-offen")) {
+      const o = parseOpen(answer);
+      answer = o.text;
+      left = o.open;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: o.text || "Fertig." };
+        return next;
+      });
     }
-    if (!profileRef.current?.personal || !answer.includes("lenzo-auftrag")) return;
-    const names = teamProfiles().map((p) => p.name);
+    // Lernmodus: Urteil über deine Lösung und die nächste Übung
+    const checked = checking.current;
+    checking.current = false;
+    if (answer.includes("lenzo-bewertung") || answer.includes("lenzo-uebung")) {
+      const v = parseGrade(answer), x = parseExercise(v.text);
+      answer = x.text;
+      // Eine Übung wartet auf dich: der Auftrag ist nicht fertig, also noch nichts prüfen
+      if (x.exercise) asked = true;
+      setItems((list) => {
+        const i = list.map((y) => y.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list], at = checked && v.right ? lastExercise(list) : -1;
+        if (at >= 0) next[at] = { ...next[at], exercise: { ...next[at].exercise!, state: "richtig" } };
+        next[i] = { ...next[i], open: false, text: x.text || (x.exercise ? "Hier ist deine Übung:" : next[i].text), ...(x.exercise ? { exercise: x.exercise } : {}) };
+        return next;
+      });
+    }
+    // Fragen an dich: im Chat als Frage markieren, an den Posteingang melden
+    if (answer.includes("lenzo-frage")) {
+      const q = parseQuestions(answer);
+      asked = asked || q.questions.length > 0;
+      answer = q.text;
+      const shown = [q.text, ...q.questions.map((x) => `**Frage an dich:** ${x}`)].filter(Boolean).join("\n\n");
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], text: shown || next[i].text };
+        return next;
+      });
+      for (const text of q.questions) {
+        const id = crypto.randomUUID();
+        openQuestions.current.push(id);
+        askTexts.current.push(text);
+        announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: agentKey(), project: projectName(), root, text });
+        log("frage", text);
+      }
+    }
+    // Protokoll und Nachrichten zeigen nur den Text, die Blöcke für Team und Aufträge werden unten zu Karten
+    const plain = withoutBlocks(answer);
+    log(ok ? "fertig" : "fehler", plain || (ok ? "Antwort ohne Text" : "Fehler"), cost);
+    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: plain, ok, visible: visibleRef.current && document.hasFocus(), routine: routineRun.current });
+    if (cost > 0) addSpend(agentKey() || "own", cost);
+    // Was hat der Agent in seiner Kopie geändert? Der Auftraggeber erfährt, dass es noch nicht im Projekt ist.
+    const task = currentTask.current, result = answer;
+    currentTask.current = null;
+    void afterTurn.current({ task, result, ok, asked, open: left });
+    if (!isManager()) return;
+    // Team-Vorschlag: wer für den Auftrag dazukommen soll (du bestätigst)
+    if (answer.includes("lenzo-team")) {
+      const r = parseTeamProposal(answer, poolProfiles().map((p) => p.name));
+      answer = r.text;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: r.text || "Für diesen Auftrag würde ich diese Agenten dazuholen:", team: r.proposal ? { ...r.proposal, state: "offen" } : undefined };
+        return next;
+      });
+      if (r.proposal) log("frage", `Team-Vorschlag: ${r.proposal.names.join(", ")}`);
+    }
+    if (!answer.includes("lenzo-auftrag")) return;
+    // Aufträge gehen an das Team und an Agenten, die gerade vorgeschlagen wurden (sie kommen beim Losschicken dazu)
+    const names = [...teamProfiles(), ...poolProfiles()].map((p) => p.name);
     const { text, delegations } = parseDelegations(answer, names);
     setItems((list) => {
       const i = list.map((x) => x.kind).lastIndexOf("assistant");
       if (i < 0) return list;
       const next = [...list];
-      next[i] = { ...next[i], open: false, text: text || "Ich schlage diese Aufträge vor:", proposals: delegations.map((d) => ({ ...d, state: "offen" as const })) };
+      next[i] = { ...next[i], open: false, text: text || next[i].text || "Ich schlage diese Aufträge vor:", proposals: delegations.map((d) => ({ ...d, state: "offen" as const })) };
       return next;
     });
+  };
+  /** Nach einem Auftrag: Änderungen prüfen, bei neuen Fehlern einmal nachbessern lassen, dann erst dem Auftraggeber antworten */
+  const afterTurn = useRef<(t: { task: typeof currentTask.current; result: string; ok: boolean; asked: boolean; open: string[] }) => Promise<void>>(async () => {});
+  afterTurn.current = async ({ task, result, ok, asked, open }) => {
+    const before = changes?.tree;
+    const c = await loadChanges();
+    // Beim Nachbessern gilt weiter, was der Agent zum eigentlichen Auftrag offen liess
+    if (c && (open.length || (c.tree !== before && proof.mayRepair()))) proof.setOpen(open);
+    // Wartet der Agent auf eine Antwort oder gab es einen Fehler, ist die Arbeit nicht fertig: dann nichts prüfen
+    const old = c && proof.kept.proof?.tree === c.tree ? proof.kept.proof : null;
+    const again = !old || old.state === "rot" || old.state === "unklar";
+    const p = c && ok && !asked && again ? await proof.check(c) : old;
+    if (p && p !== old && p.state !== "fragen") log("ergebnis", `Prüfung: ${proofText(p).title}`);
+    if (c && p?.state === "rot" && proof.mayRepair() && !budgetHit() && (await loadChanges())?.tree === c.tree) {
+      proof.markRepair();
+      setQueued((q) => [...q, { text: repairPrompt(p), shown: repairShown(p), n: 0, fromName: "Lenzo", from: task?.from, task: task?.task }]);
+      return;
+    }
+    if (task) onTaskDoneRef.current?.({ ...task, result: result + pendingNote(profileRef.current?.name ?? "Der Agent", c) + proofNote(p), ok: ok && p?.state !== "rot" });
+  };
+  const decideTeam = (itemIndex: number, take: boolean) => {
+    const card = items[itemIndex]?.team;
+    if (!card || card.state !== "offen") return;
+    setItems((list) => list.map((it, i) => (i === itemIndex && it.team ? { ...it, team: { ...it.team, state: take ? "uebernommen" : "verworfen" } } : it)));
+    if (take) { onJoinTeam?.(card.names); log("auftrag-vergeben", `ins Team geholt: ${card.names.join(", ")}`); }
   };
   const decideProposal = (itemIndex: number, k: number, send: boolean) => {
     setItems((list) => list.map((it, i) => i !== itemIndex || !it.proposals ? it : { ...it, proposals: it.proposals.map((p, j) => (j === k ? { ...p, state: send ? "gesendet" : "verworfen" } : p)) }));
@@ -302,6 +502,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
     const item = e.item;
+    if (e.type === "thread.started" && typeof e.thread_id === "string") session.current = { provider: "codex", profile: profileIdRef.current, id: e.thread_id };
     if (e.type === "item.started") {
       const label =
         item?.type === "command_execution" ? `Bash  ${short(item.command)}` :
@@ -328,7 +529,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Eigene Schleife über die API: gleiche Rechte, Freigaben, Protokoll und Gedächtnis wie bei Claude Code
   const execTool = async (call: ToolCall): Promise<string> => {
     const i = call.input;
-    const path = () => resolvePath(root, i.path);
+    const path = () => resolvePath(workDir.current, i.path);
     switch (call.name) {
       case "read_file": return await invoke<string>("read_file", { path: path() });
       case "write_file": await invoke("write_file", { path: path(), content: String(i.content ?? "") }); return "Gespeichert.";
@@ -342,11 +543,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         return list.map((e) => (e.dir ? `${e.name}/` : e.name)).join("\n") || "(leer)";
       }
       case "search": {
-        const hits = await invoke<{ path: string; line: number; text: string }[]>("search_files", { dir: root, query: String(i.query ?? "") });
+        const hits = await invoke<{ path: string; line: number; text: string }[]>("search_files", { dir: workDir.current, query: String(i.query ?? "") });
         return hits.map((h) => (h.line ? `${h.path}:${h.line}: ${h.text}` : `${h.path} ${h.text}`)).join("\n") || "Keine Treffer.";
       }
       case "run_command": {
-        const r = await invoke<{ code: number | null; stdout: string; stderr: string; timed_out: boolean }>("run_command", { dir: root, command: String(i.command ?? ""), timeout: typeof i.timeout === "number" ? i.timeout : null });
+        const r = await invoke<{ code: number | null; stdout: string; stderr: string; timed_out: boolean }>("run_command", { dir: workDir.current, command: String(i.command ?? ""), timeout: typeof i.timeout === "number" ? i.timeout : null });
         return [r.timed_out ? "Zeitgrenze erreicht, abgebrochen." : `Exit-Code ${r.code ?? "?"}`, r.stdout && `stdout:\n${r.stdout}`, r.stderr && `stderr:\n${r.stderr}`].filter(Boolean).join("\n");
       }
       case "fetch_url": {
@@ -367,7 +568,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const runApi = async (provider: ApiProvider, text: string) => {
     const run = apiRun.current;
     const name = profileRef.current?.name ?? "Agent";
-    const system = `Du bist ${name}, ein Agent in Lenzo Desktop. Du arbeitest im Projektordner ${root} mit den Werkzeugen, die du hast. Lies Dateien, bevor du sie änderst, und prüfe deine Arbeit (z. B. Tests).${permsRef.current.web !== "aus" ? " Für Webseiten, die man bedienen muss, nimmst du die browser_-Werkzeuge; der Nutzer sieht zu. Passwörter und Zahlungen überlässt du ihm." : ""}${wissenOn() ? " Das persönliche Wissen des Nutzers (Wiki, Tickets, Roadmap, Kontakte) erreichst du mit den wissen_-Werkzeugen. Neue Aufgaben legst du dort als Ticket an, wenn der Nutzer das möchte." : ""} Antworte kurz und klar.${mode === "plan" ? " Modus «Nur planen»: lies und plane, ändere nichts." : ""}`;
+    const system = `Du bist ${name}, ein Agent in Lenzo Desktop. Du arbeitest im Projektordner ${workDir.current} mit den Werkzeugen, die du hast. Lies Dateien, bevor du sie änderst, und prüfe deine Arbeit (z. B. Tests).${permsRef.current.web !== "aus" ? " Für Webseiten, die man bedienen muss, nimmst du die browser_-Werkzeuge; der Nutzer sieht zu. Passwörter und Zahlungen überlässt du ihm." : ""}${wissenOn() ? " Das persönliche Wissen des Nutzers (Wiki, Tickets, Roadmap, Kontakte) erreichst du mit den wissen_-Werkzeugen. Neue Aufgaben legst du dort als Ticket an, wenn der Nutzer das möchte." : ""} Antworte kurz und klar.${mode === "plan" ? " Modus «Nur planen»: lies und plane, ändere nichts." : ""}`;
     try {
       const r = await runTurn({
         provider, model: model || defaultModel(provider), system, temperature: profileRef.current?.temperature,
@@ -392,7 +593,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           apiAsk.current.set(a.requestId, resolve);
           setApprovals((list) => [...list, a]);
           remoteIds.current.add(a.requestId);
-          announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical }, (allow) => respond(a, allow));
+          announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
         })),
         onText: (t) => { if (!run.stopped) { push({ kind: "assistant", text: t }); lastAnswer.current = t; } },
         onTool: (call, _result, ok) => {
@@ -405,6 +606,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       });
       if (run.stopped) return;
       apiHistory.current = r.history;
+      session.current = { provider: agent, profile: profileIdRef.current, id: "api" };
       lastAnswer.current = r.text;
       if (r.usage.input + r.usage.output > 0) push({ kind: "tool", text: `${r.steps} Schritt(e) · ${r.usage.input.toLocaleString("de-CH")} Token rein, ${r.usage.output.toLocaleString("de-CH")} raus` });
       finishTurn(true);
@@ -425,6 +627,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
   const [profileId, setProfileId] = useState(() => fixedProfile ?? localStorage.getItem("lenzo.profile") ?? "");
   const profile = profiles.find((p) => p.id === profileId);
+  const profileIdRef = useRef(profileId);
+  profileIdRef.current = profileId;
   const profileRef = useRef(profile);
   profileRef.current = profile;
   // Agent im Assistenten bearbeitet: neu lesen. Ändern sich Modell oder Rechte, startet die Sitzung neu.
@@ -452,17 +656,19 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setModel(p.model);
     if (!fixedProfile) { localStorage.setItem("lenzo.agent", a); localStorage.setItem(`lenzo.model.${a}`, p.model); }
     // Skills des Agenten ins Projekt legen, damit Claude Code sie lädt
-    installSkills(root, p).then((n) => { if (n) push({ kind: "tool", text: `${n} Skill(s) für «${p.name}» ins Projekt gelegt (.claude/skills)` }); },
+    installSkills(root, p).then((n) => { if (n && !itemsRef.current.some((x) => x.kind === "user")) push({ kind: "tool", text: `${n} Skill(s) für «${p.name}» ins Projekt gelegt (.claude/skills)` }); },
       (err) => push({ kind: "error", text: `Skills konnten nicht geschrieben werden: ${err}` }));
   };
   // Fenster eines Agenten: beim Öffnen die Skills ins Projekt legen
   useEffect(() => { if (fixedProfile) chooseProfile(fixedProfile); }, [fixedProfile]);
   const stop = () => {
     if (sid.current === null && !busy) return;
+    runN.current++;
     setGen((g) => g + 1);
     setQueued([]);
+    setTimeout(() => void loadChanges(), 800);
     if (currentTask.current) { onTaskDoneRef.current?.({ ...currentTask.current, result: "Der Nutzer hat die Arbeit gestoppt.", ok: false }); currentTask.current = null; }
-    push({ kind: "tool", text: "Gestoppt. Die nächste Nachricht startet eine neue Sitzung." });
+    push({ kind: "tool", text: "Gestoppt. Mit der nächsten Nachricht geht es hier weiter." });
     log("gestoppt", "Arbeit gestoppt");
   };
   const firstStop = useRef(stopRequest);
@@ -477,6 +683,76 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     try { await invoke("lenzo_disconnect"); setLenzo(false); } catch (err) { push({ kind: "error", text: String(err) }); }
   };
 
+  // Offene Fragen aus dem gespeicherten Chat (oder nach einem Neustart der Sitzung) wieder in den Posteingang
+  const announceAsks = () => {
+    if (openQuestions.current.length) return;
+    for (const text of askTexts.current) {
+      const id = crypto.randomUUID();
+      openQuestions.current.push(id);
+      announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: agentKey(), project: projectName(), root, text, restored: true });
+    }
+  };
+  const withdrawAsks = () => { for (const id of openQuestions.current) closeQuestion(id); openQuestions.current = []; };
+  // ---------- Gespeicherter Chat ----------
+  const stateRef = useRef({ root, cost, busy, loaded });
+  stateRef.current = { root, cost, busy, loaded };
+  const saveTimer = useRef(0);
+  const saveFailed = useRef(false);
+  const flush = async () => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = 0;
+    const st = stateRef.current, list = itemsRef.current;
+    if (!st.loaded || !list.some((x) => x.kind === "user")) return;
+    try {
+      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, busy: st.busy });
+    } catch (err) {
+      console.warn("Chat speichern:", err);
+      if (!saveFailed.current) { saveFailed.current = true; push({ kind: "error", text: `Dieser Chat konnte nicht gespeichert werden: ${err}` }); }
+    }
+  };
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  // Beim Schreiben höchstens etwa jede Sekunde, beim Schliessen sofort
+  useEffect(() => { if (loaded && !saveTimer.current) saveTimer.current = window.setTimeout(() => void flushRef.current(), 1000); }, [items, cost, busy, loaded]);
+  useEffect(() => () => { runN.current++; void flushRef.current(); }, []);
+  const show = (c: StoredChat | null) => {
+    withdrawAsks();
+    chatId.current = c?.id ?? crypto.randomUUID();
+    session.current = c?.session ?? null;
+    apiHistory.current = c?.api ?? [];
+    askTexts.current = c?.asks ?? [];
+    pending.current = null;
+    setCost(c?.cost ?? 0);
+    const note: Item[] = c?.busy ? [{ kind: "note", text: "Unterbrochen, als der Chat geschlossen wurde. Schreib «weiter», dann geht es dort weiter.", at: Date.now() }] : [];
+    setItems(c ? [...c.items, ...note] : []);
+  };
+  useEffect(() => {
+    if (fresh) { setLoaded(true); void loadChanges(); return; }
+    let gone = false;
+    (async () => {
+      try {
+        const last = (await listChats(root, slot))[0];
+        const c = last ? await readChat(root, last.id) : null;
+        if (!gone && c) { show(c); announceAsks(); }
+      } catch (err) { console.warn("Chat laden:", err); }
+      if (!gone) { setLoaded(true); void loadChanges(); }
+    })();
+    return () => { gone = true; };
+  }, []);
+  // Anderer Chat aus der Liste oder ein neuer: die Sitzung startet neu (gen) und setzt beim nächsten Auftrag dort an
+  const switchTo = async (id: string | null) => {
+    if (busy || queued.length) return;
+    await flush();
+    try {
+      const c = id ? await readChat(root, id) : null;
+      if (id && !c) throw new Error("Der Chat lässt sich nicht lesen.");
+      show(c);
+      setGen((g) => g + 1);
+    } catch (err) { push({ kind: "error", text: String(err) }); }
+  };
+
+  // Bereit für Aufträge aus der Schlange: Sitzung angelegt, Gedächtnis und Übersicht gelesen
+  const [ready, setReady] = useState(false);
   // Neue Sitzung bei Ordner-, Agent-, Modus- oder Lenzo-Wechsel (die MCP-Konfiguration gilt ab Start).
   useEffect(() => {
     if (lenzo === null) return;
@@ -487,15 +763,20 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       setApprovals([]);
       for (const id of remoteIds.current) withdrawApproval(id);
       remoteIds.current.clear();
+      withdrawAsks();
       sessionAllowed.current.clear();
     };
-    invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; });
+    void Promise.allSettled([
+      invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; }),
+      invoke<string>("read_file", { path: `${root}/${PROJECT_MD}` }).then((t) => { projectMdRef.current = t; }, () => { projectMdRef.current = ""; }),
+    ]).then(() => setReady(true));
     // API-Agent: kein Prozess, die Sitzung ist der Verlauf. -1 heisst «bereit».
     if (isApi(agent)) {
       const run = { stopped: false };
       apiRun.current = run;
-      apiHistory.current = [];
+      if (!resumeId(session.current, agent, profileId)) apiHistory.current = [];
       sid.current = -1;
+      announceAsks();
       return () => {
         run.stopped = true;
         for (const resolve of apiAsk.current.values()) resolve(false);
@@ -511,37 +792,58 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean }>(cmd.event, ({ payload: p }) => {
       if (p.id !== id) return;
       if (p.line) (agent === "codex" ? handleCodex : handleClaude)(p.line);
-      else if (p.turnEnd) codexTurnEnd(!!p.ok);
+      else if (p.turnEnd) {
+        // Die Fehlermeldung von Codex kommt über einen zweiten Kanal und manchmal etwas später
+        if (p.ok) codexTurnEnd(true);
+        else setTimeout(() => {
+          if (cancelled) return;
+          if (!lostSession.current) { codexTurnEnd(false); return; }
+          stopProcess.current?.();
+          resendRef.current();
+        }, 250);
+      }
       // Prozess beendet: beim nächsten Auftrag startet er neu
-      else if (p.closed) { setBusy(false); id = 0; starting = null; sid.current = IDLE; }
-      else if (p.err) console.warn(`${agent}:`, p.err);
+      else if (p.closed) {
+        id = 0; starting = null; sid.current = IDLE;
+        if (lostSession.current) resendRef.current(); else setBusy(false);
+      }
+      else if (p.err) { if (agent === "codex" && /no rollout found/i.test(p.err)) lostSession.current = true; console.warn(`${agent}:`, p.err); }
     });
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
-      ? Promise.resolve({ dir: root, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms) })
-      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: root, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn() }));
+      ? Promise.resolve({ dir: workDir.current, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), effort })
+      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
-    lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, args)).then((n) => {
+    lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, { ...args, resume: resumeId(session.current, agent, profileId) })).then((n) => {
       if (cancelled) { void invoke(cmd.stop, { id: n }); throw new Error("Die Sitzung wurde inzwischen beendet."); }
       id = n; sid.current = n;
+      processCost.current = 0;
+      startedIn.current = workDir.current;
       return n;
     }, (err) => { starting = null; throw err; });
+    stopProcess.current = () => { if (id) void invoke(cmd.stop, { id }); id = 0; starting = null; sid.current = IDLE; };
     sid.current = IDLE;
+    announceAsks();
     return () => {
       cancelled = true;
       lazyStart.current = null;
+      stopProcess.current = null;
       unlisten.then((f) => f());
       if (id) invoke(cmd.stop, { id });
       sid.current = null;
       resetSession();
     };
-  }, [root, mode, lenzo, agent, model, profileId, gen, permsKey]);
+  }, [root, mode, lenzo, agent, model, effort, profileId, gen, permsKey]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [items, approvals]);
+  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [items, approvals, changes]);
   // Live-Team: der Verlauf geht (verschlüsselt) an die anderen, die mitlesen (liveShare.ts)
   const onItemsRef = useRef(onItems);
   onItemsRef.current = onItems;
   useEffect(() => { onItemsRef.current?.(items); }, [items]);
+
+  // Tagesbudget des Agenten (Rechte): erreicht = keine neuen Aufträge, bis du heute einmal freigibst
+  const [budgetExtra, setBudgetExtra] = useState(0);
+  const budgetHit = () => !!profile && overBudget(spentToday(profile.id), profile.budget, budgetExtra);
 
   // Jobs warten in einer Schlange, wenn der Agent gerade arbeitet, und laufen nacheinander
   // Die App gibt Aufträge ab, der Chat übernimmt sie und meldet das (so geht beim Öffnen eines Fensters nichts verloren)
@@ -551,11 +853,80 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     onRunTaken?.();
   }, [runRequest?.n]);
   useEffect(() => {
-    if (busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
+    if (!ready || !loaded || busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
     const [next, ...rest] = queued;
     setQueued(rest);
     send(next.text, next);
-  }, [busy, locked, queued, items]);
+    // `ready`: ein eben geöffnetes Fenster hat den Auftrag schon, bevor die Sitzung steht. `budgetExtra`: freigegebenes Budget startet, was wartet.
+  }, [busy, locked, queued, items, ready, loaded, budgetExtra]);
+
+  // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
+  // Übung: deine Lösung prüfen lassen, einen Tipp holen oder die Lösung ansehen
+  const practise = (at: number, what: ExerciseAction, answers: string[]) => {
+    const old = items[at]?.exercise;
+    if (!old) return;
+    const e: Exercise = { ...old, answers, tries: old.tries + (what === "pruefen" ? 1 : 0), hints: old.hints + (what === "tipp" ? 1 : 0), state: what === "loesung" ? "loesung" : old.state };
+    const [text, shown] = what === "pruefen" ? [checkPrompt(e), checkShown(e)] : what === "tipp" ? [hintPrompt(e), hintShown(e)] : [solutionPrompt(e), solutionShown(e)];
+    if (!send(text, { text: "", n: 0, shown })) return;
+    checking.current = what === "pruefen";
+    setItems((list) => list.map((x, j) => (j === at ? { ...x, exercise: e } : x)));
+  };
+  // Die offene Übung steht immer unten, damit du sie neben Tipps und Antworten siehst. Erledigt kommt sie an ihren Platz im Gespräch.
+  const newest = lastExercise(items), openExercise = newest >= 0 && items[newest].exercise!.state === "offen" ? newest : -1;
+  const exerciseCard = (i: number) => (
+    <ExerciseCard key={`uebung:${i}`} exercise={items[i].exercise!} busy={busy} current={i === openExercise}
+      onSave={(answers) => setItems((list) => list.map((x, j) => (j === i && x.exercise ? { ...x, exercise: { ...x.exercise, answers } } : x)))} onAct={(what, answers) => practise(i, what, answers)} />
+  );
+  const undoTake = async (id: string) => {
+    if (!fixedProfile || undoing) return;
+    setUndoing(true);
+    try {
+      const r = await undoCopy(root, fixedProfile, id);
+      push({ kind: "note", text: undoNote(r) });
+      if (!r.conflicts.length) { proof.clear(); log("abgelehnt", "Übernommene Änderungen zurückgenommen"); onDoneRef.current(); }
+    } catch (e) { push({ kind: "error", text: String(e) }); }
+    await loadChanges();
+    setUndoing(false);
+  };
+  const renderItem = (it: Item, i: number) => (
+          <div key={i} className="msg-wrap">
+            {it.from && <span className="msg-from">{it.from === "Du" ? "Deine Antwort" : it.from === "Dashboard" ? "Dein Auftrag vom Dashboard" : `Auftrag von ${it.from}`}</span>}
+            {it.kind === "search" && it.search
+              ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
+              : it.kind === "assistant"
+              ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.open ? hideDraft(it.text) : it.text} />
+              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? "Geht, sobald der Agent fertig ist" : "Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt."} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
+            {it.exercise && i !== openExercise && exerciseCard(i)}
+            {it.team && (
+              <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
+                <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
+                <div className="proposal-text"><b>Ins Team holen: {it.team.names.join(", ")}</b>{it.team.reason && <span>{it.team.reason}</span>}</div>
+                {it.team.state === "offen" ? (
+                  <div className="proposal-actions">
+                    <button className="primary-btn with-icon" onClick={() => decideTeam(i, true)}><UserPlus size={14} aria-hidden="true" />Ins Team holen</button>
+                    <button onClick={() => decideTeam(i, false)}>Verwerfen</button>
+                  </div>
+                ) : <span className="muted proposal-state">{it.team.state === "uebernommen" ? "Im Team" : "Verworfen"}</span>}
+              </div>
+            )}
+            {it.proposals?.map((p, k) => (
+              <div key={k} className={`proposal ${p.state}`}>
+                <AgentAvatar name={p.to} size={26} />
+                <div className="proposal-text"><b>Auftrag an {p.to}</b><span>{p.task}</span></div>
+                {p.state === "offen" ? (
+                  <div className="proposal-actions">
+                    <button className="primary-btn with-icon" onClick={() => decideProposal(i, k, true)}><Send size={14} aria-hidden="true" />Losschicken</button>
+                    <button onClick={() => decideProposal(i, k, false)}>Verwerfen</button>
+                  </div>
+                ) : <span className="muted proposal-state">{p.state === "gesendet" ? "Losgeschickt" : "Verworfen"}</span>}
+              </div>
+            ))}
+          </div>
+  );
+  // Fluid Orb (Rare UI): denkt in der Farbe des Agenten, im allgemeinen Chat in Blau
+  const orbColor = profile ? resolveAvatar(profile.name, profile.avatar).color : "#7fb1f0";
+  // Aufgeklappte Arbeitsblöcke (Schlüssel aus chatGroups.ts)
+  const [openWork, setOpenWork] = useState<Set<number>>(new Set());
 
   // Kalender verbunden? Dann gibt es in der Eingabe einen Knopf, der die Termine der nächsten 7 Tage einfügt
   const [hasCalendar, setHasCalendar] = useState(false);
@@ -578,6 +949,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
   }, [input]);
+  // Eingabe wie die PromptBox (rare/PromptBox.tsx): halten = gründlicher, nur Claude Code kennt die Stufen
+  const canSend = loaded && !locked && !busy && sid.current !== null && (input.trim().length > 0 || files.length > 0);
+  const efforts = agent === "claude" ? EFFORTS : EFFORTS.slice(0, 1);
+  const charge = useCharge(efforts, canSend, (e) => send(undefined, undefined, e.id));
+  const placeholder = useRotatingPlaceholder(locked ? ["Plan zuerst ausfüllen"] : [
+    profile ? `Schreib ${profile.name} einen Auftrag oder eine Frage` : "Auftrag oder Frage zum Projekt",
+    ...(agent === "claude" ? ["Senden gedrückt halten: gründlicher nachdenken"] : []),
+    "Dateien hierher ziehen, um sie anzuhängen",
+  ], !input && !locked);
   const attach = async (paths: string[]) => {
     for (const path of paths) {
       try {
@@ -603,39 +983,94 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     return () => { un.then((f) => f()); };
   }, [locked]);
 
-  // Tagesbudget des Agenten (Rechte): erreicht = keine neuen Aufträge, bis du heute einmal freigibst
-  const [budgetExtra, setBudgetExtra] = useState(0);
-  const budgetHit = () => !!profile && overBudget(spentToday(profile.id), profile.budget, budgetExtra);
+  /** Auftrag mit allem, was der Agent am Anfang einer neuen Sitzung wissen muss */
+  const compose = (body: string, prior: Item[], known: boolean, learn: Level | null) => {
+    const text = [body, learnNote(root, fixedProfile ?? "", learn, known)].filter(Boolean).join("\n\n");
+    if (known) return text;
+    const brief: string[] = [];
+    if (profile) brief.push(teammateBrief(profile, loadUser()));
+    if (workDir.current !== root) brief.push(copyBrief(root), openBrief());
+    // Der Manager kennt sein Team und weiss, wie er Aufträge vorschlägt; alle wissen, wie sie dich etwas fragen
+    if (isManager()) brief.push(teamBrief(teamProfiles(), poolProfiles()));
+    if (projectMdRef.current) brief.push(projectBrief(projectMdRef.current));
+    brief.push(questionBrief());
+    // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
+    brief.push(memoryBrief(memoryRef.current, agentKey()));
+    if (hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
+    // Neue Sitzung in einem alten Chat (Anbieter gewechselt, Sitzung gelöscht): das bisherige Gespräch als Auszug
+    brief.push(recap(prior));
+    return [...brief.filter(Boolean), text].join("\n\n");
+  };
+  /** Arbeitsort vor jedem Auftrag: Kopie anlegen und, wenn nichts offen ist, auf den Stand des Projekts bringen */
+  const prepareWork = async () => {
+    const p = profileRef.current;
+    if (!fixedProfile || p?.direct) { workDir.current = root; setPlace(null); return; }
+    // Skills zuerst ins Projekt: sind sie dort versioniert, gelten sie in der Kopie nicht als Änderung des Agenten
+    if (p) await installSkills(root, p).catch(() => 0);
+    const where = await prepareCopy(root, fixedProfile);
+    workDir.current = where?.copy ? where.path : root;
+    setPlace(where);
+    if (where?.copy && p) await installSkills(where.path, p).catch(() => 0);
+  };
+  /** Auftrag losschicken. `build` läuft erst, wenn der Arbeitsort steht. */
+  const dispatch = async (build: () => string) => {
+    const n = ++runN.current;
+    try {
+      await prepareWork();
+      if (n !== runN.current) return;
+      const text = build();
+      if (isApi(agent)) { await runApi(agent, text); return; }
+      // Läuft der Prozess noch am alten Ort (Kopie ein- oder ausgeschaltet), startet er neu
+      if (sid.current !== null && sid.current > 0 && startedIn.current !== workDir.current) stopProcess.current?.();
+      const id = sid.current === IDLE && lazyStart.current ? await lazyStart.current() : sid.current!;
+      if (n !== runN.current) return;
+      await invoke(CMD[agent].send, { id, text });
+    } catch (err) {
+      if (n !== runN.current) return;
+      setBusy(false);
+      push({ kind: "error", text: String(err) });
+    }
+  };
+  const resendRef = useRef(() => {});
+  resendRef.current = () => {
+    lostSession.current = false;
+    session.current = null;
+    const p = pending.current;
+    if (!p) { setBusy(false); return; }
+    void dispatch(() => compose(p.text, p.prior, false, p.learn));
+  };
 
-  const send = (preset?: string, req?: RunRequest) => {
+  /** Gibt zurück, ob die Nachricht hinausging */
+  const send = (preset?: string, req?: RunRequest, effort = "quick"): boolean => {
     const typed = (preset ?? input).trim();
     const withFiles = !preset && files.length > 0;
-    if ((!typed && !withFiles) || busy || locked || sid.current === null) return;
-    if (budgetHit()) return;
-    const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${f}`).join("\n")}` : typed;
-    if (!preset) { setInput(""); setFiles([]); }
+    if ((!typed && !withFiles) || !loaded || busy || locked || sid.current === null) return false;
+    if (budgetHit()) return false;
+    const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${fixedProfile && !profile?.direct ? `${root}/${f}` : f}`).join("\n")}` : typed;
+    if (!preset) { flyAway(inputRef.current, input); setInput(""); setFiles([]); }
     setBusy(true);
-    push({ kind: "user", text, from: req?.fromName });
+    push({ kind: "user", text: req?.shown ?? text, from: req?.fromName });
+    // Offene Fragen beantwortest nur du (im Chat, im Posteingang oder vom Handy), nicht ein Ergebnis, ein Job oder eine Routine
+    if (answersQuestion(req?.fromName)) {
+      for (const id of openQuestions.current) closeQuestion(id);
+      openQuestions.current = [];
+      askTexts.current = [];
+    }
+    if (req?.fromName !== "Lenzo") proof.newTask();
     routineRun.current = req?.fromName === "Routine";
-    log("auftrag", req?.fromName ? `von ${req.fromName}: ${text}` : text);
+    log("auftrag", req?.fromName ? `von ${req.fromName}: ${req.shown ?? text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";
-    const brief: string[] = [];
-    if (!briefed.current && profile) brief.push(teammateBrief(profile, loadUser()));
-    // Der Buddy kennt sein Team und weiss, wie er Aufträge vorschlägt
-    if (!briefed.current && profile?.personal) brief.push(teamBrief(teamProfiles()));
-    // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
-    if (!briefed.current) brief.push(memoryBrief(memoryRef.current, agentKey()));
-    if (!briefed.current && hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
-    const outgoing = brief.length ? `${brief.join("\n\n")}\n\n${text}` : text;
+    // Gründlicher nachdenken (gehalten beim Senden): Claude Code bekommt den Hinweis, der Chat zeigt nur deinen Text
+    const withEffort = agent === "claude" ? text + effortSuffix(effort) : text;
+    // Läuft die Sitzung schon oder wird sie fortgesetzt, kennt der Agent Rolle, Projekt und Gespräch bereits
+    const known = briefed.current || !!resumeId(session.current, agent, profileId);
+    const learn = canLearn(req?.fromName) ? level : null;
+    pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
-    if (isApi(agent)) {
-      if (!(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return; }
-      void runApi(agent, outgoing);
-      return;
-    }
-    const ready = sid.current === IDLE && lazyStart.current ? lazyStart.current() : Promise.resolve(sid.current!);
-    ready.then((n) => invoke(CMD[agent].send, { id: n, text: outgoing })).catch((err) => { setBusy(false); push({ kind: "error", text: String(err) }); });
+    if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return false; }
+    void dispatch(() => compose(withEffort, items, known, learn));
+    return true;
   };
 
   // «Fertig» bleibt stehen, bis der Chat angesehen wird oder die nächste Nachricht kommt
@@ -660,7 +1095,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
 
   return (
     <div className="chat">
-      <div className="chat-head">
+      <div className="chat-head" onContextMenu={onHeadMenu && ((e) => { e.preventDefault(); onHeadMenu(e.clientX, e.clientY); })}>
         <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title="Agent, Modell und Verbindung">
           {profile
             ? <AgentAvatar name={profile.name} size={28} />
@@ -668,12 +1103,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           {/* Nur das Nötige: Name und was der Agent gerade tut. Modell, Rechte und Kosten stehen im Feld darunter. */}
           <span className="agent-chip-text">
             <b>{profile?.name ?? agentLabel}</b>
-            <small className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}</small>
+            <small className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}{where && `, ${where}`}</small>
           </span>
           {!isApi(agent) && info && !info.installed && <span className="status-dot bad" title={cliStatus} />}
           <ChevronDown size={14} aria-hidden="true" className="chip-caret" />
         </button>
+        <ChatHistory root={root} agent={slot} current={chatId.current} busy={busy || queued.length > 0} beforeOpen={flush}
+          onPick={(id) => void switchTo(id)} onNew={() => void switchTo(null)}
+          onDeleted={(id) => { if (id === chatId.current) { show(null); setGen((g) => g + 1); } }} />
+        {tools && <div className="chat-tools">{tools}</div>}
       </div>
+      {notice}
 
       {panel && (
         <div className="chat-panel">
@@ -694,7 +1134,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           </label>
           <div className="panel-row">
             <span>Modell</span>
-            <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v); }} />
+            <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v); }}
+              effort={effort} onEffort={(v) => { setEffort(v); saveEffort(effortKey, v); }} />
           </div>
           <div className="panel-row">
             <span>Modus</span>
@@ -706,6 +1147,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             <span>Rechte</span>
             <PermsChips value={perms} />
           </div>
+          {fixedProfile && profile && <label className="panel-row" title={changes ? "Zuerst die offenen Änderungen übernehmen oder verwerfen" : "Eigene Kopie: Änderungen kommen erst ins Projekt, wenn du sie übernimmst"}>
+            <span>Arbeitet in</span>
+            <select value={profile.direct ? "direkt" : "kopie"} disabled={busy || !!changes} onChange={(e) => {
+              const all = loadProfiles().map((p) => (p.id === profile.id ? { ...p, direct: e.target.value === "direkt" || undefined } : p));
+              saveProfiles(all); setProfiles(all); setPlace(null);
+            }}>
+              <option value="kopie">Eigener Kopie</option>
+              <option value="direkt">Direkt im Projekt</option>
+            </select>
+          </label>}
+          {place && !place.copy && <p className="panel-note muted">Ohne eigene Kopie: {place.reason}</p>}
           {cost > 0 && <div className="panel-row"><span>Kosten</span><span>{formatUsd(cost)} in dieser Sitzung</span></div>}
           <div className="panel-row">
             <span>Status</span>
@@ -732,28 +1184,41 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
 
       <div className="chat-log">
         {items.length === 0 && !busy && (profile
-          ? <div className="chat-hello"><AgentAvatar name={profile.name} size={56} /><p>{greeting(profile, loadUser())}</p></div>
+          ? <div className="chat-hello"><FluidOrb size={72} color={orbColor} title={profile.name} /><p>{greeting(profile, loadUser())}</p></div>
           : <div className="chat-empty muted">Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.</div>)}
-        {items.map((it, i) => (
-          <div key={i} className="msg-wrap">
-            {it.from && <span className="msg-from">Auftrag von {it.from}</span>}
-            {it.kind === "assistant"
-              ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.text} />
-              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>}
-            {it.proposals?.map((p, k) => (
-              <div key={k} className={`proposal ${p.state}`}>
-                <AgentAvatar name={p.to} size={26} />
-                <div className="proposal-text"><b>Auftrag an {p.to}</b><span>{p.task}</span></div>
-                {p.state === "offen" ? (
-                  <div className="proposal-actions">
-                    <button className="primary-btn with-icon" onClick={() => decideProposal(i, k, true)}><Send size={14} aria-hidden="true" />Losschicken</button>
-                    <button onClick={() => decideProposal(i, k, false)}>Verwerfen</button>
-                  </div>
-                ) : <span className="muted proposal-state">{p.state === "gesendet" ? "Losgeschickt" : "Verworfen"}</span>}
-              </div>
-            ))}
-          </div>
-        ))}
+        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
+          if (seg.type === "item") return renderItem(items[seg.index], seg.index);
+          // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge.
+          // Die Zeile ist ein Inline-Status (rare/AiStatus.tsx): was der Agent gerade tut, der letzte Schritt und die Zeit.
+          const shown = openWork.has(seg.key);
+          const steps = seg.indices.map((i) => items[i]);
+          const lastStep = [...steps].reverse().find((x) => x.kind === "tool");
+          // Beginn: deine Nachricht vor dem Block
+          const first = seg.indices[0] ?? items.length;
+          let begun: number | undefined;
+          for (let k = first - 1; k >= 0; k--) if (items[k].kind === "user") { begun = items[k].at; break; }
+          const ended = steps.length ? steps[steps.length - 1].at : undefined;
+          const state = seg.running ? (status === "schreibt" ? "writing" : stateOfStep(lastStep?.text)) : "done";
+          const detail = seg.running ? lastStep?.text.replace(/\s+/g, " ").slice(0, 80) : workLabel(steps.map((x) => x.kind), false);
+          return (
+            <div key={`w${seg.key}`} className={`work${seg.running ? " running" : ""}${shown ? " shown" : ""}`}>
+              <button className="work-head" aria-expanded={shown} disabled={seg.indices.length === 0}
+                onClick={() => setOpenWork((o) => { const n = new Set(o); if (n.has(seg.key)) n.delete(seg.key); else n.add(seg.key); return n; })}>
+                <AiStatus state={state} detail={detail} start={seg.running ? begun ?? Date.now() : undefined}
+                  elapsed={!seg.running && begun && ended ? Math.round((ended - begun) / 1000) : undefined} />
+                {seg.indices.length > 0 && <ChevronRight size={14} className="work-caret" aria-hidden="true" />}
+              </button>
+              {shown && <div className="work-body">{seg.indices.map((i) => renderItem(items[i], i))}</div>}
+            </div>
+          );
+        })}
+        {openExercise >= 0 && exerciseCard(openExercise)}
+        {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
+          proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
+          onNotes={(text, shown) => send(text, { text: "", n: 0, shown })}
+          onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.`, ...(id ? { taken: id } : {}) })); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
+          onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: "Änderungen verworfen. Dein Projekt ist unverändert." }); log("abgelehnt", "Änderungen in der Arbeitskopie verworfen"); }}
+          onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}
         {queued.length > 0 && <div className="msg muted waiting">{queued.length} Auftrag/Aufträge warten, bis {profile?.name ?? agentLabel} frei ist.</div>}
         {approvals.map((a) => (
           <div key={a.requestId} className={`approval ${a.critical ? "critical" : ""}`} role="alertdialog" aria-label={`Freigabe: ${a.title}`}>
@@ -770,13 +1235,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             </div>
           </div>
         ))}
-        {busy && approvals.length === 0 && status !== "schreibt" && (
-          <div className="msg thinking" aria-live="polite">
-            {profile ? <AgentAvatar name={profile.name} size={22} /> : <ProviderMark agent={agent} size={26} />}
-            <span className="thinking-text">{status === "arbeitet" ? "arbeitet" : "denkt nach"}</span>
-            <span className="dots" aria-hidden="true"><i /><i /><i /></span>
-          </div>
-        )}
         <div ref={bottom} />
       </div>
       {locked && (
@@ -813,22 +1271,20 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             value={input}
             disabled={locked}
             rows={3}
-            placeholder={locked ? "Plan zuerst ausfüllen" : profile ? `Schreib ${profile.name} einen Auftrag oder eine Frage` : "Auftrag oder Frage zum Projekt"}
+            placeholder={placeholder}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) charge.begin("key"); } }}
+            onKeyUp={(e) => { if (e.key === "Enter") charge.release(); }}
+            onBlur={() => { if (charge.pressing() === "key") charge.cancel(); }}
           />
           <div className="composer-bar">
             <button className="composer-plus" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
             {hasCalendar && <button className="composer-plus" title="Termine der nächsten 7 Tage einfügen" aria-label="Termine einfügen" disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
             {mode === "plan" && <button className="mode-pill" title="Nur planen: liest, ändert nichts. Klick schaltet zurück." onClick={() => setMode("default")}>Nur planen</button>}
+            <button type="button" className={`learn-btn${level ? " on" : ""}`} aria-pressed={!!level} disabled={locked} title={level ? "Lernmodus ausschalten" : "Lernmodus: Der Agent erklärt einfach und lässt dich den wichtigen Teil selbst schreiben"} onClick={() => setLevel(level ? null : "mittel")}><GraduationCap size={16} aria-hidden="true" />Lernen</button>
+            {level && <select className="learn-level" aria-label="Wie viel Hilfe?" title={LEVELS.find((l) => l.id === level)?.hint} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>}
             <span className="spacer" />
-            {busy ? (
-              <button className="send-btn stop" aria-label="Stoppen" title="Stoppen" onClick={stop}><Square size={13} fill="currentColor" /></button>
-            ) : (
-              <button className="send-btn" aria-label="Senden" title="Senden (Enter)" onClick={() => send()} disabled={locked || (!input.trim() && files.length === 0)}>
-                <ArrowUp size={18} strokeWidth={2.2} />
-              </button>
-            )}
+            <SendButton charge={charge} efforts={efforts} canSend={canSend} streaming={busy} onStop={stop} onClickSend={() => send()} />
           </div>
         </div>
       </div>

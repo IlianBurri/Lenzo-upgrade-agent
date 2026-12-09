@@ -82,7 +82,7 @@ pub fn tree(base: &Path) -> Vec<WikiEntry> {
             else if name.to_lowercase().ends_with(".md") { out.push(WikiEntry { path: rel, dir: false, modified }); }
         }
     }
-    out.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()));
+    out.sort_by_key(|a| a.path.to_lowercase());
     out
 }
 

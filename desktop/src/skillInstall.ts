@@ -11,7 +11,8 @@ export async function installSkills(root: string, profile: AgentProfile): Promis
     if (!skill) continue;
     // Aus Claude importiert: ganzen Ordner kopieren (mit Skripten und Vorlagen)
     if (skill.source) { await invoke("install_claude_skill", { dir: root, src: skill.source, id: skill.id }); n++; continue; }
-    await invoke("create_dir", { path: `${root}/.claude/skills/${skill.id}` });
+    // Stufe für Stufe: create_dir prüft den Elternordner, und .claude fehlt in vielen Projekten
+    for (const dir of [".claude", ".claude/skills", `.claude/skills/${skill.id}`]) await invoke("create_dir", { path: `${root}/${dir}` });
     await invoke("write_file", { path: `${root}/.claude/skills/${skill.id}/SKILL.md`, content: skillFile(skill) });
     n++;
   }

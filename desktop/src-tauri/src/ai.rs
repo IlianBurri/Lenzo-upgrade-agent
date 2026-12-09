@@ -14,11 +14,12 @@ use tauri::State;
 const LIMIT: Duration = Duration::from_secs(300);
 
 #[tauri::command]
-pub async fn ai_suggest(root: State<'_, Root>, prompt: String, model: Option<String>) -> Result<String, String> {
+pub async fn ai_suggest(root: State<'_, Root>, prompt: String, model: Option<String>, project: Option<String>) -> Result<String, String> {
     if prompt.trim().is_empty() || prompt.len() > 200_000 {
         return Err("Die Frage ist leer oder zu lang.".into());
     }
-    let dir = root.get().ok();
+    // Ohne Angabe im gerade sichtbaren Projekt
+    let dir = match project { Some(p) => Some(root.project(&p)?), None => root.get().ok() };
     // Nur bekannte Kurznamen (z. B. «haiku» für die schnelle Prüfung bei Auto Review)
     let model = model.filter(|m| matches!(m.as_str(), "haiku" | "sonnet" | "opus"));
     tauri::async_runtime::spawn_blocking(move || ask_claude(&prompt, dir, model))

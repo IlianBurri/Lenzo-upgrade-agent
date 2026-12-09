@@ -1,12 +1,23 @@
-// Austausch zwischen den Chats und dem Handy (Telegram): Chats melden offene Freigaben und fertige Antworten,
-// eine Entscheidung vom Handy geht über die Freigabe-Nummer an genau den wartenden Chat zurück.
+// Austausch zwischen den Chats, dem Posteingang und dem Handy (Telegram): Chats melden offene Freigaben, Fragen und
+// fertige Antworten. Eine Entscheidung (Posteingang oder Handy) geht über die Nummer an genau den wartenden Chat zurück.
 
-export interface RemoteApproval { id: string; agent: string; project: string; title: string; detail: string; critical: boolean }
+/** `root` und `agentId` führen vom Posteingang zurück zum Chat ("" = allgemeiner Chat) */
+export interface RemoteApproval { id: string; agent: string; project: string; title: string; detail: string; critical: boolean; root?: string; agentId?: string }
+/** Ein Agent braucht eine Antwort von dir, bevor er sinnvoll weitermachen kann */
+export interface RemoteQuestion { id: string; agent: string; agentId: string; project: string; root: string; text: string;
+  /** Aus einem gespeicherten Chat: gehört in den Posteingang, aber ohne neue Benachrichtigung */
+  restored?: boolean;
+}
 export interface RemoteDone { agent: string; project: string; text: string; ok: boolean; visible: boolean; /** Ergebnis einer Routine, z. B. Morgenbericht */ routine?: boolean }
-export type RemoteEvent = { type: "approval"; approval: RemoteApproval } | { type: "done"; done: RemoteDone };
+export type RemoteEvent =
+  | { type: "approval"; approval: RemoteApproval }
+  | { type: "question"; question: RemoteQuestion }
+  | { type: "closed"; id: string }
+  | { type: "done"; done: RemoteDone };
 
 const waiting = new Map<string, (allow: boolean) => void>();
 const listeners = new Set<(e: RemoteEvent) => void>();
+const emit = (e: RemoteEvent) => { for (const l of listeners) l(e); };
 
 export function onRemote(fn: (e: RemoteEvent) => void): () => void {
   listeners.add(fn);
@@ -16,11 +27,16 @@ export function onRemote(fn: (e: RemoteEvent) => void): () => void {
 /** Ein Chat wartet auf eine Freigabe. `resolve` entscheidet sie (vom Handy aus). */
 export function announceApproval(a: RemoteApproval, resolve: (allow: boolean) => void) {
   waiting.set(a.id, resolve);
-  for (const l of listeners) l({ type: "approval", approval: a });
+  emit({ type: "approval", approval: a });
 }
 
 /** Die Freigabe ist erledigt (im Chat entschieden, abgebrochen oder Sitzung beendet) */
-export const withdrawApproval = (id: string) => { waiting.delete(id); };
+export const withdrawApproval = (id: string) => { if (waiting.delete(id)) emit({ type: "closed", id }); };
+
+/** Ein Agent stellt eine Frage. Die Antwort kommt als neue Nachricht in seinen Chat (Posteingang oder Chat selbst). */
+export const announceQuestion = (q: RemoteQuestion) => emit({ type: "question", question: q });
+/** Die Frage ist beantwortet oder hinfällig */
+export const closeQuestion = (id: string) => emit({ type: "closed", id });
 
 /** Entscheidung vom Handy. false, wenn die Freigabe nicht mehr offen ist. */
 export function resolveRemote(id: string, allow: boolean): boolean {
@@ -28,11 +44,12 @@ export function resolveRemote(id: string, allow: boolean): boolean {
   if (!fn) return false;
   waiting.delete(id);
   fn(allow);
+  emit({ type: "closed", id });
   return true;
 }
 
 export function announceDone(d: RemoteDone) {
-  for (const l of listeners) l({ type: "done", done: d });
+  emit({ type: "done", done: d });
 }
 
 /** Knopf-Daten für Telegram (höchstens 64 Zeichen): «ok:<id>» oder «no:<id>» */

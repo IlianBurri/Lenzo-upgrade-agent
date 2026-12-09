@@ -131,7 +131,7 @@ pub fn create_ticket(base: &Path, args: &Value, date: &str) -> Result<String, St
     let status = Some(text(args, "status")).filter(|s| STATUSES.contains(&s.as_str())).unwrap_or_else(|| "offen".into());
     let priority = Some(text(args, "priority")).filter(|s| PRIORITIES.contains(&s.as_str())).unwrap_or_else(|| "mittel".into());
     let id = next_id(&project, &tickets(base));
-    let mut lines = vec![format!("typ: ticket"), format!("id: {id}"), format!("status: {status}"), format!("prioritaet: {priority}"), format!("erstellt: {}", quote(date))];
+    let mut lines = vec!["typ: ticket".to_string(), format!("id: {id}"), format!("status: {status}"), format!("prioritaet: {priority}"), format!("erstellt: {}", quote(date))];
     let milestone = text(args, "milestone");
     if !milestone.is_empty() { lines.push(format!("meilenstein: {}", quote(&milestone))); }
     let labels: Vec<String> = args["labels"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).map(|s| quote(s.trim())).filter(|s| !s.is_empty()).collect()).unwrap_or_default();

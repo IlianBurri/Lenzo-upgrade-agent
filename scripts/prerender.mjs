@@ -28,7 +28,7 @@ const font = (pattern, required = true) => {
   return `<link rel="preload" as="font" type="font/woff2" crossorigin href="${match[0]}">`;
 };
 const preload = [
-  font(/\/assets\/schibsted-grotesk-latin-wght-normal-[^)"']+\.woff2/),
+  font(/\/assets\/geist-latin-wght-normal-[^)"']+\.woff2/),
   font(/\/assets\/geist-mono-latin-wght-normal-[^)"']+\.woff2/, false),
 ].filter(Boolean).join("\n    ");
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../desktop/src/delegation.ts";
+import { parseDelegations, resultMessage, taskMessage, teamBrief, withoutBlocks } from "../desktop/src/delegation.ts";
 
 const team = ["Mila", "Finn"];
 
@@ -26,4 +26,21 @@ test("Team-Beschreibung und Nachrichten", () => {
   assert.match(taskMessage("Noah", "Ilian", "Tests schreiben"), /^Auftrag von Noah, für Ilian:\n\nTests schreiben/);
   assert.match(resultMessage("Mila", "API", "Fertig."), /^Ergebnis von Mila zum Auftrag «API»:\n\nFertig\.$/);
   assert.ok(resultMessage("Mila", "API", "x".repeat(7000)).length < 6200);
+});
+
+test("Team-Vorschlag des Managers", async () => {
+  const { parseTeamProposal, teamBrief } = await import("../desktop/src/delegation.ts");
+  const r = parseTeamProposal('Dafür brauchen wir Hilfe.\n\n```lenzo-team\n{"dazu": ["mila", "Unbekannt", "Mila", "Finn"], "grund": "Frontend und Tests"}\n```', ["Mila", "Finn", "Ole"]);
+  assert.equal(r.text, "Dafür brauchen wir Hilfe.");
+  assert.deepEqual(r.proposal, { names: ["Mila", "Finn"], reason: "Frontend und Tests" });
+  assert.equal(parseTeamProposal("```lenzo-team\nkaputt\n```", ["Mila"]).proposal, null);
+  const brief = teamBrief([], [{ name: "Mila", title: "Frontend", role: "Baut Oberflächen. Mag Tests." }]);
+  assert.ok(brief.includes("lenzo-team") && brief.includes("lenzo-auftrag") && brief.includes("- Mila (Frontend): Baut Oberflächen."));
+  assert.ok(!teamBrief([], []).includes("lenzo-team"), "ohne weitere Agenten kein Team-Vorschlag");
+});
+
+test("Protokoll und Nachrichten zeigen die Antwort ohne Team- und Auftragsblöcke", () => {
+  const answer = "Der Auftrag geht raus.\n\n```lenzo-auftrag\n{\"an\": \"Mila\", \"auftrag\": \"x\"}\n```\n```lenzo-team\n{\"dazu\": [\"Finn\"]}\n```";
+  assert.equal(withoutBlocks(answer), "Der Auftrag geht raus.");
+  assert.equal(withoutBlocks("Code:\n```ts\nlet a = 1;\n```"), "Code:\n```ts\nlet a = 1;\n```");
 });

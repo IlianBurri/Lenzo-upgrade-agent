@@ -1,4 +1,4 @@
-// Ein offenes Projekt: Kopf mit Reitern (Chat, Plan, Jobs, Code, Browser), seine Chats und Agenten-Fenster.
+// Ein offenes Projekt: in der Mitte das Gespräch (allgemeiner Chat oder ein Agent), rechts bei Bedarf Plan, Code, Browser und der Rest.
 // Mehrere Projekte können gleichzeitig offen sein. Nicht sichtbare bleiben geladen, ihre Agenten arbeiten weiter.
 // Die Seitenleiste (App) bekommt den Zustand über `onSnapshot` und steuert über die Methoden des Handles.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState } from "react";
@@ -6,19 +6,19 @@ import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Brain, ChevronDown, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, Folder, FolderTree, Globe, ListChecks, PackageCheck, MessageSquare, MessageSquarePlus, Minus, PanelRightOpen, Plus, Rocket, ScrollText, RefreshCw, Save, Square, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
-import { AgentAvatar } from "./AgentAvatar";
+import { Brain, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
 import { MemoryView } from "./MemoryView";
 import { GitView } from "./GitView";
 import { BauplanForm } from "./BauplanForm";
 import { Browser } from "./Browser";
-import { Chat, STATUS_LABEL, type ChatStatus, type RunRequest } from "./Chat";
+import { Chat, type ChatStatus, type RunRequest } from "./Chat";
 import { Jobs } from "./Jobs";
 import { Manage } from "./Manage";
 import { PlanDoc } from "./PlanDoc";
 import { Terminal } from "./Terminal";
+import { terminalPrompt, terminalShown } from "./terminalTask";
 import { Tree, type Entry } from "./Tree";
 import { deployFor } from "./deploy";
 import { BAUPLAN_PATH, emptyBauplan, isComplete, parse, serialize, type Bauplan } from "./bauplan";
@@ -38,14 +38,18 @@ import { ChangesView } from "./ChangesView";
 import { CoEditor } from "./CoEditor";
 import { Markdown } from "./Markdown";
 import { CoDoc, colorFor, isCoMsg, type CoMsg } from "./coDoc";
-import { MEMORY_PATH } from "./memory";
+import { loadOpenChats, saveOpenChats } from "./chatStore";
+import { releaseCopy } from "./workCopy";
+import { MEMORY_PATH, parseMemory } from "./memory";
+import { PROJECT_MD, introPrompt, shouldOfferIntro, skipIntro } from "./intro";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
 import type { GitStatus } from "./git";
 import { AlertTriangle } from "lucide-react";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
+/** Was rechts neben dem Gespräch offen ist. «chat» = nichts, das Gespräch hat die ganze Breite. */
 export type ProjectTab = "chat" | "plan" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
-// Wie bei Apple: vier Bereiche immer sichtbar, der Rest im Menü «Mehr». Welche vier, hängt von der Nutzungsart ab (usage.ts).
+// Drei Bereiche immer sichtbar, der Rest im Menü «…». Welche drei, hängt von der Nutzungsart ab (usage.ts).
 const AREA_META: Record<Area, [string, LucideIcon]> = {
   chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks], managen: ["Managen", PackageCheck],
   git: ["Git", GitBranch], terminal: ["Terminal", SquareTerminal], protokoll: ["Protokoll", ScrollText], gedaechtnis: ["Gedächtnis", Brain],
@@ -58,6 +62,8 @@ const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "freigabe"];
 export interface ProjectSnapshot {
   name: string;
   draft: boolean;
+  /** Ohne fertigen Plan nimmt ein neues Projekt noch keine Aufträge an */
+  locked: boolean;
   chats: string[];
   statuses: Record<string, ChatStatus>;
   workingFor: Record<string, string>;
@@ -66,7 +72,7 @@ export interface ProjectSnapshot {
   /** Live-Team: die anderen Mitglieder mit ihren Agenten */
   remote: { member: string; name: string; online: boolean; agents: RemoteAgent[]; branch?: string; files: number; conflicts: number; sessions: { doc: string; title: string }[] }[];
   remoteWin: { member: string; agent: string } | null;
-  /** Für die Statusleiste: aktueller Git-Branch und Zahl geänderter Dateien */
+  /** Aktueller Git-Branch und Zahl geänderter Dateien */
   branch?: string;
   changed?: number;
 }
@@ -76,7 +82,6 @@ export interface ProjectHandle {
   closeChat(id: string): void;
   stop(id: string): void;
   newChat(id: string): void;
-  setWin(id: string | null): void;
   showGeneral(): void;
   /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
   confirmClose(): boolean;
@@ -86,10 +91,12 @@ export interface ProjectHandle {
   openChanges(): void;
   /** Live-Team: Chat eines Agenten von jemand anderem mitlesen */
   openRemote(member: string, agent: string): void;
-  /** Auftrag von aussen (Handy) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
+  /** Auftrag von aussen (Handy, Dashboard) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
   ask(agentId: string, text: string, from: string): void;
-  /** Bereich öffnen (Befehlspalette, Statusleiste) */
+  /** Bereich öffnen (Befehlspalette) */
   setTab(area: Area): void;
+  /** Projekt kennenlernen lassen: Übersicht und Gedächtnis anlegen (intro.ts) */
+  introduce(): void;
 }
 
 interface Props {
@@ -98,6 +105,10 @@ interface Props {
   profiles: AgentProfile[];
   profilesVersion: number;
   team: string[];
+  /** Manager dieses Projekts (Agenten-ID) */
+  manager?: string | null;
+  /** Agenten ins Team dieses Projekts holen */
+  onJoinTeam?: (ids: string[]) => void;
   theme: "light" | "dark";
   initialAgent?: string;
   onSnapshot: (s: ProjectSnapshot) => void;
@@ -108,8 +119,6 @@ interface Props {
   onError: (msg: string) => void;
   onOpenSettings?: (section: string) => void;
   usage?: Usage;
-  /** Agenten-Fenster rechts angedockt (wie in Cursor) statt schwebend in der Mitte */
-  dock?: boolean;
 }
 
 export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView(props, ref) {
@@ -148,13 +157,36 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [isNew, setIsNew] = useState(() => localStorage.getItem(`lenzo.new:${root}`) === "1");
   // Entwurf: neues Projekt im Datenordner der App, bis du es mit «Speichern unter» ablegst
   const [draft, setDraft] = useState(false);
+  // Bestehendes Projekt ohne Übersicht und Gedächtnis: einmal fragen, ob Lenzo es kennenlernen soll
+  const [introOffer, setIntroOffer] = useState(false);
+  // Gibt es schon eine Übersicht oder ein Gedächtnis? null = noch nicht gelesen
+  const [known, setKnown] = useState<boolean | null>(null);
   // Plan-Reiter: nach dem ersten Ausfüllen das freie Dokument, sonst die Knöpfe. `planFresh` zeigt den Hinweis «Dein Plan steht».
   const [planView, setPlanView] = useState<"doc" | "form">("doc");
   const [planFresh, setPlanFresh] = useState(false);
   const [bauplan, setBauplan] = useState<Bauplan | null>(null);
-  // Ein vorhandener Ordner öffnet sich wie in VS Code mit Dateien und Editor; neue Projekte und Entwürfe beginnen im Chat
-  // (dort wird geplant). Die KI startet erst, wenn man ihr schreibt (Chat.tsx).
-  const [projectTab, setProjectTab] = useState<ProjectTab>(() => props.initialAgent || localStorage.getItem(`lenzo.new:${props.root}`) === "1" ? "chat" : "code");
+  // Was rechts offen ist, merkt sich Lenzo pro Projekt. Neue Projekte beginnen nur mit dem Gespräch (dort wird geplant).
+  // Die KI startet erst, wenn man ihr schreibt (Chat.tsx).
+  const [projectTab, setProjectTabRaw] = useState<ProjectTab>(() => {
+    const saved = localStorage.getItem(`lenzo.panel:${props.root}`) as ProjectTab | null;
+    return !props.initialAgent && saved && saved in AREA_META ? saved : "chat";
+  });
+  const setProjectTab = (t: ProjectTab) => { setProjectTabRaw(t); try { localStorage.setItem(`lenzo.panel:${root}`, t); } catch { /* egal */ } };
+  const panelOpen = projectTab !== "chat";
+  // Die rechte Seite deckt das Gespräch zu: auf Wunsch («Ganze Breite») oder wenn das Fenster für beides zu schmal ist
+  const [wide, setWide] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const covered = panelOpen && (wide || narrow);
+  const frameRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => { if (el.clientWidth) setNarrow(el.clientWidth < 760); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  /** Das Gespräch zeigen, auch wenn es gerade zugedeckt ist */
+  const uncover = () => { if (narrow) setProjectTab("chat"); else setWide(false); };
   // Aufträge an Chats ("" = allgemeiner Chat): Jobs, Aufträge vom Buddy, Ergebnisse zurück. Der Chat holt sie ab (onRunTaken).
   const [tasks, setTasks] = useState<Record<string, RunRequest>>({});
   const taskN = useRef(0);
@@ -168,8 +200,13 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const [readerHidden, setReaderHidden] = useState<Record<string, boolean>>({});
   const [statuses, setStatuses] = useState<Record<string, ChatStatus>>({});
   const setStatus = useCallback((id: string, st: ChatStatus) => setStatuses((m) => (m[id] === st ? m : { ...m, [id]: st })), []);
-  // Offene Chats: "" ist der allgemeine Chat im Projekt, sonst die ID eines Agenten. `win` ist das sichtbare Agenten-Fenster.
-  const [chats, setChats] = useState<string[]>(() => (props.initialAgent ? ["", props.initialAgent] : [""]));
+  // Offene Chats: "" ist der allgemeine Chat im Projekt, sonst die ID eines Agenten. `win` ist der Agent, mit dem man gerade spricht (null = allgemeiner Chat).
+  const [chats, setChats] = useState<string[]>(() => [...new Set(["", ...loadOpenChats(props.root, loadProfiles().map((p) => p.id)), ...(props.initialAgent ? [props.initialAgent] : [])])]);
+  const chatsRef = useRef(chats);
+  chatsRef.current = chats;
+  useEffect(() => saveOpenChats(root, chats), [root, chats]);
+  // «Neuer Chat» beginnt leer, sonst lädt ein Fenster den letzten Chat des Agenten
+  const [freshChats, setFreshChats] = useState<Record<string, boolean>>({});
   const [win, setWin] = useState<string | null>(props.initialAgent ?? null);
   const [chatGen, setChatGen] = useState<Record<string, number>>({});
   const [stops, setStops] = useState<Record<string, number>>({});
@@ -363,14 +400,19 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     let gone = false;
     (async () => {
       try {
-        const [list, plan, isDraft] = await Promise.all([
+        const [list, plan, isDraft, hasProjectMd, hasMemory] = await Promise.all([
           invoke<Entry[]>("list_dir", { path: root }),
           invoke<string>("read_file", { path: `${root}/${BAUPLAN_PATH}` }).then(parse, () => null),
           invoke<boolean>("is_draft", { path: root }).catch(() => false),
+          invoke<string>("read_file", { path: `${root}/${PROJECT_MD}` }).then((t) => !!t.trim(), () => false),
+          invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => parseMemory(t).length > 0, () => false),
         ]);
         if (gone) return;
+        const fresh = localStorage.getItem(`lenzo.new:${root}`) === "1";
         setEntries(list); setBauplan(plan); setDraft(isDraft);
-        setIsNew(localStorage.getItem(`lenzo.new:${root}`) === "1");
+        setIsNew(fresh);
+        setKnown(hasProjectMd || hasMemory);
+        setIntroOffer(shouldOfferIntro({ draft: isDraft, isNew: fresh, hasProjectMd, hasMemory, root }));
       } catch (e) { fail(e); }
     })();
     return () => { gone = true; };
@@ -392,6 +434,26 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     await invoke("create_dir", { path: `${root}/.lenzo` });
     await invoke("write_file", { path: `${root}/${BAUPLAN_PATH}`, content: serialize(bp, folderName(root)) });
     setBauplan(bp);
+  };
+
+  // Projekt kennenlernen: der Manager (sonst der allgemeine Chat) liest es durch und legt Übersicht und Gedächtnis an
+  const introduce = () => {
+    // Neues Projekt ohne Plan: der Agent ist gesperrt, der Auftrag würde nur still warten
+    if (planMissingRef.current) { setProjectTab("plan"); onError("In diesem neuen Projekt gibt es noch nichts kennenzulernen. Füll zuerst den Plan aus oder öffne ein bestehendes Projekt."); return; }
+    setIntroOffer(false);
+    setKnown(true);
+    skipIntro(root);
+    const target = props.manager && profiles.some((p) => p.id === props.manager) ? props.manager : "";
+    if (target) { setChats((c) => (c.includes(target) ? c : [...c, target])); setWin(target); }
+    else setWin(null);
+    uncover();
+    giveTask(target, { text: introPrompt(folderName(root)), fromName: "Lenzo" });
+  };
+
+  // Knopf im Kopf: beim zweiten Mal nachfragen, ein Durchlauf dauert ein paar Minuten und kostet
+  const introduceFromHead = () => {
+    if (known && !confirm(`«${folderName(root)}» nochmals einlesen? Ein Agent liest das Projekt durch und schreibt die Übersicht neu. Am Code ändert sich nichts.`)) return;
+    introduce();
   };
 
   // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
@@ -461,7 +523,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     try { setEntries(await invoke<Entry[]>("list_dir", { path: root })); } catch { /* Projekt gerade geschlossen */ }
   }, [root]);
 
-  const openChat = (id: string) => { setChats((c) => (c.includes(id) ? c : [...c, id])); setWin(id); };
+  const openChat = (id: string) => { setChats((c) => (c.includes(id) ? c : [...c, id])); setWin(id); uncover(); };
   const closeChat = (id: string) => {
     // Arbeitete der Agent an einem Auftrag, erfährt der Auftraggeber, dass er abgebrochen wurde
     const from = workingFor[id];
@@ -470,6 +532,9 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       if (chats.includes(from)) giveTask(from, { text: `${chatName(id)} wurde beendet, bevor der Auftrag fertig war.`, fromName: chatName(id) });
     }
     setChats((c) => c.filter((x) => x !== id));
+    setFreshChats((f) => ({ ...f, [id]: false }));
+    // Arbeitskopie aufräumen, wenn nichts offen ist (der Prozess des Agenten braucht einen Moment, bis er weg ist)
+    if (id) setTimeout(() => { if (!chatsRef.current.includes(id)) void releaseCopy(root, id).catch(() => {}); }, 3000);
     setStatuses((m) => { const { [id]: _, ...rest } = m; return rest; });
     setWin((w) => (w === id ? null : w));
   };
@@ -477,9 +542,18 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   const delegate = (fromId: string, toName: string, task: string) => {
     const to = loadProfiles().find((p) => p.name === toName);
     if (!to || to.id === fromId) return;
+    // Auftrag an jemanden ausserhalb des Teams: er kommt mit dem Losschicken dazu
+    if (!to.personal && !team.includes(to.id)) props.onJoinTeam?.([to.id]);
     setChats((c) => (c.includes(to.id) ? c : [...c, to.id]));
     setWorkingFor((w) => ({ ...w, [to.id]: fromId }));
     giveTask(to.id, { text: taskMessage(chatName(fromId), loadUser().name, task), from: fromId, fromName: chatName(fromId), task });
+  };
+  // Der Manager hat Agenten vorgeschlagen und du hast bestätigt: ins Team, und er erfährt es gleich
+  const joinFromManager = (managerId: string, names: string[]) => {
+    const ids = loadProfiles().filter((p) => names.includes(p.name)).map((p) => p.id);
+    if (!ids.length) return;
+    props.onJoinTeam?.(ids);
+    giveTask(managerId, { text: `${names.join(", ")} ${names.length === 1 ? "ist" : "sind"} jetzt im Team. Vergib die Aufträge für den Auftrag oben.`, fromName: "Lenzo" });
   };
   // Der Spezialist ist fertig (oder gestoppt): Ergebnis an den Auftraggeber
   const taskDone = (agentId: string, r: { from: string; task: string; result: string; ok: boolean }) => {
@@ -553,14 +627,14 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     openChat,
     closeChat,
     stop: (id) => setStops((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 })),
-    newChat: (id) => { setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); if (id) openChat(id); },
-    setWin,
+    newChat: (id) => { setFreshChats((f) => ({ ...f, [id]: true })); setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); if (id) openChat(id); },
     ask: (id, text, from) => {
       if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
       giveTask(id, { text, fromName: from });
     },
-    showGeneral: () => { setWin(null); setProjectTab("chat"); },
-    setTab: (area) => { setWin(null); if (area === "terminal") { setProjectTab("code"); setShowTerm(true); } else setProjectTab(area); },
+    showGeneral: () => { setWin(null); uncover(); },
+    introduce,
+    setTab: (area) => { if (area === "terminal") { setProjectTab("code"); setShowTerm(true); } else setProjectTab(area); },
     openRemote,
     openChanges: () => setChangesOpen(true),
     joinCo,
@@ -571,7 +645,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     },
   }));
 
-  // Statusleiste: Branch und geänderte Dateien, nur fürs sichtbare Projekt (alle 10 Sekunden)
+  // Projektkopf: Branch und geänderte Dateien, nur fürs sichtbare Projekt (alle 10 Sekunden)
   const [gitBar, setGitBar] = useState<{ branch: string; changed: number } | null>(null);
   useEffect(() => {
     if (!active || draft) return;
@@ -583,110 +657,78 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
 
   // Die Seitenleiste zeigt Chats, Status und Freigaben dieses Projekts
   useEffect(() => {
-    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, chats, statuses, workingFor, win, tab: projectTab, remote, remoteWin, branch: gitBar?.branch, changed: gitBar?.changed });
-  }, [root, draft, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin, gitBar?.branch, gitBar?.changed]);
+    props.onSnapshot({ name: draft ? "Neues Projekt" : folderName(root), draft, locked: planMissing, chats, statuses, workingFor, win, tab: projectTab, remote, remoteWin, branch: gitBar?.branch, changed: gitBar?.changed });
+  }, [root, draft, planMissing, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin, gitBar?.branch, gitBar?.changed]);
 
-  // Esc legt das Agenten-Fenster weg, der Agent arbeitet weiter
+  // Menü «…»: schliesst bei Klick daneben oder Escape
+  const [more, setMore] = useState<{ top: number; right: number } | null>(null);
   useEffect(() => {
-    if (!win || !active) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".ctx-menu, .wizard, .settings-window")) setWin(null); };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [win, active]);
-
-  // Aktiver Reiter rutscht ins Bild, wenn die Leiste geschoben werden muss
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    navRef.current?.querySelector<HTMLElement>("button.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
-  }, [projectTab, active]);
-
-  // Menü «Mehr»: schliesst bei Klick daneben oder Escape
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!moreOpen) return;
-    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !moreRef.current?.contains(e.target as Node)) setMoreOpen(false); };
+    if (!more) return;
+    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.(".more-menu, .area-more")) setMore(null); };
     addEventListener("mousedown", close);
     addEventListener("keydown", close);
     return () => { removeEventListener("mousedown", close); removeEventListener("keydown", close); };
-  }, [moreOpen]);
-  const { main, more } = areas(props.usage ?? "code");
-  const PROJECT_TABS = withMeta(main);
-  const MORE_TABS = withMeta(more);
-  const moreActive = MORE_TABS.find(([id]) => (id === "terminal" ? projectTab === "code" && showTerm : projectTab === id));
-  const pickMore = (id: Area) => {
-    setMoreOpen(false);
+  }, [more]);
+  const split = areas(props.usage ?? "code");
+  const MAIN_AREAS = withMeta(split.main.filter((a) => a !== "chat"));
+  const MORE_AREAS = withMeta(split.more);
+  // Das Terminal gehört zum Code und läuft weiter, wenn man zwischendurch etwas anderes anschaut
+  const shows = (id: Area) => projectTab === id;
+  const pick = (id: Area) => {
+    setMore(null);
     if (id !== "terminal") return setProjectTab(id);
-    if (projectTab === "code" && showTerm) setShowTerm(false); else { setProjectTab("code"); setShowTerm(true); }
+    setProjectTab("code");
+    setShowTerm(true);
   };
+  const moreArea = MORE_AREAS.find(([id]) => shows(id));
 
   // Dateibaum im Code-Bereich: Breite ziehen (Resizer.tsx)
   const [treeW, setTreeW] = useWidth("lenzo.treeW");
-  // Angedockter Chat: Breite mit der Maus am linken Rand ändern, wird gemerkt
-  const [dockW, setDockW] = useState(() => { try { return Math.min(900, Math.max(320, Number(localStorage.getItem("lenzo.dockW")) || 440)); } catch { return 440; } });
-  const startResize = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const x0 = e.clientX, w0 = dockW;
-    let w = w0;
-    const move = (ev: PointerEvent) => { w = Math.min(900, Math.max(320, w0 + x0 - ev.clientX)); setDockW(w); };
-    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.classList.remove("resizing"); try { localStorage.setItem("lenzo.dockW", String(w)); } catch { /* egal */ } };
-    document.body.classList.add("resizing");
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
-  };
+  const [panelW, setPanelW] = useWidth("lenzo.panelW");
+  const panelRef = useRef<HTMLElement>(null);
 
   const tab = tabs.find((t) => t.path === activeFile);
   const rightTab = rightFile !== null ? tabs.find((t) => t.path === rightFile) ?? null : null;
   const gitTab = compare && typeof compare === "object" ? tabs.find((t) => t.path === compare.git) ?? null : null;
   const agentChats = chats.filter(Boolean);
-  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, profilesVersion };
+  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, manager: props.manager ?? null, profilesVersion };
+
+  // Knöpfe für die rechte Seite: im Kopf des Gesprächs, und im Kopf der rechten Seite, sobald sie offen ist
+  const areaNav = (
+    <nav className="area-nav" aria-label="Bereiche des Projekts">
+      {MAIN_AREAS.map(([id, label, Icon]) => {
+        const on = shows(id) && !moreArea;
+        return <button key={id} className={on ? "on" : ""} aria-pressed={on} title={label} onClick={() => pick(id)}><Icon size={15} aria-hidden="true" /><span>{label}</span>{id === "plan" && planMissing && <i className="tab-dot" aria-hidden="true" />}</button>;
+      })}
+      {moreArea && (() => { const Icon = moreArea[2]; return <button className="on" aria-pressed="true" title={moreArea[1]} onClick={() => pick(moreArea[0])}><Icon size={15} aria-hidden="true" /><span>{moreArea[1]}</span></button>; })()}
+      <button className="area-more" aria-haspopup="menu" aria-expanded={!!more} title="Weitere Bereiche" aria-label="Weitere Bereiche"
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMore(more ? null : { top: r.bottom + 6, right: Math.max(8, innerWidth - r.right) }); }}><Ellipsis size={16} aria-hidden="true" /></button>
+    </nav>
+  );
+  const talkTools = (id: string) => (
+    <>
+      {draft && <button className="primary-btn with-icon" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
+      {(pages[id]?.length ?? 0) > 0 && (readerHidden[id] || panelOpen) && <button className="icon-btn" title="Seiten des Agenten zeigen" aria-label="Seiten des Agenten zeigen" onClick={() => { setReaderHidden((h) => ({ ...h, [id]: false })); setProjectTab("chat"); }}><PanelRightOpen size={15} aria-hidden="true" /></button>}
+      {live.team && <LiveTeamButton live={live} onClick={() => setLiveOpen(true)} />}
+      {!panelOpen && gitBar && <button className="head-branch" title={gitBar.changed ? `Git öffnen, ${gitBar.changed} geänderte Dateien` : "Git öffnen"} onClick={() => setProjectTab("git")}><GitBranch size={13} aria-hidden="true" /><span>{gitBar.branch}</span>{gitBar.changed > 0 && <small>{gitBar.changed}</small>}</button>}
+      {!panelOpen && areaNav}
+    </>
+  );
+  // Hinweis unter dem Kopf des Gesprächs
+  const notice = introOffer && (
+    <div className="intro-offer" role="status">
+      <Sparkles size={15} aria-hidden="true" />
+      <span><b>Lenzo kennt dieses Projekt noch nicht.</b> {props.manager ? profiles.find((p) => p.id === props.manager)?.name ?? "Ein Agent" : "Ein Agent"} liest es durch, schreibt eine kurze Übersicht und merkt sich das Wichtigste. Am Code ändert sich nichts.</span>
+      <button className="primary-btn" onClick={introduce}>Kennenlernen</button>
+      <button className="icon-btn" onClick={() => { setIntroOffer(false); skipIntro(root); }} title="Nicht jetzt (später im Menü «…»)" aria-label="Nicht jetzt"><X size={14} aria-hidden="true" /></button>
+    </div>
+  );
+  const place = draft ? "Neues Projekt" : folderName(root);
 
   return (
-    <div className={`project-frame${props.dock ? " docked" : ""}`} hidden={!active} style={props.dock ? ({ "--dock-w": `${dockW}px` } as React.CSSProperties) : undefined}>
-      <div className="project">
-        {/* Kopf in drei Teilen: links das Projekt, in der Mitte die Reiter (genau zentriert, bei zu wenig Platz
-            seitlich schiebbar), rechts die Knöpfe */}
-        <header className="project-head">
-          <div className="head-left">
-            <b title={draft ? "Noch nicht gespeichert" : root} className="project-name"><Folder size={15} aria-hidden="true" /><span>{draft ? "Neues Projekt" : folderName(root)}</span></b>
-            {draft && <span className="draft-badge" title="Liegt im Datenordner von Lenzo, bis du es speicherst">Entwurf</span>}
-          </div>
-          <nav className="project-tabs" ref={navRef} aria-label="Bereiche des Projekts"
-            onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY; }}>
-            <div className="tabs-track" role="tablist">
-              {PROJECT_TABS.map(([id, label, Icon]) => (
-                <button key={id} role="tab" aria-selected={projectTab === id && !moreActive} className={projectTab === id && !moreActive ? "on" : ""} onClick={() => { if (id === "terminal") return pickMore(id); setProjectTab(id); if (id === "code") setShowTerm(false); }}>
-                  <Icon size={15} aria-hidden="true" />{label}{id === "plan" && planMissing && <span className="tab-dot" aria-hidden="true" />}
-                </button>
-              ))}
-              {/* Mehr: zeigt den gewählten Bereich, sobald einer davon offen ist */}
-              <div className="more-wrap" ref={moreRef}>
-                <button className={moreActive ? "on" : ""} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
-                  {moreActive ? (() => { const Icon = moreActive[2]; return <><Icon size={15} aria-hidden="true" />{moreActive[1]}</>; })() : <><Ellipsis size={15} aria-hidden="true" />Mehr</>}
-                  <ChevronDown size={13} aria-hidden="true" className="more-caret" />
-                </button>
-              </div>
-            </div>
-          </nav>
-          {moreOpen && createPortal(
-            <div className="more-menu" role="menu" style={(() => { const r = moreRef.current?.getBoundingClientRect(); return r ? { top: r.bottom + 6, left: r.left } : {}; })()}
-              onMouseDown={(e) => e.stopPropagation()}>
-              {MORE_TABS.map(([id, label, Icon]) => (
-                <button key={id} role="menuitem" className={moreActive?.[0] === id ? "on" : ""} onClick={() => pickMore(id)}>
-                  <Icon size={15} aria-hidden="true" />{label}
-                  {moreActive?.[0] === id && <span className="more-check" aria-hidden="true">✓</span>}
-                </button>
-              ))}
-            </div>, document.body)}
-          <div className="head-right">
-            {draft && <button className="primary-btn with-icon head-save" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
-            {!draft && <LiveTeamButton live={live} onClick={() => setLiveOpen(true)} />}
-            {!draft && bauplan && <button className="icon-btn head-deploy" title={deployFor(bauplan.hosting) ? `Veröffentlichen auf ${deployFor(bauplan.hosting)!.provider}` : "Veröffentlichen"} aria-label="Veröffentlichen" onClick={publish}><Rocket size={16} aria-hidden="true" /></button>}
-            <button className="icon-btn head-new" onClick={props.onNewProject} title="Neues Projekt (Strg+N)" aria-label="Neues Projekt"><Plus size={17} aria-hidden="true" /></button>
-            <button className="icon-btn head-close" onClick={props.onClose} title="Projekt schliessen" aria-label="Projekt schliessen"><X size={16} aria-hidden="true" /></button>
-          </div>
-        </header>
-
+    <div ref={frameRef} className={`project-frame${panelOpen ? " with-panel" : ""}${covered ? " covered" : ""}`} hidden={!active}>
+      {/* Das Gespräch. Alle Chats bleiben geladen, auch wenn ein anderer zu sehen ist: so laufen ihre Sitzungen weiter */}
+      <div className="talk">
         {/* Gleiche Dateien wie jemand anders im Team: kleine Warnung oben, Klick zeigt die Änderungen */}
         {overlap.length > 0 && !changesOpen && (
           <button className="live-conflict" onClick={() => setChangesOpen(true)} title="Änderungen im Team ansehen">
@@ -715,15 +757,36 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
             items={mirror.current.chat(remoteWin.member, remoteWin.agent)} onClose={() => setRemoteWin(null)} />;
         })()}
         {liveOpen && <LiveTeamPanel live={live} projectName={folderName(root)} onClose={() => setLiveOpen(false)} />}
-        {/* Der Chat bleibt offen, auch wenn ein anderer Reiter aktiv ist: so läuft die Sitzung weiter */}
-        <div className="project-body" hidden={projectTab !== "chat"}>
-          <div key={chatGen[""] ?? 0} className="chat-wrap">
-            <Chat {...chatProps} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
-              visible={active && !win && projectTab === "chat"} onStatus={(st) => setStatus("", st)}
-              onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
-          </div>
+        <div key={chatGen[""] ?? 0} className="talk-chat" hidden={!!win}>
+          <Chat {...chatProps} fresh={!!freshChats[""]} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
+            visible={active && !win && !covered} onStatus={(st) => setStatus("", st)} where={place} tools={win ? undefined : talkTools("")} notice={!win && notice}
+            onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
         </div>
+        {agentChats.map((id) => {
+          const urls = pages[id] ?? [];
+          return (
+            <section key={`${id}:${chatGen[id] ?? 0}`} className="talk-chat" hidden={win !== id} aria-label={`Chat mit ${chatName(id)}`}>
+              <Chat {...chatProps}
+                runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
+                onJoinTeam={(names) => joinFromManager(id, names)} where={place} tools={win === id ? talkTools(id) : undefined} notice={win === id && notice} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
+                visible={active && win === id && !covered} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
+                fixedProfile={id} fresh={!!freshChats[id]} stopRequest={stops[id] ?? 0} onOpenPlan={() => setProjectTab("plan")} onItems={(it) => shareItems(id, it)} />
+              {/* Hat der Agent Seiten geöffnet, stehen sie neben dem Gespräch, solange rechts nichts anderes offen ist */}
+              {urls.length > 0 && !readerHidden[id] && !panelOpen && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
+            </section>
+          );
+        })}
+      </div>
 
+      <section className="panel" hidden={!panelOpen} ref={panelRef} aria-label="Bereich des Projekts" style={panelW && !covered ? { flexBasis: panelW } : undefined}>
+        {!covered && <Resizer label="Breite der rechten Seite" min={360} max={Math.max(400, (frameRef.current?.clientWidth ?? 1200) - 340)} invert style={{ left: -4 }}
+          get={() => panelRef.current?.getBoundingClientRect().width ?? 600} set={setPanelW} onReset={() => setPanelW(null)} />}
+        <header className="panel-head">
+          {panelOpen && areaNav}
+          <span className="spacer" />
+          {!narrow && <button className="icon-btn" title={wide ? "Gespräch wieder zeigen" : "Ganze Breite"} aria-label="Ganze Breite" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}</button>}
+          <button className="icon-btn" title={narrow ? "Zurück zum Gespräch" : "Rechte Seite schliessen"} aria-label="Rechte Seite schliessen" onClick={() => { setProjectTab("chat"); setWide(false); }}><X size={16} aria-hidden="true" /></button>
+        </header>
         {projectTab === "plan" && (
           <div className="project-body">
             {bauplan && isComplete(bauplan) && planView === "doc"
@@ -743,7 +806,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
         {projectTab === "jobs" && (
           <div className="project-body">
             <Jobs root={root} locked={planMissing} version={jobsVersion} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
-              onRun={(job) => { void runJob(job); if (job.agent) setWin(job.agent); else setProjectTab("chat"); }}
+              onRun={(job) => { void runJob(job); setWin(job.agent || null); uncover(); }}
               planRunning={planRunning} onPlanRun={startPlan} onPlanStop={stopPlan} />
           </div>
         )}
@@ -751,13 +814,15 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
         {projectTab === "managen" && (
           <div className="project-body">
             <Manage root={root} locked={planMissing} agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name }))}
-              onUpgrade={(t) => { void runJob(newJob({ ...t, schedule: "einmalig" })); if (t.agent) setWin(t.agent); else setProjectTab("chat"); }} />
+              onUpgrade={(t) => { void runJob(newJob({ ...t, schedule: "einmalig" })); setWin(t.agent || null); uncover(); }} />
           </div>
         )}
 
         {projectTab === "git" && (
           <div className="project-body">
-            <GitView root={root} visible={active} onOpenSettings={() => props.onOpenSettings?.("github")} />
+            <GitView root={root} visible={active} agent={win ?? ""} agents={[...profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => ({ id: p.id, name: p.name })), { id: "", name: "Allgemein" }]}
+              onTask={planMissing ? undefined : (id, text, shown) => { giveTask(id, { text, shown }); if (id) openChat(id); else { setWin(null); uncover(); } }}
+              onOpenSettings={() => props.onOpenSettings?.("github")} />
           </div>
         )}
 
@@ -778,8 +843,8 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
           <Browser follow={follow} />
         </div>
 
-        {projectTab === "code" && (
-          <div className="code" style={treeW ? ({ "--tree-w": `${treeW}px` } as React.CSSProperties) : undefined}>
+        {(projectTab === "code" || showTerm) && (
+          <div className="code" hidden={projectTab !== "code"} style={treeW ? ({ "--tree-w": `${treeW}px` } as React.CSSProperties) : undefined}>
             <Resizer label="Breite des Dateibaums" min={160} max={520} style={{ left: `calc(var(--tree-w, 230px) - 4px)` }}
               get={() => treeW ?? 230} set={setTreeW} onReset={() => setTreeW(null)} />
             <aside className="code-tree">
@@ -864,46 +929,24 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
               <div className="term-bar">
                 <button className="with-icon" onClick={() => setShowTerm(!showTerm)}><SquareTerminal size={15} aria-hidden="true" />{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
               </div>
-              {showTerm && <Terminal key={termCommand?.n ?? 0} root={root} command={termCommand?.cmd} />}
+              {showTerm && <Terminal key={termCommand?.n ?? 0} root={root} command={termCommand?.cmd} to={win ? chatName(win) : "den Chat"}
+                onSend={planMissing ? undefined : (text) => { giveTask(win ?? "", { text: terminalPrompt(text), shown: terminalShown(text) }); uncover(); }} />}
             </section>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Agenten-Fenster: klein über Lenzo, dahinter verschwommen. Weggelegte Fenster bleiben geladen und arbeiten weiter.
-          Hat der Agent Seiten geöffnet, stehen sie rechts neben dem Chat. */}
-      {agentChats.length > 0 && (
-        <div className={`agent-layer ${win && active ? "open" : ""}${props.dock ? " docked" : ""}`} aria-hidden={!(win && active)}>
-          {props.dock
-            ? <div className="dock-resize" role="separator" aria-orientation="vertical" aria-label="Breite des Chats ändern" title="Ziehen, um die Breite zu ändern" onPointerDown={startResize} />
-            : <div className="agent-backdrop" onClick={() => setWin(null)} />}
-          {agentChats.map((id) => {
-            const st = statuses[id] ?? "bereit";
-            const urls = pages[id] ?? [];
-            const split = urls.length > 0 && !readerHidden[id];
-            return (
-              <section key={`${id}:${chatGen[id] ?? 0}`} className={`agent-window ${split ? "split" : ""}`} hidden={win !== id} role={props.dock ? "complementary" : "dialog"} aria-modal={props.dock ? undefined : true} aria-label={`Chat mit ${chatName(id)}`}>
-                <header className="agent-window-head" onContextMenu={(e) => { e.preventDefault(); props.onMenu(e.clientX, e.clientY, id); }}>
-                  <AgentAvatar name={chatName(id)} size={30} />
-                  <span className="agent-window-title"><b>{chatName(id)}</b><small><span className={`status-mark st-${st}`} /> {STATUS_LABEL[st]} · {draft ? "Neues Projekt" : folderName(root)}</small></span>
-                  {urls.length > 0 && readerHidden[id] && <button className="icon-btn" title="Seiten des Agenten zeigen" aria-label="Seiten des Agenten zeigen" onClick={() => setReaderHidden((h) => ({ ...h, [id]: false }))}><PanelRightOpen size={15} aria-hidden="true" /></button>}
-                  <button className="icon-btn" title="Stoppen" aria-label="Stoppen" onClick={() => setStops((m) => ({ ...m, [id]: (m[id] ?? 0) + 1 }))}><Square size={14} aria-hidden="true" /></button>
-                  <button className="icon-btn" title="Neuer Chat" aria-label="Neuer Chat" onClick={() => setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 }))}><MessageSquarePlus size={15} aria-hidden="true" /></button>
-                  <button className="icon-btn" title="Weglegen (Esc), der Agent arbeitet weiter" aria-label="Weglegen" onClick={() => setWin(null)}><Minus size={16} aria-hidden="true" /></button>
-                  <button className="icon-btn" title="Chat beenden" aria-label="Chat beenden" onClick={() => closeChat(id)}><X size={16} aria-hidden="true" /></button>
-                </header>
-                <div className="agent-window-body">
-                  <Chat {...chatProps}
-                    runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
-                    visible={active && win === id} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
-                    fixedProfile={id} stopRequest={stops[id] ?? 0} onOpenPlan={() => { setWin(null); setProjectTab("plan"); }} onItems={(it) => shareItems(id, it)} />
-                  {split && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      )}
+      {more && active && createPortal(
+        <div className="more-menu" role="menu" style={more}>
+          {MORE_AREAS.map(([id, label, Icon]) => (
+            <button key={id} role="menuitem" className={shows(id) ? "on" : ""} onClick={() => pick(id)}><Icon size={15} aria-hidden="true" />{label}
+              {id === "git" && gitBar && <kbd>{gitBar.branch}{gitBar.changed > 0 ? `, ${gitBar.changed} geändert` : ""}</kbd>}</button>
+          ))}
+          {!draft && <div className="menu-sep" role="separator" />}
+          {!draft && !planMissing && known !== null && <button role="menuitem" title="Ein Agent liest das Projekt durch, schreibt eine Übersicht und merkt sich das Wichtigste" onClick={() => { setMore(null); introduceFromHead(); }}><Sparkles size={15} aria-hidden="true" />{known ? "Projekt neu einlesen" : "Projekt kennenlernen"}</button>}
+          {!draft && <button role="menuitem" onClick={() => { setMore(null); setLiveOpen(true); }}><Users size={15} aria-hidden="true" />Live-Team…</button>}
+          {!draft && bauplan && <button role="menuitem" onClick={() => { setMore(null); publish(); }}><Rocket size={15} aria-hidden="true" />Veröffentlichen…</button>}
+        </div>, document.body)}
     </div>
   );
 });

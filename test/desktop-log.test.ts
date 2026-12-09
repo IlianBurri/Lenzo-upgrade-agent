@@ -37,3 +37,12 @@ test("Tagesbudget: zählt pro Tag, ohne Budget nie gesperrt", () => {
   assert.equal(overBudget(99, undefined), false);
   assert.equal(overBudget(99, 0), false);
 });
+
+test("«Heute» nach Ortszeit, nicht nach UTC", async () => {
+  const { dayOf, localDay } = await import("../desktop/src/log.ts");
+  assert.equal(localDay(new Date(2026, 11, 4, 0, 30)), "2026-12-04", "kurz nach Mitternacht ist schon der neue Tag");
+  assert.equal(localDay(new Date(2026, 11, 4, 23, 50)), "2026-12-04");
+  const halfPastMidnight = new Date(2026, 11, 4, 0, 30);
+  assert.equal(dayOf(halfPastMidnight.toISOString()), "2026-12-04", "gespeicherte UTC-Zeit wird in Ortszeit gelesen");
+  assert.equal(dayOf("kaputt"), "kaputt", "ungültige Zeit bleibt, wie sie ist");
+});

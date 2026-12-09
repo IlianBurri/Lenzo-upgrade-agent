@@ -22,6 +22,7 @@ const KEY_VAR: &str = "LENZO_MCP_KEY";
 struct Chat {
     mode: String,
     model: String,
+    effort: String,
     web: bool,
     sandbox: String,
     dir: std::path::PathBuf,
@@ -36,10 +37,14 @@ pub struct Sessions {
 }
 
 /// `sandbox`: was die Rechte des Agenten erlauben (read-only, workspace-write, full). Der Modus «plan» liest immer nur.
-fn args(mode: &str, model: &str, web: bool, sandbox: &str, thread_id: Option<&str>, lenzo: bool) -> Vec<String> {
+fn args(mode: &str, model: &str, effort: &str, web: bool, sandbox: &str, thread_id: Option<&str>, lenzo: bool) -> Vec<String> {
     let mut a: Vec<String> = ["exec", "--json", "--skip-git-repo-check", "-c", "approval_policy=never"].map(String::from).into();
     if !model.is_empty() {
         a.extend(["-m".into(), model.into()]);
+    }
+    // Denkstärke aus der Modellauswahl, auf die Stufen von Codex abgebildet
+    if let Some(e) = crate::model::codex_effort(effort) {
+        a.extend(["-c".into(), format!("model_reasoning_effort={e}")]);
     }
     // Websuche nur für Agenten mit Browser-Zugriff (bei Codex standardmässig aus)
     if web {
@@ -83,18 +88,23 @@ fn spawn_codex(args: &[String], dir: &Path, key: Option<&str>) -> io::Result<Chi
     Err(last)
 }
 
+// Die Argumente kommen einzeln aus der Oberfläche (invoke)
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn codex_start(root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, web: bool, sandbox: String) -> Result<u32, String> {
+pub fn codex_start(root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, web: bool, sandbox: String, effort: Option<String>, resume: Option<String>) -> Result<u32, String> {
     crate::model::check(&model)?;
+    let effort = effort.unwrap_or_default();
+    crate::model::effort(&effort)?;
     if !matches!(mode.as_str(), "plan" | "default" | "acceptEdits" | "bypassPermissions") {
         return Err("Unbekannter Modus.".into());
     }
     if !matches!(sandbox.as_str(), "read-only" | "workspace-write" | "full") {
         return Err("Unbekannte Sandbox.".into());
     }
+    let thread = crate::model::session(resume.as_deref())?.map(String::from);
     let dir = root.project(&dir)?;
     let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
-    sessions.map.lock().unwrap().insert(id, Chat { mode, model, web, sandbox, dir, thread_id: Arc::default(), child: None });
+    sessions.map.lock().unwrap().insert(id, Chat { mode, model, effort, web, sandbox, dir, thread_id: Arc::new(Mutex::new(thread)), child: None });
     Ok(id)
 }
 
@@ -108,7 +118,7 @@ pub fn codex_send(app: AppHandle, sessions: State<Sessions>, id: u32, text: Stri
         return Err("Codex arbeitet noch.".into());
     }
     let resume = chat.thread_id.lock().unwrap().clone();
-    let mut child = spawn_codex(&args(&chat.mode, &chat.model, chat.web, &chat.sandbox, resume.as_deref(), key.is_some()), &dir, key.as_deref())
+    let mut child = spawn_codex(&args(&chat.mode, &chat.model, &chat.effort, chat.web, &chat.sandbox, resume.as_deref(), key.is_some()), &dir, key.as_deref())
         .map_err(|e| format!("codex konnte nicht gestartet werden: {e}. Ist Codex installiert und angemeldet (codex login)?"))?;
     // Der Auftrag geht über stdin: keine Längengrenze, kein Quoting über cmd.exe
     let mut stdin = child.stdin.take().unwrap();
@@ -161,13 +171,14 @@ mod tests {
 
     #[test]
     fn builds_args() {
-        let a = args("plan", "", false, "full", None, false);
+        let a = args("plan", "", "", false, "full", None, false);
         assert!(a.windows(2).any(|w| w == ["-s", "read-only"]));
         assert!(!a.iter().any(|x| x.contains("lenzo")) && !a.contains(&"resume".to_string()));
         assert!(!a.iter().any(|x| x.contains("web_search")));
-        assert!(args("plan", "", true, "full", None, false).iter().any(|x| x == "tools.web_search=true"));
+        assert!(args("plan", "", "", true, "full", None, false).iter().any(|x| x == "tools.web_search=true"));
+        assert!(args("default", "", "max", false, "full", None, false).iter().any(|x| x == "model_reasoning_effort=high"));
 
-        let b = args("bypassPermissions", "", false, "full", Some("t-1"), true);
+        let b = args("bypassPermissions", "", "", false, "full", Some("t-1"), true);
         assert!(b.contains(&"--dangerously-bypass-approvals-and-sandbox".to_string()));
         assert!(b.iter().any(|x| x == "mcp_servers.lenzo.bearer_token_env_var=LENZO_MCP_KEY"));
         // Optionen vor «resume», sonst liest Codex sie nicht
@@ -178,16 +189,16 @@ mod tests {
     #[test]
     fn sandbox_follows_rights() {
         let has = |a: &[String], s: &str| a.windows(2).any(|w| w[0] == "-s" && w[1] == s);
-        assert!(has(&args("default", "", false, "read-only", None, false), "read-only"));
-        assert!(has(&args("default", "", false, "workspace-write", None, false), "workspace-write"));
-        assert!(args("default", "", false, "full", None, false).contains(&"--dangerously-bypass-approvals-and-sandbox".to_string()));
-        assert!(has(&args("plan", "", false, "full", None, false), "read-only"));
+        assert!(has(&args("default", "", "", false, "read-only", None, false), "read-only"));
+        assert!(has(&args("default", "", "", false, "workspace-write", None, false), "workspace-write"));
+        assert!(args("default", "", "", false, "full", None, false).contains(&"--dangerously-bypass-approvals-and-sandbox".to_string()));
+        assert!(has(&args("plan", "", "", false, "full", None, false), "read-only"));
     }
 
     #[test]
     fn passes_model_only_when_set() {
-        let with = args("plan", "gpt-5.5", false, "full", None, false);
+        let with = args("plan", "gpt-5.5", "", false, "full", None, false);
         assert_eq!(with.windows(2).find(|w| w[0] == "-m").map(|w| w[1].as_str()), Some("gpt-5.5"));
-        assert!(!args("plan", "", false, "full", None, false).contains(&"-m".to_string()));
+        assert!(!args("plan", "", "", false, "full", None, false).contains(&"-m".to_string()));
     }
 }

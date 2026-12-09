@@ -15,21 +15,21 @@ import { ACCENTS, STYLES, THEMES, type Accent, type Appearance } from "./appeara
 import { DEFAULT_PERMS, saveDefaultPerms } from "./permissions";
 import { AUTONOMY, DEFAULT_PREFS, loadUser, permsForAutonomy, saveUser, suggestNames } from "./teammate";
 import { TEAM, USAGES, saveUsage, type Usage } from "./usage";
-import { WALLPAPERS, presetUrl } from "./wallpapers";
+import { ThemeSelector } from "./rare/ThemeSelector";
+import { previewPalette } from "./Settings";
 import { saveDefaultTeam } from "./projects";
 
 type Step = "hallo" | "nutzung" | "aussehen" | "du" | "anbieter" | "arbeitsweise" | "buddy" | "fertig";
 const STEPS: Step[] = ["hallo", "nutzung", "aussehen", "du", "anbieter", "arbeitsweise", "buddy", "fertig"];
 const USAGE_ICON: Record<Usage, LucideIcon> = { code: Code2, schreiben: PenLine, business: Briefcase };
 
-const liquid = STYLES.find((s) => s.id === "liquid")!.set;
 /** Fertige Looks zur Auswahl, danach lässt sich alles einzeln anpassen */
 const LOOKS: { id: string; label: string; set: Partial<Appearance>; swatch: string[] }[] = [
-  { id: "glas-hell", label: "Glas hell", set: { ...liquid, theme: "hell", wallpaper: "bucht" }, swatch: ["#cfe3f2", "#5aa9e6", "#ffffff"] },
-  { id: "glas-dunkel", label: "Glas dunkel", set: { ...liquid, theme: "dunkel", wallpaper: "abend" }, swatch: ["#2a2340", "#7a5cd6", "#e07a9a"] },
-  { id: "lenzo", label: "Lenzo", set: { ...STYLES.find((s) => s.id === "lenzo")!.set, theme: "dunkel", wallpaper: "keiner" }, swatch: ["#0f1013", "#1c1e23", "#d9a866"] },
-  { id: "papier", label: "Papier", set: { ...STYLES.find((s) => s.id === "papier")!.set, wallpaper: "keiner" }, swatch: ["#f6f1e7", "#ffffff", "#b4511a"] },
-  { id: "graphit", label: "Graphit", set: { ...STYLES.find((s) => s.id === "graphit")!.set, theme: "dunkel", wallpaper: "keiner" }, swatch: ["#1c1d20", "#2a2c31", "#7fb1f0"] },
+  { id: "ruhig", label: "Ruhig", set: { ...STYLES.find((s) => s.id === "ruhig")!.set, theme: "system" }, swatch: ["#0e0e10", "#1a1a1e", "#e8e8ea"] },
+  { id: "lenzo-hell", label: "Lenzo hell", set: { ...STYLES.find((s) => s.id === "lenzo")!.set, theme: "hell" }, swatch: ["#f7f6f3", "#ffffff", "#8a5a14"] },
+  { id: "lenzo", label: "Lenzo", set: { ...STYLES.find((s) => s.id === "lenzo")!.set, theme: "dunkel" }, swatch: ["#0f1013", "#1c1e23", "#d9a866"] },
+  { id: "papier", label: "Papier", set: { ...STYLES.find((s) => s.id === "papier")!.set }, swatch: ["#f6f1e7", "#ffffff", "#b4511a"] },
+  { id: "graphit", label: "Graphit", set: { ...STYLES.find((s) => s.id === "graphit")!.set, theme: "dunkel" }, swatch: ["#1c1d20", "#2a2c31", "#7fb1f0"] },
 ];
 
 export function Onboarding({ look, onLook, onFinish }: { look: Appearance; onLook: (a: Appearance) => void; onFinish: (r: { buddy?: string; usage: Usage }) => void }) {
@@ -140,30 +140,15 @@ export function Onboarding({ look, onLook, onFinish }: { look: Appearance; onLoo
           <>
             <h2>Wie soll Lenzo aussehen?</h2>
             <p className="muted">Die Vorschau ist schon echt: Lenzo ändert sich, während du wählst.</p>
-            <div className="setup-looks">
-              {LOOKS.map((l) => (
-                <button key={l.id} className={`setup-look ${lookId === l.id ? "on" : ""}`} aria-pressed={lookId === l.id} onClick={() => pickLook(l.set)}>
-                  <span className="setup-look-preview" style={{ background: l.set.wallpaper && l.set.wallpaper !== "keiner" ? `url("${presetUrl(l.set.wallpaper)}") center / cover` : l.swatch[0] }}>
-                    <i style={{ background: l.swatch[1] }} /><i style={{ background: l.swatch[2] }} />
-                  </span>
-                  {l.label}
-                </button>
-              ))}
-            </div>
+            <ThemeSelector label="Aussehen" size="sm" value={lookId ?? null} onChange={(id) => { const l = LOOKS.find((x) => x.id === id); if (l) pickLook(l.set); }}
+              options={LOOKS.map((l) => {
+                const mode = l.set.theme === "hell" ? "light" : l.set.theme === "dunkel" ? "dark" : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+                return { value: l.id, label: l.label, colors: previewPalette(l.set.palette ?? look.palette, l.set.accent ?? look.accent, mode) };
+              })} />
             <div className="setup-row">
               <span>Hell oder dunkel</span>
               <div className="segmented">{THEMES.map(([t, label]) => <button key={t} className={look.theme === t ? "on" : ""} onClick={() => pickLook({ theme: t })}>{label}</button>)}</div>
             </div>
-            {look.glass === "liquid" && (
-              <div className="setup-row">
-                <span>Hintergrund</span>
-                <div className="setup-walls">
-                  {WALLPAPERS.filter(([w]) => w !== "eigenes" && w !== "keiner").map(([w, label]) => (
-                    <button key={w} title={label} aria-label={label} className={look.wallpaper === w ? "on" : ""} style={{ backgroundImage: `url("${presetUrl(w)}")` }} onClick={() => pickLook({ wallpaper: w })} />
-                  ))}
-                </div>
-              </div>
-            )}
             <div className="setup-row">
               <span>Akzentfarbe</span>
               <div className="setup-accents">

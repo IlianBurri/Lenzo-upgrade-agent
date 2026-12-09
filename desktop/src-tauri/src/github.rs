@@ -194,9 +194,108 @@ pub async fn gh_pr_comment(root: State<'_, Root>, dir: String, number: u64, body
     }).await.map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Check { id: u64, name: String, state: &'static str, url: String, log: bool, summary: String }
+#[derive(Serialize)]
+pub struct Checks { branch: String, sha: String, checks: Option<Vec<Check>> }
+
+/// Prüfungen (Check Runs) und ältere Commit-Status in einer Liste
+fn checks_from(runs: &Value, status: &Value) -> Vec<Check> {
+    let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let mut out: Vec<Check> = runs["check_runs"].as_array().into_iter().flatten().map(|r| Check {
+        id: r["id"].as_u64().unwrap_or(0),
+        name: s(&r["name"]),
+        state: match (r["status"].as_str(), r["conclusion"].as_str()) {
+            (Some("completed"), Some("success")) => "gut",
+            (Some("completed"), Some("failure" | "timed_out" | "action_required" | "startup_failure")) => "rot",
+            (Some("completed"), _) => "egal",
+            _ => "laeuft",
+        },
+        url: s(&r["html_url"]),
+        log: r["app"]["slug"] == "github-actions",
+        summary: [s(&r["output"]["title"]), s(&r["output"]["summary"])].join("\n").trim().chars().take(4000).collect(),
+    }).collect();
+    out.extend(status["statuses"].as_array().into_iter().flatten().map(|r| Check {
+        id: r["id"].as_u64().unwrap_or(0),
+        name: s(&r["context"]),
+        state: match r["state"].as_str() { Some("success") => "gut", Some("failure" | "error") => "rot", _ => "laeuft" },
+        url: s(&r["target_url"]),
+        log: false,
+        summary: s(&r["description"]),
+    }));
+    out
+}
+
+/// Prüfungen des letzten Stands, der vom aktuellen Branch auf GitHub liegt
+#[tauri::command]
+pub async fn gh_checks(root: State<'_, Root>, dir: String) -> Result<Checks, String> {
+    let dir = root.project(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        let branch = git(&dir, &["rev-parse", "--abbrev-ref", "HEAD"], None)?.trim().to_string();
+        let Ok(sha) = git(&dir, &["rev-parse", "--verify", "-q", &format!("refs/remotes/origin/{branch}")], None) else { return Ok(Checks { branch, sha: String::new(), checks: None }) };
+        let sha = sha.trim().to_string();
+        let runs = api(reqwest::Method::GET, &format!("/repos/{repo}/commits/{sha}/check-runs?per_page=100"), None)?;
+        let status = api(reqwest::Method::GET, &format!("/repos/{repo}/commits/{sha}/status?per_page=100"), None)?;
+        Ok(Checks { branch, sha, checks: Some(checks_from(&runs, &status)) })
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Ausgabe einer GitHub Action, die letzten 400 kB
+#[tauri::command]
+pub async fn gh_check_log(root: State<'_, Root>, dir: String, id: u64) -> Result<String, String> {
+    let dir = root.project(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        // GitHub leitet auf einen anderen Server weiter, dorthin schickt reqwest den Schlüssel nicht mit
+        let res = reqwest::blocking::Client::new().get(format!("https://api.github.com/repos/{repo}/actions/jobs/{id}/logs"))
+            .bearer_auth(token()?).header("User-Agent", UA).header("X-GitHub-Api-Version", "2022-11-28")
+            .send().map_err(|e| format!("GitHub nicht erreichbar: {e}"))?;
+        if !res.status().is_success() { return Err(format!("GitHub antwortet {} auf die Ausgabe.", res.status())); }
+        let text = res.text().map_err(|e| e.to_string())?;
+        Ok(text[text.ceil_char_boundary(text.len().saturating_sub(400_000))..].to_string())
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+pub struct Issue { number: u64, title: String, author: String, body: String, labels: Vec<String>, url: String }
+
+/// GitHub führt Pull Requests auch als Issues, die fallen hier weg
+fn issues_from(list: &Value) -> Vec<Issue> {
+    list.as_array().into_iter().flatten().filter(|i| i["pull_request"].is_null()).map(|i| Issue {
+        number: i["number"].as_u64().unwrap_or(0),
+        title: i["title"].as_str().unwrap_or("").into(),
+        author: i["user"]["login"].as_str().unwrap_or("").into(),
+        body: i["body"].as_str().unwrap_or("").chars().take(20_000).collect(),
+        labels: i["labels"].as_array().into_iter().flatten().filter_map(|l| l["name"].as_str().map(String::from)).collect(),
+        url: i["html_url"].as_str().unwrap_or("").into(),
+    }).collect()
+}
+
+/// Offene Issues des Repos, neueste zuerst (aus den letzten 100 Einträgen)
+#[tauri::command]
+pub async fn gh_issues(root: State<'_, Root>, dir: String) -> Result<Vec<Issue>, String> {
+    let dir = root.project(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        Ok(issues_from(&api(reqwest::Method::GET, &format!("/repos/{repo}/issues?state=open&per_page=100"), None)?))
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_checks_and_issues() {
+        let run = |status: &str, end: Value, app: &str| json!({ "id": 7, "name": "Tests", "status": status, "conclusion": end, "html_url": "https://x", "app": { "slug": app }, "output": { "title": "T", "summary": null } });
+        let c = checks_from(&json!({ "check_runs": [run("completed", json!("failure"), "github-actions"), run("in_progress", Value::Null, "vercel"), run("completed", json!("skipped"), "a"), run("completed", json!("success"), "a")] }),
+            &json!({ "statuses": [{ "id": 1, "context": "Vercel", "state": "error", "target_url": null, "description": "kaputt" }] }));
+        assert_eq!(c.iter().map(|x| x.state).collect::<Vec<_>>(), ["rot", "laeuft", "egal", "gut", "rot"]);
+        assert!(c[0].log && !c[1].log && c[0].summary == "T" && c[4].summary == "kaputt");
+        let i = issues_from(&json!([{ "number": 3, "title": "A", "body": null, "user": { "login": "x" }, "labels": [{ "name": "bug" }] }, { "number": 4, "title": "PR", "pull_request": {} }]));
+        assert_eq!((i.len(), i[0].number, i[0].labels.clone()), (1, 3, vec!["bug".to_string()]));
+    }
 
     #[test]
     fn names_and_remotes() {

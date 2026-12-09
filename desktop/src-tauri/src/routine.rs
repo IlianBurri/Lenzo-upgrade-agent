@@ -134,7 +134,7 @@ pub fn load(app: &AppHandle) -> Vec<Value> {
 pub fn routines_list(app: AppHandle) -> Vec<Value> { load(&app) }
 #[tauri::command]
 pub fn routines_save(app: AppHandle, list: Vec<Value>) -> Result<(), String> {
-    if list.len() > 200 || list.iter().any(|r| r["name"].as_str().map_or(true, |n| n.trim().is_empty()) || !r["steps"].is_array()) {
+    if list.len() > 200 || list.iter().any(|r| r["name"].as_str().is_none_or(|n| n.trim().is_empty()) || !r["steps"].is_array()) {
         return Err("Jede Routine braucht einen Namen und Schritte.".into());
     }
     let p = store(&app)?;

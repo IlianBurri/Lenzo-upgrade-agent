@@ -1,5 +1,4 @@
-// Bausteine der Startseite: Logo, Linien-Symbole, echte Screenshots von Lenzo IDE (public/site/)
-// und zwei kleine HTML-Ansichten für das, was es in Lenzo IDE noch nicht als Screenshot gibt.
+// Bausteine der Startseite: Logo, Linien-Symbole, echte Screenshots (public/site/) und die Liste der Modellanbieter.
 import type { Copy } from "./copy";
 
 /** Lenzo-Zeichen, flach in Textfarbe mit blauem Funken */
@@ -41,16 +40,10 @@ export function Shot({ src, alt, width, height, priority = false, className = ""
   );
 }
 
-export function ModelsMock({ c }: { c: Copy }) {
+export function Models({ c }: { c: Copy }) {
   return (
     <ul className="lz-models" aria-label={c.models.pickerLabel}>
-      {c.models.items.map((m) => (
-        <li key={m.name} className={m.ready ? "ready" : ""}>
-          <span><b>{m.name}</b><small>{m.detail}</small></span>
-          <em>{m.ready ? c.models.available : c.soonShort}</em>
-        </li>
-      ))}
+      {c.models.items.map((m) => <li key={m.name}><b>{m.name}</b><small>{m.detail}</small></li>)}
     </ul>
   );
 }
-
