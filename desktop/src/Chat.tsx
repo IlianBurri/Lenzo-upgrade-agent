@@ -42,7 +42,8 @@ import type { ChatStatus } from "./chatStatus";
 import { CopyCard } from "./CopyCard";
 import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, takenCopy, undoCopy, undoNote, type CopyChanges, type CopyPlace } from "./workCopy";
 import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
-import { MEMORY_PATH, addMemory, memoryBrief, parseMemory, parseRemember, serializeMemory, type Memory } from "./memory";
+import { MEMORY_PATH, addMemory, knownOf, lessonReminder, memoryBrief, memoryNews, parseLessons, parseMemory, parseRemember, serializeMemory, type Known, type Lesson, type Memory } from "./memory";
+import { LessonCard } from "./LessonCard";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
 
 export type Mode = "plan" | "default";
@@ -61,7 +62,7 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 /** Die neueste Übung im Gespräch, -1 ohne */
 const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
@@ -131,6 +132,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const apiAsk = useRef(new Map<string, (allow: boolean) => void>());
   // Gedächtnis dieses Projekts, geladen zu Beginn jeder Sitzung
   const memoryRef = useRef<Memory[]>([]);
+  // Was die Sitzung daraus schon weiss: Neues erfährt der Agent mit dem nächsten Auftrag
+  const knows = useRef<Known | null>(null);
+  // Der laufende Auftrag kommt von dir: nur dann kann er eine Korrektur sein
+  const fromYou = useRef(false);
   const [queued, setQueued] = useState<RunRequest[]>([]);
   // Auftrag, an dem der Agent gerade für jemanden arbeitet, und seine letzte Antwort (geht danach zurück)
   const currentTask = useRef<{ from: string; task: string } | null>(null);
@@ -346,18 +351,27 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
 
   // Ende einer Antwort: Aufträge des Buddys als Karten zeigen, ein erledigter Auftrag geht an den Auftraggeber zurück
   // Gedächtnis: neue Notizen des Agenten speichern (lesen, ergänzen, schreiben)
-  const remember = async (notes: { text: string; scope: "projekt" | "mich" }[]) => {
+  const remember = async (notes: { text: string; scope: "projekt" | "mich" }[], fix = false): Promise<boolean> => {
     const path = `${root}/${MEMORY_PATH}`;
     let list: Memory[] = [];
     try { list = parseMemory(await invoke<string>("read_file", { path })); } catch { /* noch keine Datei */ }
-    const by = profileRef.current?.name ?? "Allgemein";
-    for (const n of notes) list = addMemory(list, n.scope === "mich" && agentKey() ? agentKey() : "projekt", n.text, by);
+    const by = fix ? "du" : profileRef.current?.name ?? "Allgemein", before = new Set(list.map((m) => m.id));
+    for (const n of notes) list = addMemory(list, n.scope === "mich" && agentKey() ? agentKey() : "projekt", n.text, by, new Date(), fix);
     try {
       await invoke("create_dir", { path: `${root}/.lenzo` });
       await invoke("write_file", { path, content: serializeMemory(list) });
       memoryRef.current = list;
-    } catch (err) { push({ kind: "error", text: `Gedächtnis konnte nicht gespeichert werden: ${err}` }); }
+      // Was er sich selbst gemerkt hat, weiss er schon
+      if (!fix && knows.current) knows.current = { ...knows.current, ...knownOf(list.filter((m) => !before.has(m.id)), agentKey()) };
+      return true;
+    } catch (err) { push({ kind: "error", text: `Gedächtnis konnte nicht gespeichert werden: ${err}` }); return false; }
   };
+  /** Karte «Für nächstes Mal merken?»: Regel speichern oder Vorschlag weglegen */
+  const keepLesson = async (at: number, k: number, text: string, scope: Lesson["scope"]) => {
+    if (!await remember([{ text, scope }], true)) return;
+    setItems((list) => list.map((x, i) => (i === at ? { ...x, lessons: x.lessons?.map((l, j) => (j === k ? { text: text.trim(), scope, kept: true } : l)) } : x)));
+  };
+  const dropLesson = (at: number, k: number) => setItems((list) => list.map((x, i) => (i === at ? { ...x, lessons: x.lessons?.filter((_, j) => j !== k) } : x)));
 
   const finishTurn = (ok: boolean, cost = 0) => {
     let answer = lastAnswer.current;
@@ -374,6 +388,19 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         return [...next, ...r.notes.map((n) => ({ kind: "memory" as const, text: `Gemerkt${n.scope === "mich" ? " (für sich)" : ""}: ${n.text}` }))];
       });
       if (r.notes.length) void remember(r.notes);
+    }
+    // Korrektur: der Agent schlägt eine Regel vor, gemerkt wird sie erst mit deinem Ja
+    if (answer.includes("lenzo-korrektur")) {
+      const r = parseLessons(answer, memoryRef.current, agentKey());
+      const lessons = ok && fromYou.current ? r.lessons : [];
+      answer = r.text;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: r.text || "Verstanden.", ...(lessons.length ? { lessons } : {}) };
+        return next;
+      });
     }
     // Was laut Agent offen bleibt: steht auf der Karte zum Übernehmen statt im Text
     let left: string[] = [], asked = false;
@@ -691,7 +718,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const st = stateRef.current, list = itemsRef.current;
     if (!st.loaded || !list.some((x) => x.kind === "user")) return;
     try {
-      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, busy: st.busy });
+      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, knows: knows.current, busy: st.busy });
     } catch (err) {
       console.warn("Chat speichern:", err);
       if (!saveFailed.current) { saveFailed.current = true; push({ kind: "error", text: `Dieser Chat konnte nicht gespeichert werden: ${err}` }); }
@@ -706,6 +733,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     withdrawAsks();
     chatId.current = c?.id ?? crypto.randomUUID();
     session.current = c?.session ?? null;
+    knows.current = c?.knows ?? null;
     apiHistory.current = c?.api ?? [];
     askTexts.current = c?.asks ?? [];
     pending.current = null;
@@ -883,6 +911,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
               ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.open ? hideDraft(it.text) : it.text} />
               : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? "Geht, sobald der Agent fertig ist" : "Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt."} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
             {it.exercise && i !== openExercise && exerciseCard(i)}
+            {it.lessons?.map((l, k) => <LessonCard key={`${l.text}:${k}`} lesson={l} name={profile?.name ?? ""} onKeep={(text, scope) => keepLesson(i, k, text, scope)} onDrop={() => dropLesson(i, k)} />)}
             {it.team && (
               <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
                 <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
@@ -972,7 +1001,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   /** Auftrag mit allem, was der Agent am Anfang einer neuen Sitzung wissen muss */
   const compose = (body: string, prior: Item[], known: boolean, learn: Level | null) => {
     const text = [body, learnNote(root, fixedProfile ?? "", learn, known)].filter(Boolean).join("\n\n");
-    if (known) return text;
+    if (known) {
+      const news = memoryNews(memoryRef.current, agentKey(), knows.current);
+      knows.current = news.known;
+      return [news.text, text].filter(Boolean).join("\n\n");
+    }
     const brief: string[] = [];
     if (profile) brief.push(teammateBrief(profile, loadUser()));
     if (workDir.current !== root) brief.push(copyBrief(root), openBrief());
@@ -982,6 +1015,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     brief.push(questionBrief());
     // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
     brief.push(memoryBrief(memoryRef.current, agentKey()));
+    knows.current = knownOf(memoryRef.current, agentKey());
     if (hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
     // Neue Sitzung in einem alten Chat (Anbieter gewechselt, Sitzung gelöscht): das bisherige Gespräch als Auszug
     brief.push(recap(prior));
@@ -1003,6 +1037,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const n = ++runN.current;
     try {
       await prepareWork();
+      // Andere Agenten oder du haben das Gedächtnis vielleicht geändert. Ist die Datei gerade nicht lesbar, gilt der letzte Stand.
+      await invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { JSON.parse(t); memoryRef.current = parseMemory(t); }).catch(() => {});
       if (n !== runN.current) return;
       const text = build();
       if (isApi(agent)) { await runApi(agent, text); return; }
@@ -1042,6 +1078,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       openQuestions.current = [];
       askTexts.current = [];
     }
+    fromYou.current = answersQuestion(req?.fromName) || req?.fromName === "Dashboard";
     if (req?.fromName !== "Lenzo") proof.newTask();
     routineRun.current = req?.fromName === "Routine";
     log("auftrag", req?.fromName ? `von ${req.fromName}: ${req.shown ?? text}` : text);
@@ -1157,7 +1194,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {items.length === 0 && !busy && (profile
           ? <div className="chat-hello"><FluidOrb size={72} color={orbColor} title={profile.name} /><p>{greeting(profile, loadUser())}</p></div>
           : <div className="chat-empty muted">Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.</div>)}
-        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
+        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.lessons?.length || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
           if (seg.type === "item") return renderItem(items[seg.index], seg.index);
           // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge.
           // Die Zeile ist ein Inline-Status (rare/AiStatus.tsx): was der Agent gerade tut, der letzte Schritt und die Zeit.
@@ -1186,7 +1223,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {openExercise >= 0 && exerciseCard(openExercise)}
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
-          onNotes={(text, shown) => send(text, { text: "", n: 0, shown })}
+          onNotes={(text, shown) => send(`${text}\n\n${lessonReminder}`, { text: "", n: 0, shown })}
           onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.`, ...(id ? { taken: id } : {}) })); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
           onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: "Änderungen verworfen. Dein Projekt ist unverändert." }); log("abgelehnt", "Änderungen in der Arbeitskopie verworfen"); }}
           onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}

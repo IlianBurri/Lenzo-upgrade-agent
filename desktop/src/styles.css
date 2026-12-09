@@ -2031,3 +2031,12 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 
 /* Gerätecode für die GitHub-Anmeldung (GitHubConnect.tsx): gross und gut abzutippen */
 .device-code { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); font-family: var(--mono, ui-monospace, monospace); font-size: 18px; letter-spacing: 2px; user-select: all; }
+
+/* «Für nächstes Mal merken?» nach einer Korrektur (LessonCard.tsx) */
+.lesson { display: grid; gap: 9px; margin: 8px 0 6px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--panel); }
+.lesson b { display: flex; align-items: center; gap: 8px; }
+.lesson textarea { width: 100%; min-height: 0; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }
+.lesson-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lesson-actions select { margin-left: auto; width: auto; }
+.lesson-kept { display: flex; gap: 8px; margin: 6px 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.lesson-kept svg { flex: none; margin-top: 2px; color: var(--ok); }

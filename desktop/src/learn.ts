@@ -65,7 +65,7 @@ export function parseExercise(text: string): { text: string; exercise: Exercise 
   return { text: clean.replace(/\n{3,}/g, "\n\n").trim(), exercise };
 }
 /** Solange die Antwort noch entsteht: der halbe Block soll nicht als Code dastehen */
-export const hideDraft = (text: string) => text.replace(/^```lenzo-(uebung|bewertung)[\s\S]*$/m, (_, k) => (k === "uebung" ? "*Deine Übung entsteht…*" : "")).trim();
+export const hideDraft = (text: string) => text.replace(/^```lenzo-(uebung|bewertung|korrektur)[\s\S]*$/m, (_, k) => (k === "uebung" ? "*Deine Übung entsteht…*" : "")).trim();
 
 /** Stück der Vorlage: fester Code oder eine Lücke. `block`: die Lücke steht allein auf ihrer Zeile, `indent` ist ihr Einzug. */
 export type Piece = { gap: false; text: string } | { gap: true; n: number; block: boolean; indent: string };

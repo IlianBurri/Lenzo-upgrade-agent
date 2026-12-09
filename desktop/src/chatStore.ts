@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Msg } from "./apiAgent";
 import type { Item } from "./Chat";
+import type { Known } from "./memory";
 
 /** Sitzung des CLI zum Fortsetzen. Gilt nur für denselben Anbieter und dieselbe Rolle. */
 export interface ChatSession { provider: string; profile: string; id: string }
@@ -20,6 +21,8 @@ export interface StoredChat {
   api: Msg[];
   /** Fragen an dich, die noch offen sind */
   asks: string[];
+  /** Was die Sitzung aus dem Gedächtnis schon weiss, null bei Chats von früher */
+  knows: Known | null;
   /** Lenzo wurde geschlossen, während der Agent arbeitete */
   busy: boolean;
 }
@@ -51,6 +54,7 @@ export function parseChat(text: string): StoredChat | null {
       version: 1, id: c.id, agent: String(c.agent ?? ""), title: String(c.title ?? ""), at: Number(c.at) || 0, cost: Number(c.cost) || 0, busy: !!c.busy,
       items: c.items.filter((x: unknown) => !!x && typeof (x as Item).kind === "string" && typeof (x as Item).text === "string"),
       session: s && typeof s.id === "string" && typeof s.provider === "string" ? { provider: s.provider, profile: String(s.profile ?? ""), id: s.id } : null,
+      knows: c.knows && typeof c.knows === "object" && !Array.isArray(c.knows) ? Object.fromEntries(Object.entries(c.knows).filter((e): e is [string, string] => typeof e[1] === "string")) : null,
       api: Array.isArray(c.api) ? c.api : [], asks: Array.isArray(c.asks) ? c.asks.filter((x: unknown) => typeof x === "string") : [],
     };
   } catch { return null; }
