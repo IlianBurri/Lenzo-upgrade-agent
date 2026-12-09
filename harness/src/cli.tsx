@@ -12,6 +12,7 @@ const HELP = `Lenzo: mehrere Agenten und Buddies im Terminal
 Verwendung:
   lenzo              im aktuellen Projekt starten
   lenzo <ordner>     in einem anderen Projekt starten
+  lenzo --version    Version anzeigen
 
 Im Programm:
   @Name Text         Nachricht an einen Buddy
@@ -22,9 +23,16 @@ Im Programm:
 Buddies liegen in .lenzo/agents/*.json (Projekt) und ~/.lenzo/agents/*.json.
 Gedächtnis in .lenzo/memory.md und ~/.lenzo/memory.md.`;
 
+// Beim Bündeln für die Website gesetzt (scripts/release.mjs)
+declare const LENZO_VERSION: string | undefined;
+
 const arg = process.argv[2];
 if (arg === "-h" || arg === "--help") {
   console.log(HELP);
+  process.exit(0);
+}
+if (arg === "-v" || arg === "--version") {
+  console.log(typeof LENZO_VERSION === "string" ? LENZO_VERSION : "dev");
   process.exit(0);
 }
 if (!process.stdin.isTTY) {

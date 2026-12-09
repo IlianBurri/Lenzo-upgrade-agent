@@ -1273,6 +1273,60 @@ body {
 
 /* ------------------------------------------------------------- Anpassungen */
 
+/* -------------------------------------------------------------- Terminal */
+
+/* Einzeiler zum Installieren: eine ruhige Fläche mit Haarlinie, Text in Mono, rechts der Knopf zum Kopieren */
+.lz-install {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.lz-install__line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 18px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-surface);
+}
+
+.lz-install__line code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  color: var(--lz-text);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.lz-install__line code span {
+  color: var(--lz-muted);
+  user-select: none;
+}
+
+.lz-install__line .lz-icon-btn:hover {
+  background: var(--lz-surface-2);
+  color: var(--lz-text);
+}
+
+.lz-install__note {
+  color: var(--lz-muted);
+  font-size: 14px;
+}
+
+.lz-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media (max-width: 960px) {
   .lz-tools {
     grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -72,6 +72,13 @@ const en = {
     points: ["No copying of keys for most tools", "You decide per agent: off, ask or free", "Your own MCP servers work too"],
     label: "Tools you can connect in Lenzo", more: "more",
   },
+  terminal: {
+    title: "Lenzo in your terminal",
+    lead: "The same buddies and the same three levels, as a command line tool. One line installs it, no admin rights needed. Works with your Claude Code or Codex subscription.",
+    points: ["Dashboard, sessions side by side or one in focus", "Every buddy works in its own git worktree", "Skills and memory like in the app"],
+    copy: "Copy command", copied: "Copied",
+    note: "Linux and macOS, needs Node 20. Run it again to update.", script: "Read the script",
+  },
   facts: {
     title: "What else is in it",
     items: [
@@ -186,6 +193,13 @@ const de: Copy = {
     lead: "Tool wählen, einmal im Browser anmelden, fertig. Danach können deine Agenten Tickets lesen, Fehler nachschlagen oder ein Design ansehen, so weit du es erlaubst.",
     points: ["Bei den meisten Tools ohne Schlüssel zu kopieren", "Du entscheidest pro Agent: aus, fragen oder frei", "Auch deine eigenen MCP-Server gehen"],
     label: "Tools, die du in Lenzo verbinden kannst", more: "weitere",
+  },
+  terminal: {
+    title: "Lenzo im Terminal",
+    lead: "Dieselben Buddies und dieselben drei Stufen, als Programm für die Kommandozeile. Eine Zeile installiert es, ohne Administratorrechte. Läuft mit deinem Abo von Claude Code oder Codex.",
+    points: ["Dashboard, Sitzungen nebeneinander oder eine im Fokus", "Jeder Buddy arbeitet in eigenem Git-Worktree", "Skills und Gedächtnis wie in der App"],
+    copy: "Befehl kopieren", copied: "Kopiert",
+    note: "Linux und macOS, braucht Node 20. Nochmal ausführen aktualisiert.", script: "Skript ansehen",
   },
   facts: {
     title: "Was sonst noch drin ist",

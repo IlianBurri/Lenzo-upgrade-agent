@@ -2,6 +2,7 @@
 // Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard, Formensprache nach Linear: ruhig, dicht, Haarlinien.
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { COPY, type Lang } from "./copy";
+import { Install } from "./Install";
 import { Icon, Mark, Models, Shot } from "./mock";
 import { Tools } from "./Tools";
 import { World } from "./World";
@@ -301,6 +302,13 @@ export function Site({ lang }: { lang: Lang }) {
           <div className="lz-wrap">
             <Head id="lz-tools-title" title={c.tools.title} lead={c.tools.lead} points={c.tools.points} />
             <div data-reveal><Tools c={c} /></div>
+          </div>
+        </section>
+
+        <section className="lz-section" id="terminal" aria-labelledby="lz-terminal-title">
+          <div className="lz-wrap">
+            <Head id="lz-terminal-title" title={c.terminal.title} lead={c.terminal.lead} points={c.terminal.points} />
+            <div data-reveal><Install c={c} /></div>
           </div>
         </section>
 
