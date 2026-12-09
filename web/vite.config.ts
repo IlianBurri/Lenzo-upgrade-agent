@@ -9,8 +9,8 @@ const appRoutes = (): Plugin => ({
     server.middlewares.use((req, _res, next) => {
       if (/^\/(impressum|datenschutz)(\/|$|\?)/.test(req.url ?? "")) req.url = "/legal.html";
       else if (/^\/app(\/|$|\?)/.test(req.url ?? "")) req.url = "/app.html";
-      // Die deutsche Startseite wird erst beim Build als /de/index.html geschrieben
-      else if (/^\/de(\/|$|\?)/.test(req.url ?? "")) req.url = "/index.html";
+      // Die deutsche und die chinesische Startseite werden erst beim Build als /de/ und /zh/index.html geschrieben
+      else if (/^\/(de|zh)(\/|$|\?)/.test(req.url ?? "")) req.url = "/index.html";
       next();
     });
   },

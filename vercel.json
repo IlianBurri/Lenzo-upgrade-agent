@@ -90,6 +90,14 @@
     {
       "source": "/de/:path*",
       "destination": "/de/index.html"
+    },
+    {
+      "source": "/zh",
+      "destination": "/zh/index.html"
+    },
+    {
+      "source": "/zh/:path*",
+      "destination": "/zh/index.html"
     }
   ]
 }

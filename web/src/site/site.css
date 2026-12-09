@@ -1,8 +1,8 @@
-/* Startseite von Lenzo. Formensprache nach Linear, aber eigen: fast schwarzer Grund, helle Schrift in zwei
-   Stufen, Haarlinien statt Flächen, Überschriften links und Einleitung rechts, echte Screenshots in ruhigen Rahmen.
-   Keine Verläufe, kein Leuchten, keine Schatten. Farbe tragen nur die drei Stufen, nach denen Lenzo jede Handlung
-   des Agenten entscheidet (desktop/src/permissions.ts). Dunkel ist Standard, hell umschaltbar.
-   Bewegung: nur opacity und transform, eine Kurve, aus bei reduzierter Bewegung. Kontraste in den Kommentaren. */
+/* Startseite von Lenzo, schlicht wie DeepSeek Harness: schwebende Leiste, zentrierter Titel, grosses App-Bild,
+   Karten in einem ruhigen Raster. Fast schwarzer Grund, helle Schrift in zwei Stufen, Haarlinien. Licht gibt es nur
+   hinter dem Titel (wie bei DeepSeek), Glas nur in der Leiste beim Scrollen, sonst flach und ohne Schatten.
+   Nur Knöpfe sind rund, Karten leicht gerundet. Dunkel ist Standard, hell umschaltbar.
+   Bewegung: nur opacity und transform, eine Kurve, aus bei reduzierter Bewegung. */
 
 :root {
   --lz-bg: #fcfcfd;
@@ -17,19 +17,16 @@
   --lz-on-button: #fcfcfd;
   --lz-button-hover: #2a2d33;
   --lz-spark: #2f68cc;    /* Funken im Logo */
-  --lz-green: #0b6b49;
-  --lz-red: #b3302e;
-  /* Die drei Stufen: Lampen, Punkte und Rahmen. In beiden Themen gleich, sie stehen nie als Schrift. */
-  --lz-level-1: #30a46c;
-  --lz-level-2: #f2b544;
-  --lz-level-3: #e5484d;
-  --lz-housing: #141517;  /* Gehäuse der Ampel */
-  --lz-shot-bg: #1f1f1f;  /* Grund hinter den Screenshots, solange sie laden */
-  --lz-font: "Geist Variable", "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --lz-font: "Geist Variable", "Inter", "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --lz-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --lz-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --lz-radius: 12px;      /* Rahmen um Bilder und Flächen */
   --lz-radius-s: 8px;     /* Karten */
+  --lz-glass: rgba(252, 252, 253, 0.62);
+  --lz-glass-edge: rgba(11, 12, 14, 0.08);
+  --lz-glass-shine: rgba(255, 255, 255, 0.7);
+  --lz-light-a: rgba(47, 104, 204, 0.16);  /* Licht hinter dem Titel, in der Farbe des Funkens */
+  --lz-light-b: rgba(120, 90, 220, 0.1);
   color-scheme: light;
 }
 
@@ -46,8 +43,11 @@
   --lz-on-button: #08090a;
   --lz-button-hover: #d0d6e0;
   --lz-spark: #5b92ea;
-  --lz-green: #3ccf8e;
-  --lz-red: #ff7a72;
+  --lz-glass: rgba(16, 17, 19, 0.55);
+  --lz-glass-edge: rgba(255, 255, 255, 0.09);
+  --lz-glass-shine: rgba(255, 255, 255, 0.06);
+  --lz-light-a: rgba(64, 120, 235, 0.22);
+  --lz-light-b: rgba(120, 90, 220, 0.14);
   color-scheme: dark;
 }
 
@@ -94,23 +94,14 @@ body {
   text-decoration: none;
 }
 
-/* :where() hält die Grundregeln schwach, damit Klassen sie überschreiben */
 :where(.lz) h1,
 :where(.lz) h2,
-:where(.lz) h3 {
-  margin: 0;
-  font-weight: 510;
-  line-height: 1.1;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
-
+:where(.lz) h3,
 :where(.lz) p {
   margin: 0;
 }
 
-.lz code,
-.lz pre {
+.lz code {
   font-family: var(--lz-mono);
 }
 
@@ -122,14 +113,13 @@ body {
 
 .lz-wrap {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 0 32px;
 }
 
 /* ---------------------------------------------------------------- Knöpfe */
 
-/* Nur Knöpfe sind rund (Pille), alles andere hat leicht gerundete Ecken */
 .lz-btn {
   display: inline-flex;
   align-items: center;
@@ -145,6 +135,7 @@ body {
   font-size: 14px;
   font-weight: 510;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.16s var(--lz-ease), border-color 0.16s var(--lz-ease), transform 0.16s var(--lz-ease);
 }
@@ -160,6 +151,9 @@ body {
 .lz-btn--primary {
   background: var(--lz-button);
   border-color: var(--lz-button);
+}
+
+.lz .lz-btn--primary {
   color: var(--lz-on-button);
 }
 
@@ -172,93 +166,6 @@ body {
   min-height: 32px;
   padding: 0 14px;
   font-size: 13px;
-}
-
-.lz-btn:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-/* Diese Regeln müssen «.lz a» schlagen */
-.lz a.lz-btn--primary {
-  color: var(--lz-on-button);
-}
-
-.lz a.lz-nav__plain {
-  color: var(--lz-muted);
-}
-
-.lz .lz-link {
-  color: var(--lz-text);
-  font-weight: 510;
-}
-
-/* ------------------------------------------------------------------- Nav */
-
-.lz-nav {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  background: var(--lz-bg);
-  border-bottom: 1px solid var(--lz-line);
-}
-
-.lz-nav__inner {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  height: 60px;
-}
-
-.lz-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 590;
-  letter-spacing: -0.01em;
-}
-
-.lz-nav__links {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lz-nav__links a,
-.lz-nav__plain {
-  display: inline-block;
-  padding: 6px 10px;
-  color: var(--lz-muted);
-  font-size: 13px;
-  transition: color 0.16s var(--lz-ease);
-}
-
-.lz .lz-nav__links a,
-.lz a.lz-nav__plain {
-  color: var(--lz-muted);
-}
-
-.lz .lz-nav__links a:hover,
-.lz a.lz-nav__plain:hover {
-  color: var(--lz-text);
-}
-
-.lz-nav__spacer {
-  margin-left: auto;
-}
-
-.lz-nav__actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.lz-nav__signin {
-  margin-right: 4px;
 }
 
 .lz-icon-btn {
@@ -283,885 +190,845 @@ body {
   font-size: 12px;
 }
 
-.lz .lz-icon-btn:hover {
-  color: var(--lz-text);
+.lz-icon-btn:hover,
+.lz .lz-icon-btn--text:hover {
   background: var(--lz-surface-2);
+  color: var(--lz-text);
 }
 
-.lz-nav__burger,
-.lz-nav__panel {
-  display: none;
+/* ------------------------------------------------------------------ Leiste */
+
+/* Ganz oben liegt die Leiste ohne Rand und Fläche auf der Seite. Beim Scrollen zieht sie sich zu einer schwebenden
+   Glas-Pille zusammen: durchscheinend, unscharfer Hintergrund, feine helle Kante. Alles mit derselben Kurve. */
+.lz-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 0 16px;
 }
 
-/* ------------------------------------------------------------------ Hero */
+.lz-bar__inner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  transition: max-width 0.5s var(--lz-ease), padding 0.5s var(--lz-ease), transform 0.5s var(--lz-ease),
+    background-color 0.4s var(--lz-ease), border-color 0.4s var(--lz-ease), box-shadow 0.4s var(--lz-ease);
+}
+
+.lz-bar[data-scrolled] .lz-bar__inner {
+  max-width: 760px;
+  padding: 6px 6px 6px 16px;
+  transform: translateY(12px);
+  border-color: var(--lz-glass-edge);
+  background: var(--lz-glass);
+  box-shadow: inset 0 1px 0 var(--lz-glass-shine);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+}
+
+.lz-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 590;
+  letter-spacing: -0.01em;
+}
+
+.lz-bar__spacer {
+  flex: 1;
+}
+
+.lz-bar__github {
+  margin-left: 4px;
+}
+
+/* ------------------------------------------------------------------ Titel */
 
 .lz-hero {
-  padding: 120px 0 96px;
+  position: relative;
+  isolation: isolate;
+  margin-top: -64px;
+  padding: 176px 0 96px;
+  text-align: center;
+}
+
+/* Zwei weiche Lichtflecken hinter dem Titel. Sie wandern sehr langsam, bei reduzierter Bewegung stehen sie still. */
+.lz-hero__light {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 900px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lz-hero__light span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+}
+
+.lz-hero__light span:first-child {
+  top: -260px;
+  left: 50%;
+  width: 900px;
+  height: 560px;
+  margin-left: -560px;
+  background: radial-gradient(closest-side, var(--lz-light-a), transparent);
+  animation: lz-drift-a 18s ease-in-out infinite alternate;
+}
+
+.lz-hero__light span:last-child {
+  top: -180px;
+  left: 50%;
+  width: 700px;
+  height: 480px;
+  margin-left: -60px;
+  background: radial-gradient(closest-side, var(--lz-light-b), transparent);
+  animation: lz-drift-b 22s ease-in-out infinite alternate;
+}
+
+@keyframes lz-drift-a {
+  to { transform: translate(120px, 40px) scale(1.08); }
+}
+
+@keyframes lz-drift-b {
+  to { transform: translate(-140px, 30px) scale(0.94); }
+}
+
+.lz-badge {
+  display: inline-block;
+  margin-bottom: 24px;
+  padding: 4px 12px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 999px;
+  color: var(--lz-muted);
+  font-size: 13px;
 }
 
 .lz-hero h1 {
-  max-width: 16ch;
-  font-size: clamp(44px, 5.6vw, 72px);
-  line-height: 1;
-  letter-spacing: -0.024em;
-}
-
-/* Darunter eine Zeile: links die Einleitung, rechts klein das Neueste */
-.lz-hero__row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 32px;
-  margin-top: 28px;
+  max-width: 820px;
+  margin: 0 auto;
+  font-size: clamp(36px, 6vw, 64px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 .lz-hero__lead {
-  max-width: 50ch;
+  max-width: 560px;
+  margin: 20px auto 0;
   color: var(--lz-muted);
-  font-size: 17px;
-  line-height: 26px;
+  font-size: 18px;
+  line-height: 1.55;
   text-wrap: pretty;
-}
-
-.lz .lz-news {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  color: var(--lz-muted);
-  font-size: 13px;
-  transition: color 0.16s var(--lz-ease);
-}
-
-.lz .lz-news svg {
-  transition: transform 0.2s var(--lz-ease);
-}
-
-.lz .lz-news:hover {
-  color: var(--lz-text);
-}
-
-.lz .lz-news:hover svg {
-  transform: translateX(2px);
 }
 
 .lz-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  justify-content: center;
   gap: 12px;
-  margin-top: 36px;
+  margin-top: 32px;
 }
 
-.lz-hero .lz-hero__shot {
-  margin-top: 72px;
-}
-
-.lz-hero__stage {
-  position: relative;
-}
-
-/* ----------------------------------------------------------- Screenshots */
-
-.lz-shot {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: var(--lz-shot-bg);
-}
-
-.lz-frame {
-  overflow: hidden;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: var(--lz-radius);
-  background: var(--lz-shot-bg);
-}
-
-.lz-shotbox {
-  margin: 0;
-}
-
-.lz-shotbox figcaption {
-  margin-top: 14px;
+.lz-hero__note {
+  margin-top: 16px;
   color: var(--lz-muted);
   font-size: 13px;
 }
 
-/* Ruhige Fläche für Ausschnitte in Originalgrösse */
-.lz-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 32px;
-  padding: 64px 32px;
-  border: 1px solid var(--lz-line);
+.lz-hero__shot {
+  margin-top: 64px;
+  text-align: left;
+}
+
+
+
+/* Fenster wie auf dem Mac: Titelleiste mit den drei Punkten, darunter das Bild der App */
+.lz-window {
+  overflow: hidden;
+  border: 1px solid var(--lz-line-strong);
   border-radius: var(--lz-radius);
   background: var(--lz-surface);
 }
 
-.lz-stage .lz-frame {
-  flex: none;
-  max-width: 100%;
-  border-radius: var(--lz-radius-s);
-}
-
-/* Übergabe im Chat und «Braucht dich» nebeneinander, beide in lesbarer Grösse */
-.lz-stage--team .lz-stage__a {
-  width: 429px;
-}
-
-.lz-stage--team .lz-stage__b {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.lz-stage__one {
-  width: 520px;
-}
-
-/* ----------------------------------------------------------------- Die Welt */
-
-.lz-world {
-  margin: 0;
-}
-
-.lz-world figcaption {
-  margin-top: 14px;
-  color: var(--lz-muted);
-  font-size: 13px;
-}
-
-.lz-world__frame {
+.lz-window__bar {
   position: relative;
-  aspect-ratio: 1136 / 640;
-}
-
-.lz-world__poster,
-.lz-world__stage,
-.lz-world__stage canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.lz-world__poster {
-  object-fit: cover;
-}
-
-[data-theme="dark"] .lz-if-light,
-:root:not([data-theme="dark"]) .lz-if-dark {
-  display: none;
-}
-
-/* Die Szene löst das Bild weich ab, sobald sie gezeichnet ist */
-.lz-world__stage {
-  opacity: 0;
-  transition: opacity 0.5s var(--lz-ease);
-}
-
-.is-ready .lz-world__stage {
-  opacity: 1;
-}
-
-.lz-world__stage canvas {
-  display: block;
-  cursor: grab;
-}
-
-.lz-world__stage canvas:active {
-  cursor: grabbing;
-}
-
-.lz-world__labels {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.lz-pin {
-  position: absolute;
-  top: 0;
-  left: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  width: 0;
-  height: 0;
-  visibility: hidden;
-}
-
-.lz-pin.is-top {
-  z-index: 99999 !important; /* über den Werten, die die Szene als Inline-Stil setzt */
-}
-
-.lz-pin > * {
-  flex: none;
-}
-
-.lz-person {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--lz-bg);
-  color: var(--lz-text);
-  font-size: 12px;
-  font-weight: 510;
-  line-height: 20px;
-  white-space: nowrap;
-}
-
-.lz-person i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--lz-muted);
-}
-
-.lz-person.is-busy i {
-  background: var(--lz-level-1);
-}
-
-.lz-bubble,
-.lz-town {
-  border: 1px solid var(--lz-line-strong);
-  border-radius: var(--lz-radius-s);
-  background: var(--lz-bg);
-  color: var(--lz-text);
-  font: inherit;
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.lz-bubble {
-  width: max-content;
-  max-width: 220px;
-  margin-bottom: 6px;
-  padding: 7px 11px;
-}
-
-.lz-bubble--ask {
-  border-color: var(--lz-level-2);
-  pointer-events: auto;
-}
-
-.lz-bubble--ask div {
-  display: flex;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.lz-town {
-  display: grid;
-  justify-items: center;
-  padding: 6px 12px;
-  cursor: pointer;
-  pointer-events: auto;
-  white-space: nowrap;
-}
-
-.lz-town span {
-  color: var(--lz-muted);
-  font-size: 12px;
-}
-
-.lz-bubble--ask button,
-.lz-world__bar button {
-  min-height: 32px;
+  gap: 8px;
+  height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: 999px;
-  background: var(--lz-bg);
-  color: var(--lz-text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background-color 0.16s var(--lz-ease);
-}
-
-.lz-bubble--ask button:hover,
-.lz-world__bar button:hover {
+  border-bottom: 1px solid var(--lz-line);
   background: var(--lz-surface-2);
 }
 
-.lz-world__bar {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  left: 14px;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.lz-world__bar > * {
-  pointer-events: auto;
-}
-
-.lz-world__bar > div {
-  display: flex;
-  gap: 4px;
-}
-
-.lz-world__bar button[aria-pressed="true"] {
-  background: var(--lz-button);
-  border-color: var(--lz-button);
-  color: var(--lz-on-button);
-}
-
-/* ------------------------------------------------------------ Modellanbieter */
-
-.lz-models {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--lz-line);
-  border-left: 1px solid var(--lz-line);
-  list-style: none;
-}
-
-.lz-models li {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 22px 24px 26px;
-  border-right: 1px solid var(--lz-line);
-  border-bottom: 1px solid var(--lz-line);
-}
-
-.lz-models b {
-  font-size: 15px;
-  font-weight: 510;
-}
-
-.lz-models small {
-  color: var(--lz-muted);
-  font-size: 14px;
-  line-height: 21px;
-}
-
-/* ------------------------------------------------- Tools zum Verbinden (Tools.tsx) */
-
-.lz-tools {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--lz-line);
-  border-left: 1px solid var(--lz-line);
-  list-style: none;
-  perspective: 900px;
-}
-
-/* Das Feld zeichnet seine Linien selbst, damit sie beim Anheben mitgehen. Tiefe nur durch Grösse und Linie, ohne Schatten. */
-.lz-tool {
-  position: relative;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 14px;
-  min-width: 0;
-  height: 132px;
-  padding: 0 8px;
-  background: var(--lz-bg);
-  border-right: 1px solid var(--lz-line);
-  border-bottom: 1px solid var(--lz-line);
-  color: var(--lz-muted);
-  font-size: 13px;
-  line-height: 18px;
-  text-align: center;
-  transition: transform 0.45s var(--lz-ease), color 0.2s var(--lz-ease), outline-color 0.2s var(--lz-ease);
-  outline: 1px solid transparent;
-}
-
-.lz-tool svg {
-  width: 28px;
-  height: 28px;
-  transition: color 0.2s var(--lz-ease);
-}
-
-.lz-tool svg.is-word {
-  width: 52px;
-  height: 52px;
-  margin: -12px 0;
-}
-
-/* Mit Textfarbe gemischt, damit auch sehr dunkle und sehr helle Marken in beiden Themen zu sehen sind */
-.lz-tool.is-up svg {
-  color: color-mix(in srgb, var(--brand, var(--lz-text)) 72%, var(--lz-text));
-}
-
-.lz-tool b {
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 28px;
-  font-variant-numeric: tabular-nums;
-}
-
-.lz-tool.is-near {
-  z-index: 1;
-  transform: translateZ(34px);
-  outline-color: var(--lz-line);
-}
-
-.lz-tool.is-up {
-  z-index: 2;
-  transform: translateZ(96px);
-  color: var(--lz-text);
-  outline-color: var(--lz-line-strong);
-}
-
-/* Zwei Ausschnitte, leicht überlappend und versetzt */
-/* -------------------------------------------------------------- Abschnitte */
-
-.lz-section {
-  padding: 128px 0;
-  scroll-margin-top: 60px;
-  border-top: 1px solid var(--lz-line);
-}
-
-.lz-section h2,
-.lz-columns h2,
-.lz-wait h2,
-.lz .lz-levels__title {
-  font-size: clamp(30px, 3.4vw, 44px);
-  line-height: 1.05;
-  letter-spacing: -0.022em;
-}
-
-/* Kopf jedes Abschnitts: links die Überschrift, rechts Einleitung und Punkte, darunter das Bild in voller Breite */
-.lz-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 64px;
-  align-items: start;
-  margin-bottom: 64px;
-}
-
-.lz-head h2 {
-  max-width: 16ch;
-}
-
-.lz-head__text {
-  display: grid;
-  gap: 20px;
-  max-width: 520px;
-  padding-top: 6px;
-}
-
-.lz-section__lead {
-  color: var(--lz-muted);
-  font-size: 17px;
-  line-height: 26px;
-  text-wrap: pretty;
-}
-
-.lz-points {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lz-points li {
-  position: relative;
-  padding-left: 20px;
-  color: var(--lz-text-2);
-  font-size: 14px;
-  line-height: 22px;
-}
-
-.lz-points li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 11px;
-  width: 8px;
-  height: 1px;
-  background: var(--lz-muted);
-}
-
-/* ------------------------------------------------------------ Drei Stufen */
-
-/* Links eine Ampel, die beim Scrollen stehen bleibt, rechts die drei Stufen. Die Stufe in der Mitte des
-   Bildschirms schaltet ihre Lampe ein. Die übrigen bleiben voll lesbar; der Zustand steckt nur in Lampe und Rahmen. */
-.lz-levels {
-  padding: 128px 0;
-  border-top: 1px solid var(--lz-line);
-  scroll-margin-top: 60px;
-}
-
-.lz-levels__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 64px;
-  align-items: start;
-}
-
-.lz-levels__side {
-  position: sticky;
-  top: 120px;
-  display: grid;
-  gap: 40px;
-  justify-items: start;
-}
-
-.lz .lz-levels__title {
-  max-width: 14ch;
-}
-
-.lz-light {
-  display: grid;
-  gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: 999px;
-  background: var(--lz-housing);
-}
-
-.lz-lamp {
-  width: 56px;
-  height: 56px;
+.lz-window__bar i {
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: color-mix(in oklab, var(--c) 16%, var(--lz-housing));
-  transition: background-color 0.5s var(--lz-ease);
+  background: #ff5f57;
 }
 
-.lz-lamp.is-on {
-  background: var(--c);
+.lz-window__bar i:nth-child(2) {
+  background: #febc2e;
 }
 
-.lz-lamp--1,
-.lz-level--1 { --c: var(--lz-level-1); }
-.lz-lamp--2,
-.lz-level--2 { --c: var(--lz-level-2); }
-.lz-lamp--3,
-.lz-level--3 { --c: var(--lz-level-3); }
-
-.lz-levels__list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.lz-window__bar i:nth-child(3) {
+  background: #28c840;
 }
 
-.lz-level {
-  padding: 28px;
-  border: 1px solid var(--lz-line);
-  border-radius: var(--lz-radius-s);
-  background: var(--lz-surface);
-  transition: border-color 0.5s var(--lz-ease);
-}
-
-/* Aktive Stufe: Rahmen in ihrer Farbe (harte Linie, kein Leuchten) */
-.lz-level.is-on {
-  border-color: var(--c);
-}
-
-.lz-level small {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--lz-muted);
-  font-family: var(--lz-mono);
-  font-size: 12px;
-}
-
-.lz-level small i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.lz-level h3 {
-  margin-top: 12px;
-  font-size: clamp(22px, 2vw, 26px);
-  line-height: 1.15;
-  letter-spacing: -0.018em;
-}
-
-.lz-level p {
-  margin-top: 8px;
-  color: var(--lz-muted);
-  font-size: 15px;
-  line-height: 24px;
-}
-
-.lz .lz-level code {
-  display: grid;
-  gap: 4px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--lz-line);
-  color: var(--lz-text-2);
-  font-size: 13px;
-}
-
-/* Die echte Freigabe-Karte (287x113) in Originalgrösse */
-.lz-level__shot {
+.lz-window > div:last-child {
   overflow: hidden;
-  width: 409px;
-  max-width: 100%;
-  margin-top: 20px;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: var(--lz-radius-s);
-  background: var(--lz-shot-bg);
 }
 
-/* ------------------------------------------------------------- Modelle */
-
-/* ------------------------------------------------------ Was drin ist, was kommt */
-
-/* Überschrift über der ganzen Breite, darunter «Schon drin» und «Kommt» als bündiges Raster: die Zellen teilen
-   sich ihre Haarlinien, vier Spalten auf dem Desktop, zwei auf dem Tablet, eine auf dem Handy */
-.lz .lz-facts__title {
-  max-width: 20ch;
-  margin-bottom: 56px;
-}
-
-.lz-facts {
-  display: grid;
-  gap: 48px;
-}
-
-.lz-facts__grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--lz-line);
-  border-left: 1px solid var(--lz-line);
-}
-
-.lz-fact {
-  padding: 22px 24px 26px;
-  border-right: 1px solid var(--lz-line);
-  border-bottom: 1px solid var(--lz-line);
-}
-
-.lz-fact b {
-  display: block;
-  font-size: 15px;
-  font-weight: 510;
-  line-height: 22px;
-}
-
-.lz-fact p {
-  margin-top: 8px;
+.lz-window__bar span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   color: var(--lz-muted);
-  font-size: 14px;
-  line-height: 22px;
-}
-
-/* --------------------------------------------------- Neuigkeiten und Fragen */
-
-.lz-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 64px;
-}
-
-.lz-columns > div {
-  scroll-margin-top: 96px;
-}
-
-.lz-log {
-  display: grid;
-  margin: 32px 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--lz-line);
-}
-
-.lz-log li {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--lz-line);
-}
-
-.lz-log time {
-  color: var(--lz-muted);
-  font-family: var(--lz-mono);
   font-size: 12px;
-  line-height: 22px;
-}
-
-.lz-log b {
-  display: block;
-  font-size: 14px;
   font-weight: 510;
-  line-height: 22px;
 }
 
-.lz-log p {
-  color: var(--lz-muted);
-  font-size: 14px;
-  line-height: 21px;
+/* ------------------------------------------------------------ Sprachwahl */
+
+.lz-lang {
+  position: relative;
 }
 
-.lz-faq {
-  margin-top: 32px;
-  border-top: 1px solid var(--lz-line);
-}
-
-.lz-faq details {
-  border-bottom: 1px solid var(--lz-line);
-}
-
-.lz-faq summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 56px;
-  padding: 12px 0;
-  font-size: 14px;
-  font-weight: 510;
-  cursor: pointer;
+.lz-lang summary {
   list-style: none;
 }
 
-.lz-faq summary::-webkit-details-marker {
+.lz-lang summary::-webkit-details-marker {
   display: none;
 }
 
-.lz-faq summary::after {
-  content: "+";
+.lz-lang ul {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 140px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-surface);
+  list-style: none;
+}
+
+.lz-lang a {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.lz-lang a:hover,
+.lz-lang a[aria-current] {
+  background: var(--lz-surface-2);
+}
+
+/* --------------------------------------------------- Gebaute App-Ausschnitte */
+
+/* Wie die Desktop-App: kleine Schrift, Haarlinien, Agenten als farbige Kreise. Alles nur Anzeige. */
+.mk-app {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  height: 520px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.mk-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.mk-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 12px 10px;
+  border-right: 1px solid var(--lz-line);
+  background: var(--lz-surface-2);
+  color: var(--lz-text-2);
+}
+
+.mk-side__new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 8px;
+  background: var(--lz-surface);
+  color: var(--lz-text);
+  font-weight: 510;
+}
+
+.mk-side__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.mk-side__row > span:not(.mk-avatar) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.mk-side__row small {
   color: var(--lz-muted);
+  font-size: 11px;
+}
+
+.mk-side__row em {
+  color: #d9a441;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.mk-side__title {
+  margin: 12px 8px 4px;
+  color: var(--lz-muted);
+  font-size: 11.5px;
+}
+
+.mk-side__project {
+  color: var(--lz-text);
+  font-weight: 600;
+}
+
+/* Offene Projekte: Pfeil nach unten */
+.mk-side__project svg {
+  transform: rotate(90deg);
+}
+
+.mk-side__person {
+  padding-left: 22px;
+}
+
+.mk-side__row.is-on {
+  background: var(--lz-line-strong);
+  color: var(--lz-text);
+}
+
+.mk-side__foot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: auto;
+  padding: 6px 8px;
+}
+
+.mk-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--lz-bg);
+}
+
+.mk-chat__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--lz-line);
+}
+
+.mk-chat__head div {
+  display: grid;
+  line-height: 1.25;
+}
+
+.mk-chat__head small {
+  color: var(--lz-muted);
+  font-size: 11.5px;
+}
+
+.mk-chat__panel {
+  margin-left: auto;
+  color: var(--lz-muted);
+}
+
+.mk-chat__log {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 20px clamp(16px, 4vw, 48px);
+}
+
+.mk-msg {
+  display: grid;
+  gap: 8px;
+  max-width: 620px;
+}
+
+.mk-msg p {
+  color: var(--lz-text);
+}
+
+.mk-msg--you {
+  align-self: flex-end;
+  max-width: 440px;
+  justify-items: end;
+}
+
+.mk-msg--you p {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--lz-surface-2);
+}
+
+.mk-msg small,
+.mk-steps {
+  color: var(--lz-muted);
+  font-size: 11.5px;
+}
+
+.mk-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mk-change {
+  overflow: hidden;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 10px;
+  background: var(--lz-surface);
+  font-size: 12.5px;
+}
+
+.mk-change__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--lz-line);
+}
+
+.mk-change__head small {
+  color: var(--lz-muted);
+  font-size: 11.5px;
+}
+
+.mk-change ul {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.mk-change li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  color: var(--lz-muted);
+}
+
+.mk-change li code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--lz-text-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-change li span {
+  display: flex;
+  gap: 6px;
   font-family: var(--lz-mono);
-  font-size: 16px;
+  font-size: 11.5px;
+}
+
+.mk-change ins,
+.mk-diff ins {
+  color: #3fb27f;
+  text-decoration: none;
+}
+
+.mk-change del {
+  color: #e5655f;
+  text-decoration: none;
+}
+
+.mk-diff {
+  display: grid;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: hidden;
+  border-top: 1px solid var(--lz-line);
+  font: 11.5px/1.6 var(--lz-mono);
+  white-space: pre;
+}
+
+.mk-diff span {
+  color: var(--lz-muted);
+}
+
+.mk-diff ins {
+  margin: 0 -12px;
+  padding: 0 12px;
+  background: rgba(63, 178, 127, 0.12);
+}
+
+.mk-change__actions {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--lz-line);
+}
+
+.mk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 999px;
+  color: var(--lz-text);
+  font-size: 12px;
+  font-weight: 510;
+  white-space: nowrap;
+}
+
+.mk-btn--primary {
+  border-color: var(--lz-button);
+  background: var(--lz-button);
+  color: var(--lz-on-button);
+}
+
+.mk-composer {
+  margin: 0 clamp(16px, 4vw, 48px) 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 14px;
+  background: var(--lz-surface);
+  color: var(--lz-muted);
+}
+
+.mk-composer div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.mk-pill {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.mk-send {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--lz-button);
+  color: var(--lz-on-button);
+}
+
+/* Kleine Ausschnitte in den Karten */
+.mk-part {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mk-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lz-text);
+  font-weight: 510;
+}
+
+.mk-who small {
+  color: var(--lz-muted);
   font-weight: 400;
 }
 
-.lz-faq details[open] summary::after {
-  content: "−";
+.mk-handover {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 10px;
+  background: var(--lz-bg);
 }
 
-.lz-faq details p {
-  padding: 0 32px 16px 0;
+.mk-handover span:not(.mk-avatar):not(.mk-btn) {
+  flex: 1;
+  color: var(--lz-text-2);
+}
+
+.mk-handover.is-done svg {
+  color: #3fb27f;
+}
+
+.mk-approval {
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, #e5655f 45%, var(--lz-line-strong));
+  border-radius: 10px;
+  background: var(--lz-bg);
+}
+
+.mk-approval__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.mk-approval__head svg {
+  color: #e5655f;
+}
+
+.mk-approval__head em {
+  margin-left: auto;
   color: var(--lz-muted);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 11.5px;
+  font-style: normal;
 }
 
-/* ------------------------------------------------------------- Warteliste */
-
-.lz-wait {
-  padding: 128px 0;
-  border-top: 1px solid var(--lz-line);
-  scroll-margin-top: 60px;
+.mk-approval code {
+  display: block;
+  margin: 0 12px 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--lz-surface-2);
+  font-size: 12.5px;
 }
 
-.lz-wait__card {
+.mk-inbox__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lz-text);
+  font-weight: 510;
+}
+
+.mk-inbox__title span {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #d9a441;
+  color: #1b1607;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.mk-inbox {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 64px;
-  padding: 48px;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 10px;
+  background: var(--lz-bg);
+}
+
+.mk-inbox p {
+  color: var(--lz-text-2);
+}
+
+.mk-inbox__answer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--lz-line);
+  border-radius: 8px;
+  color: var(--lz-muted);
+  font-size: 12px;
+}
+
+.mk-inbox__answer span:first-child {
+  flex: 1;
+}
+
+
+/* -------------------------------------------------------------- Abschnitte */
+
+.lz-section {
+  padding: 96px 0;
+  scroll-margin-top: 80px;
+}
+
+.lz-title {
+  margin: 0 auto 48px;
+  max-width: 720px;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Karten im Raster: Titel, ein Satz, darunter ein echter Ausschnitt aus der App */
+.lz-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.lz-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 32px;
   border: 1px solid var(--lz-line);
   border-radius: var(--lz-radius);
   background: var(--lz-surface);
 }
 
-.lz-wait__intro {
-  display: grid;
-  align-content: start;
-  gap: 16px;
+.lz-card h3 {
+  font-size: 19px;
+  font-weight: 510;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
-/* Rechte Seite der Karte «Lenzo installieren»: zwei Wege, durch eine Haarlinie getrennt */
-.lz-get {
-  display: grid;
-  align-content: start;
-}
-
-.lz-get__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--lz-line);
-}
-
-.lz-get__row:first-child {
-  padding-top: 0;
-}
-
-.lz-get__row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.lz-get__row--stack {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.lz-get__row > div:first-child {
-  display: grid;
-  gap: 2px;
-}
-
-.lz-get__row b {
+.lz-card p {
+  color: var(--lz-muted);
   font-size: 15px;
-  font-weight: 590;
-}
-
-.lz-get__row span {
-  color: var(--lz-muted);
-  font-size: 14px;
-}
-
-.lz-wait__lead {
-  color: var(--lz-muted);
-  font-size: 16px;
-  line-height: 24px;
+  line-height: 1.55;
   text-wrap: pretty;
 }
 
-/* ------------------------------------------------------------------ Footer */
+.lz-card__shot {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  margin-top: 24px;
+}
+
+
+.lz-card--start {
+  gap: 12px;
+}
+
+.lz-card__action {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+/* Einzeiler zum Installieren: Mono auf einer ruhigen Fläche, rechts der Knopf zum Kopieren */
+.lz-install {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.lz-install__line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-bg);
+}
+
+.lz-install__line code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.lz-install__line code span {
+  color: var(--lz-muted);
+  user-select: none;
+}
+
+.lz .lz-install__script {
+  color: var(--lz-muted);
+  font-size: 13px;
+}
+
+.lz .lz-install__script:hover {
+  color: var(--lz-text);
+}
+
+/* Open Source: kurzer Abschluss in der Mitte */
+.lz-open {
+  text-align: center;
+}
+
+.lz-open .lz-title {
+  margin-bottom: 16px;
+}
+
+.lz-open__text {
+  max-width: 520px;
+  margin: 0 auto 28px;
+  color: var(--lz-muted);
+  font-size: 16px;
+  text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------------- Footer */
 
 .lz-foot {
+  padding: 32px 0 48px;
   border-top: 1px solid var(--lz-line);
-  padding: 40px 0 56px;
 }
 
 .lz-foot__inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.lz-foot__brand {
-  display: grid;
-  gap: 8px;
-}
-
-.lz-foot__brand p {
-  color: var(--lz-muted);
-  font-size: 13px;
+  gap: 16px 32px;
 }
 
 .lz-foot nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 8px 24px;
+  margin-left: auto;
 }
 
 .lz .lz-foot nav a {
-  padding: 4px 0;
   color: var(--lz-muted);
   font-size: 13px;
 }
@@ -1171,15 +1038,12 @@ body {
 }
 
 .lz-foot__rights {
-  width: 100%;
-  padding-top: 24px;
-  margin-top: 8px;
-  border-top: 1px solid var(--lz-line);
   color: var(--lz-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
-/* Sprungmarke für die Tastatur: erst sichtbar, wenn sie den Fokus hat */
+/* ------------------------------------------------------------- Hilfsmittel */
+
 .lz-skip {
   position: absolute;
   left: 12px;
@@ -1203,10 +1067,15 @@ body {
   outline: none;
 }
 
-/* ------------------------------------------------------------- Bewegung */
+.lz-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
-/* Elemente kommen ruhig ins Bild: etwas von unten, eingeblendet, gestaffelt über --i.
-   lz-motion setzt das Skript in index.html nur ohne reduzierte Bewegung. */
 .lz-motion [data-reveal] {
   opacity: 0;
   transform: translateY(16px);
@@ -1219,270 +1088,75 @@ body {
   transform: none;
 }
 
-/* Die Freigabe-Karte springt nach dem Bild heraus, so wie sie im Chat erscheint */
-/* Die gestaffelten Stufen-Karten: Rahmenfarbe darf ohne Verzögerung wechseln */
-.lz-motion .lz-level[data-reveal] {
-  transition: opacity 0.7s var(--lz-ease) calc(var(--i, 0) * 80ms), transform 0.7s var(--lz-ease) calc(var(--i, 0) * 80ms), border-color 0.5s var(--lz-ease);
-}
-
-/* ------------------------------------------------------------- Anpassungen */
-
-/* -------------------------------------------------------------- Terminal */
-
-/* Einzeiler zum Installieren: eine ruhige Fläche mit Haarlinie, Text in Mono, rechts der Knopf zum Kopieren */
-.lz-install {
-  display: grid;
-  gap: 12px;
-  max-width: 720px;
-}
-
-.lz-install__line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 10px 10px 18px;
-  border: 1px solid var(--lz-line-strong);
-  border-radius: var(--lz-radius-s);
-  background: var(--lz-surface);
-}
-
-.lz-install__line code {
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  color: var(--lz-text);
-  font-size: 14px;
-  line-height: 1.6;
-  white-space: nowrap;
-  user-select: all;
-}
-
-.lz-install__line code span {
-  color: var(--lz-muted);
-  user-select: none;
-}
-
-.lz-install__line .lz-icon-btn:hover {
-  background: var(--lz-surface-2);
-  color: var(--lz-text);
-}
-
-.lz-install__note {
-  color: var(--lz-muted);
-  font-size: 14px;
-}
-
-.lz-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (max-width: 960px) {
-  .lz-tools {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .lz-head,
-  .lz-levels__grid,
-  .lz-wait__card {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
-  .lz-head {
-    margin-bottom: 48px;
-  }
-
-  .lz-levels__side {
-    position: static;
-  }
-
-  /* Schmal: die Punkte in den Stufen tragen die Farbe */
-  .lz-light {
-    display: none;
-  }
-
-  .lz-columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 72px;
-  }
-
-  .lz-facts__grid,
-  .lz-models {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .lz-stage--team {
-    flex-direction: column;
-  }
-
-  .lz-stage--team .lz-stage__b {
-    flex: none;
-  }
-
-  .lz-wait__card {
-    padding: 32px;
-  }
-
-}
+/* ------------------------------------------------------------ Kleine Bilder */
 
 @media (max-width: 860px) {
-  .lz-nav__links,
-  .lz-nav__signin,
-  .lz-nav__cta {
-    display: none;
+  .lz-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .lz-nav__burger {
-    display: inline-flex;
+  .lz-hero {
+    padding: 80px 0 64px;
   }
 
-  .lz-nav__panel {
-    display: block;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    max-height: calc(100dvh - 60px);
-    overflow-y: auto;
-    border-bottom: 1px solid var(--lz-line);
-    background: var(--lz-bg);
+  .lz-section {
+    padding: 64px 0;
   }
-
-  .lz-nav__panel[hidden] {
-    display: none;
-  }
-
-  .lz-nav__panel ul {
-    display: grid;
-    gap: 4px;
-    margin: 0;
-    padding: 8px 32px 16px;
-    list-style: none;
-  }
-
-  .lz .lz-nav__panel a {
-    display: block;
-    padding: 12px 0;
-    color: var(--lz-text);
-    font-size: 15px;
-  }
-
 }
 
-@media (max-width: 760px) {
-  .lz-tool {
-    height: 104px;
-    gap: 10px;
-    padding: 0 4px;
-    font-size: 12px;
-  }
-
+@media (max-width: 600px) {
   .lz-wrap {
     padding: 0 16px;
   }
 
-  .lz-nav__panel ul {
-    padding: 8px 16px 16px;
+  .lz-bar {
+    padding: 0 8px;
   }
 
-  .lz-hero {
-    padding: 64px 0 64px;
+  .lz-bar__github {
+    display: none;
   }
 
-  .lz-hero__row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
-  }
-
-  .lz-hero__actions {
-    margin-top: 28px;
-  }
-
-  .lz-hero .lz-hero__shot {
-    margin-top: 48px;
-  }
-
-  /* Auf dem Handy wäre die ganze App unlesbar klein: nur der Chat mit der Karte zum Übernehmen.
-     Die Zahlen sind Pixel im 1440x900-Screenshot: Chat ab x 250, 484 breit, y 0 bis 456. */
-  .lz-hero__frame {
-    aspect-ratio: 484 / 456;
-  }
-
-  .lz-hero__frame .lz-shot {
-    width: calc(100% * 1440 / 484);
-    max-width: none;
-    margin: 0 0 0 calc(-100% * 250 / 484);
-  }
-
-  .lz-section,
-  .lz-levels,
-  .lz-wait {
-    padding: 80px 0;
-  }
-
-  .lz-stage {
-    padding: 32px 16px;
-  }
-
-  /* «Braucht dich» wäre in voller Breite unlesbar klein: nur die linke Hälfte mit den Fragen */
-  .lz-stage--team .lz-stage__b .lz-shot {
-    width: 190%;
-    max-width: none;
-  }
-
-  .lz-world__frame {
-    aspect-ratio: 4 / 5;
-  }
-
-  .lz-world__bar {
-    flex-wrap: wrap;
-  }
-
-  .lz-models {
+  .mk-app {
     grid-template-columns: minmax(0, 1fr);
+    height: 460px;
   }
 
-  .lz-wait__card {
-    padding: 24px 16px;
+  .mk-side {
+    display: none;
   }
 
-  .lz-facts__grid,
-  .lz-log li {
-    grid-template-columns: minmax(0, 1fr);
+  .lz-hero__light span:first-child {
+    width: 520px;
+    margin-left: -300px;
   }
 
-  .lz-log li {
-    gap: 4px;
+  .lz-hero__light span:last-child {
+    width: 420px;
+    margin-left: -40px;
   }
-}
 
-/* Handy: Links im Footer brauchen 44px zum Antippen */
-@media (pointer: coarse) {
-  .lz-foot nav a,
-  .lz-foot a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
+  .lz-card {
+    padding: 24px 20px;
+  }
+
+  .lz-hero__shot {
+    margin-top: 40px;
+  }
+
+  .lz-foot nav {
+    margin-left: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lz-tool.is-up,
-  .lz-tool.is-near {
-    transform: none;
+  .lz-hero__light span {
+    animation: none;
   }
 
   .lz *,
   .lz *::before,
   .lz *::after {
-    animation-duration: 0.001ms !important;
-    transition-duration: 0.001ms !important;
-    transition-delay: 0s !important;
+    transition: none !important;
   }
 }

@@ -1,13 +1,15 @@
-// Die Startseite von Lenzo (Desktop-App). Englisch unter /, Deutsch unter /de.
-// Texte aus copy.ts, echte Screenshots aus public/site/. Dark ist Standard, Formensprache nach Linear: ruhig, dicht, Haarlinien.
+// Die Startseite von Lenzo. Englisch unter /, Deutsch unter /de, Chinesisch unter /zh. Schlicht wie DeepSeek Harness:
+// Leiste, Titel mit App-Fenster, vier Karten, Loslegen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
+// gebaut (AppMock.tsx), nicht fotografiert. Dunkel ist Standard. Licht nur hinter dem Titel, Glas nur in der Leiste.
 import { useEffect, useState, type CSSProperties } from "react";
-import { COPY, type Lang } from "./copy";
+import { AppWindow, MockPart } from "./AppMock";
+import { COPY, LANGS, type Lang } from "./copy";
 import { Install } from "./Install";
-import { Icon, Mark, Models, Shot } from "./mock";
-import { Tools } from "./Tools";
-import { World } from "./World";
+import { Icon, Mark } from "./mock";
 
 const THEME_KEY = "lenzo:site-theme";
+const REPO = "https://github.com/IlianBurri/Lenzo-upgrade-agent";
+const DOWNLOAD = `${REPO}/releases/latest`;
 type Theme = "dark" | "light";
 
 function applyTheme(theme: Theme) {
@@ -34,7 +36,6 @@ function useTheme() {
 
 /**
  * Ruhiges Einblenden beim Scrollen: Elemente mit data-reveal bekommen data-in, sobald sie ins Bild kommen.
- * Ein Attribut statt einer Klasse, weil React className neu setzt (die Stufen schalten ihre Klasse um).
  * Nur wenn das Skript in index.html lz-motion gesetzt hat (keine reduzierte Bewegung); sonst ist alles sofort da.
  */
 function useReveal() {
@@ -52,278 +53,127 @@ function useReveal() {
   }, []);
 }
 
-/** Abschnittskopf wie überall auf der Seite: links die Überschrift, rechts Einleitung und Punkte */
-function Head({ id, title, lead, points }: { id: string; title: string; lead: string; points?: string[] }) {
-  return (
-    <div className="lz-head" data-reveal>
-      <h2 id={id}>{title}</h2>
-      <div className="lz-head__text">
-        <p className="lz-section__lead">{lead}</p>
-        {points && <Points items={points} />}
-      </div>
-    </div>
-  );
-}
-
-const Points = ({ items }: { items: string[] }) => (
-  <ul className="lz-points">
-    {items.map((x) => <li key={x}>{x}</li>)}
-  </ul>
-);
-
-// Das Signaturelement: eine Ampel für die drei Stufen, nach denen Lenzo jede Handlung entscheidet (desktop/src/permissions.ts).
-// Die Stufe in der Mitte des Bildschirms schaltet ihre Lampe ein. Ohne JavaScript ist Stufe 1 an, alles bleibt lesbar.
-function Levels({ c }: { c: (typeof COPY)[Lang] }) {
-  const [on, setOn] = useState(0);
+/** Ganz oben verschmilzt die Leiste mit der Seite, beim Scrollen wird sie zur schwebenden Glas-Pille */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const cards = [...document.querySelectorAll<HTMLElement>(".lz-level")];
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setOn(cards.indexOf(e.target as HTMLElement))), { rootMargin: "-45% 0px -45% 0px" });
-    cards.forEach((x) => io.observe(x));
-    return () => io.disconnect();
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    addEventListener("scroll", on, { passive: true });
+    return () => removeEventListener("scroll", on);
   }, []);
-  // Ampel von oben: Rot (Stufe 3), Gelb (2), Grün (1)
+  return scrolled;
+}
+
+/** Sprachwahl: ein kleines Menü mit den drei Sprachen, ohne JavaScript nutzbar (details) */
+function LangMenu({ lang, label }: { lang: Lang; label: string }) {
   return (
-    <section className="lz-levels" id="why" aria-labelledby="lz-levels-title">
-      <div className="lz-wrap lz-levels__grid">
-        <div className="lz-levels__side">
-          <h2 id="lz-levels-title" className="lz-levels__title" data-reveal>{c.levels.title}</h2>
-          <div className="lz-light" aria-hidden="true">
-            {[2, 1, 0].map((i) => <span key={i} className={`lz-lamp lz-lamp--${i + 1}${on === i ? " is-on" : ""}`} />)}
-          </div>
-        </div>
-        <ol className="lz-levels__list">
-          {c.levels.items.map(([step, title, text, code], i) => (
-            <li key={step} className={`lz-level lz-level--${i + 1}${on === i ? " is-on" : ""}`} data-reveal style={{ "--i": i } as CSSProperties}>
-              <small><i aria-hidden="true" />{step}</small>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <code>{code.map((line) => <span key={line}>{line}</span>)}</code>
-              {/* Die echte Freigabe-Karte aus der App statt nachgebauter Knöpfe */}
-              {i === 2 && <div className="lz-level__shot"><Shot src="/site/desktop-approval.webp" alt={c.levels.alt} width={407} height={172} /></div>}
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
+    <details className="lz-lang">
+      <summary className="lz-icon-btn" aria-label={label}><Icon name="globe" /></summary>
+      <ul>
+        {LANGS.map((l) => <li key={l.id}><a href={l.href} hrefLang={l.id} lang={l.id} aria-current={l.id === lang ? "page" : undefined}>{l.label}</a></li>)}
+      </ul>
+    </details>
   );
 }
 
-// Wo es Lenzo gibt: Desktop-App aus den GitHub-Releases, Terminal mit einer Zeile. Kein Konto, nichts wird gesammelt.
-const REPO = "https://github.com/IlianBurri/Lenzo-upgrade-agent";
-
-function GetLenzo({ c }: { c: (typeof COPY)[Lang] }) {
-  const t = c.get;
-  return (
-    <section className="lz-wait" id="install" aria-labelledby="lz-get-title">
-      <div className="lz-wrap">
-        <div className="lz-wait__card" data-reveal>
-          <div className="lz-wait__intro">
-            <h2 id="lz-get-title">{t.title}</h2>
-            <p className="lz-wait__lead">{t.lead}</p>
-            <a className="lz-link" href={REPO}>{t.source}</a>
-          </div>
-          <div className="lz-get">
-            <div className="lz-get__row">
-              <div><b>{t.desktop}</b><span>{t.desktopNote}</span></div>
-              <a className="lz-btn lz-btn--primary" href={`${REPO}/releases/latest`}>{t.download}</a>
-            </div>
-            <div className="lz-get__row lz-get__row--stack">
-              <div><b>{t.terminal}</b><span>{t.terminalNote}</span></div>
-              <Install c={c} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
+const GitHubMark = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.3v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3" /></svg>
+);
 
 export function Site({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   const [theme, toggleTheme] = useTheme();
-  const [menu, setMenu] = useState(false);
   useReveal();
-
-  const nav = [
-    ["#world", c.nav.world],
-    ["#why", c.nav.features],
-    ["#team", c.nav.team],
-    ["#models", c.nav.models],
-    ["#changelog", c.nav.changelog],
-    ["#faq", c.nav.faq],
-  ] as [string, string][];
+  const scrolled = useScrolled();
 
   return (
     <div className="lz">
       <a className="lz-skip" href="#main">{c.nav.skip}</a>
-      <header className="lz-nav">
-        <div className="lz-wrap lz-nav__inner">
-          <a className="lz-logo" href={lang === "de" ? "/de" : "/"} aria-label={c.nav.home}>
-            <Mark size={22} /> Lenzo
-          </a>
-          <nav aria-label="Primary">
-            <ul className="lz-nav__links">
-              {nav.map(([href, label]) => <li key={href}><a href={href}>{label}</a></li>)}
-            </ul>
-          </nav>
-          <span className="lz-nav__spacer" />
-          <div className="lz-nav__actions">
-            <a className="lz-nav__plain lz-nav__signin" href={REPO}>GitHub</a>
-            <a className="lz-btn lz-btn--small lz-btn--primary lz-nav__cta" href="#install">{c.nav.install}</a>
-            <a className="lz-icon-btn lz-icon-btn--text" href={c.nav.langHref} hrefLang={lang === "de" ? "en" : "de"} aria-label={c.nav.lang}>
-              {lang === "de" ? "EN" : "DE"}
-            </a>
-            <button type="button" className="lz-icon-btn" onClick={toggleTheme} aria-label={c.nav.theme} aria-pressed={theme === "light"}>
-              <Icon name={theme === "dark" ? "sun" : "moon"} />
-            </button>
-            <button
-              type="button"
-              className="lz-icon-btn lz-nav__burger"
-              onClick={() => setMenu((v) => !v)}
-              aria-expanded={menu}
-              aria-controls="lz-menu"
-              aria-label={c.nav.menu}
-            >
-              <Icon name="menu" />
-            </button>
-          </div>
-        </div>
-        <div className="lz-nav__panel" id="lz-menu" hidden={!menu}>
-          <ul>
-            {nav.map(([href, label]) => <li key={href}><a href={href} onClick={() => setMenu(false)}>{label}</a></li>)}
-            <li><a href={REPO} onClick={() => setMenu(false)}>GitHub</a></li>
-            <li><a href="#install" onClick={() => setMenu(false)}>{c.nav.install}</a></li>
-          </ul>
+
+      {/* Leiste: Logo links, rechts Sprache, Thema, GitHub und Download */}
+      <header className="lz-bar" data-scrolled={scrolled ? "" : undefined}>
+        <div className="lz-bar__inner">
+          <a className="lz-logo" href={LANGS.find((l) => l.id === lang)!.href} aria-label={c.nav.home}><Mark size={20} /> Lenzo</a>
+          <span className="lz-bar__spacer" />
+          <LangMenu lang={lang} label={c.nav.lang} />
+          <button type="button" className="lz-icon-btn" onClick={toggleTheme} aria-label={c.nav.theme} aria-pressed={theme === "light"}>
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+          </button>
+          <a className="lz-btn lz-btn--small lz-btn--ghost lz-bar__github" href={REPO}><GitHubMark /> GitHub</a>
+          <a className="lz-btn lz-btn--small lz-btn--primary" href={DOWNLOAD}>{c.nav.download}</a>
         </div>
       </header>
 
       <main id="main" tabIndex={-1}>
         <section className="lz-hero" aria-labelledby="lz-hero-title">
+          {/* Ruhiges Licht hinter dem Titel, wie bei DeepSeek: zwei weiche Flecken, die sich langsam bewegen */}
+          <div className="lz-hero__light" aria-hidden="true"><span /><span /></div>
           <div className="lz-wrap">
-            <h1 id="lz-hero-title" data-reveal>{c.hero.title}</h1>
-            <div className="lz-hero__row" data-reveal style={{ "--i": 1 } as CSSProperties}>
-              <p className="lz-hero__lead">{c.hero.lead}</p>
-              <a className="lz-news" href="#changelog">{c.hero.news} <Icon name="arrow" size={14} /></a>
+            <span className="lz-badge" data-reveal>{c.hero.badge}</span>
+            <h1 id="lz-hero-title" data-reveal style={{ "--i": 1 } as CSSProperties}>{c.hero.title}</h1>
+            <p className="lz-hero__lead" data-reveal style={{ "--i": 2 } as CSSProperties}>{c.hero.lead}</p>
+            <div className="lz-hero__actions" data-reveal style={{ "--i": 3 } as CSSProperties}>
+              <a className="lz-btn lz-btn--primary" href={DOWNLOAD}>{c.hero.download}</a>
+              <a className="lz-btn lz-btn--ghost" href={REPO}><GitHubMark /> {c.hero.github}</a>
             </div>
-            <div className="lz-hero__actions" data-reveal style={{ "--i": 2 } as CSSProperties}>
-              <a className="lz-btn lz-btn--primary" href="#install">{c.hero.primary}</a>
-              <a className="lz-btn lz-btn--ghost" href="#world">{c.hero.secondary}</a>
-            </div>
-            {/* Das Produkt gleich im ersten Bild.
-                Auf dem Handy nur der Agent-Chat. */}
-            <figure className="lz-shotbox lz-hero__shot" data-reveal style={{ "--i": 3 } as CSSProperties}>
-              <div className="lz-hero__stage">
-                <div className="lz-frame lz-hero__frame"><Shot src="/site/desktop-agent.webp" alt={c.hero.alt} width={1440} height={900} priority /></div>
-              </div>
-              <figcaption>{c.hero.caption}</figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <section className="lz-section" id="world" aria-labelledby="lz-world-title">
-          <div className="lz-wrap">
-            <Head id="lz-world-title" title={c.world.title} lead={c.world.lead} points={c.world.points} />
-            <World c={c} dark={theme === "dark"} />
-          </div>
-        </section>
-
-        {/* Das Signaturelement: die drei Stufen, nach denen Lenzo jede Handlung entscheidet (desktop/src/permissions.ts) */}
-        <Levels c={c} />
-
-        <section className="lz-section" id="team" aria-labelledby="lz-team-title">
-          <div className="lz-wrap">
-            <Head id="lz-team-title" title={c.team.title} lead={c.team.lead} points={c.team.points} />
-            {/* Echte Ausschnitte aus der App, in Originalgrösse auf einer ruhigen Fläche */}
-            <div className="lz-stage lz-stage--team" data-reveal>
-              <div className="lz-frame lz-stage__a"><Shot src="/site/desktop-team.webp" alt={c.team.alt} width={427} height={309} /></div>
-              <div className="lz-frame lz-stage__b"><Shot src="/site/desktop-inbox.webp" alt={c.team.inboxAlt} width={744} height={316} /></div>
+            <p className="lz-hero__note" data-reveal style={{ "--i": 3 } as CSSProperties}>{c.hero.note}</p>
+            {/* Die App in einem Fenster wie auf dem Mac, mit den drei Punkten */}
+            <div className="lz-hero__shot" data-reveal style={{ "--i": 4 } as CSSProperties}>
+              <AppWindow ui={c.ui} label={c.hero.alt} />
             </div>
           </div>
         </section>
 
-        <section className="lz-section" id="copies" aria-labelledby="lz-copies-title">
+        <section className="lz-section" aria-labelledby="lz-features-title">
           <div className="lz-wrap">
-            <Head id="lz-copies-title" title={c.copies.title} lead={c.copies.lead} points={c.copies.points} />
-            <div className="lz-stage" data-reveal>
-              <div className="lz-frame lz-stage__one"><Shot src="/site/desktop-copy.webp" alt={c.copies.alt} width={407} height={363} /></div>
+            <h2 id="lz-features-title" className="lz-title" data-reveal>{c.features.title}</h2>
+            <div className="lz-cards">
+              {c.features.items.map((f) => (
+                <article key={f.title} className="lz-card" data-reveal>
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                  <div className="lz-card__shot"><MockPart kind={f.ui} ui={c.ui} /></div>
+                </article>
+              ))}
             </div>
           </div>
         </section>
 
-        <section className="lz-section" id="models" aria-labelledby="lz-models-title">
+        <section className="lz-section" id="start" aria-labelledby="lz-start-title">
           <div className="lz-wrap">
-            <Head id="lz-models-title" title={c.models.title} lead={c.models.lead} />
-            <div data-reveal><Models c={c} /></div>
-          </div>
-        </section>
-
-        <section className="lz-section" id="tools" aria-labelledby="lz-tools-title">
-          <div className="lz-wrap">
-            <Head id="lz-tools-title" title={c.tools.title} lead={c.tools.lead} points={c.tools.points} />
-            <div data-reveal><Tools c={c} /></div>
-          </div>
-        </section>
-
-        <section className="lz-section" id="terminal" aria-labelledby="lz-terminal-title">
-          <div className="lz-wrap">
-            <Head id="lz-terminal-title" title={c.terminal.title} lead={c.terminal.lead} points={c.terminal.points} />
-          </div>
-        </section>
-
-        <section className="lz-section" aria-labelledby="lz-facts-title">
-          <div className="lz-wrap">
-            <h2 id="lz-facts-title" className="lz-facts__title" data-reveal>{c.facts.title}</h2>
-            <div className="lz-facts" data-reveal>
-              <div className="lz-facts__grid">
-                {c.facts.items.map(([title, text]) => <div key={title} className="lz-fact"><b>{title}</b><p>{text}</p></div>)}
-              </div>
+            <h2 id="lz-start-title" className="lz-title" data-reveal>{c.start.title}</h2>
+            <div className="lz-cards lz-cards--start">
+              <article className="lz-card lz-card--start" data-reveal>
+                <h3>{c.start.desktop.title}</h3>
+                <p>{c.start.desktop.text}</p>
+                <a className="lz-btn lz-btn--primary lz-card__action" href={DOWNLOAD}>{c.start.desktop.button}</a>
+              </article>
+              <article className="lz-card lz-card--start" data-reveal>
+                <h3>{c.start.terminal.title}</h3>
+                <p>{c.start.terminal.text}</p>
+                <Install c={c} />
+              </article>
             </div>
           </div>
         </section>
 
-        <section className="lz-section" aria-label={`${c.changelog.title} / ${c.faq.title}`}>
-          <div className="lz-wrap lz-columns" data-reveal>
-            <div id="changelog">
-              <h2>{c.changelog.title}</h2>
-              <ol className="lz-log">
-                {c.changelog.items.map(([date, title, text]) => (
-                  <li key={title}>
-                    <time>{date}</time>
-                    <div>
-                      <b>{title}</b>
-                      <p>{text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div id="faq">
-              <h2>{c.faq.title}</h2>
-              <div className="lz-faq">
-                {c.faq.items.map(([q, a]) => (
-                  <details key={q}>
-                    <summary>{q}</summary>
-                    <p>{a}</p>
-                  </details>
-                ))}
-              </div>
-            </div>
+        <section className="lz-section lz-open" aria-labelledby="lz-open-title">
+          <div className="lz-wrap" data-reveal>
+            <h2 id="lz-open-title" className="lz-title">{c.open.title}</h2>
+            <p className="lz-open__text">{c.open.text}</p>
+            <a className="lz-btn lz-btn--ghost" href={REPO}><GitHubMark /> {c.open.github}</a>
           </div>
         </section>
-
-        <GetLenzo c={c} />
       </main>
 
       <footer className="lz-foot">
         <div className="lz-wrap lz-foot__inner">
-          <div className="lz-foot__brand">
-            <span className="lz-logo"><Mark size={20} /> Lenzo</span>
-            <p>{c.footer.tagline}</p>
-          </div>
+          <span className="lz-logo"><Mark size={18} /> Lenzo</span>
           <nav aria-label="Legal">
             <a href="/datenschutz">{c.footer.privacy}</a>
             <a href="/impressum">{c.footer.imprint}</a>
-            <a href="mailto:lenzoupgrade.ai@gmail.com">{c.footer.contact}</a>
+            <a href={REPO}>GitHub</a>
           </nav>
           <p className="lz-foot__rights">{c.footer.rights}</p>
         </div>

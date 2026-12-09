@@ -11,4 +11,5 @@ export function render(lang: Lang) {
 export const META: Record<Lang, { title: string; description: string }> = {
   en: { title: COPY.en.meta.title, description: COPY.en.meta.description },
   de: { title: COPY.de.meta.title, description: COPY.de.meta.description },
+  zh: { title: COPY.zh.meta.title, description: COPY.zh.meta.description },
 };

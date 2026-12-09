@@ -15,8 +15,6 @@ Läuft mit deinem eigenen Abo von Claude Code oder Codex. Lenzo speichert keine 
 
 <br />
 
-![Lenzo Desktop: links die Projekte mit ihren Agenten, in der Mitte das Gespräch](web/public/site/desktop-agent.webp)
-
 ## Was Lenzo macht
 
 - **Ein Team statt eines Chats.** Buddies sind Agenten mit Name, Rolle, Rechten und Modell. Ein Manager pro

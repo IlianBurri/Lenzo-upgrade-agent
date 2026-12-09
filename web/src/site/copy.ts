@@ -1,126 +1,73 @@
-// Texte der Startseite von Lenzo, Englisch zuerst, Deutsch unter /de. Es geht nur um die Desktop-App, Lenzo IDE ist zurückgestellt.
-// Regeln: nichts erfinden (keine Kundenlogos, Zitate, Zahlen, Preise, keine Aussagen über andere Produkte), nur nennen, was es
-// in der App gibt. Überschriften, Knöpfe und Labels ohne Schlusspunkt.
+// Texte der Startseite von Lenzo: Englisch unter /, Deutsch unter /de, Chinesisch (vereinfacht) unter /zh.
+// Aufbau schlicht wie bei DeepSeek Harness: Leiste, Titel mit App-Fenster, vier Karten, Loslegen, Open Source.
+// Die App-Ausschnitte sind gebaut, nicht fotografiert (AppMock.tsx): ihre Texte stehen hier unter «ui», damit jede
+// Sprache ohne neue Screenshots auskommt.
+// Regeln: nichts erfinden (keine Kundenlogos, Zitate, Zahlen, Preise, keine Aussagen über andere Produkte), nur zeigen,
+// was es in der App gibt. Überschriften, Knöpfe und Labels ohne Schlusspunkt.
 
-export type Lang = "en" | "de";
+export type Lang = "en" | "de" | "zh";
+export const LANGS: { id: Lang; label: string; href: string }[] = [
+  { id: "en", label: "English", href: "/" },
+  { id: "de", label: "Deutsch", href: "/de" },
+  { id: "zh", label: "中文", href: "/zh" },
+];
+
+export type MockKind = "handover" | "approval" | "copy" | "inbox";
+export interface Feature { title: string; text: string; ui: MockKind }
 
 const en = {
   meta: {
     title: "Lenzo: Your agents work. You decide",
-    description: "Lenzo is a desktop app for a team of coding agents. Each one works in its own copy of your project, hands tasks to the others, and stops for your OK before anything you can't take back.",
+    description: "Lenzo is a free, open-source desktop app for a team of coding agents. Each one works in its own copy of your project and stops for your OK before anything you can't take back.",
   },
-  nav: { skip: "Skip to content", world: "World", features: "How it decides", team: "Team", models: "Models", changelog: "Changelog", faq: "FAQ", install: "Install", menu: "Menu", home: "Lenzo, home", theme: "Switch light and dark", lang: "Deutsch", langHref: "/de" },
+  nav: { skip: "Skip to content", download: "Download", home: "Lenzo, home", theme: "Switch light and dark", lang: "Language" },
   hero: {
+    badge: "Open source",
     title: "Your agents work. You decide",
-    lead: "Lenzo is a desktop app for a team of coding agents. They split up the work across your projects, and nothing reaches your code until you take it over.",
-    primary: "Install Lenzo",
-    secondary: "See them at work",
-    news: "New: every agent works in its own copy",
-    alt: "Lenzo with the project shop open. On the left all projects with their agents, in the middle the chat: Mila has added a rate limit, and a card lists three changed files with the buttons Übernehmen (take over) and Verwerfen (discard). The code is open on the right.",
-    caption: "The real interface of the Lenzo desktop app. The project and the task are a demo. The app speaks German for now.",
+    lead: "A team of coding agents on your machine. They split up the work, and nothing reaches your code until you take it over.",
+    download: "Download",
+    github: "GitHub",
+    note: "Free, no account. Works with your Claude Code or Codex subscription.",
+    alt: "Example of the Lenzo app: projects with their agents on the left, the chat with Mila in the middle, and a card with three changed files.",
   },
-  world: {
-    title: "Watch them at work",
-    lead: "Every open project is a small place, and every agent has a job in it. Who hands over a task walks over, who needs you waves. It runs on what your agents are really doing.",
-    points: ["Village, office or space, switch any time", "Several projects become one map", "Click an agent to open its chat, answer questions right there"],
-    alt: "3D scene from Lenzo: a small village with a town hall, forge, library and workshops. Agents as little figures work, walk and talk to each other.",
-    caption: "This is the real scene from the app, with demo agents. Drag to turn it.",
-    looks: "Look of the world",
-    look: { dorf: "Village", buero: "Office", weltraum: "Space" },
-    map: "All projects", back: "Back to shop",
-    working: (n: number) => (n === 1 ? "1 at work" : `${n} at work`),
-    task: (name: string) => `${name}, I have a task for you.`,
-    result: (name: string) => `${name}, here is my result.`,
-    ask: "Should the limit apply to signed-in customers too?", yes: "Yes", no: "No",
-  },
-  levels: {
-    title: "Every step falls into one of three levels",
+  features: {
+    title: "A team that asks before it acts",
     items: [
-      ["Level 1", "Reading is free", "Opening files, searching, looking at tests. The agent doesn't ask, it works.", ["Read src/api/checkout.ts", "Grep rateLimit"]],
-      ["Level 2", "Changes follow your rules", "Writing files and harmless commands run the way you set them for this agent.", ["Edit src/api/checkout.ts", "Bash npm test"]],
-      ["Level 3", "Important always asks", "git push, rm -rf, sudo. Never allowed for a whole session, not even by accident.", ["git push origin main"]],
-    ] as [string, string, string, string[]][],
-    alt: "Approval card in Lenzo: Noah wants to run an important command, git push origin main, with the buttons Erlauben (allow) and Ablehnen (deny).",
+      { title: "A manager who hands out the work", text: "Agents with their own name, role, rights and model. Your manager splits a job and collects the results.", ui: "handover" },
+      { title: "Important steps always ask", text: "Reading is free, changes follow your rules, and git push, rm -rf or sudo wait for your OK.", ui: "approval" },
+      { title: "Every agent in its own copy", text: "Agents never overwrite each other. You see every changed line and take it over, or throw it away.", ui: "copy" },
+      { title: "One place for every question", text: "Questions and approvals from all projects land on one page. Answer them there, or from your phone.", ui: "inbox" },
+    ] as Feature[],
   },
-  team: {
-    title: "A manager who hands out the work",
-    lead: "Set up agents with their own name, role, rights and model. Your manager splits a job, suggests who should do what, and collects the results. You approve each handover.",
-    points: ["Start from a template like backend, tests or reviewer, then adjust it", "Rights per area: files, commands, web and apps, each off, ask or free", "Questions from all projects land on one page"],
-    alt: "Chat with the manager Noah: the task for Mila has been sent, the task for Tom waits for approval.",
-    inboxAlt: "The section Braucht dich (needs you) on the start page of Lenzo, with two open questions from the projects shop and app, each with a field for the answer.",
+  ui: {
+    newSession: "New session", skills: "Skills", automations: "Automations", projects: "Projects", you: "You",
+    general: "General", manager: "Manager", needsYou: "needs you", working: "working",
+    status: "Ready · shop",
+    task: "Add a rate limit to src/api/checkout.ts: 20 requests per minute and IP, with Retry-After in the header.",
+    taskFrom: "Task from Noah",
+    reply: "The limit is in: 20 requests per minute and IP, after that the API answers with 429 and Retry-After. The existing tests pass.",
+    worked: "Worked 50 s · 3 steps",
+    changed: "3 files changed", notYet: "not in the project yet", takeOver: "Take over", discard: "Discard", isNew: "new",
+    composer: "Write Mila a task or a question",
+    handoverAsk: "Mila builds the limit, then Tom writes the tests. I'll hand out the tasks.",
+    sent: "Task for Mila sent", waits: "Task for Tom waits for your OK", approve: "Approve",
+    approvalTitle: "Noah wants to run an important command", allow: "Allow", deny: "Deny", always: "Always asks",
+    inboxTitle: "Needs you",
+    q1: "Should the limit apply to signed-in customers too?", q2: "May I update the lock file for the new test library?",
+    answer: "Your answer", send: "Send",
   },
-  copies: {
-    title: "Nothing lands in your code unseen",
-    lead: "Agents on your team work in their own copy of the project, so they never overwrite each other. When one is done, you see every changed line and take it over, or throw it away.",
-    points: ["Starts from your current state, including changes you haven't committed", "If your code has moved on, your project stays untouched and the agent adjusts its work", "What you take over is a normal change in your folder, you make the commit"],
-    alt: "Card with three changed files. The diff of checkout.ts is open and shows the new rate limit, below it are the buttons Übernehmen (take over) and Verwerfen (discard).",
+  start: {
+    title: "Get started",
+    desktop: { title: "Desktop app", text: "Windows and Linux. The app speaks German for now.", button: "Download" },
+    terminal: { title: "In your terminal", text: "The same agents and rules as a command line tool. Linux and macOS, needs Node 20." },
+    copy: "Copy command", copied: "Copied", script: "Read the script",
   },
-  models: {
-    title: "Bring your own model",
-    lead: "Use the AI subscription you already pay for, your own API keys, or a model that runs on your machine. Every agent can have a different one.",
-    pickerLabel: "Model providers in Lenzo",
-    items: [
-      { name: "Claude Code", detail: "Your Claude subscription" },
-      { name: "Codex", detail: "Your ChatGPT subscription" },
-      { name: "API keys", detail: "Anthropic, OpenAI, OpenRouter, Gemini" },
-      { name: "Ollama", detail: "Local models on your machine" },
-    ],
+  open: {
+    title: "Free and open source",
+    text: "Lenzo is licensed under Apache 2.0. No account, no data collected. Read the code, change it, make it yours.",
+    github: "View on GitHub",
   },
-  tools: {
-    title: "Connect your favourite tools easily",
-    lead: "Pick a tool, sign in once in the browser, done. Your agents can then read tickets, look up errors or check a design, as far as you allow it.",
-    points: ["No copying of keys for most tools", "You decide per agent: off, ask or free", "Your own MCP servers work too"],
-    label: "Tools you can connect in Lenzo", more: "more",
-  },
-  terminal: {
-    title: "Lenzo in your terminal",
-    lead: "The same buddies and the same three levels, as a command line tool. One line installs it, no admin rights needed. Works with your Claude Code or Codex subscription.",
-    points: ["Dashboard, sessions side by side or one in focus", "Every buddy works in its own git worktree", "Skills and memory like in the app"],
-    copy: "Copy command", copied: "Copied",
-    note: "Linux and macOS, needs Node 20. Run it again to update.", script: "Read the script",
-  },
-  facts: {
-    title: "What else is in it",
-    items: [
-      ["Picks up where you left off", "Chats, open questions and running sessions are still there after a restart."],
-      ["Gets to know your project", "An agent reads the code once and writes an overview and a project memory for all the others."],
-      ["Knowledge next to your code", "A wiki with links, tickets on a board and a roadmap, stored as Markdown files."],
-      ["A budget per agent", "Set a daily limit. When it's reached, the agent waits until you release more."],
-      ["Live team", "See your teammates' agents and changes live, end-to-end encrypted."],
-      ["Browser control", "Agents use a real browser, and you can record routines to replay."],
-      ["From your phone", "Send tasks and approve steps via Telegram, Discord or Slack."],
-      ["Quiet until you write", "Opening a project starts nothing. An agent begins with your first message."],
-    ] as [string, string][],
-  },
-  changelog: {
-    title: "Changelog",
-    items: [
-      ["Dec 7, 2026", "One sidebar, the chat in the middle", "A start page shows what needs you. Plan, code and browser open next to the chat."],
-      ["Dec 6, 2026", "Own copies for every agent", "Agents on the team no longer share a folder. You review their changes on a card and take them over."],
-      ["Dec 6, 2026", "Chats that survive a restart", "Continue any earlier chat, with its session and open questions."],
-      ["Dec 6, 2026", "The world of your agents", "A 3D view of all projects, as a village, an office or in space."],
-      ["Dec 4, 2026", "Overview, inbox and a manager per project", "All projects at a glance, and one place for every question."],
-      ["Nov 24, 2026", "Wiki, tickets, roadmap and contacts", "Your knowledge as Markdown, with agents that can read it and create tickets."],
-    ] as [string, string, string][],
-  },
-  faq: {
-    title: "Questions",
-    items: [
-      ["Which platforms?", "The desktop app is built for Windows and Linux. There is no macOS version yet."],
-      ["Where does my code go?", "It stays on your machine. Only the model you choose sees what the agent sends it."],
-      ["Do I need Git?", "For the agents' own copies, yes. Without Git, an agent works directly in your folder."],
-      ["Which languages does the app speak?", "German for now. You can write to your agents in any language."],
-      ["What does it cost?", "Nothing. Lenzo is free and open source under the Apache 2.0 license, without an account. You only pay your model provider, for example your Claude or ChatGPT subscription."],
-    ] as [string, string][],
-  },
-  get: {
-    title: "Install Lenzo",
-    lead: "Free and open source. No account, no sign-up: Lenzo runs on your machine with your own Claude Code or Codex subscription.",
-    desktop: "Desktop app", desktopNote: "Windows and Linux", download: "Download",
-    terminal: "Terminal", terminalNote: "Linux and macOS, needs Node 20",
-    source: "Source code on GitHub",
-  },
-  footer: { tagline: "The agent team that asks before it acts", privacy: "Privacy", imprint: "Imprint", contact: "Contact", rights: "© 2026 Lenzo" },
+  footer: { privacy: "Privacy", imprint: "Imprint", rights: "© 2026 Lenzo" },
 };
 
 type Copy = typeof en;
@@ -128,121 +75,112 @@ type Copy = typeof en;
 const de: Copy = {
   meta: {
     title: "Lenzo: Deine Agenten arbeiten. Du entscheidest",
-    description: "Lenzo ist eine Desktop-App für ein Team aus Coding-Agenten. Jeder arbeitet in seiner eigenen Kopie deines Projekts, gibt Aufträge weiter und wartet auf dein OK, bevor er etwas tut, das sich nicht rückgängig machen lässt.",
+    description: "Lenzo ist eine kostenlose Open-Source-Desktop-App für ein Team aus Coding-Agenten. Jeder arbeitet in seiner eigenen Kopie deines Projekts und wartet auf dein OK, bevor etwas passiert, das sich nicht zurücknehmen lässt.",
   },
-  nav: { skip: "Zum Inhalt springen", world: "Welt", features: "Wie es entscheidet", team: "Team", models: "Modelle", changelog: "Neuigkeiten", faq: "Fragen", install: "Installieren", menu: "Menü", home: "Lenzo, Startseite", theme: "Hell und dunkel wechseln", lang: "English", langHref: "/" },
+  nav: { skip: "Zum Inhalt springen", download: "Herunterladen", home: "Lenzo, Startseite", theme: "Hell und dunkel wechseln", lang: "Sprache" },
   hero: {
+    badge: "Open Source",
     title: "Deine Agenten arbeiten. Du entscheidest",
-    lead: "Lenzo ist eine Desktop-App für ein Team aus Coding-Agenten. Sie teilen sich die Arbeit in deinen Projekten auf, und in deinen Code kommt erst etwas, wenn du es übernimmst.",
-    primary: "Lenzo installieren",
-    secondary: "Bei der Arbeit zusehen",
-    news: "Neu: Jeder Agent arbeitet in seiner eigenen Kopie",
-    alt: "Lenzo mit dem geöffneten Projekt shop. Links alle Projekte mit ihren Agenten, in der Mitte das Gespräch: Mila hat ein Rate-Limit eingebaut, eine Karte listet drei geänderte Dateien mit den Knöpfen Übernehmen und Verwerfen. Rechts ist der Code offen.",
-    caption: "Die echte Oberfläche der Desktop-App. Projekt und Auftrag sind eine Demo.",
+    lead: "Ein Team aus Coding-Agenten auf deinem Rechner. Sie teilen sich die Arbeit, und in deinen Code kommt nichts, bevor du es übernimmst.",
+    download: "Herunterladen",
+    github: "GitHub",
+    note: "Kostenlos, ohne Konto. Läuft mit deinem Abo von Claude Code oder Codex.",
+    alt: "Beispiel der Lenzo-App: links die Projekte mit ihren Agenten, in der Mitte der Chat mit Mila und eine Karte mit drei geänderten Dateien.",
   },
-  world: {
-    title: "Sieh ihnen bei der Arbeit zu",
-    lead: "Jedes offene Projekt ist ein kleiner Ort, und jeder Agent hat dort seinen Beruf. Wer einen Auftrag vergibt, läuft hinüber, wer dich braucht, winkt. Gezeigt wird, was deine Agenten wirklich tun.",
-    points: ["Dorf, Büro oder Weltraum, jederzeit umschaltbar", "Mehrere Projekte werden zu einer Karte", "Ein Klick auf einen Agenten öffnet seinen Chat, Fragen beantwortest du gleich dort"],
-    alt: "3D-Szene aus Lenzo: ein kleines Dorf mit Rathaus, Schmiede, Bibliothek und Werkstätten. Agenten arbeiten als kleine Figuren, laufen umher und reden miteinander.",
-    caption: "Das ist die echte Szene aus der App, mit Beispiel-Agenten. Ziehen dreht sie.",
-    looks: "Aussehen der Welt",
-    look: { dorf: "Dorf", buero: "Büro", weltraum: "Weltraum" },
-    map: "Alle Projekte", back: "Zurück zu shop",
-    working: (n: number) => (n === 1 ? "1 arbeitet" : `${n} arbeiten`),
-    task: (name: string) => `${name}, ich habe einen Auftrag für dich.`,
-    result: (name: string) => `${name}, hier ist mein Ergebnis.`,
-    ask: "Soll das Limit auch für angemeldete Kunden gelten?", yes: "Ja", no: "Nein",
-  },
-  levels: {
-    title: "Jeder Schritt fällt in eine von drei Stufen",
+  features: {
+    title: "Ein Team, das fragt, bevor es handelt",
     items: [
-      ["Stufe 1", "Lesen ist frei", "Dateien öffnen, suchen, Tests ansehen. Der Agent fragt nicht, er arbeitet.", ["Read src/api/checkout.ts", "Grep rateLimit"]],
-      ["Stufe 2", "Ändern nach deinen Regeln", "Dateien schreiben und harmlose Befehle laufen so, wie du es für diesen Agenten eingestellt hast.", ["Edit src/api/checkout.ts", "Bash npm test"]],
-      ["Stufe 3", "Wichtiges fragt immer", "git push, rm -rf, sudo. Nie für eine ganze Sitzung erlaubt, auch nicht aus Versehen.", ["git push origin main"]],
-    ],
-    alt: "Freigabe-Karte in Lenzo: Noah möchte einen wichtigen Befehl ausführen, git push origin main, mit den Knöpfen Erlauben und Ablehnen.",
-  },
-  team: {
-    title: "Ein Manager, der die Arbeit verteilt",
-    lead: "Richte Agenten mit eigenem Namen, eigener Rolle, eigenen Rechten und eigenem Modell ein. Dein Manager teilt einen Auftrag auf, schlägt vor, wer was macht, und sammelt die Ergebnisse. Jede Übergabe bestätigst du.",
-    points: ["Aus einer Vorlage wie Backend, Tests oder Reviewer starten und anpassen", "Rechte pro Bereich: Dateien, Befehle, Web und Apps, jeweils aus, fragen oder frei", "Fragen aus allen Projekten landen auf einer Seite"],
-    alt: "Chat mit dem Manager Noah: Der Auftrag an Mila ist losgeschickt, der Auftrag an Tom wartet auf Bestätigung.",
-    inboxAlt: "Abschnitt «Braucht dich» auf der Startseite von Lenzo mit zwei offenen Fragen aus den Projekten shop und app, jeweils mit einem Feld für die Antwort.",
-  },
-  copies: {
-    title: "Nichts landet ungesehen in deinem Code",
-    lead: "Agenten im Team arbeiten in ihrer eigenen Kopie des Projekts und überschreiben sich so nie gegenseitig. Ist einer fertig, siehst du jede geänderte Zeile und übernimmst sie oder verwirfst sie.",
-    points: ["Startet von deinem aktuellen Stand, samt Änderungen, die du noch nicht committet hast", "Hat sich dein Code inzwischen geändert, bleibt dein Projekt unberührt und der Agent passt seine Arbeit an", "Was du übernimmst, ist eine normale Änderung in deinem Ordner, den Commit machst du"],
-    alt: "Karte mit drei geänderten Dateien. Der Vergleich von checkout.ts ist offen und zeigt das neue Rate-Limit, darunter die Knöpfe Übernehmen und Verwerfen.",
-  },
-  models: {
-    title: "Bring dein eigenes Modell mit",
-    lead: "Nutze das KI-Abo, das du schon bezahlst, deine eigenen API-Schlüssel oder ein Modell, das auf deinem Rechner läuft. Jeder Agent kann ein anderes haben.",
-    pickerLabel: "Modellanbieter in Lenzo",
-    items: [
-      { name: "Claude Code", detail: "Dein Claude-Abo" },
-      { name: "Codex", detail: "Dein ChatGPT-Abo" },
-      { name: "API-Schlüssel", detail: "Anthropic, OpenAI, OpenRouter, Gemini" },
-      { name: "Ollama", detail: "Lokale Modelle auf deinem Rechner" },
+      { title: "Ein Manager verteilt die Arbeit", text: "Agenten mit eigenem Namen, Rolle, Rechten und Modell. Dein Manager teilt einen Auftrag auf und sammelt die Ergebnisse.", ui: "handover" },
+      { title: "Wichtiges fragt immer", text: "Lesen ist frei, Ändern folgt deinen Regeln, und git push, rm -rf oder sudo warten auf dein OK.", ui: "approval" },
+      { title: "Jeder Agent in eigener Kopie", text: "Agenten überschreiben sich nie. Du siehst jede geänderte Zeile und übernimmst sie oder verwirfst sie.", ui: "copy" },
+      { title: "Alle Fragen an einem Ort", text: "Fragen und Freigaben aus allen Projekten landen auf einer Seite. Du beantwortest sie dort oder vom Handy aus.", ui: "inbox" },
     ],
   },
-  tools: {
-    title: "Verbinde deine Lieblings-Tools ganz einfach",
-    lead: "Tool wählen, einmal im Browser anmelden, fertig. Danach können deine Agenten Tickets lesen, Fehler nachschlagen oder ein Design ansehen, so weit du es erlaubst.",
-    points: ["Bei den meisten Tools ohne Schlüssel zu kopieren", "Du entscheidest pro Agent: aus, fragen oder frei", "Auch deine eigenen MCP-Server gehen"],
-    label: "Tools, die du in Lenzo verbinden kannst", more: "weitere",
+  ui: {
+    newSession: "Neue Sitzung", skills: "Skills", automations: "Automationen", projects: "Projekte", you: "Du",
+    general: "Allgemein", manager: "Manager", needsYou: "braucht dich", working: "arbeitet",
+    status: "Bereit · shop",
+    task: "Bau in src/api/checkout.ts ein Rate Limit ein: 20 Anfragen pro Minute und IP, mit Retry-After im Header.",
+    taskFrom: "Auftrag von Noah",
+    reply: "Das Limit ist drin: 20 Anfragen pro Minute und IP, danach antwortet die API mit 429 und Retry-After. Die vorhandenen Tests laufen durch.",
+    worked: "Gearbeitet 50 s · 3 Schritte",
+    changed: "3 Dateien geändert", notYet: "noch nicht im Projekt", takeOver: "Übernehmen", discard: "Verwerfen", isNew: "neu",
+    composer: "Schreib Mila einen Auftrag oder eine Frage",
+    handoverAsk: "Mila baut das Limit ein, danach schreibt Tom die Tests. Ich verteile die Aufträge.",
+    sent: "Auftrag an Mila verschickt", waits: "Auftrag an Tom wartet auf dein OK", approve: "Freigeben",
+    approvalTitle: "Noah will einen wichtigen Befehl ausführen", allow: "Erlauben", deny: "Ablehnen", always: "Fragt immer",
+    inboxTitle: "Braucht dich",
+    q1: "Soll das Limit auch für angemeldete Kunden gelten?", q2: "Darf ich die Lock-Datei für die neue Test-Bibliothek aktualisieren?",
+    answer: "Deine Antwort", send: "Senden",
   },
-  terminal: {
-    title: "Lenzo im Terminal",
-    lead: "Dieselben Buddies und dieselben drei Stufen, als Programm für die Kommandozeile. Eine Zeile installiert es, ohne Administratorrechte. Läuft mit deinem Abo von Claude Code oder Codex.",
-    points: ["Dashboard, Sitzungen nebeneinander oder eine im Fokus", "Jeder Buddy arbeitet in eigenem Git-Worktree", "Skills und Gedächtnis wie in der App"],
-    copy: "Befehl kopieren", copied: "Kopiert",
-    note: "Linux und macOS, braucht Node 20. Nochmal ausführen aktualisiert.", script: "Skript ansehen",
+  start: {
+    title: "Loslegen",
+    desktop: { title: "Desktop-App", text: "Windows und Linux. Die App spricht im Moment Deutsch.", button: "Herunterladen" },
+    terminal: { title: "Im Terminal", text: "Dieselben Agenten und Regeln als Programm für die Kommandozeile. Linux und macOS, braucht Node 20." },
+    copy: "Befehl kopieren", copied: "Kopiert", script: "Skript ansehen",
   },
-  facts: {
-    title: "Was sonst noch drin ist",
-    items: [
-      ["Macht weiter, wo du warst", "Chats, offene Fragen und Sitzungen sind nach einem Neustart noch da."],
-      ["Lernt dein Projekt kennen", "Ein Agent liest den Code einmal durch und schreibt eine Übersicht und ein Gedächtnis für alle anderen."],
-      ["Wissen neben deinem Code", "Ein Wiki mit Verlinkungen, Tickets auf einem Board und eine Roadmap, gespeichert als Markdown-Dateien."],
-      ["Ein Budget pro Agent", "Leg ein Tageslimit fest. Ist es erreicht, wartet der Agent, bis du mehr freigibst."],
-      ["Live-Team", "Sieh die Agenten und Änderungen deines Teams live, Ende-zu-Ende verschlüsselt."],
-      ["Browser-Steuerung", "Agenten bedienen einen echten Browser, und du zeichnest Routinen zum Abspielen auf."],
-      ["Vom Handy aus", "Aufträge schicken und Schritte freigeben über Telegram, Discord oder Slack."],
-      ["Still, bis du schreibst", "Ein Projekt zu öffnen startet nichts. Ein Agent beginnt mit deiner ersten Nachricht."],
-    ],
+  open: {
+    title: "Kostenlos und Open Source",
+    text: "Lenzo steht unter der Apache-2.0-Lizenz. Kein Konto, keine gesammelten Daten. Lies den Code, ändere ihn, mach ihn zu deinem.",
+    github: "Auf GitHub ansehen",
   },
-  changelog: {
-    title: "Neuigkeiten",
-    items: [
-      ["7. Dez. 2026", "Eine Seitenleiste, das Gespräch in der Mitte", "Die Startseite zeigt, was dich braucht. Plan, Code und Browser öffnen sich neben dem Gespräch."],
-      ["6. Dez. 2026", "Eigene Kopien für jeden Agenten", "Agenten im Team teilen sich keinen Ordner mehr. Ihre Änderungen prüfst du auf einer Karte und übernimmst sie."],
-      ["6. Dez. 2026", "Chats überstehen den Neustart", "Jeden früheren Chat fortsetzen, samt Sitzung und offenen Fragen."],
-      ["6. Dez. 2026", "Die Welt deiner Agenten", "Eine 3D-Ansicht aller Projekte, als Dorf, Büro oder im Weltraum."],
-      ["4. Dez. 2026", "Übersicht, Posteingang und ein Manager pro Projekt", "Alle Projekte auf einen Blick und ein Ort für jede Frage."],
-      ["24. Nov. 2026", "Wiki, Tickets, Roadmap und Kontakte", "Dein Wissen als Markdown, mit Agenten, die es lesen und Tickets anlegen."],
-    ],
-  },
-  faq: {
-    title: "Fragen",
-    items: [
-      ["Für welche Systeme?", "Die Desktop-App ist für Windows und Linux gebaut. Eine Version für macOS gibt es noch nicht."],
-      ["Wohin geht mein Code?", "Er bleibt auf deinem Rechner. Nur das Modell, das du wählst, sieht, was der Agent ihm schickt."],
-      ["Brauche ich Git?", "Für die eigenen Kopien der Agenten ja. Ohne Git arbeitet ein Agent direkt in deinem Ordner."],
-      ["Welche Sprachen spricht die App?", "Im Moment Deutsch. Deinen Agenten kannst du in jeder Sprache schreiben."],
-      ["Was kostet es?", "Nichts. Lenzo ist kostenlos und Open Source unter der Apache-2.0-Lizenz, ohne Konto. Du bezahlst nur deinen Modell-Anbieter, zum Beispiel dein Claude- oder ChatGPT-Abo."],
-    ],
-  },
-  get: {
-    title: "Lenzo installieren",
-    lead: "Kostenlos und Open Source. Kein Konto, keine Anmeldung: Lenzo läuft auf deinem Rechner, mit deinem eigenen Abo von Claude Code oder Codex.",
-    desktop: "Desktop-App", desktopNote: "Windows und Linux", download: "Herunterladen",
-    terminal: "Terminal", terminalNote: "Linux und macOS, braucht Node 20",
-    source: "Quellcode auf GitHub",
-  },
-  footer: { tagline: "Das Agenten-Team, das fragt, bevor es handelt", privacy: "Datenschutz", imprint: "Impressum", contact: "Kontakt", rights: "© 2026 Lenzo" },
+  footer: { privacy: "Datenschutz", imprint: "Impressum", rights: "© 2026 Lenzo" },
 };
 
-export const COPY: Record<Lang, Copy> = { en, de };
+const zh: Copy = {
+  meta: {
+    title: "Lenzo：智能体干活，你来决定",
+    description: "Lenzo 是一款免费开源的桌面应用，为你提供一支编程智能体团队。每个智能体都在项目的独立副本中工作，在执行任何无法撤销的操作之前都会等待你的确认。",
+  },
+  nav: { skip: "跳到正文", download: "下载", home: "Lenzo 首页", theme: "切换浅色和深色", lang: "语言" },
+  hero: {
+    badge: "开源",
+    title: "智能体干活，你来决定",
+    lead: "一支运行在你电脑上的编程智能体团队。它们分工协作，在你确认采纳之前，任何改动都不会进入你的代码。",
+    download: "下载",
+    github: "GitHub",
+    note: "免费，无需账号。使用你自己的 Claude Code 或 Codex 订阅。",
+    alt: "Lenzo 应用示例：左侧是项目及其智能体，中间是与 Mila 的对话，以及一张列出三个已修改文件的卡片。",
+  },
+  features: {
+    title: "先问再做的团队",
+    items: [
+      { title: "由经理分配工作", text: "每个智能体都有自己的名字、角色、权限和模型。经理负责拆分任务并汇总结果。", ui: "handover" },
+      { title: "重要操作必须确认", text: "读取不受限制，修改遵循你的规则，git push、rm -rf 或 sudo 必须等你同意。", ui: "approval" },
+      { title: "每个智能体都有独立副本", text: "智能体之间互不覆盖。你可以查看每一行改动，然后采纳或丢弃。", ui: "copy" },
+      { title: "所有问题集中一处", text: "所有项目的问题和审批都汇集在一个页面。你可以在那里回答，也可以用手机回答。", ui: "inbox" },
+    ],
+  },
+  ui: {
+    newSession: "新会话", skills: "技能", automations: "自动化", projects: "项目", you: "你",
+    general: "通用", manager: "经理", needsYou: "需要你", working: "工作中",
+    status: "就绪 · shop",
+    task: "在 src/api/checkout.ts 中加入限流：每个 IP 每分钟 20 次请求，并在响应头中返回 Retry-After。",
+    taskFrom: "来自 Noah 的任务",
+    reply: "限流已加入：每个 IP 每分钟 20 次请求，超出后 API 返回 429 和 Retry-After。现有测试全部通过。",
+    worked: "用时 50 秒 · 3 个步骤",
+    changed: "3 个文件已修改", notYet: "尚未进入项目", takeOver: "采纳", discard: "丢弃", isNew: "新",
+    composer: "给 Mila 写一个任务或问题",
+    handoverAsk: "Mila 先加入限流，然后 Tom 编写测试。我来分配任务。",
+    sent: "已发送给 Mila 的任务", waits: "给 Tom 的任务等待你确认", approve: "批准",
+    approvalTitle: "Noah 想执行一条重要命令", allow: "允许", deny: "拒绝", always: "总是询问",
+    inboxTitle: "需要你处理",
+    q1: "限流是否也适用于已登录的客户？", q2: "我可以为新的测试库更新锁文件吗？",
+    answer: "你的回答", send: "发送",
+  },
+  start: {
+    title: "开始使用",
+    desktop: { title: "桌面应用", text: "支持 Windows 和 Linux。应用界面目前为德语。", button: "下载" },
+    terminal: { title: "在终端中使用", text: "同样的智能体和规则，以命令行工具的形式提供。支持 Linux 和 macOS，需要 Node 20。" },
+    copy: "复制命令", copied: "已复制", script: "查看脚本",
+  },
+  open: {
+    title: "免费且开源",
+    text: "Lenzo 采用 Apache 2.0 许可证。无需账号，不收集任何数据。阅读代码、修改它，让它为你所用。",
+    github: "在 GitHub 上查看",
+  },
+  footer: { privacy: "隐私", imprint: "法律信息", rights: "© 2026 Lenzo" },
+};
+
+export const COPY: Record<Lang, Copy> = { en, de, zh };
 export type { Copy };

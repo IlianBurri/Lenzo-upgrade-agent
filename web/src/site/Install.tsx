@@ -19,12 +19,12 @@ export function Install({ c }: { c: Copy }) {
     <div className="lz-install">
       <div className="lz-install__line">
         <code><span aria-hidden="true">$ </span>{INSTALL}</code>
-        <button type="button" className="lz-icon-btn" onClick={copy} aria-label={done ? c.terminal.copied : c.terminal.copy}>
+        <button type="button" className="lz-icon-btn" onClick={copy} aria-label={done ? c.start.copied : c.start.copy}>
           <Icon name={done ? "check" : "copy"} />
         </button>
-        <span className="lz-sr" aria-live="polite">{done ? c.terminal.copied : ""}</span>
+        <span className="lz-sr" aria-live="polite">{done ? c.start.copied : ""}</span>
       </div>
-      <p className="lz-install__note">{c.terminal.note} <a className="lz-link" href="/install.sh">{c.terminal.script}</a></p>
+      <a className="lz-install__script" href="/install.sh">{c.start.script}</a>
     </div>
   );
 }

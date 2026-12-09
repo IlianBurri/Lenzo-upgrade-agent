@@ -1,4 +1,4 @@
-// Rendert die Startseite beim Build zu fertigem HTML (Englisch unter /, Deutsch unter /de),
+// Rendert die Startseite beim Build zu fertigem HTML (Englisch unter /, Deutsch unter /de, Chinesisch unter /zh),
 // legt das CSS inline und lädt die Schriften des ersten Bildes vor.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -32,10 +32,11 @@ const preload = [
   font(/\/assets\/geist-mono-latin-wght-normal-[^)"']+\.woff2/, false),
 ].filter(Boolean).join("\n    ");
 
-// Englisch liegt unter /, Deutsch unter /de
+// Englisch liegt unter /, Deutsch unter /de, Chinesisch (vereinfacht) unter /zh
 const LANGS = {
   en: { folder: "/", htmlLang: "en" },
   de: { folder: "/de", htmlLang: "de" },
+  zh: { folder: "/zh", htmlLang: "zh-Hans" },
 };
 
 for (const [lang, { folder, htmlLang }] of Object.entries(LANGS)) {
@@ -47,6 +48,7 @@ for (const [lang, { folder, htmlLang }] of Object.entries(LANGS)) {
     <link rel="canonical" href="${url}" />
     <link rel="alternate" hreflang="en" href="https://lenzo.fun/" />
     <link rel="alternate" hreflang="de" href="https://lenzo.fun/de" />
+    <link rel="alternate" hreflang="zh-Hans" href="https://lenzo.fun/zh" />
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
     <meta property="og:url" content="${url}" />
