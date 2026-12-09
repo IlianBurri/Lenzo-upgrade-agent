@@ -543,7 +543,20 @@ export function App() {
           onCloseProject={closeProject} onNew={() => void pickFolder(true)} onFolder={() => void pickFolder(false)} onClone={() => setCloneOpen(true)}
           onRecent={(path) => void openPath(path, false)} onForget={forgetRecent}
           onRemote={(id, member, agent) => openFromDash(id, (h) => h?.openRemote(member, agent))} onChanges={(id) => openFromDash(id, (h) => h?.openChanges())} onJoinDoc={(id, doc) => openFromDash(id, (h) => h?.joinCo(doc))}
-          onSearch={() => setPaletteOpen(true)} onSettings={openSettings} onAgents={() => setPage("agenten")} onTheme={flipTheme} onHide={() => setSidebarOpen(false)} />
+          onSearch={() => setPaletteOpen(true)} onSettings={openSettings} onAgents={() => setPage("agenten")} onTheme={flipTheme} onHide={() => setSidebarOpen(false)}
+          onNewSession={() => {
+            const p = activeId ? byId(activeId) : projects[0];
+            if (!p) return void pickFolder(false);
+            const who = p.id === activeId ? snap?.win ?? "" : "";
+            handles.current[p.id]?.newChat(who);
+            openPerson(p, who);
+          }}
+          onAutomation={() => {
+            const p = activeId ? byId(activeId) : projects[0];
+            if (!p) return void pickFolder(false);
+            activate(p);
+            handles.current[p.id]?.setTab("jobs");
+          }} />
       </aside>
 
       <main className="main" ref={mainRef}>

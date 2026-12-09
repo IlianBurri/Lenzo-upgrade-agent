@@ -661,7 +661,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   }, [root, draft, planMissing, chats, statuses, workingFor, win, projectTab, remoteKey, remoteWin, gitBar?.branch, gitBar?.changed]);
 
   // Menü «…»: schliesst bei Klick daneben oder Escape
-  const [more, setMore] = useState<{ top: number; right: number } | null>(null);
+  const [more, setMore] = useState<{ top: number; right: number; all?: boolean } | null>(null);
   useEffect(() => {
     if (!more) return;
     const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.(".more-menu, .area-more")) setMore(null); };
@@ -710,8 +710,10 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       {draft && <button className="primary-btn with-icon" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
       {(pages[id]?.length ?? 0) > 0 && (readerHidden[id] || panelOpen) && <button className="icon-btn" title="Seiten des Agenten zeigen" aria-label="Seiten des Agenten zeigen" onClick={() => { setReaderHidden((h) => ({ ...h, [id]: false })); setProjectTab("chat"); }}><PanelRightOpen size={15} aria-hidden="true" /></button>}
       {live.team && <LiveTeamButton live={live} onClick={() => setLiveOpen(true)} />}
-      {!panelOpen && gitBar && <button className="head-branch" title={gitBar.changed ? `Git öffnen, ${gitBar.changed} geänderte Dateien` : "Git öffnen"} onClick={() => setProjectTab("git")}><GitBranch size={13} aria-hidden="true" /><span>{gitBar.branch}</span>{gitBar.changed > 0 && <small>{gitBar.changed}</small>}</button>}
-      {!panelOpen && areaNav}
+      {/* Schlicht: im Gespräch nur ein Knopf, der Plan, Code, Browser und den Rest als Menü öffnet */}
+      {!panelOpen && <button className="icon-btn area-more" aria-haspopup="menu" aria-expanded={!!more} title="Plan, Code, Browser und mehr" aria-label="Bereiche öffnen"
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMore(more ? null : { top: r.bottom + 6, right: Math.max(8, innerWidth - r.right), all: true }); }}>
+        <PanelRightOpen size={16} aria-hidden="true" />{planMissing && <i className="tab-dot" aria-hidden="true" />}</button>}
     </>
   );
   // Hinweis unter dem Kopf des Gesprächs
@@ -937,7 +939,11 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       </section>
 
       {more && active && createPortal(
-        <div className="more-menu" role="menu" style={more}>
+        <div className="more-menu" role="menu" style={{ top: more.top, right: more.right }}>
+          {more.all && MAIN_AREAS.map(([id, label, Icon]) => (
+            <button key={id} role="menuitem" onClick={() => pick(id)}><Icon size={15} aria-hidden="true" />{label}{id === "plan" && planMissing && <kbd>fehlt</kbd>}</button>
+          ))}
+          {more.all && <div className="menu-sep" role="separator" />}
           {MORE_AREAS.map(([id, label, Icon]) => (
             <button key={id} role="menuitem" className={shows(id) ? "on" : ""} onClick={() => pick(id)}><Icon size={15} aria-hidden="true" />{label}
               {id === "git" && gitBar && <kbd>{gitBar.branch}{gitBar.changed > 0 ? `, ${gitBar.changed} geändert` : ""}</kbd>}</button>

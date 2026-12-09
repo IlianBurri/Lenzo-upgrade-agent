@@ -1,8 +1,9 @@
-// Die einzige Navigation in Lenzo: oben Heute und Welt, darunter jedes offene Projekt mit seinen Agenten, unten Suche und Konto.
+// Die einzige Navigation in Lenzo, schlicht wie bei DeepSeek Harness: oben «Neue Sitzung», Skills und Automationen, darunter
+// jedes offene Projekt mit seinen Agenten, unten Suche und Konto. Heute, Welt und Wissen liegen im Menü des Kontos.
 // Zustände stehen als Wort neben dem Namen, ruhige Agenten haben keins. Alles Seltene liegt im Menü «…» des Projekts.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Bot, ChevronRight, CircleUserRound, Earth, Ellipsis, FolderOpen, Gauge, Github, MessageSquare, Moon, PanelLeft, PanelRight, Plus, Search, Settings as SettingsIcon, Sparkles, Sun, UserRound, Users, X } from "lucide-react";
+import { BookOpen, Bot, ChevronRight, CircleUserRound, Clock, Earth, Ellipsis, FolderOpen, Gauge, Github, Inbox, MessageSquare, Moon, PanelLeft, PanelRight, Plus, Search, Settings as SettingsIcon, Sparkles, SquarePen, Sun, UserRound, Users, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import type { AvatarIcon } from "./avatar";
 import type { ProjectSnapshot } from "./ProjectView";
@@ -38,7 +39,7 @@ function useMenu() {
 
 const MarkText = ({ mark }: { mark: Mark | null }) => (mark ? <span className={`side-mark mk-${mark}`}>{MARK_LABEL[mark]}</span> : null);
 
-export function Sidebar({ page, inbox, projects, current, recent, side, dark, connected, showWissen, limits, update, onPage, onProject, onPerson, onCloseChat, onProjectMenu, onPersonMenu, onCloseProject, onNew, onFolder, onClone, onRecent, onForget, onRemote, onChanges, onJoinDoc, onSearch, onSettings, onAgents, onTheme, onHide }: {
+export function Sidebar({ page, inbox, projects, current, recent, side, dark, connected, showWissen, limits, update, onPage, onProject, onPerson, onCloseChat, onProjectMenu, onPersonMenu, onCloseProject, onNew, onFolder, onClone, onRecent, onForget, onRemote, onChanges, onJoinDoc, onSearch, onSettings, onAgents, onTheme, onHide, onNewSession, onAutomation }: {
   /** Welche Seite offen ist; null = ein Projekt */
   page: NavPage | null;
   inbox: number;
@@ -72,6 +73,10 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
   onAgents: () => void;
   onTheme: () => void;
   onHide: () => void;
+  /** Neue Sitzung im offenen Projekt (ohne Projekt: Ordner wählen) */
+  onNewSession: () => void;
+  /** Jobs und Routinen des offenen Projekts */
+  onAutomation: () => void;
 }) {
   const [folded, setFoldedRaw] = useState(() => loadFolded());
   const fold = (root: string) => { const next = folded.includes(root) ? folded.filter((r) => r !== root) : [...folded, root]; saveFolded(next); setFoldedRaw(next); };
@@ -81,10 +86,15 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
   const name = loadUser().name?.trim() || "Du";
   const HideIcon = side === "rechts" ? PanelRight : PanelLeft;
 
-  const nav = (id: NavPage, label: string, Icon: typeof Sun, badge = 0) => (
-    <button className={`side-item${page === id ? " on" : ""}`} aria-current={page === id ? "page" : undefined} onClick={() => onPage(id)}>
+  const item = (label: string, Icon: typeof Sun, onClick: () => void, on = false, badge = 0) => (
+    <button className={`side-item${on ? " on" : ""}`} aria-current={on ? "page" : undefined} onClick={onClick}>
       <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">{label}</span>
       {badge > 0 && <span className="side-count" aria-label={`${badge} offen`}>{badge}</span>}
+    </button>
+  );
+  const page$ = (id: NavPage, label: string, Icon: typeof Sun, badge = 0) => (
+    <button role="menuitem" className={page === id ? "on" : ""} onClick={() => { account.setOpen(false); onPage(id); }}>
+      <Icon size={15} aria-hidden="true" />{label}{badge > 0 && <kbd>{badge} offen</kbd>}
     </button>
   );
   const below = (el: HTMLElement | null) => { const r = el?.getBoundingClientRect(); return r ? { top: r.bottom + 6, left: Math.min(Math.max(8, r.right - 220), innerWidth - 240) } : {}; };
@@ -96,9 +106,9 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
         <div className="side-top">
           <button className="icon-btn" title="Seitenleiste ausblenden (Strg B)" aria-label="Seitenleiste ausblenden" onClick={onHide}><HideIcon size={16} aria-hidden="true" /></button>
         </div>
-        {nav("heute", "Heute", Sun, inbox)}
-        {nav("welt", "Welt", Earth)}
-        {showWissen && nav("wissen", "Wissen", BookOpen)}
+        <button className="side-new" onClick={onNewSession}><SquarePen size={16} strokeWidth={1.8} aria-hidden="true" />Neue Sitzung</button>
+        {item("Skills", Sparkles, () => onSettings("skills"))}
+        {item("Automationen", Clock, onAutomation)}
       </nav>
 
       <div className="side-scroll">
@@ -182,6 +192,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
         <div className="side-account">
           <button ref={account.anchor} className="side-item" aria-haspopup="menu" aria-expanded={account.open} title={`Lenzo-Konto ${connected ? "verbunden" : "nicht angemeldet"}`} onClick={() => account.setOpen(!account.open)}>
             <CircleUserRound size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">{name}</span>
+            {inbox > 0 && <span className="side-count" aria-label={`${inbox} Fragen und Freigaben offen`}>{inbox}</span>}
           </button>
           <button className="icon-btn" title="Einstellungen (Strg ,)" aria-label="Einstellungen" onClick={() => onSettings()}><SettingsIcon size={16} strokeWidth={1.8} aria-hidden="true" /></button>
         </div>
@@ -195,6 +206,10 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
         </div>, document.body)}
       {account.open && createPortal(
         <div className="more-menu account-menu" role="menu" onMouseDown={(e) => e.stopPropagation()} style={above(account.anchor.current)}>
+          {page$("heute", "Heute", Inbox, inbox)}
+          {page$("welt", "Welt", Earth)}
+          {showWissen && page$("wissen", "Wissen", BookOpen)}
+          <div className="menu-sep" role="separator" />
           <p className="account-state muted"><span className={`sb-dot${connected ? " ok" : ""}`} aria-hidden="true" />Lenzo-Konto {connected ? "verbunden" : "nicht angemeldet"}</p>
           <button role="menuitem" onClick={() => { account.setOpen(false); onSettings("konto"); }}><UserRound size={15} aria-hidden="true" />{connected ? "Konto verwalten" : "Anmelden"}</button>
           <button role="menuitem" onClick={() => { account.setOpen(false); onSettings("abo"); }}><Gauge size={15} aria-hidden="true" />Abo & Limits</button>

@@ -1780,6 +1780,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 .sidebar { gap: 18px; padding: 10px 10px 12px; border: 0; background: var(--panel); overflow: hidden; }
 .side-top { display: flex; justify-content: flex-end; min-height: 28px; }
 .shell.side-right .side-top { justify-content: flex-start; }
+/* «Neue Sitzung» oben wie bei DeepSeek Harness: eine ruhige Fläche über die ganze Breite, flach, ohne Schatten */
+.side-new { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 34px; margin: 2px 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--text); font-size: 13.5px; font-weight: 500; }
+.side-new:hover:not(:disabled) { background: var(--hover); }
+.icon-btn.area-more { position: relative; }
 .side-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; overflow: auto; margin: 0 -10px; padding: 0 10px; scrollbar-width: thin; }
 .side-title { min-height: 26px; padding: 0 0 2px 8px; font-size: 12px; }
 .side-icon { flex: none; width: 18px; }
