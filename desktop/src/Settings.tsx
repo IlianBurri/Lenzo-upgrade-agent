@@ -2,7 +2,7 @@
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
@@ -34,15 +34,15 @@ import {
 } from "./appearance";
 import { ThemeSelector, type ThemePalette } from "./rare/ThemeSelector";
 
-type Section = "allgemein" | "aussehen" | "konto" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
+type Section = "allgemein" | "aussehen" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 // Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
 export const SECTIONS: [Section, string, LucideIcon, string][] = [
   ["allgemein", "Allgemein", UserRound, "#8e8e93"], ["aussehen", "Aussehen", Palette, "#007aff"], ["tasten", "Tastenkürzel", Keyboard, "#8e8e93"],
-  ["konto", "Lenzo-Konto", Users, "#5856d6"], ["abo", "Abo & Limits", Gauge, "#ff9500"], ["anbieter", "Anbieter", Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
+  ["abo", "Abo & Limits", Gauge, "#ff9500"], ["anbieter", "Anbieter", Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
   ["verbindungen", "Verbindungen", Link2, "#007aff"], ["handy", "Handy", Smartphone, "#34c759"], ["skills", "Skills", BookOpen, "#ff9500"], ["rechte", "Rechte", ShieldCheck, "#ff3b30"],
   ["info", "Über Lenzo", Info, "#8e8e93"],
 ];
-const GROUP_STARTS = new Set<Section>(["konto", "verbindungen", "info"]);
+const GROUP_STARTS = new Set<Section>(["abo", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
 const KEYWORDS: Partial<Record<Section, string>> = {
   abo: "abo limit woche verbrauch nutzung claude", allgemein: "name profil willkommen sleepless zuklappen wach akku", aussehen: "farbe hell dunkel schrift akzent", anbieter: "api schlüssel anthropic openai openrouter gemini ollama claude codex",
@@ -54,7 +54,7 @@ const SHORTCUTS: [string, string][] = [
   ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Menüs und Fenster schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
 ];
 
-export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUsage }: { onAccountChange: () => void; look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void; usage?: Usage; onUsage?: (u: Usage) => void }) {
+export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void; usage?: Usage; onUsage?: (u: Usage) => void }) {
   // Alte Bereiche (z. B. «mcp», jetzt Teil von Verbindungen) auf den neuen umbiegen
   const [section, setSection] = useState<Section>(() => {
     const saved = localStorage.getItem("lenzo.settingsSection");
@@ -86,7 +86,6 @@ export function Settings({ onAccountChange, look, onLook, onWelcome, usage, onUs
         <h3>{title}</h3>
         {section === "allgemein" && <General onWelcome={onWelcome} usage={usage} onUsage={onUsage} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
-        {section === "konto" && <Account onAccountChange={onAccountChange} />}
         {section === "abo" && <AboLimits />}
         {section === "handy" && <><TelegramSettings /><DiscordSettings /><SlackSettings /></>}
         {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
@@ -209,37 +208,6 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
       <Seg label="Bewegung" value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
 
       <div className="settings-row-end"><button onClick={() => onLook({ ...DEFAULT_APPEARANCE })}>Zurücksetzen</button></div>
-    </div>
-  );
-}
-
-function Account({ onAccountChange }: { onAccountChange: () => void }) {
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const [key, setKey] = useState("");
-  const [error, setError] = useState("");
-  const load = () => invoke<boolean>("lenzo_connected").then(setConnected, () => setConnected(false));
-  useEffect(() => { void load(); }, []);
-  const connect = async () => {
-    setError("");
-    try { await invoke("lenzo_connect", { key }); setKey(""); await load(); onAccountChange(); } catch (e) { setError(String(e)); }
-  };
-  const disconnect = async () => {
-    setError("");
-    try { await invoke("lenzo_disconnect"); await load(); onAccountChange(); } catch (e) { setError(String(e)); }
-  };
-  return (
-    <div className="settings-stack">
-      <div className="prov-head"><span className={connected ? "agent-state ok" : "muted"}>{connected === null ? "" : connected ? "verbunden" : "nicht verbunden"}</span></div>
-      <p className="muted">Mit dem Konto holt der Agent deinen Bauplan von lenzo.fun, du bekommst Updates per Knopfdruck, und Einstellungen und Agenten sind auf jedem Rechner gleich eingerichtet (ohne Schlüssel und Projektpfade). Die Anmeldung über den Browser kommt noch, bis dahin verbindest du dich mit dem Schlüssel aus Lenzo → Bauplan.</p>
-      {connected ? (
-        <div className="prov-actions"><button className="danger" onClick={() => void disconnect()}>Abmelden</button></div>
-      ) : (
-        <form className="prov-form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
-          <input type="password" autoComplete="off" placeholder="Schlüssel aus Lenzo" value={key} onChange={(e) => setKey(e.target.value)} />
-          <button disabled={!key.trim()}>Verbinden</button>
-        </form>
-      )}
-      {error && <p className="error">{error}</p>}
     </div>
   );
 }

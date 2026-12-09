@@ -3,7 +3,7 @@
 // Zustände stehen als Wort neben dem Namen, ruhige Agenten haben keins. Alles Seltene liegt im Menü «…» des Projekts.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Bot, ChevronRight, CircleUserRound, Clock, Earth, Ellipsis, FolderOpen, Gauge, Github, Inbox, MessageSquare, Moon, PanelLeft, PanelRight, Plus, Search, Settings as SettingsIcon, Sparkles, SquarePen, Sun, UserRound, Users, X } from "lucide-react";
+import { BookOpen, Bot, ChevronRight, CircleUserRound, Clock, Earth, Ellipsis, FolderOpen, Gauge, Github, Inbox, MessageSquare, Moon, PanelLeft, PanelRight, Plus, Search, Settings as SettingsIcon, Sparkles, SquarePen, Sun, Users, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import type { AvatarIcon } from "./avatar";
 import type { ProjectSnapshot } from "./ProjectView";
@@ -39,7 +39,7 @@ function useMenu() {
 
 const MarkText = ({ mark }: { mark: Mark | null }) => (mark ? <span className={`side-mark mk-${mark}`}>{MARK_LABEL[mark]}</span> : null);
 
-export function Sidebar({ page, inbox, projects, current, recent, side, dark, connected, showWissen, limits, update, onPage, onProject, onPerson, onCloseChat, onProjectMenu, onPersonMenu, onCloseProject, onNew, onFolder, onClone, onRecent, onForget, onRemote, onChanges, onJoinDoc, onSearch, onSettings, onAgents, onTheme, onHide, onNewSession, onAutomation }: {
+export function Sidebar({ page, inbox, projects, current, recent, side, dark, showWissen, limits, update, onPage, onProject, onPerson, onCloseChat, onProjectMenu, onPersonMenu, onCloseProject, onNew, onFolder, onClone, onRecent, onForget, onRemote, onChanges, onJoinDoc, onSearch, onSettings, onAgents, onTheme, onHide, onNewSession, onAutomation }: {
   /** Welche Seite offen ist; null = ein Projekt */
   page: NavPage | null;
   inbox: number;
@@ -49,7 +49,6 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
   recent: { path: string; name: string; draft?: boolean }[];
   side: Side;
   dark: boolean;
-  connected: boolean | null;
   showWissen: boolean;
   limits: ReactNode;
   update: ReactNode;
@@ -190,7 +189,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
         {limits}
         <button className="side-item" onClick={onSearch}><Search size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">Suchen</span><kbd>Strg K</kbd></button>
         <div className="side-account">
-          <button ref={account.anchor} className="side-item" aria-haspopup="menu" aria-expanded={account.open} title={`Lenzo-Konto ${connected ? "verbunden" : "nicht angemeldet"}`} onClick={() => account.setOpen(!account.open)}>
+          <button ref={account.anchor} className="side-item" aria-haspopup="menu" aria-expanded={account.open} onClick={() => account.setOpen(!account.open)}>
             <CircleUserRound size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">{name}</span>
             {inbox > 0 && <span className="side-count" aria-label={`${inbox} Fragen und Freigaben offen`}>{inbox}</span>}
           </button>
@@ -210,10 +209,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, co
           {page$("welt", "Welt", Earth)}
           {showWissen && page$("wissen", "Wissen", BookOpen)}
           <div className="menu-sep" role="separator" />
-          <p className="account-state muted"><span className={`sb-dot${connected ? " ok" : ""}`} aria-hidden="true" />Lenzo-Konto {connected ? "verbunden" : "nicht angemeldet"}</p>
-          <button role="menuitem" onClick={() => { account.setOpen(false); onSettings("konto"); }}><UserRound size={15} aria-hidden="true" />{connected ? "Konto verwalten" : "Anmelden"}</button>
           <button role="menuitem" onClick={() => { account.setOpen(false); onSettings("abo"); }}><Gauge size={15} aria-hidden="true" />Abo & Limits</button>
-          <div className="menu-sep" role="separator" />
           <button role="menuitem" onClick={() => { account.setOpen(false); onAgents(); }}><Bot size={15} aria-hidden="true" />Alle Agenten</button>
           <button role="menuitem" onClick={() => { account.setOpen(false); onTheme(); }}>{dark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}{dark ? "Hell" : "Dunkel"}</button>
         </div>, document.body)}

@@ -1,10 +1,10 @@
-// GitHub: Anmelden per Knopfdruck im Browser, Repos auflisten und klonen, Pull Request öffnen.
-// Die Client-ID kommt von lenzo.fun, das auch den Code tauscht. Der Schlüssel (Token) liegt im
-// Schlüsselbund des Systems und geht nie an die Oberfläche.
+// GitHub: Anmelden mit Gerätecode, Repos auflisten und klonen, Pull Request öffnen. Ohne Lenzo-Server:
+// die App spricht direkt mit GitHub. Der Schlüssel (Token) liegt im Schlüsselbund des Systems und geht nie
+// an die Oberfläche.
 use crate::{files::Root, git::git, keys, oauth};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Mutex};
 use tauri::State;
 
 const UA: &str = "Lenzo-Desktop";
@@ -27,31 +27,80 @@ fn api(method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value
     Err(format!("GitHub: {msg}"))
 }
 
-const LENZO: &str = "https://lenzo.fun";
+/// Client-ID der OAuth-App «Lenzo» auf GitHub (mit «Enable Device Flow»). Sie ist öffentlich und kommt beim Bauen
+/// aus LENZO_GITHUB_CLIENT_ID. Ein geheimer App-Schlüssel ist für den Gerätecode nicht nötig, darum braucht die
+/// Anmeldung keinen Lenzo-Server.
+const CLIENT_ID: Option<&str> = option_env!("LENZO_GITHUB_CLIENT_ID");
 
-/// Anmelden per Knopfdruck: Browser öffnet GitHub, nach «Authorize» kommt der Code an einen kurzen Empfänger
-/// auf 127.0.0.1, lenzo.fun tauscht ihn mit dem geheimen App-Schlüssel gegen den Zugang. Gibt den Login-Namen zurück.
+/// Gerätecode, auf den gerade gewartet wird (nur einer gleichzeitig)
+static PENDING: Mutex<Option<(String, u64)>> = Mutex::new(None);
+
+fn http() -> Result<reqwest::blocking::Client, String> {
+    reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(20)).user_agent(UA).build().map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceCode { user_code: String, verification_uri: String }
+
+/// Anmelden, Schritt 1: GitHub gibt einen kurzen Code, den du auf github.com/login/device eingibst.
+/// Die Seite öffnet sich im Browser. Danach wartet gh_login_wait, bis du bestätigt hast.
 #[tauri::command]
-pub async fn gh_login_browser() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let http = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(20)).user_agent(UA).build().map_err(|e| e.to_string())?;
-        let cfg: Value = http.get(format!("{LENZO}/api/desktop/github/config")).send().map_err(|e| format!("lenzo.fun nicht erreichbar: {e}"))?.json().map_err(|e| e.to_string())?;
-        let client_id = cfg["clientId"].as_str().ok_or_else(|| cfg["error"].as_str().unwrap_or("Keine Client-ID von lenzo.fun.").to_string())?.to_string();
-        let listener = oauth::loopback()?;
-        let redirect = format!("http://127.0.0.1:{}/callback", listener.port);
-        let (verifier, state) = (oauth::random(48)?, oauth::random(24)?);
-        let mut url = tauri::Url::parse("https://github.com/login/oauth/authorize").map_err(|e| e.to_string())?;
-        url.query_pairs_mut().append_pair("client_id", &client_id).append_pair("redirect_uri", &redirect).append_pair("scope", "repo read:user")
-            .append_pair("state", &state).append_pair("code_challenge", &oauth::challenge(&verifier)).append_pair("code_challenge_method", "S256");
-        oauth::open_external(url.as_str())?;
-        let code = oauth::wait_for_code(listener, &state)?;
-        let res = http.post(format!("{LENZO}/api/desktop/github/token")).json(&json!({ "code": code, "redirectUri": redirect, "codeVerifier": verifier }))
-            .send().map_err(|e| format!("lenzo.fun nicht erreichbar: {e}"))?;
-        let v: Value = res.json().unwrap_or(Value::Null);
-        let token = v["accessToken"].as_str().ok_or_else(|| v["error"].as_str().unwrap_or("Kein Schlüssel erhalten.").to_string())?;
-        keys::entry("github")?.set_password(token).map_err(|e| format!("Schlüssel konnte nicht gespeichert werden: {e}"))?;
-        api(reqwest::Method::GET, "/user", None).map(|u| u["login"].as_str().unwrap_or_default().to_string())
+pub async fn gh_login_start() -> Result<DeviceCode, String> {
+    let id = CLIENT_ID.filter(|s| !s.is_empty()).ok_or("Diese Version von Lenzo wurde ohne GitHub-Client-ID gebaut (LENZO_GITHUB_CLIENT_ID).")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let v: Value = http()?.post("https://github.com/login/device/code").header("Accept", "application/json")
+            .form(&[("client_id", id), ("scope", "repo read:user")]).send().map_err(|e| format!("GitHub nicht erreichbar: {e}"))?
+            .json().map_err(|e| e.to_string())?;
+        let code = v["device_code"].as_str().ok_or_else(|| v["error_description"].as_str().unwrap_or("GitHub hat keinen Code geschickt.").to_string())?;
+        *PENDING.lock().map_err(|e| e.to_string())? = Some((code.to_string(), v["interval"].as_u64().unwrap_or(5)));
+        let out = DeviceCode {
+            user_code: v["user_code"].as_str().unwrap_or_default().into(),
+            verification_uri: v["verification_uri"].as_str().unwrap_or("https://github.com/login/device").into(),
+        };
+        let _ = oauth::open_external(&out.verification_uri);
+        Ok(out)
     }).await.map_err(|e| e.to_string())?
+}
+
+/// Anmelden, Schritt 2: wartet, bis du den Code auf GitHub bestätigt hast (höchstens 15 Minuten).
+/// Der Schlüssel kommt in den Schlüsselbund, zurück kommt der Login-Name.
+#[tauri::command]
+pub async fn gh_login_wait() -> Result<String, String> {
+    let id = CLIENT_ID.filter(|s| !s.is_empty()).ok_or("Keine GitHub-Client-ID.")?;
+    let (code, mut every) = PENDING.lock().map_err(|e| e.to_string())?.clone().ok_or("Zuerst den Code holen.")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let http = http()?;
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(15 * 60);
+        while std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_secs(every));
+            // Abgebrochen oder neu gestartet: dieser Durchlauf hört auf
+            if PENDING.lock().map_err(|e| e.to_string())?.as_ref().map(|p| &p.0) != Some(&code) { return Err("Abgebrochen.".into()); }
+            let v: Value = http.post("https://github.com/login/oauth/access_token").header("Accept", "application/json")
+                .form(&[("client_id", id), ("device_code", code.as_str()), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code")])
+                .send().map_err(|e| format!("GitHub nicht erreichbar: {e}"))?.json().map_err(|e| e.to_string())?;
+            if let Some(token) = v["access_token"].as_str() {
+                *PENDING.lock().map_err(|e| e.to_string())? = None;
+                keys::entry("github")?.set_password(token).map_err(|e| format!("Schlüssel konnte nicht gespeichert werden: {e}"))?;
+                return api(reqwest::Method::GET, "/user", None).map(|u| u["login"].as_str().unwrap_or_default().to_string());
+            }
+            match v["error"].as_str() {
+                Some("authorization_pending") => {}
+                Some("slow_down") => every += 5,
+                Some("expired_token") => return Err("Der Code ist abgelaufen. Bitte nochmal anmelden.".into()),
+                Some("access_denied") => return Err("Auf GitHub abgelehnt.".into()),
+                _ => return Err(v["error_description"].as_str().unwrap_or("GitHub-Anmeldung fehlgeschlagen.").to_string()),
+            }
+        }
+        Err("Zeit abgelaufen. Bitte nochmal anmelden.".into())
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Wartende Anmeldung abbrechen
+#[tauri::command]
+pub fn gh_login_cancel() -> Result<(), String> {
+    *PENDING.lock().map_err(|e| e.to_string())? = None;
+    Ok(())
 }
 
 /// Angemeldeter Benutzer (Login-Name) oder None

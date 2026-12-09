@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alteredSince, countTests, findCheck, judge, loadKept, loadRule, packagesChanged, parseOpen, parseReview, pickReviewer, proofNote, proofText, repairPrompt, saveKept, saveRule, type Clue, type Proof } from "../desktop/src/proof.ts";
-import { synced } from "../desktop/src/sync.ts";
 
 const pkg = (p: object): Clue => ({ name: "package.json", hash: "1", text: JSON.stringify(p) });
 const file = (name: string, text: string | null = null): Clue => ({ name, hash: "1", text });
@@ -38,14 +37,13 @@ test("Erlaubnis: gilt nicht mehr, sobald ein erreichtes Skript anders ist", () =
   assert.deepEqual(findCheck([pkg({ scripts: { test: "npm run test" } })])!.scripts.length, 1, "Kreise enden");
 });
 
-test("Erlaubnis und Ergebnis bleiben auf diesem Gerät", () => {
+test("Erlaubnis und Ergebnis speichern und wieder laden", () => {
   const s = store();
   assert.deepEqual(loadRule("/p", s), { own: "", allowed: "" });
   saveRule("/p", { own: "make", allowed: "k" }, s);
   assert.deepEqual(loadRule("/p", s), { own: "make", allowed: "k" });
   saveKept("/p", "mila", { proof: { tree: "a", state: "laeuft" }, review: { tree: "a", by: "Tom", state: "laeuft", findings: [] }, open: ["x"] }, s);
   assert.deepEqual(loadKept("/p", "mila", s), { proof: null, review: null, open: ["x"] }, "Unterbrochenes gilt als nicht geprüft");
-  for (const k of s.m.keys()) assert.ok(!synced(k), k);
   saveKept("/p", "mila", { proof: null, review: null, open: [] }, s);
   assert.ok(![...s.m.keys()].some((k) => k.startsWith("lenzo.proof")));
 });

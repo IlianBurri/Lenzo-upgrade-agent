@@ -106,7 +106,6 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [recent, setRecent] = useState<Recent[]>(() => loadRecent());
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
-  const [lenzo, setLenzo] = useState<boolean | null>(null);
   const [pendingAgent, setPendingAgent] = useState("");
   // Menü eines Agenten in einem Projekt (id) oder des Projekts selbst (ohne id)
   const [menu, setMenu] = useState<{ x: number; y: number; project?: string; id?: string } | null>(null);
@@ -145,8 +144,6 @@ export function App() {
   }, [look]);
 
   const fail = (e: unknown) => setError(String(e));
-  const loadAccount = () => invoke<boolean>("lenzo_connected").then(setLenzo, () => setLenzo(false));
-  useEffect(() => { void loadAccount(); }, []);
 
   const active = projects.find((p) => p.id === activeId) ?? null;
   const snap = activeId ? snaps[activeId] : undefined;
@@ -534,8 +531,8 @@ export function App() {
       <aside className="sidebar" hidden={!sidebarOpen} ref={sideRef}>
         <Sidebar page={page === "heute" || page === "welt" || page === "wissen" ? page : null} inbox={inbox.length} projects={sideProjects}
           current={page === "project" && activeId ? { project: activeId, person: snap?.win ?? "" } : null}
-          recent={recentClosed} side={side} dark={resolved === "dark"} connected={lenzo} showWissen={wissenOn()}
-          limits={<LimitsMini onOpen={() => openSettings("abo")} />} update={<UpdateButton compact connected={lenzo} />}
+          recent={recentClosed} side={side} dark={resolved === "dark"} showWissen={wissenOn()}
+          limits={<LimitsMini onOpen={() => openSettings("abo")} />} update={<UpdateButton compact />}
           onPage={(p) => (p === "wissen" ? openWissen() : setPage(p))}
           onProject={(id) => { const p = byId(id); if (p) activate(p); }} onPerson={(id, person) => { const p = byId(id); if (p) openPerson(p, person); }}
           onCloseChat={(id, person) => handles.current[id]?.closeChat(person)}
@@ -622,7 +619,7 @@ export function App() {
           <div className="agent-backdrop" onClick={() => setSettingsOpen(false)} />
           <section className="agent-window settings-window" role="dialog" aria-modal="true" aria-label="Einstellungen">
             <button className="icon-btn settings-close" title="Schliessen (Esc)" aria-label="Einstellungen schliessen" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
-            <Settings onAccountChange={() => void loadAccount()} look={look} onLook={setLook} usage={usage} onUsage={changeUsage}
+            <Settings look={look} onLook={setLook} usage={usage} onUsage={changeUsage}
               onWelcome={() => { setSettingsOpen(false); setSetup(true); }} />
           </section>
         </div>

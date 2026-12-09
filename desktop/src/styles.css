@@ -2028,3 +2028,6 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .exercise.is-richtig .exercise-gap { background: var(--ok-soft); }
 .exercise-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .exercise-actions .muted { margin-left: 4px; font-size: 12.5px; }
+
+/* Gerätecode für die GitHub-Anmeldung (GitHubConnect.tsx): gross und gut abzutippen */
+.device-code { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); font-family: var(--mono, ui-monospace, monospace); font-size: 18px; letter-spacing: 2px; user-select: all; }

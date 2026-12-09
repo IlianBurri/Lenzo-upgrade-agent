@@ -11,7 +11,6 @@ mod files;
 mod git;
 mod github;
 mod keys;
-mod lenzo;
 mod llm;
 mod manage;
 mod mcp;
@@ -119,7 +118,9 @@ pub fn run() {
             git::git_switch,
             git::git_commit,
             git::git_push,
-            github::gh_login_browser,
+            github::gh_login_start,
+            github::gh_login_wait,
+            github::gh_login_cancel,
             manage::pkg_outdated,
             github::gh_user,
             github::gh_logout,
@@ -194,13 +195,6 @@ pub fn run() {
             oauth::mcp_oauth_connect,
             oauth::mcp_oauth_status,
             oauth::mcp_oauth_disconnect,
-            lenzo::lenzo_connected,
-            lenzo::lenzo_auth,
-            lenzo::sync_get,
-            lenzo::sync_put,
-            lenzo::lenzo_blueprint,
-            lenzo::lenzo_connect,
-            lenzo::lenzo_disconnect,
             term::term_start,
             term::term_write,
             term::term_resize,

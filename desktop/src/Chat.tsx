@@ -78,7 +78,6 @@ const MODES: [Mode, string][] = [
   ["plan", "Nur planen (liest, ändert nichts)"],
 ];
 
-const BLUEPRINT_PROMPT = "Hol den Bauplan von Lenzo mit get_blueprint und fass ihn kurz zusammen. Offene Schritte besprichst du mit mir und trägst meine Wahl mit update_blueprint ein. Bau danach nach dem Bauplan.";
 
 const short = (v: unknown) => {
   const s = typeof v === "string" ? v : JSON.stringify(v);
@@ -120,9 +119,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     addEventListener("keydown", key);
     return () => { removeEventListener("mousedown", down); removeEventListener("keydown", key); };
   }, [panel]);
-  // Mit lenzo.fun verbunden: Der Chat bekommt die Bauplan-Werkzeuge. null = noch unbekannt.
-  const [lenzo, setLenzo] = useState<boolean | null>(null);
-  const [keyInput, setKeyInput] = useState<string | null>(null);
   // Ist das gewählte CLI installiert? Ganz ohne Schlüssel, die Anmeldung liegt im CLI selbst.
   const [agentInfo, setAgentInfo] = useState<{ name: string; installed: boolean; version: string }[]>([]);
   const checkAgents = () => invoke<{ name: string; installed: boolean; version: string }[]>("agent_status").then(setAgentInfo, () => setAgentInfo([]));
@@ -673,15 +669,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   };
   const firstStop = useRef(stopRequest);
   useEffect(() => { if (stopRequest !== firstStop.current) stop(); }, [stopRequest]);
-  useEffect(() => { invoke<boolean>("lenzo_connected").then(setLenzo, () => setLenzo(false)); }, []);
-
-  const connect = async () => {
-    try { await invoke("lenzo_connect", { key: keyInput ?? "" }); setKeyInput(null); setLenzo(true); }
-    catch (err) { push({ kind: "error", text: String(err) }); }
-  };
-  const disconnect = async () => {
-    try { await invoke("lenzo_disconnect"); setLenzo(false); } catch (err) { push({ kind: "error", text: String(err) }); }
-  };
 
   // Offene Fragen aus dem gespeicherten Chat (oder nach einem Neustart der Sitzung) wieder in den Posteingang
   const announceAsks = () => {
@@ -753,9 +740,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
 
   // Bereit für Aufträge aus der Schlange: Sitzung angelegt, Gedächtnis und Übersicht gelesen
   const [ready, setReady] = useState(false);
-  // Neue Sitzung bei Ordner-, Agent-, Modus- oder Lenzo-Wechsel (die MCP-Konfiguration gilt ab Start).
+  // Neue Sitzung bei Ordner-, Agent- oder Modus-Wechsel (die MCP-Konfiguration gilt ab Start).
   useEffect(() => {
-    if (lenzo === null) return;
     const resetSession = () => {
       turnError.current = false;
       briefed.current = false;
@@ -833,7 +819,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       sid.current = null;
       resetSession();
     };
-  }, [root, mode, lenzo, agent, model, effort, profileId, gen, permsKey]);
+  }, [root, mode, agent, model, effort, profileId, gen, permsKey]);
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [items, approvals, changes]);
   // Live-Team: der Verlauf geht (verschlüsselt) an die anderen, die mitlesen (liveShare.ts)
@@ -1163,21 +1149,6 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             <span>Status</span>
             <span className={`agent-state ${isApi(agent) || info?.installed ? "ok" : ""}`}>{cliStatus}</span>
             {!isApi(agent) && info && !info.installed && <button onClick={() => void checkAgents()}>Erneut prüfen</button>}
-          </div>
-          <div className="panel-row panel-lenzo">
-            <span>Lenzo</span>
-            {lenzo ? <>
-              <button disabled={busy || locked} onClick={() => send(BLUEPRINT_PROMPT)}>Bauplan holen</button>
-              <button onClick={() => void disconnect()}>Trennen</button>
-            </> : keyInput === null ? (
-              <button onClick={() => setKeyInput("")}>Mit Lenzo verbinden</button>
-            ) : (
-              <form onSubmit={(e) => { e.preventDefault(); void connect(); }}>
-                <input type="password" autoFocus value={keyInput} placeholder="Schlüssel aus Lenzo → Bauplan" onChange={(e) => setKeyInput(e.target.value)} />
-                <button disabled={!keyInput.trim()}>Verbinden</button>
-                <button type="button" onClick={() => setKeyInput(null)}>Abbrechen</button>
-              </form>
-            )}
           </div>
         </div>
       )}

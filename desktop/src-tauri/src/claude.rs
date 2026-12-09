@@ -1,6 +1,6 @@
 // Startet das lokale `claude`-CLI als Dauerprozess (stream-json) und reicht dessen Zeilen an die Oberfläche weiter.
 // Das Abo des Nutzers wird dadurch benutzt, die App speichert keine Schlüssel.
-use crate::{files::Root, lenzo, proc::NoWindow};
+use crate::{files::Root, proc::NoWindow};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -62,10 +62,6 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
     let blocked = blocked_tools(&blocked)?;
     if !blocked.is_empty() {
         cmd.arg("--disallowedTools").arg(blocked.join(","));
-    }
-    // Mit Lenzo verbunden: Bauplan-Werkzeuge dazu, ohne Rückfrage erlaubt (sie berühren nur den eigenen Bauplan)
-    if let Some(cfg) = lenzo::config_if_connected(&app) {
-        cmd.arg("--mcp-config").arg(cfg).args(["--allowedTools", "mcp__lenzo__get_blueprint,mcp__lenzo__update_blueprint"]);
     }
     // Eigene MCP-Server dieses Agenten (Einstellungen → MCP-Server). Die Nummer der Sitzung gehört schon jetzt zu ihr.
     let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;

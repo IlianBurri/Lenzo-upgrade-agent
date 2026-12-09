@@ -16,7 +16,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg5MzM0MDJGMEU2OTE0NjgKUldSb0ZHa09MMEF6aWJ0QkZMajhiWERWbnZGWittNVFnemFLakFlVURkZGU5aWFQelY4eHZzNmwK",
-      "endpoints": ["https://lenzo.fun/api/desktop/update"],
+      "endpoints": ["https://github.com/IlianBurri/Lenzo-upgrade-agent/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
   },

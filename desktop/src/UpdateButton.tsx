@@ -1,33 +1,28 @@
-// Update per Knopfdruck: prüft beim Start und alle 6 Stunden bei lenzo.fun, ob es eine neue Version gibt.
-// Nur mit verbundenem Lenzo-Konto, weil die Installer nur für zugelassene Konten bereitstehen.
+// Update per Knopfdruck: prüft beim Start und alle 6 Stunden in den GitHub-Releases von Lenzo, ob es eine neue
+// Version gibt (latest.json, signiert). Ohne Konto und ohne Lenzo-Server.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { ArrowDownCircle, LoaderCircle } from "lucide-react";
 
 const EVERY = 6 * 3600 * 1000;
 
-async function findUpdate() {
-  const auth = await invoke<string | null>("lenzo_auth");
-  return auth ? check({ headers: { Authorization: auth } }) : null;
-}
+const findUpdate = () => check();
 
 /** `compact`: für die Statusleiste, Fehler stehen dann im Tooltip statt darunter */
-export function UpdateButton({ connected, compact }: { connected: boolean | null; compact?: boolean }) {
+export function UpdateButton({ compact }: { compact?: boolean }) {
   const [version, setVersion] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!connected) return;
     const look = () => findUpdate().then((u) => setVersion(u?.version ?? ""), () => undefined);
     void look();
     const id = setInterval(look, EVERY);
     return () => clearInterval(id);
-  }, [connected]);
+  }, []);
 
-  // Der Download-Link von GitHub gilt nur Minuten, darum direkt vor dem Laden neu fragen
+  // Direkt vor dem Laden neu fragen, falls inzwischen eine noch neuere Version da ist
   const install = async () => {
     setState("loading");
     setError("");
