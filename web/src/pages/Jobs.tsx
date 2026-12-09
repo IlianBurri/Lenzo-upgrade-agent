@@ -1,6 +1,6 @@
 import { locale, t } from "../i18n";
 import { useState } from "react";
-import { api, CLOUD, go, when, useData, type JobInfo, type Run, type Schedule } from "../api";
+import { api, go, when, useData, type JobInfo, type Run, type Schedule } from "../api";
 import { scheduleText } from "../api";
 import { Dialog, Empty, Field, Icon, Segmented, Switch, useAction } from "../ui";
 
@@ -13,27 +13,19 @@ interface Draft {
 }
 
 function ScheduleEditor({ value, onChange }: { value: Schedule; onChange: (s: Schedule) => void }) {
-  // In der Cloud weckt Vercel Lenzo nur einmal am Tag (06:00 Schweizer Zeit), Uhrzeit und Intervall gibt es dort nicht
-  const time = CLOUD ? "06:00" : "time" in value ? value.time : "06:00";
+  const time = "time" in value ? value.time : "06:00";
   const kinds: [Schedule["kind"], string][] = [["manual", t("Nur von Hand")], ["daily", t("Täglich")], ["weekly", t("Wöchentlich")]];
   return (
     <div className="stack" style={{ gap: 10 }}>
       <Segmented value={value.kind} onChange={(kind) => onChange(
         kind === "manual" ? { kind } : kind === "interval" ? { kind, hours: 24 }
           : kind === "daily" ? { kind, time } : { kind, day: 1, time },
-      )} options={CLOUD ? kinds : [...kinds, ["interval", t("Intervall")]]} />
-      {CLOUD && value.kind !== "manual" && <div className="faint small">{t("Läuft morgens zwischen 6 und 7 Uhr (Schweizer Zeit).")}</div>}
-      {CLOUD && value.kind === "weekly" && (
-        <div className="row"><span className="muted">{t("jeden")}</span>
-          <select value={value.day} onChange={(e) => onChange({ ...value, day: Number(e.target.value) })} style={{ width: 150 }}>
-            {days().map((d, i) => <option key={i} value={i}>{d}</option>)}
-          </select></div>
-      )}
-      {!CLOUD && value.kind === "daily" && (
+      )} options={[...kinds, ["interval", t("Intervall")]]} />
+      {value.kind === "daily" && (
         <div className="row"><span className="muted">{t("um")}</span>
           <input type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} style={{ width: 120 }} /></div>
       )}
-      {!CLOUD && value.kind === "weekly" && (
+      {value.kind === "weekly" && (
         <div className="row"><span className="muted">{t("jeden")}</span>
           <select value={value.day} onChange={(e) => onChange({ ...value, day: Number(e.target.value) })} style={{ width: 150 }}>
             {days().map((d, i) => <option key={i} value={i}>{d}</option>)}
@@ -41,12 +33,12 @@ function ScheduleEditor({ value, onChange }: { value: Schedule; onChange: (s: Sc
           <span className="muted">{t("um")}</span>
           <input type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} style={{ width: 120 }} /></div>
       )}
-      {!CLOUD && value.kind === "interval" && (
+      {value.kind === "interval" && (
         <div className="row"><span className="muted">{t("alle")}</span>
           <input type="number" min={1} max={720} value={value.hours} onChange={(e) => onChange({ ...value, hours: Number(e.target.value) })} style={{ width: 90 }} />
           <span className="muted">{t("Stunden")}</span></div>
       )}
-      {!CLOUD && value.kind !== "manual" && <div className="faint small">{t("Läuft nur, solange der Server läuft. Verpasste Termine werden beim nächsten Start einmal nachgeholt.")}</div>}
+      {value.kind !== "manual" && <div className="faint small">{t("Läuft nur, solange der Server läuft. Verpasste Termine werden beim nächsten Start einmal nachgeholt.")}</div>}
     </div>
   );
 }

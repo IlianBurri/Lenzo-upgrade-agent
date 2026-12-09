@@ -1,9 +1,8 @@
 // Anmeldung bei GitHub per Gerätecode, für die Einstellungsseite.
 import { useEffect, useRef, useState } from "react";
-import { api, CLOUD } from "./api";
+import { api } from "./api";
 import { t } from "./i18n";
-import { useToast, showLoading } from "./ui";
-import { connectGithub } from "./me";
+import { useToast } from "./ui";
 
 export interface GithubStatus { configured: boolean; connected: boolean; login: string | null; scopes: string | null; envToken: boolean }
 interface DeviceStart { id: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
@@ -62,12 +61,7 @@ export function GitHubConnect() {
         <div className="row">
           <span className="badge green">{t("Verbunden")}</span>
           <span>{t("als {l}", { l: status.login ?? "?" })}</span>
-          {!CLOUD && <button className="btn sm right" onClick={disconnect}>{t("Trennen")}</button>}
-        </div>
-      ) : CLOUD ? (
-        <div className="row">
-          <span className="muted">{t("Dein Konto ist noch nicht mit GitHub verbunden. Lenzo braucht den Zugang, um Repos zu lesen und Pull Requests zu öffnen.")}</span>
-          <button className="btn primary right" onClick={(e) => void showLoading(e.currentTarget, connectGithub())}>{t("GitHub verbinden")}</button>
+          <button className="btn sm right" onClick={disconnect}>{t("Trennen")}</button>
         </div>
       ) : !status.configured ? (
         <>

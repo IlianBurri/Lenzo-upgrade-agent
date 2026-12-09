@@ -7,18 +7,17 @@ Du bekommst innerhalb von 7 Tagen eine Antwort.
 
 ## Wie Lenzo mit Geheimnissen umgeht
 
-- **Schlüssel für den Agent** (Anthropic, OpenAI): Werden im Browser eingegeben, auf dem Server mit dem
-  öffentlichen Schlüssel deines Repos verschlüsselt (libsodium sealed box) und direkt als GitHub-Secret
-  angelegt. Lenzo speichert und protokolliert sie nie. Siehe `src/cloud/secrets.ts`.
-- **GitHub-Zugriff:** Das Token verwaltet Clerk. Lenzo holt es pro Anfrage und speichert es nicht.
-- **Workflows:** Melden sich mit dem OIDC-Token von GitHub. Ein Lauf wird nur einmal und nur an genau
-  das Repo und die Workflow-Datei freigegeben, für die er angelegt wurde. Siehe `src/cloud/actions.ts`.
-- **Pull Requests:** Lenzo pusht nur auf eigene Branches (`upgrade/…`, `relvo/…`) und mergt nie selbst.
-- **KI-Funktionen:** Protokolliert werden nur Anbieter, Modell, Tokens und Status, nie Inhalte.
-- **Server-Schlüssel** liegen nur als Umgebungsvariablen bei Vercel, nie im Repo. `.env*` ist ignoriert.
+- **Kein Server, keine Konten.** Desktop-App und Terminal laufen auf deinem Rechner und schicken Lenzo nichts.
+- **Schlüssel** (Anthropic, OpenAI, Bots für Telegram, Discord, Slack) liegen im Schlüsselbund deines Systems,
+  nie in Dateien im Projekt und nie im Repo. `.env*` ist ignoriert.
+- **Claude Code und Codex** laufen mit deinem eigenen Konto. Lenzo sieht dein Passwort oder Token nie.
+- **Drei Stufen für jede Handlung:** Lesen ist frei, Ändern folgt den Rechten des Agenten, Wichtiges wie
+  `git push`, `rm -rf`, `sudo` oder ein Deploy fragt immer. Regeln in `desktop/src/permissions.ts`.
+- **Eigene Arbeitskopien:** Agenten arbeiten in eigenen Git-Worktrees. In dein Projekt kommt eine Änderung
+  erst, wenn du sie übernimmst.
 
 ## Geprüft
 
-Die gesamte Git-Geschichte wurde am 8. November 2026 nach Schlüsselmustern (Anthropic, OpenAI, GitHub,
-Clerk, Stripe, Google, Groq, Datenbank-Adressen, private Schlüssel) durchsucht. Gefunden wurde nur ein
-absichtlich falscher Testwert in `test/cloud.test.ts`.
+Die gesamte Git-Geschichte wurde am 9. Dezember 2026 nach Schlüsselmustern (Anthropic, OpenAI, GitHub, Slack,
+AWS, Google, Stripe, Telegram, Vercel, Supabase, npm, private Schlüssel, JWTs) und nach `.env`- und
+Schlüsseldateien durchsucht. Gefunden wurden nur absichtlich falsche Testwerte.

@@ -161,7 +161,6 @@ Wichtig zu wissen:
 **Dauerhaft laufen lassen und vom Handy steuern** (eigener Server oder Gerät zu Hause mit Tailscale,
 mit Passwort, Docker und HTTPS): siehe [docs/09-hosting.md](09-hosting.md).
 
-**Ohne eigenen Server, im Browser mit GitHub-Anmeldung und Pull Requests** (Vercel und Clerk): siehe [docs/10-vercel.md](10-vercel.md).
 
 Entwicklung an der Oberfläche: `npm run serve` und daneben `npm run dev:web` (Vite mit Hot Reload auf
 Port 5173, leitet `/api` an den Server weiter).

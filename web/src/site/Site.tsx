@@ -322,7 +322,6 @@ export function Site({ lang }: { lang: Lang }) {
           </div>
           <nav aria-label="Legal">
             <a href="/datenschutz">{c.footer.privacy}</a>
-            <a href="/nutzungsbedingungen">{c.footer.terms}</a>
             <a href="/impressum">{c.footer.imprint}</a>
             <a href="mailto:lenzoupgrade.ai@gmail.com">{c.footer.contact}</a>
           </nav>

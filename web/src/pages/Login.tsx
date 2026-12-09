@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
-import { Icon } from "../ui";
 import { LogoMark } from "../landing/art";
 
 export function Login({ onDone }: { onDone: () => void }) {

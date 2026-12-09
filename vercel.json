@@ -2,40 +2,94 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci",
-  "buildCommand": "node scripts/build-worker.mjs && vite build --config web/vite.config.ts && node scripts/prerender.mjs",
+  "buildCommand": "vite build --config web/vite.config.ts && node scripts/prerender.mjs",
   "outputDirectory": "web/dist",
-  "functions": {
-    "api/main.ts": { "maxDuration": 120, "includeFiles": "{dist-worker/**,node_modules/libsodium/**,node_modules/libsodium-wrappers/**}" }
-  },
   "redirects": [
-    { "source": "/((?!api/).*)", "has": [{ "type": "host", "value": "relvo-upgrade-agent.vercel.app" }], "destination": "https://lenzo-ai.vercel.app/$1", "permanent": false },
-    { "source": "/en", "destination": "/", "permanent": false },
-    { "source": "/en/:path*", "destination": "/", "permanent": false }
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "relvo-upgrade-agent.vercel.app"
+        }
+      ],
+      "destination": "https://lenzo-ai.vercel.app/$1",
+      "permanent": false
+    },
+    {
+      "source": "/en",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/en/:path*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/app",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/docs",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/nutzungsbedingungen",
+      "destination": "/impressum",
+      "permanent": false
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" },
-        { "key": "Content-Security-Policy", "value": "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests" }
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        }
       ]
     }
   ],
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/main?p=:path*" },
-    { "source": "/app", "destination": "/app.html" },
-    { "source": "/app/:path*", "destination": "/app.html" },
-    { "source": "/docs", "destination": "/app.html" },
-    { "source": "/impressum", "destination": "/app.html" },
-    { "source": "/datenschutz", "destination": "/app.html" },
-    { "source": "/nutzungsbedingungen", "destination": "/app.html" },
-    { "source": "/de", "destination": "/de/index.html" },
-    { "source": "/de/:path*", "destination": "/de/index.html" }
-  ],
-  "crons": [
-    { "path": "/api/cron", "schedule": "0 5 * * *" }
+    {
+      "source": "/impressum",
+      "destination": "/legal.html"
+    },
+    {
+      "source": "/datenschutz",
+      "destination": "/legal.html"
+    },
+    {
+      "source": "/de",
+      "destination": "/de/index.html"
+    },
+    {
+      "source": "/de/:path*",
+      "destination": "/de/index.html"
+    }
   ]
 }

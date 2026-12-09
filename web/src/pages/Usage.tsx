@@ -1,6 +1,6 @@
 // Nutzung: Limits von Claude und Codex, Tokens pro Werkzeug und Tag, pro Modell.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, CLOUD, money, tokens, useData } from "../api";
+import { api, money, tokens, useData } from "../api";
 import { isoDay, lastDays, Legend, Meter, StackedDays, type Series } from "../charts";
 import { locale, t } from "../i18n";
 import { Segmented, useAction, Skeletons } from "../ui";
@@ -89,7 +89,7 @@ export function Usage() {
     <>
       <div className="page-head">
         <h1>{t("Nutzung")}</h1>
-        <span className="sub">{CLOUD ? t("Tokens und Kosten deiner Lenzo-Läufe") : t("Limits und Tokens deiner KI-Werkzeuge auf diesem Rechner")}</span>
+        <span className="sub">{t("Limits und Tokens deiner KI-Werkzeuge auf diesem Rechner")}</span>
       </div>
 
       <div className="grid-2" style={{ marginBottom: 16 }}>
@@ -123,7 +123,7 @@ export function Usage() {
             {data.codex.plan && <span className="badge">{t("Plan: {p}", { p: data.codex.plan })}</span>}
           </div>
           <div className="card-body stack" style={{ gap: 18 }}>
-            {!data.codex.available ? <div className="muted">{CLOUD ? t("In der Cloud nicht verfügbar.") : t("Codex wurde auf diesem Rechner nicht gefunden (~/.codex).")}</div>
+            {!data.codex.available ? <div className="muted">{t("Codex wurde auf diesem Rechner nicht gefunden (~/.codex).")}</div>
               : !data.codex.limits ? <div className="muted">{t("Keine Limit-Angaben in den Codex-Sitzungen gefunden.")}</div>
               : <>
                 {data.codex.limits.primary && <LimitRow title={windowName(data.codex.limits.primary.windowMinutes)} percent={data.codex.limits.primary.usedPercent} resetsAt={data.codex.limits.primary.resetsAt} />}

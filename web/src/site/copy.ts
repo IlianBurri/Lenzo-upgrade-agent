@@ -120,7 +120,7 @@ const en = {
     terminal: "Terminal", terminalNote: "Linux and macOS, needs Node 20",
     source: "Source code on GitHub",
   },
-  footer: { tagline: "The agent team that asks before it acts", privacy: "Privacy", terms: "Terms", imprint: "Imprint", contact: "Contact", rights: "© 2026 Lenzo" },
+  footer: { tagline: "The agent team that asks before it acts", privacy: "Privacy", imprint: "Imprint", contact: "Contact", rights: "© 2026 Lenzo" },
 };
 
 type Copy = typeof en;
@@ -241,7 +241,7 @@ const de: Copy = {
     terminal: "Terminal", terminalNote: "Linux und macOS, braucht Node 20",
     source: "Quellcode auf GitHub",
   },
-  footer: { tagline: "Das Agenten-Team, das fragt, bevor es handelt", privacy: "Datenschutz", terms: "Nutzungsbedingungen", imprint: "Impressum", contact: "Kontakt", rights: "© 2026 Lenzo" },
+  footer: { tagline: "Das Agenten-Team, das fragt, bevor es handelt", privacy: "Datenschutz", imprint: "Impressum", contact: "Kontakt", rights: "© 2026 Lenzo" },
 };
 
 export const COPY: Record<Lang, Copy> = { en, de };

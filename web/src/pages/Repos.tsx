@@ -1,9 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
-import { api, CLOUD, useData, type Outdated, type RepoInfo } from "../api";
-import { Dialog, Empty, Field, Icon, Segmented, Skeletons, useAction, showLoading } from "../ui";
-import { SetupDialog } from "./Setup";
-import { connectGithub, useMe } from "../me";
+import { api, useData, type Outdated, type RepoInfo } from "../api";
+import { Dialog, Empty, Field, Icon, Segmented, Skeletons, useAction } from "../ui";
 import { useGithubStatus } from "../GitHubConnect";
 import { NewRunDialog } from "./NewRun";
 
@@ -45,7 +43,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
   const [manualUrl, setManualUrl] = useState(false);
   const taken = new Set(repos.map((r) => (r.url ?? "").replace(/\.git$/, "")).filter(Boolean));
   const [path, setPath] = useState(repo?.path ?? "");
-  const [source, setSource] = useState<"folder" | "url">(CLOUD ? "url" : "folder");
+  const [source, setSource] = useState<"folder" | "url">("folder");
   const [url, setUrl] = useState("");
   const [name, setName] = useState(repo?.name ?? "");
   const [checks, setChecks] = useState((repo?.checks ?? []).join("\n"));
@@ -65,7 +63,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
       </button>
     </>}>
       <div className="form">
-        {!repo && !CLOUD && (
+        {!repo && (
           <div className="field">
             <span className="label">{t("Quelle")}</span>
             <Segmented value={source} onChange={setSource} options={[["folder", t("Ordner auf diesem Rechner")], ["url", t("Von GitHub klonen")]]} />
@@ -81,7 +79,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
           <div className="note-box">{t("Tipp: Unter Einstellungen → GitHub anmelden, dann erscheinen hier deine Repos zur Auswahl.")}</div>
         )}
         {!repo && source === "url" && (!ghReady || manualUrl) && (
-          <Field label={t("Adresse")} hint={CLOUD ? t("HTTPS-Adresse eines GitHub-Repos, auf das dein Konto Zugriff hat.") : t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Lenzo holt vor jedem Lauf den neuesten Stand.")}>
+          <Field label={t("Adresse")} hint={t("HTTPS-Adresse des Repos. Für private Repos braucht der Server GITHUB_TOKEN. Lenzo holt vor jedem Lauf den neuesten Stand.")}>
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/name/repo" autoFocus className="mono" inputMode="url" />
           </Field>
         )}
@@ -90,7 +88,7 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
             <input value={path} onChange={(e) => setPath(e.target.value)} placeholder={t("/home/…/projekt")} autoFocus className="mono" />
           </Field>
         )}
-        <Field label={t("Name")} hint={repo ? undefined : CLOUD ? t("Leer lassen = Name des Repos") : t("Leer lassen = Ordnername")}>
+        <Field label={t("Name")} hint={repo ? undefined : t("Leer lassen = Ordnername")}>
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={t("Checks")} hint={t("Ein Befehl pro Zeile, z. B. node scripts/smoke.mjs. Leer = automatisch ({checks}).", {
@@ -98,47 +96,6 @@ function RepoDialog({ repo, onClose }: { repo?: RepoInfo; onClose: () => void })
         })}>
           <textarea value={checks} onChange={(e) => setChecks(e.target.value)} rows={3} />
         </Field>
-      </div>
-    </Dialog>
-  );
-}
-
-/** Neues Repo auf GitHub aus einer Vorlage. Danach geht es direkt in die Einrichtung (Workflow-PR, Schlüssel). */
-function NewRepoDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (repo: RepoInfo) => void }) {
-  const { reload } = useData();
-  const [templates, setTemplates] = useState<{ id: string; label: string }[]>([]);
-  const [name, setName] = useState("");
-  const [template, setTemplate] = useState("vite-react");
-  const [visibility, setVisibility] = useState<"private" | "public">("private");
-  const { busy, run } = useAction();
-  useEffect(() => { api.get<{ id: string; label: string }[]>("/api/templates").then(setTemplates, () => undefined); }, []);
-  const valid = /^[A-Za-z0-9._-]+$/.test(name.trim());
-
-  const create = async () => {
-    const repo = await run(() => api.post<RepoInfo>("/api/repos/new", { name: name.trim(), template, private: visibility === "private" }), t("Repo angelegt"));
-    if (repo) { await reload(); onCreated(repo); }
-  };
-
-  return (
-    <Dialog title={t("Neues Repo")} onClose={onClose} footer={<>
-      <button className="btn" onClick={onClose}>{t("Abbrechen")}</button>
-      <button className="btn primary" disabled={busy || !valid} onClick={create}>
-        {busy ? <><span className="spinner" /> {t("Lege an …")}</> : t("Anlegen")}
-      </button>
-    </>}>
-      <div className="form">
-        <Field label={t("Name")} hint={t("Wird so auf GitHub angelegt: Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.")}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="mein-projekt" autoFocus className="mono" />
-        </Field>
-        <Field label={t("Vorlage")}>
-          <select value={template} onChange={(e) => setTemplate(e.target.value)}>
-            {templates.map((x) => <option key={x.id} value={x.id}>{t(x.label)}</option>)}
-          </select>
-        </Field>
-        <div className="field">
-          <span className="label">{t("Sichtbarkeit")}</span>
-          <Segmented value={visibility} onChange={setVisibility} options={[["private", t("Privat")], ["public", t("Öffentlich")]]} />
-        </div>
       </div>
     </Dialog>
   );
@@ -197,14 +154,10 @@ export function Repos() {
   const { repos, reload } = useData();
   const [editing, setEditing] = useState<RepoInfo | "new" | null>(null);
   const [upgrade, setUpgrade] = useState<{ repoId: string; pkg: string } | null>(null);
-  const [settingUp, setSettingUp] = useState<RepoInfo | null>(null);
-  const [creating, setCreating] = useState(false);
   const { run } = useAction();
-  const me = useMe();
-  const [github] = useGithubStatus();
 
   const remove = async (r: RepoInfo) => {
-    if (!confirm(CLOUD ? t("«{name}» aus der Liste entfernen? Das Repo auf GitHub und seine Branches bleiben erhalten.", { name: r.name }) : t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
+    if (!confirm(t("«{name}» aus der Liste entfernen? Der Ordner und die Branches bleiben erhalten.", { name: r.name }))) return;
     if (await run(() => api.del(`/api/repos/${r.id}`), t("Entfernt"))) await reload();
   };
 
@@ -214,7 +167,6 @@ export function Repos() {
         <h1>{t("Repos")}</h1>
         <span className="sub">{t("Projekte, die der Agent aktualisieren darf")}</span>
         <div className="actions">
-          {CLOUD && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{" "}{t("Neues Repo")}</button>}
           <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button>
         </div>
       </div>
@@ -222,19 +174,8 @@ export function Repos() {
       {repos.length === 0 && (
         <div className="card"><Empty lens title={t("Noch kein Repo")} action={
           <button className="btn primary" onClick={() => setEditing("new")}><Icon name="plus" />{" "}{t("Repo hinzufügen")}</button>
-        }>{CLOUD ? t("Wähle ein GitHub-Repo mit package.json aus.") : t("Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.")}</Empty></div>
+        }>{t("Trag einen Projektordner ein. Er muss ein Git-Repo mit package.json sein.")}</Empty></div>
       )}
-
-      {CLOUD && github && !github.connected && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="card-body row">
-            <span>{t("Verbinde zuerst GitHub, damit Lenzo deine Repos sieht und Pull Requests öffnen kann.")}</span>
-            <button className="btn primary right" onClick={(e) => void showLoading(e.currentTarget, connectGithub())}>{t("GitHub verbinden")}</button>
-          </div>
-        </div>
-      )}
-      {settingUp && <SetupDialog repo={settingUp} onClose={() => { setSettingUp(null); void reload(); }} />}
-      {creating && <NewRepoDialog onClose={() => setCreating(false)} onCreated={(r) => { setCreating(false); setSettingUp(r); }} />}
 
       <div className="stack">
         {repos.map((r) => (
@@ -243,7 +184,7 @@ export function Repos() {
               <Icon name="repos" />
               <h2>{r.name}</h2>
               <span className="badge">{r.packageManager}</span>
-              {!r.exists && <span className="badge red">{CLOUD ? t("Kein Zugriff") : t("Ordner fehlt")}</span>}
+              {!r.exists && <span className="badge red">{t("Ordner fehlt")}</span>}
               {r.dirty && <span className="badge amber" title={t("Läufe arbeiten in eigenem Worktree, das stört nicht")}>{t("ungespeicherte Änderungen")}</span>}
               <div className="actions">
                 <button className="btn ghost sm" onClick={() => setEditing(r)} aria-label={t("Bearbeiten")}><Icon name="edit" size={14} /></button>
@@ -252,7 +193,7 @@ export function Repos() {
             </div>
             <div className="card-body">
               <dl className="meta" style={{ margin: 0 }}>
-                <div><dt>{CLOUD ? "GitHub" : t("Ordner")}</dt><dd className="mono small">{r.path}</dd></div>
+                <div><dt>{t("Ordner")}</dt><dd className="mono small">{r.path}</dd></div>
                 <div><dt>{t("Ausgecheckt")}</dt><dd><Icon name="branch" size={13} /> <span className="mono small">{r.branch || "–"}</span><div className="faint small">{t("Upgrades zweigen hiervon ab")}</div></dd></div>
                 <div>
                   <dt>{t("Checks")}</dt>
@@ -265,28 +206,6 @@ export function Repos() {
                 <div><dt>{t("Upgrade-Branches")}</dt><dd>{r.upgradeBranches.length
                   ? r.upgradeBranches.map((b) => <div key={b} className="mono small">{b}</div>)
                   : <span className="muted">{t("keine")}</span>}</dd></div>
-                {CLOUD && r.exists && (
-                  <div>
-                    <dt>{t("Läufe in")}</dt>
-                    <dd>
-                      {r.workflow ? (
-                        <>
-                          <span className="badge green">GitHub Actions</span>
-                          <div className="faint small">{t("Mit deinen Actions-Minuten und dem KI-Schlüssel aus den Secrets des Repos")}</div>
-                          <button className="btn ghost sm" style={{ marginTop: 4 }} onClick={() => setSettingUp(r)}>{t("Einrichtung prüfen")}</button>
-                        </>
-                      ) : (
-                        <>
-                          {me?.admin ? <span className="badge">Vercel Sandbox</span> : <span className="badge amber">{t("Noch nicht eingerichtet")}</span>}
-                          <div className="row" style={{ marginTop: 6 }}>
-                            <button className="btn sm primary" onClick={() => setSettingUp(r)}>{t("In GitHub Actions einrichten")}</button>
-                          </div>
-                          <div className="faint small">{t("Drei Schritte im Browser: Workflow vorschlagen, mergen, Schlüssel hinterlegen.")}</div>
-                        </>
-                      )}
-                    </dd>
-                  </div>
-                )}
               </dl>
             </div>
             <div style={{ borderTop: "1px solid var(--border)" }}>
