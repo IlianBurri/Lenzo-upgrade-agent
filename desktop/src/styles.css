@@ -2040,3 +2040,13 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .lesson-actions select { margin-left: auto; width: auto; }
 .lesson-kept { display: flex; gap: 8px; margin: 6px 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .lesson-kept svg { flex: none; margin-top: 2px; color: var(--ok); }
+
+/* ===== Glas in der Seitenleiste (glass.ts): nur wenn das System es malt (Mac, Windows 11) =====
+   Fenster durchsichtig, die Seitenleiste nur leicht getönt, alles andere bleibt flach und deckend. */
+:root[data-glass="native"], :root[data-glass="native"] body, :root[data-glass="native"] #root, :root[data-glass="native"] .shell { background: transparent; }
+:root[data-glass="native"] #root > :not(.shell), :root[data-glass="native"] .main { background: var(--bg); }
+:root[data-glass="native"] .sidebar { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+:root[data-glass="native"] .shell:not(.side-right) .sidebar { box-shadow: inset -1px 0 0 color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-glass="native"] .shell.side-right .sidebar { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-glass="native"] .sidebar .side-item:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+:root[data-glass="native"] .sidebar .side-item.on, :root[data-glass="native"] .sidebar .side-row.on { background: color-mix(in srgb, var(--text) 11%, transparent); }
