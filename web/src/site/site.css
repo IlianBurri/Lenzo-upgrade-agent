@@ -895,6 +895,92 @@ body {
 }
 
 
+/* Szenen in den Karten (AppMock useScene): Teile kommen und gehen, ohne dass die Karte ihre Höhe ändert */
+.mk-step {
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mk-step.is-out {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.mk-step--2.is-in { transition-delay: 0.15s; }
+.mk-step--3.is-in { transition-delay: 0.3s; }
+
+/* Der Knopf, um den es gerade geht, zieht leise Aufmerksamkeit auf sich; danach wird er gedrückt */
+.mk-btn.is-cue {
+  animation: mk-cue 1.5s ease-in-out infinite;
+}
+
+.mk-btn.is-pressed {
+  transform: scale(0.94);
+  opacity: 0.8;
+  transition: transform 0.15s, opacity 0.15s;
+}
+
+@keyframes mk-cue {
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--lz-text) 14%, transparent); }
+}
+
+.mk-dots {
+  width: 18px;
+  height: 6px;
+  background: radial-gradient(circle, var(--lz-muted) 2px, transparent 2.5px) 0 0 / 6px 6px repeat-x;
+  animation: mk-blink 1s steps(3) infinite;
+}
+
+@keyframes mk-blink { 50% { opacity: 0.35; } }
+
+/* Eintippen: Zeichen für Zeichen */
+.mk-type {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  animation: mk-type 1.2s steps(22, end) both;
+}
+
+.mk-type.is-empty {
+  max-width: 0;
+  animation: none;
+}
+
+@keyframes mk-type { from { max-width: 0; } to { max-width: 100%; } }
+
+.mk-reply {
+  flex: 1;
+  color: var(--lz-text);
+}
+
+.mk-allowed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  color: #3fb27f;
+  font-weight: 510;
+}
+
+.mk-approval {
+  transition: border-color 0.4s;
+}
+
+.mk-approval.is-allowed {
+  border-color: color-mix(in oklab, #3fb27f 45%, var(--lz-line-strong));
+}
+
+.mk-change.is-taken .mk-change__head small {
+  color: #3fb27f;
+}
+
+.mk-count {
+  animation: mk-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mk-pop { from { transform: scale(1.35); } }
+
 /* -------------------------------------------------------------- Abschnitte */
 
 .lz-section {
@@ -1159,7 +1245,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lz-hero__light::before {
+  .lz-hero__light::before,
+  .mk-btn.is-cue,
+  .mk-dots,
+  .mk-type,
+  .mk-count {
     animation: none;
   }
 

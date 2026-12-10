@@ -1,7 +1,7 @@
 // Ausschnitte der Lenzo-App, gebaut statt fotografiert: Aufbau und Wörter wie in der Desktop-App, Texte aus copy.ts.
 // So sehen sie in jeder Sprache und in hell wie dunkel scharf aus, und neue Sprachen brauchen keine neuen Bilder.
-// Projekt, Agenten und Auftrag sind ein Beispiel.
-import type { ReactNode } from "react";
+// Projekt, Agenten und Auftrag sind ein Beispiel. Die Ausschnitte in den Karten spielen kleine Szenen ab (useScene).
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Copy, MockKind } from "./copy";
 import { Icon } from "./mock";
 
@@ -31,24 +31,29 @@ const Person = ({ name, note, mark, on }: { name: string; note?: string; mark?: 
 );
 
 /** Karte mit geänderten Dateien, wie nach der Arbeit eines Agenten in eigener Kopie */
-function ChangeCard({ ui, diff = false }: { ui: Ui; diff?: boolean }) {
+/** `step` für die Szene in der Karte: 0 leer, 1 Dateien, 2 Zeilen, 3 übernommen. Ohne `step` alles fertig. */
+function ChangeCard({ ui, diff = false, step = 2 }: { ui: Ui; diff?: boolean; step?: number }) {
+  const shown = (from: number) => (step >= from ? " is-in" : " is-out");
   return (
-    <div className="mk-change">
-      <div className="mk-change__head"><Icon name="branch" size={14} /><b>{ui.changed}</b><small>{ui.notYet}</small></div>
+    <div className={`mk-change${step >= 3 ? " is-taken" : ""}`}>
+      <div className="mk-change__head"><Icon name="branch" size={14} /><b>{ui.changed}</b><small>{step >= 3 ? ui.takenOver : ui.notYet}</small></div>
       <ul>
-        <li><Icon name="chevron" size={12} /><code>src/api/checkout.ts</code><span><ins>+3</ins><del>−0</del></span></li>
-        <li><Icon name="chevron" size={12} /><code>src/lib/rate-limit.ts</code><span><small>{ui.isNew}</small><ins>+24</ins><del>−0</del></span></li>
-        <li><Icon name="chevron" size={12} /><code>README.md</code><span><ins>+4</ins><del>−1</del></span></li>
+        <li className={`mk-step${shown(1)}`}><Icon name="chevron" size={12} /><code>src/api/checkout.ts</code><span><ins>+3</ins><del>−0</del></span></li>
+        <li className={`mk-step mk-step--2${shown(1)}`}><Icon name="chevron" size={12} /><code>src/lib/rate-limit.ts</code><span><small>{ui.isNew}</small><ins>+24</ins><del>−0</del></span></li>
+        <li className={`mk-step mk-step--3${shown(1)}`}><Icon name="chevron" size={12} /><code>README.md</code><span><ins>+4</ins><del>−1</del></span></li>
       </ul>
       {diff && (
         <pre className="mk-diff">
           <span>{"  checkout.post(\"/\", async (req, res) => {"}</span>
-          <ins>{"+   const wait = limit.hit(req.ip);"}</ins>
-          <ins>{"+   if (wait) return res.set(\"Retry-After\", wait).status(429).end();"}</ins>
+          <ins className={`mk-step${shown(2)}`}>{"+   const wait = limit.hit(req.ip);"}</ins>
+          <ins className={`mk-step mk-step--2${shown(2)}`}>{"+   if (wait) return res.set(\"Retry-After\", wait).status(429).end();"}</ins>
           <span>{"    const order = await createOrder(req.body);"}</span>
         </pre>
       )}
-      <div className="mk-change__actions"><span className="mk-btn mk-btn--primary"><Icon name="check" size={13} />{ui.takeOver}</span><span className="mk-btn">{ui.discard}</span></div>
+      <div className="mk-change__actions">
+        <span className={`mk-btn mk-btn--primary${step === 2 ? " is-cue" : ""}${step >= 3 ? " is-pressed" : ""}`}><Icon name="check" size={13} />{ui.takeOver}</span>
+        <span className="mk-btn">{ui.discard}</span>
+      </div>
     </div>
   );
 }
@@ -90,34 +95,98 @@ export function AppWindow({ ui, label }: { ui: Ui; label: string }) {
 }
 
 /** Kleine Ausschnitte für die Karten */
-export function MockPart({ kind, ui }: { kind: MockKind; ui: Ui }) {
-  if (kind === "handover") return (
-    <div className="mk-part" aria-hidden="true">
+/**
+ * Kleine Szene in einer Karte: zählt Schritte hoch, solange die Karte im Bild ist, und fängt dann von vorne an.
+ * Vor dem Start, ohne Skript und bei reduzierter Bewegung bleibt das fertige Bild (`rest`) stehen.
+ */
+function useScene(count: number, rest: number, ms = 1500) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(rest);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    let timer = 0;
+    const io = new IntersectionObserver(([e]) => {
+      clearInterval(timer);
+      if (!e.isIntersecting) return;
+      setStep(0);
+      timer = window.setInterval(() => setStep((s) => (s + 1) % count), ms);
+    }, { threshold: 0.4 });
+    io.observe(el);
+    return () => { io.disconnect(); clearInterval(timer); };
+  }, [count, ms]);
+  return [ref, step] as const;
+}
+
+const show = (on: boolean) => (on ? " is-in" : " is-out");
+
+/** Manager verteilt: Auftrag an Mila geht raus, Auftrag an Tom wartet, du gibst ihn frei */
+function Handover({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(6, 3);
+  return (
+    <div className="mk-part" aria-hidden="true" ref={ref}>
       <div className="mk-msg"><span className="mk-who"><Avatar name="Noah" />Noah</span><p>{ui.handoverAsk}</p></div>
-      <div className="mk-handover is-done"><Avatar name="Mila" /><span>{ui.sent}</span><Icon name="check" size={14} /></div>
-      <div className="mk-handover is-wait"><Avatar name="Tom" /><span>{ui.waits}</span><span className="mk-btn mk-btn--primary">{ui.approve}</span></div>
-    </div>
-  );
-  if (kind === "approval") return (
-    <div className="mk-part" aria-hidden="true">
-      <div className="mk-approval">
-        <div className="mk-approval__head"><Icon name="shield" size={15} /><b>{ui.approvalTitle}</b><em>{ui.always}</em></div>
-        <code>git push origin main</code>
-        <div className="mk-change__actions"><span className="mk-btn mk-btn--primary">{ui.allow}</span><span className="mk-btn">{ui.deny}</span></div>
+      <div className={`mk-handover mk-step${show(step >= 1)}${step >= 2 ? " is-done" : ""}`}>
+        <Avatar name="Mila" /><span>{ui.sent}</span>{step >= 2 ? <Icon name="check" size={14} /> : <i className="mk-dots" />}
+      </div>
+      <div className={`mk-handover mk-step${show(step >= 3)}${step >= 5 ? " is-done" : " is-wait"}`}>
+        <Avatar name="Tom" /><span>{step >= 5 ? ui.sent2 : ui.waits}</span>
+        {step >= 5 ? <Icon name="check" size={14} /> : <span className={`mk-btn mk-btn--primary${step === 3 ? " is-cue" : ""}${step === 4 ? " is-pressed" : ""}`}>{ui.approve}</span>}
       </div>
     </div>
   );
-  if (kind === "copy") return <div className="mk-part" aria-hidden="true"><ChangeCard ui={ui} diff /></div>;
+}
+
+/** Wichtiger Befehl: wird eingetippt, wartet auf dich, du erlaubst */
+function Approval({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(5, 2);
   return (
-    <div className="mk-part" aria-hidden="true">
-      <p className="mk-inbox__title"><Icon name="inbox" size={14} />{ui.inboxTitle}<span>2</span></p>
-      {([["Rita", "app", ui.q1], ["Tom", "shop", ui.q2]] as const).map(([who, project, q]) => (
-        <div key={who} className="mk-inbox">
+    <div className="mk-part" aria-hidden="true" ref={ref}>
+      <div className={`mk-approval${step >= 4 ? " is-allowed" : ""}`}>
+        <div className="mk-approval__head"><Icon name="shield" size={15} /><b>{ui.approvalTitle}</b><em>{ui.always}</em></div>
+        <code><span key={step >= 1 ? "a" : "b"} className={step === 1 ? "mk-type" : step === 0 ? "mk-type is-empty" : ""}>git push origin main</span></code>
+        <div className="mk-change__actions">
+          {step >= 4
+            ? <span className="mk-allowed"><Icon name="check" size={13} />{ui.allowed}</span>
+            : <><span className={`mk-btn mk-btn--primary${step === 2 ? " is-cue" : ""}${step === 3 ? " is-pressed" : ""}`}>{ui.allow}</span><span className="mk-btn">{ui.deny}</span></>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Eigene Kopie: Dateien und Zeilen erscheinen, du übernimmst */
+function Copy({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(5, 2);
+  return <div className="mk-part" aria-hidden="true" ref={ref}><ChangeCard ui={ui} diff step={Math.min(step, 3)} /></div>;
+}
+
+/** Fragen kommen an, du antwortest Rita, ihre Frage ist erledigt */
+function Inbox({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(6, 2);
+  const open = step === 0 ? 0 : step === 1 ? 1 : step >= 5 ? 1 : 2;
+  return (
+    <div className="mk-part" aria-hidden="true" ref={ref}>
+      <p className="mk-inbox__title"><Icon name="inbox" size={14} />{ui.inboxTitle}<span key={open} className="mk-count">{open}</span></p>
+      {([["Rita", "app", ui.q1, 1], ["Tom", "shop", ui.q2, 2]] as const).map(([who, project, q, at]) => (
+        <div key={who} className={`mk-inbox mk-step${show(step >= at && !(who === "Rita" && step >= 5))}`}>
           <span className="mk-who"><Avatar name={who} />{who}<small>{project}</small></span>
           <p>{q}</p>
-          <div className="mk-inbox__answer"><span>{ui.answer}</span><span className="mk-btn">{ui.send}</span></div>
+          <div className="mk-inbox__answer">
+            {who === "Rita" && step >= 3
+              ? <span key="r" className="mk-reply"><span className={step === 3 ? "mk-type" : ""}>{ui.reply1}</span></span>
+              : <span>{ui.answer}</span>}
+            <span className={`mk-btn${who === "Rita" && step === 4 ? " mk-btn--primary is-pressed" : ""}`}>{ui.send}</span>
+          </div>
         </div>
       ))}
     </div>
   );
+}
+
+export function MockPart({ kind, ui }: { kind: MockKind; ui: Ui }) {
+  if (kind === "handover") return <Handover ui={ui} />;
+  if (kind === "approval") return <Approval ui={ui} />;
+  if (kind === "copy") return <Copy ui={ui} />;
+  return <Inbox ui={ui} />;
 }
