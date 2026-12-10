@@ -4,6 +4,7 @@ import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { loader } from "@monaco-editor/react";
 import { App } from "./App";
 import { applyAppearance, loadAppearance } from "./appearance";
+import { initGlass } from "./glass";
 import "@fontsource-variable/geist";
 import "./styles.css";
 
@@ -32,4 +33,5 @@ try {
 } catch { /* gesperrt: dann eben nur über unhandledrejection */ }
 
 applyAppearance(loadAppearance());
+void initGlass();
 createRoot(document.getElementById("root")!).render(<App />);

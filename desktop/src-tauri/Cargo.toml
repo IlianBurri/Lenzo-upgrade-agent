@@ -32,5 +32,12 @@ lto = true
 codegen-units = 1
 strip = true
 
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+window-vibrancy = "0.6"
+
+# Durchsichtiges Fenster für das Glas (tauri.macos.conf.json: macOSPrivateApi)
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_System_Power"] }

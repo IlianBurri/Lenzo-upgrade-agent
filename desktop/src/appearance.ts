@@ -1,6 +1,7 @@
 // Aussehen der App, frei einstellbar wie bei Hermes: fertige Stile oder jedes Detail einzeln.
 // Farbwelt (Flächen und Text), Hell/Dunkel/System, Akzent (auch eigene Farbe), Schrift, Schriftgrösse, Ecken, Dichte,
 // Breite der Seitenleiste, Bewegung. Wird als data-Attribute und CSS-Variablen auf <html> gesetzt.
+import { glassTheme } from "./glass";
 
 export type Theme = "dunkel" | "hell" | "system";
 export type Accent = "neutral" | "messing" | "petrol" | "violett" | "rose" | "gruen" | "blau" | "orange" | "systemblau" | "eigene";
@@ -176,5 +177,6 @@ export function applyAppearance(a: Appearance, prefersDark = matchMedia("(prefer
   el.dataset.motion = a.motion;
   const vars = appearanceVars(a, resolved);
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+  glassTheme(resolved);
   return resolved;
 }

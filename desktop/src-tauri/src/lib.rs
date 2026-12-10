@@ -9,6 +9,7 @@ mod copies;
 mod drafts;
 mod files;
 mod git;
+mod glass;
 mod github;
 mod keys;
 mod llm;
@@ -58,7 +59,7 @@ pub fn run() {
         .manage(discord::Bot::default())
         .manage(slack::Bot::default())
         .manage(power::Awake::default())
-        .setup(|app| { browsectl::start_bridge(app.handle().clone()); Ok(()) })
+        .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             files::set_root,
             files::close_root,
@@ -183,6 +184,7 @@ pub fn run() {
             slack::sl_resume,
             slack::sl_manifest,
             power::awake_set,
+            glass::glass_mode,
             oauth::open_link,
             workspace::ws_connect,
             workspace::ws_status,
