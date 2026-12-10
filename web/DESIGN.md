@@ -1,16 +1,17 @@
 # Design der Startseite (lenzo.fun)
 
-Stand 9. Dez. 2026. Vorbild für Aufbau und Ruhe ist die Seite von DeepSeek Harness: wenig Teile, viel Luft, die App
-im Mittelpunkt. Farben, Schrift und Wörter sind die von Lenzo.
+Stand 9. Dez. 2026. Ruhig wie DeepSeek Harness, aber mit eigenem Aufbau: wenig Teile, viel Luft, Text links und die App
+rechts. Überschriften der Abschnitte stehen links. Farben, Schrift und Wörter sind die von Lenzo.
 
 ## Aufbau
 
 1. **Leiste:** Logo links, rechts Sprache, hell/dunkel, GitHub, Herunterladen. Ganz oben liegt sie ohne Rand auf der
    Seite. Beim Scrollen zieht sie sich zu einer schwebenden Glas-Pille zusammen (durchscheinend, unscharfer Hintergrund,
    feine helle Kante) und gleitet ein Stück nach unten.
-2. **Titel:** zentriert, darüber «Open Source», darunter ein Satz, zwei Knöpfe und ein Hinweis. Dahinter ein grosser,
+2. **Titel:** links bündig, darüber «Open Source», darunter ein Satz, zwei Knöpfe und ein Hinweis. Rechts daneben die
+   App, bis an den rechten Rand; schmal steht sie darunter. Dahinter ein grosser,
    weicher Schein von rechts wie bei DeepSeek (Silber, dann das Blau des Funkens, dann dunkel), der sehr langsam
-   wandert. Darunter die App in einem Fenster wie auf dem Mac (Titelleiste mit drei Punkten), aus Glas: Seitenleiste
+   wandert. Die App steht in einem Fenster wie auf dem Mac (Titelleiste mit drei Punkten), aus Glas: Seitenleiste
    und Titelleiste lassen den Schein unscharf durch.
 3. **Vier Karten** im 2×2-Raster, je Titel, ein Satz und ein Ausschnitt aus der App.
 4. **Loslegen:** Desktop-App (Download aus den GitHub-Releases) und Terminal (Einzeiler zum Kopieren).

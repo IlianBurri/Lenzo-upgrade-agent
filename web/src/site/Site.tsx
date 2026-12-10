@@ -1,5 +1,5 @@
 // Die Startseite von Lenzo. Englisch unter /, Deutsch unter /de, Chinesisch unter /zh. Schlicht wie DeepSeek Harness:
-// Leiste, Titel mit App-Fenster, vier Karten, Loslegen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
+// Leiste, Titel links mit App-Fenster rechts, vier Karten, Loslegen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
 // gebaut (AppMock.tsx), nicht fotografiert. Dunkel ist Standard. Licht nur hinter dem Titel, Glas in der Leiste und im App-Fenster davor.
 import { useEffect, useState, type CSSProperties } from "react";
 import { AppWindow, MockPart } from "./AppMock";
@@ -109,16 +109,18 @@ export function Site({ lang }: { lang: Lang }) {
         <section className="lz-hero" aria-labelledby="lz-hero-title">
           {/* Weicher Schein von rechts wie bei DeepSeek, das App-Fenster davor ist aus Glas */}
           <div className="lz-hero__light" aria-hidden="true" />
-          <div className="lz-wrap">
-            <span className="lz-badge" data-reveal>{c.hero.badge}</span>
-            <h1 id="lz-hero-title" data-reveal style={{ "--i": 1 } as CSSProperties}>{c.hero.title}</h1>
-            <p className="lz-hero__lead" data-reveal style={{ "--i": 2 } as CSSProperties}>{c.hero.lead}</p>
-            <div className="lz-hero__actions" data-reveal style={{ "--i": 3 } as CSSProperties}>
-              <a className="lz-btn lz-btn--primary" href={DOWNLOAD}>{c.hero.download}</a>
-              <a className="lz-btn lz-btn--ghost" href={REPO}><GitHubMark /> {c.hero.github}</a>
+          {/* Links der Text, rechts die App in einem Fenster wie auf dem Mac, rechts leicht angeschnitten */}
+          <div className="lz-wrap lz-hero__grid">
+            <div className="lz-hero__text">
+              <span className="lz-badge" data-reveal>{c.hero.badge}</span>
+              <h1 id="lz-hero-title" data-reveal style={{ "--i": 1 } as CSSProperties}>{c.hero.title}</h1>
+              <p className="lz-hero__lead" data-reveal style={{ "--i": 2 } as CSSProperties}>{c.hero.lead}</p>
+              <div className="lz-hero__actions" data-reveal style={{ "--i": 3 } as CSSProperties}>
+                <a className="lz-btn lz-btn--primary" href={DOWNLOAD}>{c.hero.download}</a>
+                <a className="lz-btn lz-btn--ghost" href={REPO}><GitHubMark /> {c.hero.github}</a>
+              </div>
+              <p className="lz-hero__note" data-reveal style={{ "--i": 3 } as CSSProperties}>{c.hero.note}</p>
             </div>
-            <p className="lz-hero__note" data-reveal style={{ "--i": 3 } as CSSProperties}>{c.hero.note}</p>
-            {/* Die App in einem Fenster wie auf dem Mac, mit den drei Punkten */}
             <div className="lz-hero__shot" data-reveal style={{ "--i": 4 } as CSSProperties}>
               <AppWindow ui={c.ui} label={c.hero.alt} />
             </div>
