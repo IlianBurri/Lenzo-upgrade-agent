@@ -207,6 +207,7 @@ function Chat({ agent, state }: { agent: AgentView; state: State }) {
         {agent.branch && <span className="chip chip--muted" title="Eigener Worktree"><Icon name="branch" size={13} />{agent.branch}</span>}
         {state.git && agent.id !== "agent" && <>
           <button className="btn btn--small" onClick={() => run("diff")}><Icon name="diff" size={14} />Änderungen</button>
+          <button className="btn btn--small" title="Lässt die Tests des Projekts in seiner Kopie laufen (fragt vorher)" onClick={() => run("verify")}><Icon name="task" size={14} />Prüfen</button>
           <button className="btn btn--small" onClick={() => run("takeover")}><Icon name="merge" size={14} />Übernehmen</button>
         </>}
       </header>

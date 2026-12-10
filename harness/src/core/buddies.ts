@@ -19,6 +19,8 @@ export interface Buddy {
   model?: string;
   /** Dein persönlicher Buddy: kennt das Team und verteilt Arbeit. Höchstens einer. */
   personal?: boolean;
+  /** Kostenlimit pro Sitzung in Dollar; ohne Angabe kein Limit */
+  budget?: number;
   scope: Scope;
 }
 
@@ -59,6 +61,7 @@ export function cleanBuddy(x: unknown, scope: Scope): Buddy | null {
     provider: isProvider(b.provider) && b.provider !== "claude" ? b.provider : undefined,
     model: typeof b.model === "string" && b.model.trim() ? b.model.trim().slice(0, 80) : undefined,
     personal: b.personal === true || undefined,
+    budget: typeof b.budget === "number" && b.budget > 0 && b.budget <= 10_000 ? b.budget : undefined,
     scope,
   };
 }

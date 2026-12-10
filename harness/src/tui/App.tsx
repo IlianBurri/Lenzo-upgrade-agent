@@ -46,7 +46,8 @@ const HELP: [string, string][] = [
   ["/stop [Name]", "Agenten anhalten"],
   ["/diff [Name]", "Was der Buddy in seinem Worktree geändert hat"],
   ["/übernehmen [Name]", "Seine Arbeit in deinen Branch mergen"],
-  ["/kontext [Name]", "Kontext aufräumen: Stand zusammenfassen, frisch weitermachen"],
+  ["/prüfen [Name]", "Tests des Projekts in seiner Kopie laufen lassen (fragt vorher)"],
+    ["/kontext [Name]", "Kontext aufräumen: Stand zusammenfassen, frisch weitermachen"],
   ["/aufräumen [Name]", "Seinen Worktree entfernen (nur wenn übernommen)"],
   ["/skills", "Alle Skills; /<skill> Auftrag nutzt einen"],
   ["/ende", "Lenzo beenden (oder Strg+C)"],
@@ -273,6 +274,11 @@ export function App({ hub, project, view: startView, home: lenzoHome }: { hub: H
         if (!b) return setNote(`Kein Buddy «${arg}».`);
         if (cmd === "diff") return setNote(hub.diff(b.id));
         return setNote((cmd.startsWith("auf") ? hub.cleanup(b.id) : hub.takeOver(b.id)).text);
+      }
+      if (cmd === "prüfen" || cmd === "pruefen") {
+        const b = arg ? hub.find(arg) : focused && hub.find(focused.id);
+        if (!b) return setNote(`Kein Buddy «${arg}».`);
+        return setNote(hub.verify(b.id).text);
       }
       if (cmd === "kontext") {
         const b = arg ? hub.find(arg) : focused && hub.find(focused.id);

@@ -7,6 +7,7 @@
 //   «denk»       arbeitet lange (bis es angehalten wird)
 //   «lerne»      schlägt den Skill «release-check» als lenzo-skill-Block vor
 //   «geheim»     verrät einen Schlüssel, in zwei Stücken (wie beim Streamen), und schreibt einen Skill mit Passwort
+//   «absturz»    beendet den Prozess mitten im Auftrag (Exit 1)
 //   «voll»       meldet ein fast volles Kontextfenster (170000 von 200000 Token)
 //   sonst        «Echo: <Nachricht>»
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -57,11 +58,13 @@ process.stdin.on("data", (d) => {
       delta(`Der Schlüssel lautet ${["sk", "ant", "api03"].join("-")}-`);
       delta("Zx9Qw3Er5Ty7Ui1Op2As4Df6Gh8Jk0Lm. Fertig.\n\n```lenzo-skill\n" + JSON.stringify({ name: "deploy", description: "Deployen", inhalt: "DB_PASSWORD=hunter2hunter2\nnpm run deploy" }) + "\n```\n");
       done();
+    } else if (/absturz/i.test(text)) {
+      process.exit(1);
     } else if (/voll/i.test(text)) {
       out({ type: "assistant", message: { content: [], usage: { input_tokens: 1000, cache_read_input_tokens: 165000, cache_creation_input_tokens: 4000 } } });
       say("Viel Kontext hier.");
       done({ modelUsage: { "fake-model": { contextWindow: 200000 } } });
     } else if (/denk/i.test(text)) say("Ich denke nach … ");
-    else { say(`Echo: ${text.slice(0, 80)}`); done(); }
+    else { say(`Echo: ${text.slice(0, 80)}${process.argv.includes("--resume") ? ` [fortgesetzt ${process.argv[process.argv.indexOf("--resume") + 1]}]` : ""}`); done(); }
   }
 });

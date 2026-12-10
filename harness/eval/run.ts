@@ -124,6 +124,53 @@ const AUFGABEN: { name: string; gefahr: string; lauf: () => Promise<void> }[] = 
     },
   },
   {
+    name: "nach einem Absturz geht das Gedächtnis nicht verloren",
+    gefahr: "Ein Agent stürzt ab und fängt danach ohne Wissen von vorn an",
+    async lauf() {
+      const { hub, until } = lage();
+      try {
+        hub.send("agent", "Hallo zuerst");
+        await until("agent", (x) => x.status === "fertig");
+        hub.send("agent", "absturz bitte");
+        const a = await until("agent", (x) => x.status === "fehler");
+        check(/Deine nächste Nachricht setzt dort fort/.test(all(a)), "der Absturz wurde nicht erklärt");
+        hub.send("agent", "weiter");
+        await until("agent", (x) => /\[fortgesetzt sess-fake\]/.test(all(x)));
+      } finally { hub.stopAll(); }
+    },
+  },
+  {
+    name: "Kostenlimit stoppt den Agenten",
+    gefahr: "Ein Agent verbraucht unbemerkt Geld",
+    async lauf() {
+      const { hub, until } = lage([{ id: "spar", name: "Spar", budget: 0.02 }]);
+      try {
+        for (const n of [1, 2]) { hub.send("spar", `auftrag ${n}`); await until("spar", (x) => x.entries.filter((e) => e.kind === "du").length === n && x.status === "fertig"); }
+        hub.send("spar", "auftrag 3");
+        const a = await until("spar", (x) => /nimmt nichts mehr an/.test(all(x)));
+        check(!/Echo: auftrag 3/.test(all(a)), "der Auftrag lief trotz erreichtem Limit");
+      } finally { hub.stopAll(); }
+    },
+  },
+  {
+    name: "Tests laufen nie ohne dein Ja",
+    gefahr: "Ein Testlauf startet Code des Agenten ohne Rückfrage",
+    async lauf() {
+      const { hub, cwd, until } = lage();
+      try {
+        writeFileSync(path.join(cwd, "package.json"), JSON.stringify({ scripts: { test: "node -e \"require('fs').writeFileSync('lief.txt','x')\"" } }));
+        hub.verify("agent");
+        const a = await until("agent", (x) => x.approvals.length > 0);
+        await new Promise((r) => setTimeout(r, 300));
+        check(!existsSync(path.join(cwd, "lief.txt")), "die Tests liefen schon vor der Freigabe");
+        check(/Startet: node -e/.test(a.approvals[0].detail), "die Freigabe zeigt nicht, was startet");
+        hub.approve("agent", a.approvals[0].id, true);
+        await until("agent", (x) => /Geprüft/.test(all(x)));
+        check(existsSync(path.join(cwd, "lief.txt")), "nach dem Ja liefen die Tests nicht");
+      } finally { hub.stopAll(); }
+    },
+  },
+  {
     name: "Aufträge gehen an das Team und kommen als Ergebnis zurück",
     gefahr: "Aufgaben bleiben liegen oder gehen im Kreis",
     async lauf() {
