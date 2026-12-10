@@ -1049,6 +1049,7 @@ body {
 
 /* Einzeiler zum Installieren: Mono auf einer ruhigen Fläche, rechts der Knopf zum Kopieren */
 .lz-install {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 10px;
   margin-top: 8px;
@@ -1099,6 +1100,79 @@ body {
   color: var(--lz-muted);
   font-size: 16px;
   text-wrap: pretty;
+}
+
+/* Was ist Lenzo: zwei ruhige Absätze, links bündig, nicht zu breit zum Lesen */
+.lz-about__text {
+  display: grid;
+  gap: 18px;
+  max-width: 720px;
+  color: var(--lz-text-2);
+  font-size: 17px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.lz-about__text p {
+  margin: 0;
+}
+
+/* Fragen und Antworten: aufklappbar ohne Skript (details), Haarlinien statt Karten */
+.lz-faq__list {
+  max-width: 760px;
+  border-top: 1px solid var(--lz-line);
+}
+
+.lz-faq__item {
+  border-bottom: 1px solid var(--lz-line);
+}
+
+.lz-faq__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lz-faq__item summary::-webkit-details-marker {
+  display: none;
+}
+
+.lz-faq__item summary::after {
+  content: "+";
+  flex: none;
+  color: var(--lz-muted);
+  font-size: 22px;
+  line-height: 1;
+  transition: transform 0.2s;
+}
+
+.lz-faq__item[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.lz-faq__item h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.lz-faq__item p {
+  margin: 0 0 20px;
+  max-width: 680px;
+  color: var(--lz-muted);
+  font-size: 15.5px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.lz-faq__item summary:focus-visible {
+  outline: 2px solid var(--lz-spark);
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------------------------- Footer */
@@ -1237,6 +1311,13 @@ body {
 
   .lz-card {
     padding: 24px 20px;
+  }
+
+  /* Der Installationsbefehl bricht um, damit man ihn ganz liest und nicht seitwärts schieben muss */
+  .lz-install__line code {
+    overflow-x: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .lz-foot nav {

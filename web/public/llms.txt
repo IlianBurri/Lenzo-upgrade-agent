@@ -1,0 +1,23 @@
+# Lenzo
+
+> Lenzo is a free, open-source harness for AI coding agents (agentic coding). It runs a team of agents with Claude Code or Codex on your own machine. Each agent works in its own git copy of your project, a manager agent hands out the tasks, and nothing reaches your code until you take it over. Important steps such as git push, rm -rf or sudo always wait for your approval. No account, no data collected, Apache-2.0 license.
+
+Lenzo is a desktop app (Windows, Linux) and a terminal program (Linux, macOS, Node 20). `lenzo web` opens the same agents in a browser, on your own computer only. It is not a language model: you use your own Claude Code or Codex subscription.
+
+## Key facts
+
+- What it is: an agent harness that manages tools, permissions, memory and checks around AI coding agents.
+- Works with: Claude Code and Codex (your own subscription).
+- Price: free forever, open source under Apache-2.0.
+- Safety: one git copy per agent, three approval levels (off, ask, free), important commands always ask, API keys and passwords are hidden in what Lenzo shows, saves and passes between agents.
+- Privacy: runs locally, no account, collects no data.
+- Install in the terminal: `curl -fsSL https://lenzo.fun/install.sh | sh`
+
+## Links
+
+- [Home (English)](https://lenzo.fun/): overview, features, questions and answers
+- [Startseite (Deutsch)](https://lenzo.fun/de): Übersicht, Funktionen, Fragen und Antworten
+- [首页（中文）](https://lenzo.fun/zh): 概览、功能、常见问题
+- [Source code and downloads](https://github.com/IlianBurri/Lenzo-upgrade-agent): GitHub repository and releases
+- [Install script](https://lenzo.fun/install.sh): the one-line installer for the terminal version
+- [Privacy](https://lenzo.fun/datenschutz): what is (not) collected

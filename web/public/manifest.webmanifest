@@ -1,7 +1,7 @@
 {
   "name": "Lenzo",
   "short_name": "Lenzo",
-  "description": "Library-Updates mit Agents: Läufe, Reports, Zeitplan",
+  "description": "Open-Source-Harness für KI-Coding-Agenten: ein Team, jeder Agent in eigener Kopie, du gibst frei",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

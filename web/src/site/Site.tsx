@@ -1,5 +1,5 @@
 // Die Startseite von Lenzo. Englisch unter /, Deutsch unter /de, Chinesisch unter /zh. Schlicht wie DeepSeek Harness:
-// Leiste, Titel links mit App-Fenster rechts, vier Karten, Loslegen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
+// Leiste, Titel links mit App-Fenster rechts, vier Karten, Was ist Lenzo, Loslegen, Fragen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
 // gebaut (AppMock.tsx), nicht fotografiert. Dunkel ist Standard. Licht nur hinter dem Titel, Glas in der Leiste und im App-Fenster davor.
 import { useEffect, useState, type CSSProperties } from "react";
 import { AppWindow, MockPart } from "./AppMock";
@@ -142,6 +142,15 @@ export function Site({ lang }: { lang: Lang }) {
           </div>
         </section>
 
+        <section className="lz-section lz-about" aria-labelledby="lz-about-title">
+          <div className="lz-wrap">
+            <h2 id="lz-about-title" className="lz-title" data-reveal>{c.about.title}</h2>
+            <div className="lz-about__text" data-reveal>
+              {c.about.text.map((t) => <p key={t}>{t}</p>)}
+            </div>
+          </div>
+        </section>
+
         <section className="lz-section" id="start" aria-labelledby="lz-start-title">
           <div className="lz-wrap">
             <h2 id="lz-start-title" className="lz-title" data-reveal>{c.start.title}</h2>
@@ -156,6 +165,20 @@ export function Site({ lang }: { lang: Lang }) {
                 <p>{c.start.terminal.text}</p>
                 <Install c={c} />
               </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="lz-section lz-faq" aria-labelledby="lz-faq-title">
+          <div className="lz-wrap">
+            <h2 id="lz-faq-title" className="lz-title" data-reveal>{c.faq.title}</h2>
+            <div className="lz-faq__list" data-reveal>
+              {c.faq.items.map((f) => (
+                <details key={f.q} className="lz-faq__item">
+                  <summary><h3>{f.q}</h3></summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
             </div>
           </div>
         </section>

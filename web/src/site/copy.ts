@@ -12,13 +12,16 @@ export const LANGS: { id: Lang; label: string; href: string }[] = [
   { id: "zh", label: "中文", href: "/zh" },
 ];
 
+export interface Faq { q: string; a: string }
+
 export type MockKind = "handover" | "approval" | "copy" | "inbox";
 export interface Feature { title: string; text: string; ui: MockKind }
 
 const en = {
   meta: {
-    title: "Lenzo: Your agents work. You decide",
-    description: "Lenzo is a free, open-source desktop app for a team of coding agents. Each one works in its own copy of your project and stops for your OK before anything you can't take back.",
+    title: "Lenzo: Open-source harness for AI coding agents",
+    description: "Free, open-source harness for AI coding agents. Run a team with Claude Code or Codex, each in its own git copy, and approve every risky step yourself.",
+    keywords: "AI coding agents, agentic coding, agent harness, multi-agent, Claude Code, Codex, open source, git worktree, human in the loop, local AI agents, coding agent team",
   },
   nav: { skip: "Skip to content", download: "Download", home: "Lenzo, home", theme: "Switch light and dark", lang: "Language" },
   hero: {
@@ -56,6 +59,25 @@ const en = {
     q1: "Should the limit apply to signed-in customers too?", q2: "May I update the lock file for the new test library?",
     answer: "Your answer", reply1: "Yes, for everyone.", send: "Send",
   },
+  about: {
+    title: "What is Lenzo?",
+    text: [
+      "Lenzo is an open-source agent harness for agentic coding: a desktop app and a command line tool that run a team of AI coding agents on your own machine. It works with your Claude Code or Codex subscription, so there is no extra account and Lenzo collects no data.",
+      "Every agent has a name, a role, its own rights and its own model, and works in its own git copy of your project. A manager agent splits a job and hands out the tasks. Nothing reaches your code until you take it over, and important steps such as git push, rm -rf or sudo always wait for your OK.",
+    ],
+  },
+  faq: {
+    title: "Questions and answers",
+    items: [
+      { q: "What is an agent harness?", a: "An agent harness is the layer around an AI model that manages its tools, permissions, memory and checks. Lenzo is a harness for AI coding agents: it decides what each agent may do, shows you every change and asks before anything risky." },
+      { q: "Which AI coding agents does Lenzo work with?", a: "Lenzo runs Claude Code and Codex with your own subscription. Lenzo is not a model and does not sell one: you bring the agent, Lenzo organizes the team around it." },
+      { q: "Is Lenzo free?", a: "Yes. Lenzo is free and open source under the Apache 2.0 license, with no account and no paid plan. You only pay for your own Claude Code or Codex subscription." },
+      { q: "How does Lenzo keep agents from breaking my code?", a: "Each agent works in its own git copy of your project, so agents never overwrite each other or your files. You see every changed line and take it over or throw it away. The desktop app can also run your project's tests before you take changes over." },
+      { q: "Does Lenzo send my code or data anywhere?", a: "No. Lenzo runs on your machine, has no account and collects no data. Your agents talk to their provider the same way Claude Code or Codex would on their own. Lenzo also hides API keys and passwords in what it shows, saves and passes between agents." },
+      { q: "Which systems does Lenzo run on?", a: "The desktop app is built for Windows and Linux. The terminal version runs on Linux and macOS with Node 20 and installs with one command. With lenzo web it also opens in your browser, on your computer only." },
+      { q: "How is Lenzo different from using Claude Code or Codex directly?", a: "Lenzo adds what a single agent session lacks: a team with roles and a manager, one copy of the project per agent, three approval levels, one inbox for all questions, plus skills and memory that carry over between sessions." },
+    ] as Faq[],
+  },
   start: {
     title: "Get started",
     desktop: { title: "Desktop app", text: "Windows and Linux. The app speaks German for now.", button: "Download" },
@@ -74,8 +96,9 @@ type Copy = typeof en;
 
 const de: Copy = {
   meta: {
-    title: "Lenzo: Deine Agenten arbeiten. Du entscheidest",
-    description: "Lenzo ist eine kostenlose Open-Source-Desktop-App für ein Team aus Coding-Agenten. Jeder arbeitet in seiner eigenen Kopie deines Projekts und wartet auf dein OK, bevor etwas passiert, das sich nicht zurücknehmen lässt.",
+    title: "Lenzo: Open-Source-Harness für KI-Coding-Agenten",
+    description: "Kostenloser Open-Source-Harness für KI-Coding-Agenten. Ein Team mit Claude Code oder Codex, jeder Agent in seiner eigenen Git-Kopie, und du gibst jeden riskanten Schritt selbst frei.",
+    keywords: "KI-Coding-Agenten, agentisches Programmieren, Agent Harness, Multi-Agenten, Claude Code, Codex, Open Source, Git Worktree, Human in the Loop, lokale KI-Agenten, Coding-Agent-Team",
   },
   nav: { skip: "Zum Inhalt springen", download: "Herunterladen", home: "Lenzo, Startseite", theme: "Hell und dunkel wechseln", lang: "Sprache" },
   hero: {
@@ -113,6 +136,25 @@ const de: Copy = {
     q1: "Soll das Limit auch für angemeldete Kunden gelten?", q2: "Darf ich die Lock-Datei für die neue Test-Bibliothek aktualisieren?",
     answer: "Deine Antwort", reply1: "Ja, für alle.", send: "Senden",
   },
+  about: {
+    title: "Was ist Lenzo?",
+    text: [
+      "Lenzo ist ein Open-Source-Agent-Harness für agentisches Programmieren: eine Desktop-App und ein Kommandozeilen-Programm, die ein Team aus KI-Coding-Agenten auf deinem eigenen Rechner arbeiten lassen. Es nutzt dein Abo von Claude Code oder Codex, also gibt es kein zusätzliches Konto, und Lenzo sammelt keine Daten.",
+      "Jeder Agent hat einen Namen, eine Rolle, eigene Rechte und ein eigenes Modell und arbeitet in seiner eigenen Git-Kopie deines Projekts. Ein Manager-Agent teilt einen Auftrag auf und verteilt die Aufgaben. Nichts erreicht deinen Code, bevor du es übernimmst, und wichtige Schritte wie git push, rm -rf oder sudo warten immer auf dein OK.",
+    ],
+  },
+  faq: {
+    title: "Fragen und Antworten",
+    items: [
+      { q: "Was ist ein Agent-Harness?", a: "Ein Agent-Harness ist die Schicht um ein KI-Modell, die Werkzeuge, Rechte, Gedächtnis und Prüfungen verwaltet. Lenzo ist ein Harness für KI-Coding-Agenten: Es entscheidet, was jeder Agent darf, zeigt dir jede Änderung und fragt, bevor etwas Riskantes passiert." },
+      { q: "Mit welchen KI-Coding-Agenten funktioniert Lenzo?", a: "Lenzo startet Claude Code und Codex mit deinem eigenen Abo. Lenzo ist kein Modell und verkauft auch keines: Du bringst den Agenten mit, Lenzo organisiert das Team drumherum." },
+      { q: "Ist Lenzo kostenlos?", a: "Ja. Lenzo ist kostenlos und Open Source unter der Apache-2.0-Lizenz, ohne Konto und ohne Bezahlplan. Du zahlst nur dein eigenes Abo für Claude Code oder Codex." },
+      { q: "Wie verhindert Lenzo, dass Agenten meinen Code kaputt machen?", a: "Jeder Agent arbeitet in seiner eigenen Git-Kopie deines Projekts, also überschreiben sich Agenten nie gegenseitig und nicht deine Dateien. Du siehst jede geänderte Zeile und übernimmst sie oder verwirfst sie. Die Desktop-App kann außerdem die Tests deines Projekts laufen lassen, bevor du Änderungen übernimmst." },
+      { q: "Schickt Lenzo meinen Code oder meine Daten irgendwohin?", a: "Nein. Lenzo läuft auf deinem Rechner, hat kein Konto und sammelt keine Daten. Deine Agenten sprechen mit ihrem Anbieter so, wie Claude Code oder Codex es allein auch täten. Lenzo verbirgt außerdem API-Schlüssel und Passwörter in dem, was es anzeigt, speichert und zwischen Agenten weitergibt." },
+      { q: "Auf welchen Systemen läuft Lenzo?", a: "Die Desktop-App gibt es für Windows und Linux. Die Terminal-Version läuft auf Linux und macOS mit Node 20 und wird mit einem Befehl installiert. Mit lenzo web öffnet sie sich auch im Browser, nur auf deinem Rechner." },
+      { q: "Was ist der Unterschied zu Claude Code oder Codex pur?", a: "Lenzo ergänzt, was eine einzelne Agenten-Sitzung nicht hat: ein Team mit Rollen und einem Manager, eine Kopie des Projekts pro Agent, drei Freigabe-Stufen, einen Eingang für alle Fragen sowie Skills und Gedächtnis, die zwischen Sitzungen bleiben." },
+    ],
+  },
   start: {
     title: "Loslegen",
     desktop: { title: "Desktop-App", text: "Windows und Linux. Die App spricht im Moment Deutsch.", button: "Herunterladen" },
@@ -129,8 +171,9 @@ const de: Copy = {
 
 const zh: Copy = {
   meta: {
-    title: "Lenzo：智能体干活，你来决定",
-    description: "Lenzo 是一款免费开源的桌面应用，为你提供一支编程智能体团队。每个智能体都在项目的独立副本中工作，在执行任何无法撤销的操作之前都会等待你的确认。",
+    title: "Lenzo：面向 AI 编程智能体的开源 Harness",
+    description: "免费开源的 AI 编程智能体 Harness。用 Claude Code 或 Codex 组建团队，每个智能体在自己的 Git 副本中工作，每个有风险的步骤都由你批准。",
+    keywords: "AI 编程智能体, 智能体编程, Agent Harness, 多智能体, Claude Code, Codex, 开源, Git worktree, 人在回路, 本地 AI 智能体, 编程智能体团队",
   },
   nav: { skip: "跳到正文", download: "下载", home: "Lenzo 首页", theme: "切换浅色和深色", lang: "语言" },
   hero: {
@@ -167,6 +210,25 @@ const zh: Copy = {
     inboxTitle: "需要你处理",
     q1: "限流是否也适用于已登录的客户？", q2: "我可以为新的测试库更新锁文件吗？",
     answer: "你的回答", reply1: "是的，对所有人。", send: "发送",
+  },
+  about: {
+    title: "Lenzo 是什么？",
+    text: [
+      "Lenzo 是面向智能体编程（agentic coding）的开源 Agent Harness：一个桌面应用加一个命令行工具，让一支 AI 编程智能体团队在你自己的电脑上工作。它使用你自己的 Claude Code 或 Codex 订阅，因此不需要额外的账号，Lenzo 也不收集任何数据。",
+      "每个智能体都有名字、角色、独立的权限和独立的模型，并在你项目的独立 Git 副本中工作。管理者智能体会拆分任务并分配下去。在你采纳之前，任何改动都不会进入你的代码；git push、rm -rf、sudo 这类重要操作始终等待你的确认。",
+    ],
+  },
+  faq: {
+    title: "常见问题",
+    items: [
+      { q: "什么是 Agent Harness？", a: "Agent Harness 是围绕 AI 模型的一层，负责管理工具、权限、记忆和检查。Lenzo 是面向 AI 编程智能体的 Harness：它决定每个智能体可以做什么，向你展示每一处改动，并在有风险的操作之前先询问你。" },
+      { q: "Lenzo 支持哪些 AI 编程智能体？", a: "Lenzo 使用你自己的订阅来运行 Claude Code 和 Codex。Lenzo 本身不是模型，也不出售模型：智能体由你自带，Lenzo 负责组织它周围的团队。" },
+      { q: "Lenzo 免费吗？", a: "免费。Lenzo 免费开源，采用 Apache 2.0 许可证，无需账号，也没有付费方案。你只需要为自己的 Claude Code 或 Codex 订阅付费。" },
+      { q: "Lenzo 如何避免智能体搞坏我的代码？", a: "每个智能体都在你项目的独立 Git 副本中工作，所以智能体之间、以及对你的文件，都不会互相覆盖。你能看到每一行改动，并选择采纳或丢弃。桌面应用还可以在你采纳改动之前运行项目的测试。" },
+      { q: "Lenzo 会把我的代码或数据发送到别处吗？", a: "不会。Lenzo 在你的电脑上运行，没有账号，也不收集数据。你的智能体与其服务商的通信方式，与单独使用 Claude Code 或 Codex 时相同。Lenzo 还会在它显示、保存以及在智能体之间传递的内容中隐藏 API 密钥和密码。" },
+      { q: "Lenzo 可以在哪些系统上运行？", a: "桌面应用适用于 Windows 和 Linux。终端版本在 Linux 和 macOS 上运行，需要 Node 20，一条命令即可安装。使用 lenzo web，也可以在浏览器中打开，仅限你的电脑访问。" },
+      { q: "与直接使用 Claude Code 或 Codex 有什么区别？", a: "Lenzo 补上了单个智能体会话所缺少的东西：带角色和管理者的团队、每个智能体各自的项目副本、三级审批、集中处理所有问题的收件箱，以及可在会话之间延续的技能和记忆。" },
+    ],
   },
   start: {
     title: "开始使用",
