@@ -1,4 +1,5 @@
-// Profilbild eines Agenten: ein Symbol und eine Farbe, oder ein eigenes Bild.
+// Profilbild eines Agenten: ein freundlicher Roboterkopf in seiner Farbe (AgentAvatar.tsx), oder ein eigenes Bild.
+// Das gewählte Symbol bestimmt mit, wie der Kopf aussieht.
 // Ohne Auswahl wird es aus dem Namen erzeugt: gleicher Name ergibt immer dasselbe Bild. Kein Bilddienst, keine Datei.
 
 export type AvatarIcon =
@@ -45,4 +46,31 @@ export function resolveAvatar(name: string, choice?: AvatarChoice): { icon: Avat
   const color = choice?.color && /^#[0-9a-f]{6}$/i.test(choice.color) ? choice.color : avatarColor(name);
   const image = choice?.image?.startsWith("data:image/") ? choice.image : undefined;
   return { icon, color, image };
+}
+
+/** Was der Roboterkopf gerade tut: ruhig (blinzelt ab und zu), arbeitet (schaut herum), wartet auf dich (nickt) */
+export type AvatarMood = "ruhig" | "arbeitet" | "wartet";
+
+/** Aus dem Wort der Seitenleiste (sideModel.markOf) */
+export function moodOf(mark: string | null | undefined): AvatarMood {
+  return mark === "frage" ? "wartet" : mark === "arbeitet" ? "arbeitet" : "ruhig";
+}
+
+/** Bauteile des Roboterkopfs: Form, Augen, Mund, oben. Gleiche Eingabe ergibt immer denselben Kopf. */
+export interface Robot { shape: 0 | 1 | 2; eyes: 0 | 1 | 2 | 3; mouth: 0 | 1 | 2; top: 0 | 1 | 2; delay: number }
+
+export function robotOf(seed: string): Robot {
+  const key = seed.trim().toLowerCase();
+  // Jedes Bauteil mit eigenem Hash, damit sich die Teile unabhängig voneinander ändern
+  const pick = (part: string, n: number) => {
+    let h = 2166136261;
+    for (const ch of `${part}:${key}`) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
+    h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
+    return (h >>> 0) % n;
+  };
+  return {
+    shape: pick("form", 3) as Robot["shape"], eyes: pick("augen", 4) as Robot["eyes"], mouth: pick("mund", 3) as Robot["mouth"], top: pick("oben", 3) as Robot["top"],
+    // Damit nicht alle im Takt blinzeln
+    delay: pick("takt", 40) / 10,
+  };
 }

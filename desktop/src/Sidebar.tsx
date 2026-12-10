@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Bot, ChevronRight, CircleUserRound, Clock, Earth, Ellipsis, FolderOpen, Gauge, Github, Inbox, MessageSquare, Moon, PanelLeft, PanelRight, Plus, Search, Settings as SettingsIcon, Sparkles, SquarePen, Sun, Users, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
-import type { AvatarIcon } from "./avatar";
+import { moodOf, type AvatarIcon } from "./avatar";
 import type { ProjectSnapshot } from "./ProjectView";
 import { MARK_LABEL, loadFolded, markOf, saveFolded, topMark, type Mark, type Side } from "./sideModel";
 import { loadUser } from "./teammate";
@@ -138,7 +138,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, sh
                   <div key={a.id || "allgemein"} className={`side-row side-person${here && current.person === a.id ? " on" : ""}`}
                     onContextMenu={(e) => { e.preventDefault(); if (a.id) onPersonMenu(e.clientX, e.clientY, p.id, a.id); }}>
                     <button className="side-item" aria-current={here && current.person === a.id ? "true" : undefined} title={[a.name, a.title, a.manager ? "Manager dieses Projekts" : ""].filter(Boolean).join(" · ")} onClick={() => onPerson(p.id, a.id)}>
-                      {a.id ? <AgentAvatar name={a.name} size={18} /> : <MessageSquare size={15} aria-hidden="true" className="side-icon" />}
+                      {a.id ? <AgentAvatar name={a.name} size={18} mood={moodOf(markOf(a.status, a.asks))} /> : <MessageSquare size={15} aria-hidden="true" className="side-icon" />}
                       <span className="side-label side-two">{a.name}{a.note ? <small>{a.note}</small> : a.manager ? <small>Manager</small> : null}</span>
                       <MarkText mark={markOf(a.status, a.asks)} />
                     </button>
@@ -154,7 +154,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, sh
                     </button>
                     {r.agents.map((a) => (
                       <button key={a.id} className={`side-item ${p.remoteWin?.member === r.member && p.remoteWin.agent === a.id ? "on" : ""}`} title={`Chat von ${a.name} mitlesen`} onClick={() => onRemote(p.id, r.member, a.id)}>
-                        <AgentAvatar name={a.name} avatar={a.avatar ? { icon: a.avatar.icon as AvatarIcon | undefined, color: a.avatar.color } : undefined} size={18} />
+                        <AgentAvatar name={a.name} avatar={a.avatar ? { icon: a.avatar.icon as AvatarIcon | undefined, color: a.avatar.color } : undefined} size={18} mood={moodOf(markOf(a.status))} />
                         <span className="side-label side-two">{a.name}{a.workingFor ? <small>für {a.workingFor}</small> : null}</span>
                         <MarkText mark={markOf(a.status)} />
                       </button>

@@ -32,7 +32,8 @@ import { AiStatus, stateOfStep } from "./rare/AiStatus";
 import { WebSearch } from "./rare/WebSearch";
 import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
 import { EFFORTS, SendButton, effortSuffix, flyAway, useCharge, useRotatingPlaceholder } from "./rare/PromptBox";
-import { resolveAvatar } from "./avatar";
+import { moodOf, resolveAvatar } from "./avatar";
+import { markOf } from "./sideModel";
 import { ExerciseCard, type ExerciseAction } from "./ExerciseCard";
 import { LEVELS, canLearn, checkPrompt, checkShown, hideDraft, hintPrompt, hintShown, learnNote, loadLevel, parseExercise, parseGrade, saveLevel, solutionPrompt, solutionShown, type Exercise, type Level } from "./learn";
 import { parseDelegations, parseTeamProposal, teamBrief, withoutBlocks } from "./delegation";
@@ -1121,7 +1122,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       <div className="chat-head" onContextMenu={onHeadMenu && ((e) => { e.preventDefault(); onHeadMenu(e.clientX, e.clientY); })}>
         <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title="Agent, Modell und Verbindung">
           {profile
-            ? <AgentAvatar name={profile.name} size={28} />
+            ? <AgentAvatar name={profile.name} size={28} mood={moodOf(markOf(status))} />
             : <ProviderMark agent={agent} size={26} />}
           {/* Nur das Nötige: Name und was der Agent gerade tut. Modell, Rechte und Kosten stehen im Feld darunter. */}
           <span className="agent-chip-text">

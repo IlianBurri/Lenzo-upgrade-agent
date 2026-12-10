@@ -2050,3 +2050,16 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 :root[data-glass="native"] .shell.side-right .sidebar { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--text) 8%, transparent); }
 :root[data-glass="native"] .sidebar .side-item:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
 :root[data-glass="native"] .sidebar .side-item.on, :root[data-glass="native"] .sidebar .side-row.on { background: color-mix(in srgb, var(--text) 11%, transparent); }
+
+/* ===== Roboterköpfe (AgentAvatar.tsx): ruhig blinzeln, arbeiten schaut herum, warten nickt ===== */
+.robot-avatar { display: inline-block; border-radius: 0; background: none; overflow: visible; }
+.robot-avatar .ra-eyes, .robot-avatar .ra-look, .robot-avatar .ra-head { transform-box: fill-box; transform-origin: center; }
+.robot-avatar .ra-eyes { animation: ra-blink 5.5s ease-in-out infinite; animation-delay: var(--ra-delay, 0s); }
+.ra--arbeitet .ra-look { animation: ra-look 2.8s ease-in-out infinite; }
+.ra--arbeitet .ra-bulb { animation: ra-bulb 1.4s ease-in-out infinite; }
+.ra--wartet .ra-head { transform-origin: 50% 100%; animation: ra-nod 1.8s ease-in-out infinite; }
+@keyframes ra-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.12); } }
+@keyframes ra-look { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1.6px); } 60% { transform: translateX(1.6px); } }
+@keyframes ra-bulb { 50% { opacity: .35; } }
+@keyframes ra-nod { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-7deg); } 88% { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .robot-avatar * { animation: none !important; } }
