@@ -51,6 +51,7 @@ for (const [lang, { folder, htmlLang, locale }] of Object.entries(LANGS)) {
     <meta name="description" content="${esc(description)}" />
     <meta name="keywords" content="${esc(KEYWORDS[lang])}" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="google-site-verification" content="yc93PEIkJ1TDUIjqP_mujrxzHEmowtg4-0P16BkEYQw" />
     <link rel="canonical" href="${url}" />
     <link rel="alternate" hreflang="en" href="https://lenzo.fun/" />
     <link rel="alternate" hreflang="de" href="https://lenzo.fun/de" />
