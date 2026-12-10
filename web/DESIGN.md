@@ -8,9 +8,10 @@ im Mittelpunkt. Farben, Schrift und Wörter sind die von Lenzo.
 1. **Leiste:** Logo links, rechts Sprache, hell/dunkel, GitHub, Herunterladen. Ganz oben liegt sie ohne Rand auf der
    Seite. Beim Scrollen zieht sie sich zu einer schwebenden Glas-Pille zusammen (durchscheinend, unscharfer Hintergrund,
    feine helle Kante) und gleitet ein Stück nach unten.
-2. **Titel:** zentriert, darüber «Open Source», darunter ein Satz, zwei Knöpfe und ein Hinweis. Dahinter zwei weiche
-   Lichtflecken in der Farbe des Funkens, die sehr langsam wandern. Darunter die App in einem Fenster wie auf dem Mac
-   (Titelleiste mit drei Punkten).
+2. **Titel:** zentriert, darüber «Open Source», darunter ein Satz, zwei Knöpfe und ein Hinweis. Dahinter ein grosser,
+   weicher Schein von rechts wie bei DeepSeek (Silber, dann das Blau des Funkens, dann dunkel), der sehr langsam
+   wandert. Darunter die App in einem Fenster wie auf dem Mac (Titelleiste mit drei Punkten), aus Glas: Seitenleiste
+   und Titelleiste lassen den Schein unscharf durch.
 3. **Vier Karten** im 2×2-Raster, je Titel, ein Satz und ein Ausschnitt aus der App.
 4. **Loslegen:** Desktop-App (Download aus den GitHub-Releases) und Terminal (Einzeiler zum Kopieren).
 5. **Open Source:** kurzer Abschluss mit Link zu GitHub.
@@ -33,7 +34,8 @@ Die Desktop-App selbst spricht im Moment Deutsch, das steht in «Loslegen».
 
 - Dunkel ist Standard, hell umschaltbar. Tokens in `site.css` (`--lz-*`).
 - Schrift Geist, Code Geist Mono, für Chinesisch die Systemschrift (PingFang SC, Microsoft YaHei, Noto Sans SC).
-- Licht gibt es nur hinter dem Titel, Glas nur in der gescrollten Leiste. Sonst flach: keine Schatten, keine Verläufe.
+- Licht gibt es nur hinter dem Titel, Glas nur in der gescrollten Leiste und im App-Fenster im Titel. Sonst flach:
+  keine Schatten, keine Verläufe.
 - Nur Knöpfe sind rund (Pille), Karten und Fenster leicht gerundet (12px, innen 8–10px).
 
 ## Bewegung

@@ -1,6 +1,6 @@
 // Die Startseite von Lenzo. Englisch unter /, Deutsch unter /de, Chinesisch unter /zh. Schlicht wie DeepSeek Harness:
 // Leiste, Titel mit App-Fenster, vier Karten, Loslegen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
-// gebaut (AppMock.tsx), nicht fotografiert. Dunkel ist Standard. Licht nur hinter dem Titel, Glas nur in der Leiste.
+// gebaut (AppMock.tsx), nicht fotografiert. Dunkel ist Standard. Licht nur hinter dem Titel, Glas in der Leiste und im App-Fenster davor.
 import { useEffect, useState, type CSSProperties } from "react";
 import { AppWindow, MockPart } from "./AppMock";
 import { COPY, LANGS, type Lang } from "./copy";
@@ -107,8 +107,8 @@ export function Site({ lang }: { lang: Lang }) {
 
       <main id="main" tabIndex={-1}>
         <section className="lz-hero" aria-labelledby="lz-hero-title">
-          {/* Ruhiges Licht hinter dem Titel, wie bei DeepSeek: zwei weiche Flecken, die sich langsam bewegen */}
-          <div className="lz-hero__light" aria-hidden="true"><span /><span /></div>
+          {/* Weicher Schein von rechts wie bei DeepSeek, das App-Fenster davor ist aus Glas */}
+          <div className="lz-hero__light" aria-hidden="true" />
           <div className="lz-wrap">
             <span className="lz-badge" data-reveal>{c.hero.badge}</span>
             <h1 id="lz-hero-title" data-reveal style={{ "--i": 1 } as CSSProperties}>{c.hero.title}</h1>

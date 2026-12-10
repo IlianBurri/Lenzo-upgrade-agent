@@ -25,8 +25,10 @@
   --lz-glass: rgba(252, 252, 253, 0.62);
   --lz-glass-edge: rgba(11, 12, 14, 0.08);
   --lz-glass-shine: rgba(255, 255, 255, 0.7);
-  --lz-light-a: rgba(47, 104, 204, 0.16);  /* Licht hinter dem Titel, in der Farbe des Funkens */
-  --lz-light-b: rgba(120, 90, 220, 0.1);
+  --lz-hero-a: #b7c3d4;   /* Schein hinter dem Titel: hell, dann das Blau des Funkens */
+  --lz-hero-b: #d6e2f5;
+  --lz-hero-c: #dde6f3;
+  --lz-glass-tint: rgba(255, 255, 255, 0.45);
   color-scheme: light;
 }
 
@@ -46,8 +48,10 @@
   --lz-glass: rgba(16, 17, 19, 0.55);
   --lz-glass-edge: rgba(255, 255, 255, 0.09);
   --lz-glass-shine: rgba(255, 255, 255, 0.06);
-  --lz-light-a: rgba(64, 120, 235, 0.22);
-  --lz-light-b: rgba(120, 90, 220, 0.14);
+  --lz-hero-a: #7b8592;
+  --lz-hero-b: #1f4a86;
+  --lz-hero-c: #142f57;
+  --lz-glass-tint: rgba(255, 255, 255, 0.05);
   color-scheme: dark;
 }
 
@@ -259,48 +263,48 @@ body {
   text-align: center;
 }
 
-/* Zwei weiche Lichtflecken hinter dem Titel. Sie wandern sehr langsam, bei reduzierter Bewegung stehen sie still. */
+/* Licht hinter dem Titel wie bei DeepSeek: ein grosser, weicher Schein von rechts, von Silber über das Blau des
+   Funkens ins Dunkel, nach unten ausgeblendet. Er wandert sehr langsam; das App-Fenster davor ist aus Glas. */
 .lz-hero__light {
   position: absolute;
   inset: 0 0 auto;
   z-index: -1;
-  height: 900px;
+  height: 1500px;
   overflow: hidden;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
 }
 
-.lz-hero__light span {
+.lz-hero__light::before {
+  content: "";
   position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
+  inset: -10% -10%;
+  background:
+    radial-gradient(at 88% 46%, var(--lz-hero-a) 0%, var(--lz-hero-b) 36%, transparent 76%),
+    radial-gradient(at 12% 72%, var(--lz-hero-c) 0%, transparent 45%);
+  animation: lz-sheen 40s ease-in-out infinite alternate;
 }
 
-.lz-hero__light span:first-child {
-  top: -260px;
-  left: 50%;
-  width: 900px;
-  height: 560px;
-  margin-left: -560px;
-  background: radial-gradient(closest-side, var(--lz-light-a), transparent);
-  animation: lz-drift-a 18s ease-in-out infinite alternate;
+@keyframes lz-sheen {
+  to { transform: translate(-4%, 3%) scale(1.06); }
 }
 
-.lz-hero__light span:last-child {
-  top: -180px;
-  left: 50%;
-  width: 700px;
-  height: 480px;
-  margin-left: -60px;
-  background: radial-gradient(closest-side, var(--lz-light-b), transparent);
-  animation: lz-drift-b 22s ease-in-out infinite alternate;
+/* Das App-Fenster im Titel ist aus Glas: der Schein dahinter scheint unscharf durch die Seitenleiste */
+.lz-hero .lz-window {
+  background: var(--lz-glass-tint);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--lz-glass-edge);
 }
 
-@keyframes lz-drift-a {
-  to { transform: translate(120px, 40px) scale(1.08); }
+.lz-hero .lz-window__bar,
+.lz-hero .mk-side {
+  background: var(--lz-glass-tint);
 }
 
-@keyframes lz-drift-b {
-  to { transform: translate(-140px, 30px) scale(0.94); }
+.lz-hero .mk-chat {
+  background: color-mix(in srgb, var(--lz-bg) 92%, transparent);
 }
 
 .lz-badge {
@@ -1126,16 +1130,6 @@ body {
     display: none;
   }
 
-  .lz-hero__light span:first-child {
-    width: 520px;
-    margin-left: -300px;
-  }
-
-  .lz-hero__light span:last-child {
-    width: 420px;
-    margin-left: -40px;
-  }
-
   .lz-card {
     padding: 24px 20px;
   }
@@ -1150,7 +1144,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lz-hero__light span {
+  .lz-hero__light::before {
     animation: none;
   }
 
