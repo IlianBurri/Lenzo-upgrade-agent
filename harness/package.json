@@ -1,6 +1,6 @@
 {
   "name": "lenzo-harness",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
   "description": "Lenzo im Terminal: mehrere Agenten und Buddies, mit drei Stufen für Freigaben",
   "private": true,
@@ -12,6 +12,7 @@
     "build": "esbuild src/cli.tsx --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist/lenzo.mjs --banner:js=\"#!/usr/bin/env node\"",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
+    "eval": "tsx eval/run.ts",
     "release": "node scripts/release.mjs"
   },
   "dependencies": {

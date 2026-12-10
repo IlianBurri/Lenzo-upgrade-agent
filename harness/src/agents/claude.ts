@@ -9,6 +9,8 @@ export type ClaudeEvent =
   | { type: "permission"; requestId: string; tool: string; input: Record<string, unknown> }
   | { type: "cancel"; requestId: string }
   | { type: "result"; ok: boolean; text: string; cost: number }
+  /** Wie voll das Kontextfenster ist: Token der letzten Anfrage (Eingabe und Zwischenspeicher), `window` wenn bekannt */
+  | { type: "usage"; used: number; window?: number }
   | { type: "error"; text: string }
   | { type: "closed" };
 
@@ -92,7 +94,11 @@ export class ClaudeSession implements AgentSession {
       this.onEvent({ type: "text", text: String(e.event.delta.text ?? "") });
     } else if (e.type === "assistant") {
       for (const b of e.message?.content ?? []) if (b.type === "tool_use") this.onEvent({ type: "tool", name: String(b.name), input: b.input ?? {} });
+      const u = e.message?.usage;
+      if (u) this.onEvent({ type: "usage", used: Number(u.input_tokens ?? 0) + Number(u.cache_read_input_tokens ?? 0) + Number(u.cache_creation_input_tokens ?? 0) });
     } else if (e.type === "result") {
+      const window = Math.max(0, ...Object.values<any>(e.modelUsage ?? {}).map((m) => Number(m?.contextWindow ?? 0)));
+      if (window > 0) this.onEvent({ type: "usage", used: -1, window });
       this.onEvent({ type: "result", ok: !e.is_error, text: typeof e.result === "string" ? e.result : "", cost: Number(e.total_cost_usd ?? 0) });
     }
   }

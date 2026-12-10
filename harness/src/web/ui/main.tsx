@@ -196,6 +196,14 @@ function Chat({ agent, state }: { agent: AgentView; state: State }) {
           <span className="muted">{agent.title || agent.provider} · <span className={`status status--${agent.status}`}>{STATUS[agent.status]}</span></span>
         </div>
         <span className="spacer" />
+        {agent.context !== null && (
+          <span className={`chip chip--muted${agent.context >= 80 ? " chip--warn" : ""}`} title="Wie voll das Gedächtnis dieser Sitzung ist. Je voller, desto schlechter denkt der Agent.">
+            Kontext {agent.context} %
+          </span>
+        )}
+        {agent.context !== null && agent.context >= 50 && agent.status !== "arbeitet" && (
+          <button className="btn btn--small" title="Fasst den Stand zusammen und startet frisch" onClick={() => run("compact")}>Aufräumen</button>
+        )}
         {agent.branch && <span className="chip chip--muted" title="Eigener Worktree"><Icon name="branch" size={13} />{agent.branch}</span>}
         {state.git && agent.id !== "agent" && <>
           <button className="btn btn--small" onClick={() => run("diff")}><Icon name="diff" size={14} />Änderungen</button>

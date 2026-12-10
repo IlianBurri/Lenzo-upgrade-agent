@@ -7,6 +7,7 @@ import path from "node:path";
 import { ClaudeSession, type AgentSession, type ClaudeEvent } from "../agents/claude";
 import { CodexSession } from "../agents/codex";
 import { blockedTools, classify, decide, describe } from "../../../desktop/src/permissions";
+import { redact, type SecretKind } from "../../../desktop/src/redact";
 import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../../desktop/src/delegation";
 import { loadBuddies, PLAIN, type Buddy } from "./buddies";
 import { memoryPrompt } from "./memory";
@@ -39,6 +40,17 @@ interface Agent {
   rounds: number;
   /** Eigener Worktree des Buddys; ohne Git oder beim Agenten ohne Rolle: dein Checkout */
   worktree?: Worktree;
+  /** Rohtext der offenen Antwort; angezeigt wird nur die geschwärzte Fassung, damit auch ein Schlüssel auffällt, der in Stücken ankommt */
+  raw: string;
+  /** Was in dieser Antwort geschwärzt wurde */
+  hid: Set<SecretKind>;
+  /** Füllstand des Kontextfensters (Token), `window` 0 = unbekannt */
+  context: { used: number; window: number } | null;
+  warned: boolean;
+  /** Läuft gerade das Zusammenfassen für /aufräumen */
+  compacting: boolean;
+  /** Zusammenfassung aus der alten Sitzung, geht mit dem nächsten Auftrag in die frische */
+  seed?: string;
 }
 
 /** Was eine Oberfläche von einem Agenten sieht */
@@ -50,6 +62,8 @@ export interface AgentView {
   started: boolean; last: string;
   /** Branch des eigenen Worktrees, leer wenn er in deinem Checkout arbeitet */
   branch: string;
+  /** Wie voll das Kontextfenster ist, in Prozent; null, solange der Anbieter es nicht meldet */
+  context: number | null;
 }
 
 export interface HubOptions {
@@ -64,6 +78,10 @@ export interface HubOptions {
 const MAX_ENTRIES = 400;
 const MAX_PER_TURN = 3;
 const MAX_ROUNDS = 6;
+const DEFAULT_WINDOW = 200_000;
+/** Ab hier warnt Lenzo und bietet das Aufräumen an */
+export const CONTEXT_WARN = 0.8;
+const COMPACT_PROMPT = "Fasse den bisherigen Stand dieser Sitzung für eine frische Sitzung zusammen, höchstens 15 Zeilen: Ziel, was erledigt ist, was offen ist, wichtige Entscheidungen und die Dateien, um die es geht. Nur die Zusammenfassung, keine Werkzeuge.";
 const DENIED = "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer.";
 
 const oneLine = (s: string, n = 160) => s.replace(/\s+/g, " ").trim().slice(0, n);
@@ -93,7 +111,7 @@ export class Hub extends EventEmitter {
     if (a) return a;
     const buddy = this.buddies.find((b) => b.id === id);
     if (!buddy) throw new Error(`Unbekannter Agent: ${id}`);
-    a = { buddy, status: "bereit", entries: [], approvals: [], cost: 0, session: null, turn: "", open: false, queue: [], allowed: new Set(), rounds: 0 };
+    a = { buddy, status: "bereit", entries: [], approvals: [], cost: 0, session: null, turn: "", open: false, queue: [], allowed: new Set(), rounds: 0, raw: "", hid: new Set(), context: null, warned: false, compacting: false };
     this.agents.set(id, a);
     return a;
   }
@@ -110,6 +128,7 @@ export class Hub extends EventEmitter {
         approvals: (a?.approvals ?? []).map(({ id, title, detail, critical, skill }) => ({ id, title, detail, critical, once: !!skill })),
         last: last ? oneLine(last.text) : "",
         branch: a?.worktree?.branch ?? "",
+        context: a?.context ? Math.min(100, Math.round((a.context.used / (a.context.window || DEFAULT_WINDOW)) * 100)) : null,
       };
     });
   }
@@ -148,6 +167,10 @@ export class Hub extends EventEmitter {
     a.job = job;
     a.turn = "";
     this.push(a, job ? "auftrag" : result ? "ergebnis" : "du", job ? `Auftrag von ${job.from}: ${job.task}` : shown ?? text);
+    if (a.seed) {
+      text = `Stand aus der bisherigen Sitzung, zusammengefasst, damit der Kontext frisch bleibt:\n\n${a.seed}\n\n---\n\n${text}`;
+      a.seed = undefined;
+    }
     a.status = "arbeitet";
     try {
       (a.session ??= this.start(a)).send(text);
@@ -204,8 +227,9 @@ export class Hub extends EventEmitter {
       case "text": {
         a.turn += e.text;
         const last = a.entries.at(-1);
-        if (a.open && last?.kind === "agent") last.text += e.text;
-        else { this.push(a, "agent", e.text); a.open = true; }
+        const hide = (k: SecretKind) => a.hid.add(k);
+        if (a.open && last?.kind === "agent") { a.raw += e.text; last.text = redact(a.raw, hide); }
+        else { a.raw = e.text; this.push(a, "agent", redact(a.raw, hide)); a.open = true; }
         break;
       }
       case "tool": {
@@ -223,8 +247,13 @@ export class Hub extends EventEmitter {
       case "result":
         this.onResult(a, e.ok, e.text, e.cost);
         return;
+      case "usage": {
+        const prev = a.context;
+        a.context = { used: e.used >= 0 ? e.used : prev?.used ?? 0, window: e.window ?? prev?.window ?? 0 };
+        break;
+      }
       case "error":
-        this.push(a, "fehler", e.text);
+        this.push(a, "fehler", redact(e.text));
         a.status = "fehler";
         break;
       case "closed":
@@ -287,11 +316,19 @@ export class Hub extends EventEmitter {
   private onResult(a: Agent, ok: boolean, text: string, cost: number) {
     a.cost += cost;
     a.approvals = [];
-    if (!ok && text) this.push(a, "fehler", text);
+    if (!ok && text) this.push(a, "fehler", redact(text));
     a.status = ok ? "fertig" : "fehler";
     a.open = false;
     const job = a.job;
     a.job = undefined;
+    // Ab hier arbeiten Aufträge, Skills und Ergebnisse an andere Agenten nur noch mit der geschwärzten Antwort
+    a.turn = redact(a.turn, (k) => a.hid.add(k));
+    if (a.hid.size) {
+      this.push(a, "info", `Lenzo hat in dieser Antwort verborgen: ${[...a.hid].join(", ")}. Weder Verlauf noch andere Agenten sehen den Wert.`);
+      a.hid.clear();
+    }
+    if (a.compacting) return this.finishCompact(a, ok);
+    this.warnContext(a);
     const turn = ok ? this.proposeSkills(a, a.turn) : a.turn;
     // Dein Buddy verteilt Arbeit: Aufträge aus seiner Antwort gehen an die Teamkollegen
     if (ok && a.buddy.personal) this.delegate(a, turn);
@@ -340,6 +377,47 @@ export class Hub extends EventEmitter {
       this.push(boss, "auftrag", `An ${target.name}: ${d.task}`);
       this.send(target.id, taskMessage(boss.buddy.name, "", d.task), { from: boss.buddy.name, task: d.task });
     }
+  }
+
+  /** Warnt einmal, wenn das Kontextfenster fast voll ist */
+  private warnContext(a: Agent) {
+    const pct = this.snapshot().find((v) => v.id === a.buddy.id)?.context;
+    if (pct === null || pct === undefined || a.warned || pct < CONTEXT_WARN * 100) return;
+    a.warned = true;
+    this.push(a, "info", `Der Kontext von ${a.buddy.name} ist zu ${pct} % voll. Je voller, desto schlechter denkt er. Mit /kontext fasse ich den Stand zusammen und starte frisch.`);
+  }
+
+  /**
+   * Kontext aufräumen (/kontext): der Agent fasst den Stand zusammen, die Sitzung wird beendet und die nächste startet frisch mit
+   * dieser Zusammenfassung. Der Verlauf bleibt sichtbar, Worktree und Dateien bleiben, wie sie sind.
+   */
+  compact(id: string): { ok: boolean; text: string } {
+    const a = this.agents.get(id);
+    const name = this.buddies.find((b) => b.id === id)?.name ?? id;
+    if (a && (a.status === "arbeitet" || a.status === "wartet")) return { ok: false, text: `${name} arbeitet noch. Warte, bis er fertig ist, oder /stop ${name}.` };
+    if (!a?.session || !a.entries.some((e) => e.kind === "agent")) return { ok: false, text: `Bei ${name} gibt es nichts aufzuräumen.` };
+    a.compacting = true;
+    this.deliver(a, COMPACT_PROMPT, undefined, false, "Kontext aufräumen: Stand zusammenfassen");
+    return { ok: true, text: `${name} fasst den Stand zusammen …` };
+  }
+
+  private finishCompact(a: Agent, ok: boolean) {
+    a.compacting = false;
+    if (!ok || !a.turn.trim()) {
+      this.push(a, "fehler", "Die Zusammenfassung hat nicht geklappt. Die Sitzung läuft unverändert weiter.");
+      this.changed();
+      return;
+    }
+    const old = a.session;
+    a.session = null;
+    old?.stop();
+    a.seed = a.turn.trim();
+    a.context = null;
+    a.warned = false;
+    this.push(a, "info", "Kontext aufgeräumt. Der nächste Auftrag startet frisch und nimmt diese Zusammenfassung mit.");
+    const next = a.queue.shift();
+    if (next) this.deliver(a, next.text, next.job, next.result, next.shown);
+    this.changed();
   }
 
   /** Neue Nachricht vom Nutzer an den Buddy setzt die Runden für Aufträge zurück */

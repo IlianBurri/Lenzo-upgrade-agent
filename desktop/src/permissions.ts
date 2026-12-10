@@ -1,5 +1,6 @@
 // Rechte pro Agent: was er ohne Rückfrage darf, wofür er fragen muss und was gesperrt ist.
 // Claude Code fragt die App vor jedem Werkzeug (control_request «can_use_tool»); hier fällt die Entscheidung.
+import { redact } from "./redact";
 
 export type Level = "aus" | "fragen" | "frei";
 export type Area = "dateien" | "befehle" | "web" | "apps";
@@ -88,7 +89,7 @@ export function decide(perms: Perms, tool: string, input: unknown): Decision {
 }
 
 /** Kurzer Satz für die Freigabe-Karte: «Befehl ausführen: npm install» */
-export function describe(tool: string, input: any): { title: string; detail: string } {
+function describeRaw(tool: string, input: any): { title: string; detail: string } {
   const kind = classify(tool, input);
   if (tool === "Bash") return { title: kind === "kritisch" ? "Wichtiger Befehl" : "Befehl ausführen", detail: String(input?.command ?? "") };
   if (FILES.has(tool)) return { title: tool === "Write" ? "Datei schreiben" : "Datei ändern", detail: String(input?.file_path ?? input?.notebook_path ?? "") };
@@ -111,6 +112,12 @@ export function describe(tool: string, input: any): { title: string; detail: str
     return { title: `${server}: ${name ?? ""}`.trim(), detail: JSON.stringify(input ?? {}).slice(0, 300) };
   }
   return { title: tool, detail: JSON.stringify(input ?? {}).slice(0, 300) };
+}
+
+/** Titel und Detail für Freigaben und Verlauf. Schlüssel im Detail sind geschwärzt (redact.ts); `input` selbst bleibt unverändert. */
+export function describe(tool: string, input: any): { title: string; detail: string } {
+  const d = describeRaw(tool, input);
+  return { title: d.title, detail: redact(d.detail) };
 }
 
 /** Werkzeuge, die für Claude Code ganz gesperrt werden (zusätzlich zur Entscheidung pro Anfrage) */

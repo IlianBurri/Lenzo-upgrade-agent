@@ -146,6 +146,7 @@ export async function startWeb({ hub, cwd, port = 4317, token = randomBytes(24).
       case "/api/stop": hub.stop(id); return json(res, 200, { ok: true });
       case "/api/reset": hub.reset(id); return json(res, 200, { ok: true });
       case "/api/diff": return json(res, 200, { ok: true, text: hub.diff(id) });
+      case "/api/compact": return json(res, 200, hub.compact(id));
       case "/api/takeover": return json(res, 200, hub.takeOver(id));
       case "/api/cleanup": return json(res, 200, hub.cleanup(id));
     }

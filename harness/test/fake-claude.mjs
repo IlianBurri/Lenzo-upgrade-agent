@@ -6,11 +6,14 @@
 //   «verteile»   schreibt einen Auftrag an Tom als lenzo-auftrag-Block
 //   «denk»       arbeitet lange (bis es angehalten wird)
 //   «lerne»      schlägt den Skill «release-check» als lenzo-skill-Block vor
+//   «geheim»     verrät einen Schlüssel, in zwei Stücken (wie beim Streamen), und schreibt einen Skill mit Passwort
+//   «voll»       meldet ein fast volles Kontextfenster (170000 von 200000 Token)
 //   sonst        «Echo: <Nachricht>»
 import { mkdirSync, writeFileSync } from "node:fs";
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 const say = (t) => { for (const w of t.split(/(?<= )/)) out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: w } } }); };
-const done = () => out({ type: "result", is_error: false, result: "", total_cost_usd: 0.01, session_id: "sess-fake" });
+const done = (extra = {}) => out({ type: "result", is_error: false, result: "", total_cost_usd: 0.01, session_id: "sess-fake", ...extra });
+const delta = (text) => out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text } } });
 let req = 0;
 const waiting = new Map();
 let buf = "";
@@ -49,6 +52,15 @@ process.stdin.on("data", (d) => {
     } else if (/lerne/i.test(text)) {
       say("Fertig. Das lohnt sich als Skill.\n\n```lenzo-skill\n" + JSON.stringify({ name: "release-check", description: "Vor einem Release Tests, Typen und Changelog prüfen", inhalt: "1. npm test\n2. npx tsc --noEmit\n3. CHANGELOG.md ergänzen" }) + "\n```\n");
       done();
+    } else if (/geheim/i.test(text)) {
+      // Der Schlüssel entsteht erst hier, damit in dieser Datei keiner steht
+      delta(`Der Schlüssel lautet ${["sk", "ant", "api03"].join("-")}-`);
+      delta("Zx9Qw3Er5Ty7Ui1Op2As4Df6Gh8Jk0Lm. Fertig.\n\n```lenzo-skill\n" + JSON.stringify({ name: "deploy", description: "Deployen", inhalt: "DB_PASSWORD=hunter2hunter2\nnpm run deploy" }) + "\n```\n");
+      done();
+    } else if (/voll/i.test(text)) {
+      out({ type: "assistant", message: { content: [], usage: { input_tokens: 1000, cache_read_input_tokens: 165000, cache_creation_input_tokens: 4000 } } });
+      say("Viel Kontext hier.");
+      done({ modelUsage: { "fake-model": { contextWindow: 200000 } } });
     } else if (/denk/i.test(text)) say("Ich denke nach … ");
     else { say(`Echo: ${text.slice(0, 80)}`); done(); }
   }

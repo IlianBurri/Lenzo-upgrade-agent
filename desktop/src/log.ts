@@ -1,5 +1,6 @@
 // Protokoll und Kosten: jede Aktion eines Agenten und jede Freigabe landet als Zeile in .lenzo/protokoll.jsonl.
 // Die Kosten pro Agent und Tag zählen gegen sein Tagesbudget (gesetzt in den Rechten).
+import { redact } from "./redact";
 
 export const LOG_PATH = ".lenzo/protokoll.jsonl";
 
@@ -24,7 +25,7 @@ export const KIND_LABEL: Record<LogKind, string> = {
 const MAX_TEXT = 1500;
 
 export function entry(agent: string, name: string, kind: LogKind, text: string, cost?: number, now = new Date()): LogEntry {
-  const e: LogEntry = { t: now.toISOString(), agent, name, kind, text: text.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT) };
+  const e: LogEntry = { t: now.toISOString(), agent, name, kind, text: redact(text).replace(/\s+/g, " ").trim().slice(0, MAX_TEXT) };
   if (typeof cost === "number" && cost > 0) e.cost = Math.round(cost * 10000) / 10000;
   return e;
 }

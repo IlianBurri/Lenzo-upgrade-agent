@@ -5,6 +5,7 @@
 // gespeichert wird erst nach deiner Freigabe.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { redact } from "../../../desktop/src/redact";
 
 export interface Skill { name: string; description: string; file: string; scope: "projekt" | "ich" }
 
@@ -91,7 +92,7 @@ export function saveSkill(cwd: string, home: string, p: SkillProposal): string {
   mkdirSync(dir, { recursive: true });
   const file = path.join(dir, "SKILL.md");
   // Beschreibung ohne Zeilenumbruch und Anführungszeichen, damit die Frontmatter einfach bleibt
-  writeFileSync(file, `---\nname: ${p.name}\ndescription: ${p.description.replace(/"/g, "'")}\n---\n\n${p.body}\n`);
+  writeFileSync(file, `---\nname: ${p.name}\ndescription: ${redact(p.description).replace(/"/g, "'")}\n---\n\n${redact(p.body)}\n`);
   return file;
 }
 

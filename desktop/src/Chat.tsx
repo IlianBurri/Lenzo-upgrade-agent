@@ -33,6 +33,7 @@ import { WebSearch } from "./rare/WebSearch";
 import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
 import { EFFORTS, SendButton, effortSuffix, flyAway, useCharge, useRotatingPlaceholder } from "./rare/PromptBox";
 import { moodOf, resolveAvatar } from "./avatar";
+import { redact } from "./redact";
 import { markOf } from "./sideModel";
 import { ExerciseCard, type ExerciseAction } from "./ExerciseCard";
 import { LEVELS, canLearn, checkPrompt, checkShown, hideDraft, hintPrompt, hintShown, learnNote, loadLevel, parseExercise, parseGrade, saveLevel, solutionPrompt, solutionShown, type Exercise, type Level } from "./learn";
@@ -63,7 +64,7 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number; /** Rohtext einer offenen Antwort (nur zum Schwärzen, nicht angezeigt) */ raw?: string };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 /** Die neueste Übung im Gespräch, -1 ohne */
 const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
@@ -82,7 +83,7 @@ const MODES: [Mode, string][] = [
 
 
 const short = (v: unknown) => {
-  const s = typeof v === "string" ? v : JSON.stringify(v);
+  const s = redact(typeof v === "string" ? v : JSON.stringify(v));
   return s.length > 200 ? s.slice(0, 200) + "…" : s;
 };
 
@@ -205,7 +206,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const onBrowseRef = useRef(onBrowse);
   onBrowseRef.current = onBrowse;
 
-  const push = (it: Item) => setItems((p) => [...p, { at: Date.now(), ...it }]);
+  // Schlüssel in dem, was Agenten schreiben, werden geschwärzt (redact.ts); was du selbst schreibst, bleibt wie es ist
+  const push = (it: Item) => setItems((p) => [...p, { at: Date.now(), ...it, text: it.kind === "user" ? it.text : redact(it.text) }]);
   // Protokoll: jede Aktion als Zeile in .lenzo/protokoll.jsonl (Fehler beim Schreiben stören den Chat nicht)
   const agentKey = () => fixedProfile ?? profileRef.current?.id ?? "";
   const log = (kind: LogKind, text: string, cost?: number) => {
@@ -282,9 +284,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const appendText = (t: string) =>
     setItems((p) => {
       const last = p[p.length - 1];
-      return last?.kind === "assistant" && last.open
-        ? [...p.slice(0, -1), { ...last, text: last.text + t }]
-        : [...p, { kind: "assistant", text: t, open: true, at: Date.now() }];
+      // Der Rohtext wird mitgeführt, damit ein Schlüssel auffällt, der in Stücken ankommt
+      if (last?.kind === "assistant" && last.open) {
+        const raw = (last.raw ?? last.text) + t;
+        return [...p.slice(0, -1), { ...last, raw, text: redact(raw) }];
+      }
+      return [...p, { kind: "assistant", text: redact(t), raw: t, open: true, at: Date.now() }];
     });
   const closeText = () => setItems((p) => p.map((i) => (i.open ? { ...i, open: false } : i)));
   // Websuche: abgerufene Seite zur letzten Suche dieses Auftrags legen, sonst eine eigene Karte
