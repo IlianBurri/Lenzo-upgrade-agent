@@ -11,6 +11,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, "..", "..", "web", "public", "lenzo.mjs");
 const pkg = JSON.parse(readFileSync(path.join(here, "..", "package.json"), "utf8"));
 
+// Die Oberfläche von «lenzo web» zuerst bauen; sie kommt als Text ins Bündel (src/web/server.ts)
+const ui = await build({
+  entryPoints: [path.join(here, "..", "src", "web", "ui", "main.tsx")],
+  bundle: true, minify: true, write: false, outdir: "ui", format: "iife", jsx: "automatic", target: "es2022",
+  define: { "process.env.NODE_ENV": '"production"' }, legalComments: "none",
+});
+const asset = (ext) => ui.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? "";
+
 await build({
   entryPoints: [path.join(here, "..", "src", "cli.tsx")],
   outfile: out,
@@ -20,7 +28,7 @@ await build({
   format: "esm",
   target: "node20",
   legalComments: "eof",
-  define: { "process.env.NODE_ENV": '"production"', LENZO_VERSION: JSON.stringify(pkg.version) },
+  define: { "process.env.NODE_ENV": '"production"', LENZO_VERSION: JSON.stringify(pkg.version), LENZO_WEB_JS: JSON.stringify(asset(".js")), LENZO_WEB_CSS: JSON.stringify(asset(".css")) },
   // Ink lädt react-devtools-core nur mit DEV=true; im Bündel reicht ein leeres Modul
   plugins: [{
     name: "ohne-devtools",

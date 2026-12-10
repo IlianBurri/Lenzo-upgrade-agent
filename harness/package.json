@@ -1,6 +1,6 @@
 {
   "name": "lenzo-harness",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "license": "Apache-2.0",
   "description": "Lenzo im Terminal: mehrere Agenten und Buddies, mit drei Stufen für Freigaben",
   "private": true,
@@ -16,9 +16,11 @@
   },
   "dependencies": {
     "ink": "^5.2.1",
-    "react": "^18.3.1"
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12"
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1"
   }
 }

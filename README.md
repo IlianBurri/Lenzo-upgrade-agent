@@ -42,6 +42,10 @@ cd mein-projekt
 lenzo
 ```
 
+Lieber im Browser? `lenzo web` öffnet dieselben Agenten als Webseite: links das Team, in der Mitte der Chat, Freigaben
+mit einem Klick. Die Seite läuft nur auf deinem Rechner (127.0.0.1) und lässt nur herein, wer den Link aus dem
+Terminal hat. Andere Adresse mit `--port`, ohne Browser mit `--no-open`.
+
 | Eingabe | Was passiert |
 |---|---|
 | `@Rita schau dir die Tests an` | Nachricht an einen Buddy |
@@ -71,7 +75,7 @@ baut der Ablauf [installer.yml](.github/workflows/installer.yml) auf GitHub.
 | Ordner | Was drin ist |
 |---|---|
 | [`desktop/`](desktop) | Lenzo Desktop: Oberfläche in `src/`, Rust-Backend in `src-tauri/` |
-| [`harness/`](harness) | Lenzo im Terminal: Kern ohne Oberfläche (`src/core/`) und Ink-Oberfläche (`src/tui/`) |
+| [`harness/`](harness) | Lenzo im Terminal: Kern ohne Oberfläche (`src/core/`), Ink-Oberfläche (`src/tui/`) und `lenzo web` (`src/web/`) |
 | [`web/`](web) | Website (`src/site/`) und Web-App auf lenzo.fun |
 | [`src/`](src), [`api/`](api) | Upgrade-Agent und Cloud-Backend, siehe [docs/upgrade-agent.md](docs/upgrade-agent.md) |
 | [`test/`](test) | Tests für Backend, Rechte und Desktop-Logik |

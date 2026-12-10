@@ -359,6 +359,17 @@ export class Hub extends EventEmitter {
 
   stopAll() { for (const id of this.agents.keys()) this.stop(id); }
 
+  /** Neue Sitzung: anhalten und den Verlauf leeren. Der Worktree mit seiner Arbeit bleibt. */
+  reset(id: string) {
+    const a = this.agents.get(id);
+    if (!a) return;
+    const s = a.session;
+    a.session = null;
+    this.agents.delete(id);
+    s?.stop();
+    this.changed();
+  }
+
   /** Worktree eines Buddys, auch wenn er in dieser Sitzung noch nicht gestartet wurde */
   private worktreeOf(id: string): Worktree | null {
     if (!this.root) return null;

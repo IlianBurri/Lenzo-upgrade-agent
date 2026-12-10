@@ -59,7 +59,7 @@ const en = {
   start: {
     title: "Get started",
     desktop: { title: "Desktop app", text: "Windows and Linux. The app speaks German for now.", button: "Download" },
-    terminal: { title: "In your terminal", text: "The same agents and rules as a command line tool. Linux and macOS, needs Node 20." },
+    terminal: { title: "In your terminal", text: "The same agents and rules as a command line tool, or in your browser with lenzo web. Linux and macOS, needs Node 20." },
     copy: "Copy command", copied: "Copied", script: "Read the script",
   },
   open: {
@@ -116,7 +116,7 @@ const de: Copy = {
   start: {
     title: "Loslegen",
     desktop: { title: "Desktop-App", text: "Windows und Linux. Die App spricht im Moment Deutsch.", button: "Herunterladen" },
-    terminal: { title: "Im Terminal", text: "Dieselben Agenten und Regeln als Programm für die Kommandozeile. Linux und macOS, braucht Node 20." },
+    terminal: { title: "Im Terminal", text: "Dieselben Agenten und Regeln als Programm für die Kommandozeile, oder im Browser mit lenzo web. Linux und macOS, braucht Node 20." },
     copy: "Befehl kopieren", copied: "Kopiert", script: "Skript ansehen",
   },
   open: {
@@ -171,7 +171,7 @@ const zh: Copy = {
   start: {
     title: "开始使用",
     desktop: { title: "桌面应用", text: "支持 Windows 和 Linux。应用界面目前为德语。", button: "下载" },
-    terminal: { title: "在终端中使用", text: "同样的智能体和规则，以命令行工具的形式提供。支持 Linux 和 macOS，需要 Node 20。" },
+    terminal: { title: "在终端中使用", text: "同样的智能体和规则，以命令行工具的形式提供，也可以用 lenzo web 在浏览器中使用。支持 Linux 和 macOS，需要 Node 20。" },
     copy: "复制命令", copied: "已复制", script: "查看脚本",
   },
   open: {
