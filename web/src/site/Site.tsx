@@ -4,6 +4,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { AppWindow, MockPart } from "./AppMock";
 import { COPY, LANGS, type Lang } from "./copy";
+import { DownloadButton } from "./DownloadButton";
 import { Install } from "./Install";
 import { Icon, Mark } from "./mock";
 
@@ -101,7 +102,7 @@ export function Site({ lang }: { lang: Lang }) {
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>
           <a className="lz-btn lz-btn--small lz-btn--ghost lz-bar__github" href={REPO}><GitHubMark /> GitHub</a>
-          <a className="lz-btn lz-btn--small lz-btn--primary" href={DOWNLOAD}>{c.nav.download}</a>
+          <a className="lz-btn lz-btn--small lz-btn--primary" href="#start">{c.nav.download}</a>
         </div>
       </header>
 
@@ -116,7 +117,7 @@ export function Site({ lang }: { lang: Lang }) {
               <h1 id="lz-hero-title" data-reveal style={{ "--i": 1 } as CSSProperties}>{c.hero.title}</h1>
               <p className="lz-hero__lead" data-reveal style={{ "--i": 2 } as CSSProperties}>{c.hero.lead}</p>
               <div className="lz-hero__actions" data-reveal style={{ "--i": 3 } as CSSProperties}>
-                <a className="lz-btn lz-btn--primary" href={DOWNLOAD}>{c.hero.download}</a>
+                <DownloadButton c={c} label={c.hero.download} releases={DOWNLOAD} />
                 <a className="lz-btn lz-btn--ghost" href={REPO}><GitHubMark /> {c.hero.github}</a>
               </div>
               <p className="lz-hero__note" data-reveal style={{ "--i": 3 } as CSSProperties}>{c.hero.note}</p>
@@ -158,7 +159,7 @@ export function Site({ lang }: { lang: Lang }) {
               <article className="lz-card lz-card--start" data-reveal>
                 <h3>{c.start.desktop.title}</h3>
                 <p>{c.start.desktop.text}</p>
-                <a className="lz-btn lz-btn--primary lz-card__action" href={DOWNLOAD}>{c.start.desktop.button}</a>
+                <DownloadButton c={c} label={c.start.desktop.button} releases={DOWNLOAD} className="lz-card__action" />
               </article>
               <article className="lz-card lz-card--start" data-reveal>
                 <h3>{c.start.terminal.title}</h3>

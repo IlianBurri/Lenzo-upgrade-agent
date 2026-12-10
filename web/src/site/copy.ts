@@ -59,6 +59,13 @@ const en = {
     q1: "Should the limit apply to signed-in customers too?", q2: "May I update the lock file for the new test library?",
     answer: "Your answer", reply1: "Yes, for everyone.", send: "Send",
   },
+  dl: {
+    forOs: "Download for {os}", pick: "Choose another system", busy: "One moment …", all: "All downloads", preview: "preview", started: "Download started",
+    os: { windows: "Windows", mac: "macOS", linux: "Linux" },
+    soon: "The new desktop version is being prepared. The terminal version works today.",
+    noFile: "There is no file for {os} yet. Choose another system or see all downloads.",
+    mobile: "The desktop app is for computers. Open this page there, or choose a system.",
+  },
   about: {
     title: "What is Lenzo?",
     text: [
@@ -136,6 +143,13 @@ const de: Copy = {
     q1: "Soll das Limit auch für angemeldete Kunden gelten?", q2: "Darf ich die Lock-Datei für die neue Test-Bibliothek aktualisieren?",
     answer: "Deine Antwort", reply1: "Ja, für alle.", send: "Senden",
   },
+  dl: {
+    forOs: "Herunterladen für {os}", pick: "Anderes System wählen", busy: "Einen Moment …", all: "Alle Downloads", preview: "Vorschau", started: "Download gestartet",
+    os: { windows: "Windows", mac: "macOS", linux: "Linux" },
+    soon: "Die neue Desktop-Version wird gerade vorbereitet. Die Terminal-Version läuft schon heute.",
+    noFile: "Für {os} gibt es noch keine Datei. Wähle ein anderes System oder sieh dir alle Downloads an.",
+    mobile: "Die Desktop-App ist für Computer. Öffne die Seite dort oder wähle ein System.",
+  },
   about: {
     title: "Was ist Lenzo?",
     text: [
@@ -210,6 +224,13 @@ const zh: Copy = {
     inboxTitle: "需要你处理",
     q1: "限流是否也适用于已登录的客户？", q2: "我可以为新的测试库更新锁文件吗？",
     answer: "你的回答", reply1: "是的，对所有人。", send: "发送",
+  },
+  dl: {
+    forOs: "下载 {os} 版", pick: "选择其他系统", busy: "请稍候 …", all: "所有下载", preview: "预览版", started: "已开始下载",
+    os: { windows: "Windows", mac: "macOS", linux: "Linux" },
+    soon: "新的桌面版本正在准备中。终端版本现在就可以使用。",
+    noFile: "目前还没有 {os} 的安装文件。请选择其他系统，或查看所有下载。",
+    mobile: "桌面应用适用于电脑。请在电脑上打开此页面，或选择一个系统。",
   },
   about: {
     title: "Lenzo 是什么？",

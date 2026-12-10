@@ -1102,6 +1102,82 @@ body {
   text-wrap: pretty;
 }
 
+/* Herunterladen mit Systemwahl: Knopf und Pfeil als eine Pille, darunter ein kleines Menü */
+.lz-dl {
+  position: relative;
+  display: inline-flex;
+}
+
+.lz-dl > .lz-btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.lz-dl__more {
+  min-width: 40px;
+  padding: 0 12px;
+  margin-left: 1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.lz-dl__more svg {
+  transform: rotate(90deg);
+}
+
+.lz-dl__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: var(--lz-radius-s);
+  background: var(--lz-surface);
+  list-style: none;
+  text-align: left;
+}
+
+.lz-dl__menu button,
+.lz-dl__menu a {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lz-text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lz-dl__menu button:hover,
+.lz-dl__menu a:hover,
+.lz-dl__menu [aria-current] {
+  background: var(--lz-surface-2);
+}
+
+.lz-dl__menu li:last-child {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--lz-line);
+  color: var(--lz-muted);
+}
+
+.lz-dl__note {
+  flex-basis: 100%;
+  max-width: 420px;
+  margin: 4px 0 0;
+  color: var(--lz-text-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
 /* Was ist Lenzo: zwei ruhige Absätze, links bündig, nicht zu breit zum Lesen */
 .lz-about__text {
   display: grid;
