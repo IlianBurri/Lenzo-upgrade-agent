@@ -260,7 +260,8 @@ body {
   isolation: isolate;
   margin-top: -64px;
   padding: 152px 0 104px;
-  overflow-x: clip;
+  /* Schein und Fenster bleiben im Titelbereich und legen sich nie über den nächsten Abschnitt */
+  overflow: clip;
 }
 
 /* Text links, App rechts; das Fenster ist breiter als seine Spalte und läuft rechts aus dem Bild */
@@ -279,9 +280,8 @@ body {
    Funkens ins Dunkel, nach unten ausgeblendet. Er wandert sehr langsam; das App-Fenster davor ist aus Glas. */
 .lz-hero__light {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   z-index: -1;
-  height: 1500px;
   overflow: hidden;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
