@@ -42,14 +42,17 @@ export function treeKey(dir: string): string {
 }
 
 /** Befehl laufen lassen, höchstens `ms` lang. Die letzten Zeilen kommen geschwärzt zurück. */
-export function runCheck(dir: string, c: Check, ms = 5 * 60_000): Promise<CheckResult> {
+export function runCheck(dir: string, c: Check, ms = 5 * 60_000, launch?: { command: string; args: string[] }): Promise<CheckResult> {
   return new Promise((resolve) => {
     const t0 = Date.now();
     let out = "";
     let timedOut = false;
     let child;
     try {
-      child = spawn(c.command, c.args, { cwd: dir, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1" }, shell: process.platform === "win32" });
+      // Im Container-Modus laufen die Tests im Container (ohne Netzwerk), nie auf deinem Rechner
+      child = launch
+        ? spawn(launch.command, [...launch.args, c.command, ...c.args], { cwd: dir, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1" } })
+        : spawn(c.command, c.args, { cwd: dir, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1" }, shell: process.platform === "win32" });
     } catch (e) {
       return resolve({ ok: false, code: null, timedOut: false, seconds: 0, tail: String((e as Error).message ?? e) });
     }

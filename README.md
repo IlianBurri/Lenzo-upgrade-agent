@@ -46,6 +46,20 @@ Lieber im Browser? `lenzo web` öffnet dieselben Agenten als Webseite: links das
 mit einem Klick. Die Seite läuft nur auf deinem Rechner (127.0.0.1) und lässt nur herein, wer den Link aus dem
 Terminal hat. Andere Adresse mit `--port`, ohne Browser mit `--no-open`.
 
+**Container-Modus (neu, noch wenig erprobt).** Mit `lenzo --sandbox` (auch `lenzo web --sandbox`) läuft Claude Code in
+einem Docker- oder Podman-Container und sieht nur die Arbeitskopie des Agenten. Dein Home-Ordner, deine Schlüssel und
+dein Checkout sind unsichtbar, das Git-Verzeichnis ist schreibgeschützt (Lenzo committet beim Übernehmen selbst), und
+Testläufe laufen im Container ohne Netzwerk. Einrichten:
+
+```bash
+lenzo sandbox build    # baut das Image mit Claude Code, einmalig
+lenzo sandbox login    # meldet Claude Code im Container an, getrennt von deiner eigenen Anmeldung
+lenzo --sandbox
+```
+
+Das schützt nicht vor dem Netzwerk (die KI braucht es) und nicht vor dem, was in der Arbeitskopie selbst passiert.
+Codex läuft ohnehin in der eingeschränkten Codex-Sandbox.
+
 | Eingabe | Was passiert |
 |---|---|
 | `@Rita schau dir die Tests an` | Nachricht an einen Buddy |

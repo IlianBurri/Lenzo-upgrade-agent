@@ -16,7 +16,7 @@ declare const LENZO_WEB_CSS: string | undefined;
 const COOKIE = "lenzo_web";
 const MAX_BODY = 1_000_000;
 
-export interface WebOptions { hub: Hub; cwd: string; port?: number; token?: string }
+export interface WebOptions { hub: Hub; cwd: string; port?: number; token?: string; /** Agenten laufen im Container (--sandbox) */ sandbox?: boolean }
 
 /** Die Oberfläche als JS und CSS: aus dem Bündel oder frisch mit esbuild (Entwicklung) */
 export async function uiAssets(): Promise<{ js: string; css: string }> {
@@ -80,13 +80,13 @@ function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
 }
 
 /** Startet den Server und gibt die Adresse mit Schlüssel zurück */
-export async function startWeb({ hub, cwd, port = 4317, token = randomBytes(24).toString("base64url") }: WebOptions) {
+export async function startWeb({ hub, cwd, port = 4317, token = randomBytes(24).toString("base64url"), sandbox = false }: WebOptions) {
   const { js, css } = await uiAssets();
   const html = page(css);
   const project = path.basename(cwd);
 
   const state = () => ({
-    project, dir: tilde(cwd), git: !!hub.root, personal: hub.personal?.id ?? "",
+    project, dir: tilde(cwd), git: !!hub.root, sandbox, personal: hub.personal?.id ?? "",
     agents: hub.snapshot(),
     skills: hub.skills().map((s) => ({ name: s.name, description: s.description })),
   });

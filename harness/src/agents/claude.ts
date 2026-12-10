@@ -26,6 +26,8 @@ export interface ClaudeOptions {
   systemPrompt?: string;
   /** Frühere Sitzung fortsetzen (z. B. nach einem Modellwechsel), damit der Verlauf bleibt */
   resume?: string;
+  /** Statt «claude» direkt: ein Container-Start (sandbox.ts), hinter dessen Argumenten «claude» mit seinen Optionen folgt */
+  launch?: { command: string; args: string[] };
 }
 
 /** Was der Chat von einer Agenten-Sitzung braucht, egal ob Claude Code oder Codex dahinter läuft */
@@ -60,7 +62,8 @@ export class ClaudeSession implements AgentSession {
     if (blocked.length) args.push("--disallowedTools", blocked.join(","));
     if (this.opts.systemPrompt) args.push("--append-system-prompt", this.opts.systemPrompt);
     if (this.opts.resume) args.push("--resume", this.opts.resume);
-    const child = spawn(this.opts.command ?? "claude", args, { cwd: this.opts.cwd, stdio: ["pipe", "pipe", "pipe"], env: process.env });
+    const [program, programArgs] = this.opts.launch ? [this.opts.launch.command, [...this.opts.launch.args, "claude", ...args]] : [this.opts.command ?? "claude", args];
+    const child = spawn(program, programArgs, { cwd: this.opts.cwd, stdio: ["pipe", "pipe", "pipe"], env: process.env });
     child.on("error", (e) => {
       this.onEvent({ type: "error", text: `Claude Code konnte nicht gestartet werden: ${e.message}. Ist Claude Code installiert und angemeldet?` });
       this.child = null;

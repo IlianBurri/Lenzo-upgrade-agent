@@ -8,7 +8,7 @@ import type { AgentView, Entry, Status } from "../../core/hub";
 import "./style.css";
 
 interface State {
-  project: string; dir: string; git: boolean; personal: string;
+  project: string; dir: string; git: boolean; sandbox: boolean; personal: string;
   agents: AgentView[]; skills: { name: string; description: string }[];
 }
 
@@ -255,6 +255,7 @@ function Sidebar({ state, selected, onSelect, open }: { state: State; selected: 
       <div className="side__foot">
         <span className="side__dir" title={state.dir}>{state.dir}</span>
         <span className="side__local"><Icon name="lock" size={12} />Nur auf diesem Rechner</span>
+        {state.sandbox && <span className="side__local"><Icon name="lock" size={12} />Agenten im Container</span>}
       </div>
     </aside>
   );

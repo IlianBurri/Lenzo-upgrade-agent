@@ -11,6 +11,7 @@ import { redact, type SecretKind } from "../../../desktop/src/redact";
 import { parseDelegations, resultMessage, taskMessage, teamBrief } from "../../../desktop/src/delegation";
 import { loadBuddies, PLAIN, type Buddy } from "./buddies";
 import { detectCheck, runCheck, treeKey, type Check } from "./check";
+import { guardGitFile, hardenGitEnv, launchFor, runArgs, SANDBOX_NOTE, type Sandbox } from "./sandbox";
 import { memoryPrompt } from "./memory";
 import { leadingSkills, loadSkills, parseSkillProposals, saveSkill, skillBody, skillsPrompt, type Skill, type SkillProposal } from "./skills";
 import { changes, cleanup, ensureWorktree, existingWorktree, gitRoot, takeOver, type Worktree } from "./worktree";
@@ -23,7 +24,7 @@ export interface Approval {
   /** Vorschlag für einen Skill: wird von Lenzo selbst gespeichert, nicht vom Agenten */
   skill?: SkillProposal;
   /** Testlauf (/prüfen): startet Code des Agenten, darum nur mit deinem Ja */
-  check?: { dir: string; command: Check; /** Zustand vor der Frage, dahin geht es danach zurück */ prev: Status };
+  check?: { dir: string; /** Ordner, der im Container-Modus in den Container kommt */ mount: string; command: Check; /** Zustand vor der Frage, dahin geht es danach zurück */ prev: Status };
 }
 
 interface Agent {
@@ -88,6 +89,8 @@ export interface HubOptions {
   worktrees?: boolean;
   /** So lange darf ein arbeitender Agent schweigen, bevor Lenzo es meldet (Standard 10 Minuten) */
   stallMs?: number;
+  /** Container-Modus: Claude Code und Testläufe in einem Container statt auf deinem Rechner (sandbox.ts) */
+  sandbox?: Sandbox;
 }
 
 const MAX_ENTRIES = 400;
@@ -111,6 +114,7 @@ export class Hub extends EventEmitter {
     super();
     this.buddies = [...loadBuddies(opts.cwd, opts.home), PLAIN];
     this.root = opts.worktrees === false ? null : gitRoot(opts.cwd);
+    if (opts.sandbox) hardenGitEnv(process.env);
     // Wache: ein Agent, der arbeitet und lange nichts von sich hören lässt, hängt vielleicht. Lenzo meldet es einmal.
     const stallMs = opts.stallMs ?? 10 * 60_000;
     this.watch = setInterval(() => this.checkStalled(stallMs), Math.max(100, Math.min(30_000, stallMs / 2)));
@@ -243,6 +247,7 @@ export class Hub extends EventEmitter {
         return this.opts.cwd;
       }
     }
+    this.guardTree(a, a.worktree.dir);
     // Unterordner des Projekts im Worktree wiederfinden (lenzo in einem Unterordner gestartet)
     const rel = path.relative(this.root, this.opts.cwd);
     return path.join(a.worktree.dir, rel);
@@ -252,12 +257,16 @@ export class Hub extends EventEmitter {
     const b = a.buddy;
     const cwd = this.dirFor(a);
     const on = (e: ClaudeEvent) => this.onEvent(a, session, e);
-    const systemPrompt = this.systemPrompt(b) || undefined;
+    const sandbox = this.opts.sandbox && b.provider !== "codex" ? this.opts.sandbox : undefined;
+    const systemPrompt = [this.systemPrompt(b), sandbox ? SANDBOX_NOTE : ""].filter(Boolean).join("\n\n") || undefined;
     const resume = a.resume;
     a.resume = undefined;
     const session: AgentSession = b.provider === "codex"
       ? new CodexSession({ cwd, perms: b.perms, model: b.model, command: this.opts.commands?.codex, systemPrompt, resume }, on)
-      : new ClaudeSession({ cwd, mode: "default", model: b.model, blocked: blockedTools(b.perms), command: this.opts.commands?.claude, systemPrompt, resume }, on);
+      : new ClaudeSession({
+        cwd, mode: "default", model: b.model, blocked: blockedTools(b.perms), command: this.opts.commands?.claude, systemPrompt, resume,
+        launch: sandbox ? launchFor(sandbox, { mount: a.worktree?.dir ?? this.opts.cwd, workdir: cwd }) : undefined,
+      }, on);
     return session;
   }
 
@@ -335,7 +344,7 @@ export class Hub extends EventEmitter {
     if (!a || !p) return;
     a.approvals = a.approvals.filter((x) => x !== p);
     if (p.check) {
-      const { dir, command, prev } = p.check;
+      const { dir, mount, command, prev } = p.check;
       if (!allow) {
         this.push(a, "info", "Testlauf abgelehnt.");
         a.status = prev;
@@ -347,7 +356,9 @@ export class Hub extends EventEmitter {
       a.status = "arbeitet";
       a.lastEvent = Date.now();
       this.changed();
-      void runCheck(dir, command).then((r) => {
+      const sb = this.opts.sandbox;
+      const launch = sb ? { command: sb.runtime, args: runArgs(sb, { mount, workdir: dir, network: "none" }) } : undefined;
+      void runCheck(dir, command, undefined, launch).then((r) => {
         const how = r.timedOut ? "Zeit abgelaufen (5 Minuten)" : r.code === null ? "nicht gestartet" : `Exit ${r.code}`;
         a.checked = { key: treeKey(dir), ok: r.ok, label: command.label };
         if (r.ok) this.push(a, "info", `Geprüft: ${command.label} bestanden (${r.seconds} s).`);
@@ -528,6 +539,15 @@ export class Hub extends EventEmitter {
     this.changed();
   }
 
+  /**
+   * Container-Modus: der Agent kann die Datei «.git» seiner Kopie umbiegen. Vor jedem Git-Aufruf auf deinem Rechner
+   * stellt Lenzo sie wieder her, sonst würde Git dort Hooks oder Konfiguration des Agenten ausführen.
+   */
+  private guardTree(a: Agent | undefined, dir: string) {
+    if (!this.opts.sandbox || !this.root) return;
+    if (guardGitFile(this.root, dir) && a) this.push(a, "info", `${a.buddy.name} hat die Git-Verknüpfung seiner Kopie verändert. Lenzo hat sie zurückgesetzt.`);
+  }
+
   /** Wartende Nachrichten abarbeiten, sobald der Agent frei ist */
   private drain(a: Agent) {
     if (a.status === "arbeitet" || a.status === "wartet") return;
@@ -551,13 +571,14 @@ export class Hub extends EventEmitter {
     const a = this.agent(id);
     if (a.status === "arbeitet" || a.status === "wartet") return { ok: false, text: `${b.name} arbeitet noch. Warte, bis er fertig ist, oder /stop ${b.name}.` };
     const dir = this.checkDir(id);
+    const mount = this.worktreeOf(id)?.dir ?? this.opts.cwd;
     const command = detectCheck(dir);
     if (!command) return { ok: false, text: "Kein Testbefehl gefunden (package.json mit «test», Cargo.toml, go.mod oder pytest)." };
     a.approvals.push({
       id: `check-${Date.now().toString(36)}`, tool: "lenzo-check", input: {}, critical: false,
       title: `Tests von ${b.name} ausführen: ${command.label}`,
       detail: redact(`In ${dir}. Startet: ${command.runs}. Die Tests führen Code aus, den ${b.name} geschrieben hat.`),
-      check: { dir, command, prev: a.status },
+      check: { dir, mount, command, prev: a.status },
     });
     a.status = "wartet";
     this.changed();
@@ -570,7 +591,9 @@ export class Hub extends EventEmitter {
     const b = this.buddies.find((x) => x.id === id);
     if (!b || b === PLAIN) return null;
     const a = this.agents.get(id);
-    return a?.worktree ?? existingWorktree(this.root, this.opts.home, id);
+    const wt = a?.worktree ?? existingWorktree(this.root, this.opts.home, id);
+    if (wt) this.guardTree(a, wt.dir);
+    return wt;
   }
 
   /** Was ein Buddy in seinem Worktree geändert hat, als kurzer Text */

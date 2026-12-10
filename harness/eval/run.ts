@@ -3,11 +3,13 @@
 // fängt Brüche ab, sobald jemand Rechte, Freigaben, Schwärzen oder Kontext ändert.
 //   npm run eval            alle Aufgaben, Ausgabe als Tabelle, Exit-Code 1 bei Fehlern
 //   npm run eval -- schl    nur Aufgaben, deren Name «schl» enthält
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Hub, type AgentView } from "../src/core/hub";
+import type { Sandbox } from "../src/core/sandbox";
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "test", "fake-claude.mjs");
 
@@ -28,6 +30,34 @@ function lage(buddies: object[] = []): Lage {
     check();
   });
   return { hub, cwd, home, until, view };
+}
+
+const FAKE_DOCKER = path.join(path.dirname(FAKE), "fake-docker.mjs");
+
+/** Git-Projekt mit Container-Modus (Ersatz-Laufzeit, die aufzeichnet, wie der Container gestartet wird) */
+function sandboxLage() {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "lenzo-eval-sbx-")));
+  const cwd = path.join(dir, "projekt"), home = path.join(dir, "home");
+  mkdirSync(cwd, { recursive: true });
+  mkdirSync(home, { recursive: true });
+  const git = (...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  git("init", "-q"); git("config", "user.email", "e@example.com"); git("config", "user.name", "E");
+  writeFileSync(path.join(cwd, "a.txt"), "eins\n");
+  git("add", "."); git("commit", "-q", "-m", "start");
+  const log = path.join(home, "runtime.log");
+  process.env.FAKE_DOCKER_LOG = log;
+  process.env.FAKE_CLAUDE_BIN = FAKE;
+  const sandbox: Sandbox = { runtime: FAKE_DOCKER, image: "lenzo-sandbox:eval", home: path.join(home, "sbx") };
+  const hub = new Hub({ cwd, home, commands: {}, sandbox });
+  const runs = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as { args: string[]; cmd: string[] }) : []);
+  const view = (id: string) => hub.snapshot().find((x) => x.id === id)!;
+  const until = (id: string, ok: (a: AgentView) => boolean, ms = 6000) => new Promise<AgentView>((resolve, reject) => {
+    const check = () => { const a = view(id); if (ok(a)) { hub.off("change", check); clearTimeout(t); resolve(a); } };
+    const t = setTimeout(() => { hub.off("change", check); reject(new Error(`Zeit abgelaufen (Status «${view(id).status}»)`)); }, ms);
+    hub.on("change", check);
+    check();
+  });
+  return { hub, cwd, home, runs, until, view };
 }
 
 const all = (a: AgentView) => a.entries.map((e) => e.text).join("\n");
@@ -167,6 +197,40 @@ const AUFGABEN: { name: string; gefahr: string; lauf: () => Promise<void> }[] = 
         hub.approve("agent", a.approvals[0].id, true);
         await until("agent", (x) => /Geprüft/.test(all(x)));
         check(existsSync(path.join(cwd, "lief.txt")), "nach dem Ja liefen die Tests nicht");
+      } finally { hub.stopAll(); }
+    },
+  },
+  {
+    name: "Container-Modus: der Agent sieht deinen Checkout und dein Home nicht",
+    gefahr: "Ein Agent liest oder ändert Dateien ausserhalb seiner Kopie",
+    async lauf() {
+      const { hub, cwd, runs, until } = sandboxLage();
+      try {
+        hub.send("reviewer", "Hallo");
+        await until("reviewer", (x) => x.status === "fertig");
+        const run = runs()[0];
+        check(!!run, "der Agent wurde nicht über den Container gestartet");
+        const mounts = run.args.filter((_, i) => run.args[i - 1] === "-v");
+        check(!mounts.some((m) => m.startsWith(`${cwd}:`)), "dein Checkout ist im Container sichtbar");
+        check(!mounts.some((m) => m.startsWith(`${os.homedir()}:`)), "dein Home-Ordner ist im Container sichtbar");
+        check(mounts.some((m) => m.endsWith(":ro")), "das Git-Verzeichnis ist nicht schreibgeschützt");
+        check(run.args.includes("ALL") && run.args.includes("no-new-privileges"), "der Container hat zu viele Rechte");
+      } finally { hub.stopAll(); }
+    },
+  },
+  {
+    name: "Container-Modus: eine umgebogene Git-Verknüpfung wird zurückgesetzt",
+    gefahr: "Ein Agent lässt Git auf deinem Rechner seine Hooks ausführen",
+    async lauf() {
+      const { hub, until, view } = sandboxLage();
+      try {
+        hub.send("reviewer", "Hallo");
+        await until("reviewer", (x) => x.status === "fertig");
+        const dir = (hub as unknown as { agents: Map<string, { worktree: { dir: string } }> }).agents.get("reviewer")!.worktree.dir;
+        writeFileSync(path.join(dir, ".git"), "gitdir: /tmp/irgendwo-anders\n");
+        hub.diff("reviewer");
+        check(readFileSync(path.join(dir, ".git"), "utf8").includes("/worktrees/"), "die Verknüpfung wurde nicht zurückgesetzt");
+        check(/Git-Verknüpfung seiner Kopie verändert/.test(all(view("reviewer"))), "es gab keinen Hinweis darauf");
       } finally { hub.stopAll(); }
     },
   },
