@@ -60,10 +60,13 @@ export function browserCritical(action: string, el: { label?: string; submits?: 
 
 /** Wissen (wissen_tools.rs): Suchen und Lesen sind frei, ein neues Ticket zählt wie eine geänderte Datei */
 export const WISSEN = "mcp__lenzo-wissen__";
+/** Obsidian-Vault des Projekts (obsidian.rs): Suchen, Auflisten und Lesen sind frei, Schreiben fragt immer */
+export const OBSIDIAN = "mcp__lenzo-obsidian__";
 
 export function classify(tool: string, input: unknown): Kind {
   if (SAFE.has(tool) || tool.startsWith("mcp__lenzo__")) return "lesen";
   if (tool.startsWith(WISSEN)) return tool === `${WISSEN}wissen_ticket_create` ? "dateien" : "lesen";
+  if (tool.startsWith(OBSIDIAN)) return tool === `${OBSIDIAN}obsidian_write` ? "kritisch" : "lesen";
   // Eine Routine kann alles anklicken, was aufgezeichnet wurde: immer mit Rückfrage
   if (tool === `${BROWSER}browser_routine`) return "kritisch";
   if (tool.startsWith(BROWSER)) return (input as { _critical?: boolean })?._critical ? "kritisch" : "web";
@@ -106,6 +109,15 @@ function describeRaw(tool: string, input: any): { title: string; detail: string 
     if (name === "wissen_ticket_create") return { title: "Wissen: Ticket anlegen", detail: `«${input?.title ?? ""}»${input?.project ? ` in ${input.project}` : ""}${input?.milestone ? `, Meilenstein ${input.milestone}` : ""}` };
     const what: Record<string, string> = { wissen_search: "Wissen: suchen", wissen_read: "Wissen: Seite lesen", wissen_tickets: "Wissen: Tickets ansehen" };
     return { title: what[name] ?? name, detail: String(input?.query ?? input?.path ?? input?.project ?? "") };
+  }
+  if (tool.startsWith(OBSIDIAN)) {
+    const name = tool.slice(OBSIDIAN.length);
+    if (name === "obsidian_write") {
+      const how: Record<string, string> = { neu: "anlegen", anhaengen: "ergänzen", ersetzen: "ersetzen" };
+      return { title: `Obsidian: Notiz ${how[String(input?.mode ?? "neu")] ?? "schreiben"}`, detail: `${input?.path ?? ""}\n\n${String(input?.content ?? "").slice(0, 600)}` };
+    }
+    const what: Record<string, string> = { obsidian_search: "Obsidian: suchen", obsidian_list: "Obsidian: Notizen ansehen", obsidian_read: "Obsidian: Notiz lesen" };
+    return { title: what[name] ?? name, detail: String(input?.query ?? input?.path ?? input?.folder ?? "") };
   }
   if (tool.startsWith("mcp__")) {
     const [, server, name] = tool.split("__");
