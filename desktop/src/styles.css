@@ -1,12 +1,12 @@
 :root {
   color-scheme: dark;
   /* Flächen, von hinten nach vorne */
-  --bg: #0f1013; --panel: #15161a; --raised: #1c1e23; --hover: #23252b;
-  --line: #26282f; --line-strong: #353841;
+  --bg: #0e0e10; --panel: #131316; --raised: #1a1a1e; --hover: #212126;
+  --line: #25252b; --line-strong: #34343b;
   /* Text */
-  --text: #e9e7e2; --muted: #8d909b;
-  /* Akzent Messing wie auf der Website, Grün nur für «läuft gut» */
-  --accent: #d9a866; --accent-ink: #0f1013; --accent-soft: rgba(217, 168, 102, .14);
+  --text: #e8e8ea; --muted: #8b8b94;
+  /* Grundfarben schwarz-weiss (appearance.ts setzt beim Start die gewählten), Grün nur für «läuft gut» */
+  --accent: #e8e8ea; --accent-ink: #0e0e10; --accent-soft: rgba(232, 232, 234, .1);
   --ok: #3ddc97; --ok-soft: rgba(61, 220, 151, .12); --danger: #ff6b6b;
   /* Status: arbeitet (blau), wartet auf dich (gelb). Unabhängig vom Akzent, damit Zustände immer erkennbar sind */
   --busy: #6ea8fe; --warn: #e5c15c; --warn-text: #e0b84a;
@@ -19,9 +19,10 @@
 /* Helles Aussehen: gleiche Rollen, andere Werte */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f6f3; --panel: #ffffff; --raised: #f1efea; --hover: #e9e6df;
-  --line: #e2dfd8; --line-strong: #d2cec5;
-  --text: #16171d; --muted: #62656f;
+  --bg: #fafafa; --panel: #ffffff; --raised: #f4f4f5; --hover: #ececee;
+  --line: #e4e4e7; --line-strong: #d4d4d8;
+  --text: #18181b; --muted: #6b6b74;
+  --accent: #18181b; --accent-ink: #ffffff; --accent-soft: rgba(24, 24, 27, .07);
   --ok: #0b7a53; --ok-soft: rgba(11, 122, 83, .1); --danger: #c23535;
   --busy: #2563d6; --warn: #c9930c; --warn-text: #8a6100;
   --accent-hover: color-mix(in srgb, var(--accent) 85%, black);
@@ -2063,3 +2064,63 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 @keyframes ra-bulb { 50% { opacity: .35; } }
 @keyframes ra-nod { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-7deg); } 88% { transform: rotate(6deg); } }
 @media (prefers-reduced-motion: reduce) { .robot-avatar * { animation: none !important; } }
+
+/* ---- Wo bin ich, wer braucht mich (ProjectBar.tsx, NeedsYou.tsx, MarkText.tsx) ---- */
+/* Zustand: Punkt mit Wort. Gelb braucht dich, blau bewegt arbeitet, rot Fehler, grün fertig */
+.side-mark { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 12px; color: var(--muted); }
+.mk-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.side-mark.mk-frage { color: var(--warn-text); }
+.side-mark.mk-arbeitet { color: var(--busy); }
+.side-mark.mk-fehler { color: var(--danger); }
+.side-mark.mk-fertig { color: var(--ok); }
+.side-mark.mk-arbeitet .mk-dot { animation: mk-pulse 1.4s ease-in-out infinite; }
+@keyframes mk-pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } 50% { opacity: .55; box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .side-mark.mk-arbeitet .mk-dot { animation: none; } }
+
+/* Projektleiste: immer oben im Projekt */
+.project-bar { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.pbar-project { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.pbar-project b { font-size: 13.5px; font-weight: 600; letter-spacing: -.005em; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbar-project svg { color: var(--muted); }
+.pbar-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.pbar-dot.mk-frage { background: var(--warn); }
+.pbar-dot.mk-arbeitet { background: var(--busy); }
+.pbar-dot.mk-fehler { background: var(--danger); }
+.pbar-dot.mk-fertig { background: var(--ok); }
+.pbar-branch { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
+.pbar-branch small { padding: 0 5px; border-radius: 4px; background: var(--raised); font: 11px var(--font); font-variant-numeric: tabular-nums; }
+.pbar-sep { flex: none; width: 1px; height: 18px; background: var(--line); }
+.pbar-agents { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pbar-agent { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px 0 6px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--muted); white-space: nowrap; }
+.pbar-agent:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.pbar-agent.on { color: var(--text); background: var(--raised); border-color: var(--line); }
+.pbar-agent.has-frage { color: var(--text); }
+.pbar-agent .side-mark { font-size: 11.5px; }
+.pbar-menu { min-width: 220px; }
+.pbar-menu button { gap: 9px; }
+.pbar-menu .side-mark, .pbar-check { margin-left: auto; }
+.pbar-check { color: var(--muted); }
+
+/* «Braucht dich» oben in der Seitenleiste */
+.needs-you { display: grid; gap: 2px; margin-bottom: 10px; }
+.needs-you .side-title .side-count { margin-right: 4px; }
+.need { display: grid; gap: 1px; width: 100%; padding: 6px 8px 7px; border: 0; border-left: 2px solid var(--warn); border-radius: 0 var(--radius) var(--radius) 0; background: color-mix(in srgb, var(--warn) 7%, transparent); text-align: left; }
+.need:hover:not(:disabled) { background: color-mix(in srgb, var(--warn) 13%, transparent); }
+.need.critical { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.need-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; }
+.need-who .mk-dot { color: var(--warn); }
+.need.critical .need-who .mk-dot { color: var(--danger); }
+.need-who span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.need-who small { margin-left: auto; color: var(--muted); font-size: 11px; }
+.need-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+.need-more { border: 0; background: none; color: var(--muted); font-size: 12px; text-align: left; padding: 3px 8px; }
+.need-more:hover:not(:disabled) { background: none; color: var(--text); }
+
+/* Eigene Akzentfarbe: runder Regenbogenring, gleich gross wie die anderen Farben */
+.swatch-own { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: conic-gradient(#ff5f5f, #ffb35f, #f5e35f, #6fdc7a, #5fc8ff, #7a7aff, #d86fff, #ff5f5f); }
+.swatch-own-inner { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--panel); color: var(--text); }
+.swatch-own.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.swatch-own:hover .swatch-own-inner { width: 16px; height: 16px; }
+.swatch-own .color-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; cursor: pointer; }
+.swatch-own:focus-within { outline: 2px solid var(--text); outline-offset: 3px; }

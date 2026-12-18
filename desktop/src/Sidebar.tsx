@@ -1,13 +1,16 @@
 // Die einzige Navigation in Lenzo, schlicht wie bei DeepSeek Harness: oben «Neue Sitzung», Skills und Automationen, darunter
 // jedes offene Projekt mit seinen Agenten, unten Suche und Konto. Heute, Welt und Wissen liegen im Menü des Kontos.
-// Zustände stehen als Wort neben dem Namen, ruhige Agenten haben keins. Alles Seltene liegt im Menü «…» des Projekts.
+// Ganz oben «Braucht dich» (NeedsYou.tsx), Zustände als Punkt mit Wort neben dem Namen (MarkText.tsx), ruhige Agenten haben keins. Alles Seltene liegt im Menü «…» des Projekts.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Bot, ChevronRight, CircleUserRound, Clock, Earth, Ellipsis, FolderOpen, Gauge, Github, Inbox, MessageSquare, Moon, PanelLeft, PanelRight, Plus, Search, Settings as SettingsIcon, Sparkles, SquarePen, Sun, Users, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { moodOf, type AvatarIcon } from "./avatar";
 import type { ProjectSnapshot } from "./ProjectView";
-import { MARK_LABEL, loadFolded, markOf, saveFolded, topMark, type Mark, type Side } from "./sideModel";
+import { loadFolded, markOf, saveFolded, topMark, type Side } from "./sideModel";
+import { MarkText } from "./MarkText";
+import { NeedsYou } from "./NeedsYou";
+import type { InboxItem } from "./inbox";
 import { loadUser } from "./teammate";
 import type { ChatStatus } from "./Chat";
 
@@ -37,12 +40,13 @@ function useMenu() {
   return { open, setOpen, anchor };
 }
 
-const MarkText = ({ mark }: { mark: Mark | null }) => (mark ? <span className={`side-mark mk-${mark}`}>{MARK_LABEL[mark]}</span> : null);
-
-export function Sidebar({ page, inbox, projects, current, recent, side, dark, showWissen, limits, update, onPage, onProject, onPerson, onCloseChat, onProjectMenu, onPersonMenu, onCloseProject, onNew, onFolder, onClone, onRecent, onForget, onRemote, onChanges, onJoinDoc, onSearch, onSettings, onAgents, onTheme, onHide, onNewSession, onAutomation }: {
+export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, side, dark, showWissen, limits, update, onPage, onProject, onPerson, onCloseChat, onProjectMenu, onPersonMenu, onCloseProject, onNew, onFolder, onClone, onRecent, onForget, onRemote, onChanges, onJoinDoc, onSearch, onSettings, showWelt, onAgents, onTheme, onHide, onNewSession, onAutomation }: {
   /** Welche Seite offen ist; null = ein Projekt */
   page: NavPage | null;
   inbox: number;
+  /** Offene Fragen und Freigaben aus allen Projekten */
+  asks: InboxItem[];
+  onAsk: (it: InboxItem) => void;
   projects: SideProject[];
   /** Was im offenen Projekt gerade zu sehen ist ("" = allgemeiner Chat, null = keiner) */
   current: { project: string; person: string | null } | null;
@@ -50,6 +54,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, sh
   side: Side;
   dark: boolean;
   showWissen: boolean;
+  showWelt: boolean;
   limits: ReactNode;
   update: ReactNode;
   onPage: (p: NavPage) => void;
@@ -111,6 +116,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, sh
       </nav>
 
       <div className="side-scroll">
+        <NeedsYou items={asks} onOpen={onAsk} onAll={() => onPage("heute")} />
         <nav className="side-section" aria-label="Offene Projekte">
           <div className="side-title">
             <span>Projekte</span>
@@ -206,7 +212,7 @@ export function Sidebar({ page, inbox, projects, current, recent, side, dark, sh
       {account.open && createPortal(
         <div className="more-menu account-menu" role="menu" onMouseDown={(e) => e.stopPropagation()} style={above(account.anchor.current)}>
           {page$("heute", "Heute", Inbox, inbox)}
-          {page$("welt", "Welt", Earth)}
+          {showWelt && page$("welt", "Welt", Earth)}
           {showWissen && page$("wissen", "Wissen", BookOpen)}
           <div className="menu-sep" role="separator" />
           <button role="menuitem" onClick={() => { account.setOpen(false); onSettings("abo"); }}><Gauge size={15} aria-hidden="true" />Abo & Limits</button>

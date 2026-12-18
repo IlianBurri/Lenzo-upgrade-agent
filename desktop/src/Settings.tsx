@@ -2,7 +2,7 @@
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Plug, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Pipette, Plug, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
@@ -18,6 +18,17 @@ import { loadDefaultPerms, saveDefaultPerms } from "./permissions";
 import { loadUser, saveUser } from "./teammate";
 import { USAGES, type Usage } from "./usage";
 import { setWissenOn, wissenOn } from "./wissenFlag";
+import { setWeltOn, weltOn } from "./weltFlag";
+
+function WeltToggle() {
+  const [on, setOn] = useState(weltOn);
+  return (
+    <label className="settings-card">
+      <div><b>Welt</b><p className="muted">Deine Agenten als kleines Dorf in 3D, eine Spielerei neben dem Dashboard. Wirkt nach einem Neustart der Ansicht.</p></div>
+      <input type="checkbox" checked={on} onChange={(e) => { setWeltOn(e.target.checked); setOn(e.target.checked); }} />
+    </label>
+  );
+}
 
 function WissenToggle() {
   const [on, setOn] = useState(wissenOn);
@@ -139,6 +150,7 @@ function General({ onWelcome, usage, onUsage }: { onWelcome?: () => void; usage?
       )}
       <SleeplessSetting />
       <WissenToggle />
+      <WeltToggle />
       {onWelcome && <div className="settings-card"><div><b>Einrichtung noch einmal</b><p className="muted">Aussehen, Nutzung, Anbieter, Arbeitsweise und Buddy neu wählen.</p></div><button onClick={onWelcome}>Starten</button></div>}
     </div>
   );
@@ -191,8 +203,12 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
             <button key={a} role="radio" aria-checked={look.accent === a} title={ACCENTS[a].label} aria-label={ACCENTS[a].label}
               className={`swatch ${look.accent === a ? "on" : ""}`} style={{ background: ACCENTS[a].dark }} onClick={() => set({ accent: a })} />
           ))}
-          <label className={`swatch-own ${look.accent === "eigene" ? "on" : ""}`} title="Eigene Farbe">
-            <input type="color" className="color-input" value={look.customAccent} aria-label="Eigene Akzentfarbe" onChange={(e) => set({ accent: "eigene", customAccent: e.target.value })} />
+          {/* Eigene Farbe: Regenbogenring, innen die gewählte Farbe oder eine Pipette */}
+          <label className={`swatch-own ${look.accent === "eigene" ? "on" : ""}`} title="Eigene Farbe wählen">
+            <span className="swatch-own-inner" style={look.accent === "eigene" ? { background: look.customAccent } : undefined}>
+              {look.accent !== "eigene" && <Pipette size={12} aria-hidden="true" />}
+            </span>
+            <input type="color" className="color-input" value={look.customAccent} aria-label="Eigene Akzentfarbe wählen" onChange={(e) => set({ accent: "eigene", customAccent: e.target.value })} />
           </label>
         </div>
       </div>

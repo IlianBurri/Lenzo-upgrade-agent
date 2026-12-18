@@ -725,6 +725,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       <button className="icon-btn" onClick={() => { setIntroOffer(false); skipIntro(root); }} title="Nicht jetzt (später im Menü «…»)" aria-label="Nicht jetzt"><X size={14} aria-hidden="true" /></button>
     </div>
   );
+  // Der Name des Projekts steht in der Projektleiste darüber, im Chat-Kopf nur «Neues Projekt»
   const place = draft ? "Neues Projekt" : folderName(root);
 
   return (
@@ -761,7 +762,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
         {liveOpen && <LiveTeamPanel live={live} projectName={folderName(root)} onClose={() => setLiveOpen(false)} />}
         <div key={chatGen[""] ?? 0} className="talk-chat" hidden={!!win}>
           <Chat {...chatProps} fresh={!!freshChats[""]} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
-            visible={active && !win && !covered} onStatus={(st) => setStatus("", st)} where={place} tools={win ? undefined : talkTools("")} notice={!win && notice}
+            visible={active && !win && !covered} onStatus={(st) => setStatus("", st)} where={draft ? place : undefined} tools={win ? undefined : talkTools("")} notice={!win && notice}
             onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
         </div>
         {agentChats.map((id) => {
@@ -770,7 +771,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
             <section key={`${id}:${chatGen[id] ?? 0}`} className="talk-chat" hidden={win !== id} aria-label={`Chat mit ${chatName(id)}`}>
               <Chat {...chatProps}
                 runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
-                onJoinTeam={(names) => joinFromManager(id, names)} where={place} tools={win === id ? talkTools(id) : undefined} notice={win === id && notice} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
+                onJoinTeam={(names) => joinFromManager(id, names)} where={draft ? place : undefined} tools={win === id ? talkTools(id) : undefined} notice={win === id && notice} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
                 visible={active && win === id && !covered} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
                 fixedProfile={id} fresh={!!freshChats[id]} stopRequest={stops[id] ?? 0} onOpenPlan={() => setProjectTab("plan")} onItems={(it) => shareItems(id, it)} />
               {/* Hat der Agent Seiten geöffnet, stehen sie neben dem Gespräch, solange rechts nichts anderes offen ist */}

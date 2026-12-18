@@ -114,7 +114,7 @@ export function Today({ projects, inbox, managerName, start, onAnswer, onDecide,
         <li key={`${a.project.id}:${a.id}`}>
           <button className="today-row" onClick={() => onOpenAgent(a.project.id, a.id)}>
             <AgentAvatar name={a.name} size={20} /><b>{a.name}</b><span className="muted today-text">{a.project.name}</span>
-            <span className={`side-mark mk-${a.mark}`}>{STATUS_LABEL[a.status]}</span>
+            <span className={`side-mark mk-${a.mark}`}><i className="mk-dot" aria-hidden="true" />{STATUS_LABEL[a.status]}</span>
           </button>
         </li>
       ))}

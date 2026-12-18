@@ -12,6 +12,7 @@ import { STATUS_LABEL } from "./Chat";
 import { AgentsView } from "./AgentsView";
 import { Settings, SECTIONS } from "./Settings";
 import { Sidebar, type SideProject } from "./Sidebar";
+import { ProjectBar } from "./ProjectBar";
 import { loadSide, peopleOf, saveSide, type Side } from "./sideModel";
 import { CommandPalette } from "./CommandPalette";
 import { Resizer, useWidth } from "./Resizer";
@@ -21,6 +22,7 @@ import { LogoMark } from "./LogoMark";
 import { Onboarding } from "./Onboarding";
 import { WissenView } from "./WissenView";
 import { wissenOn } from "./wissenFlag";
+import { weltOn } from "./weltFlag";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { UpdateButton } from "./UpdateButton";
 import { LimitsMini } from "./AboLimits";
@@ -491,8 +493,8 @@ export function App() {
     );
     list.push(
       { id: "today", group: "Ansicht", label: "Heute öffnen", detail: inbox.length ? `${inbox.length} offen` : "Was dich braucht, alle Projekte", icon: Sun, words: "posteingang fragen freigaben übersicht projekte dashboard", run: () => setPage("heute") },
-      { id: "world", group: "Ansicht", label: "Welt öffnen", detail: "Deine Agenten in 3D", icon: Earth, words: "3d karte dorf", run: () => setPage("welt") },
     );
+    if (weltOn()) list.push({ id: "world", group: "Ansicht", label: "Welt öffnen", detail: "Deine Agenten in 3D", icon: Earth, words: "3d karte dorf", run: () => setPage("welt") });
     if (wissenOn()) list.push(
       { id: "wissen", group: "Ansicht", label: "Wissen öffnen", detail: "Wiki, Tickets, Roadmap", icon: BookOpen, run: openWissen },
       { id: "split", group: "Ansicht", label: split ? "Wissen daneben schliessen" : "Wissen daneben öffnen", keys: "Strg \\", icon: Columns2, run: toggleSplit },
@@ -529,9 +531,9 @@ export function App() {
   return (
     <div className={`shell${sidebarOpen ? "" : " no-sidebar"}${side === "rechts" ? " side-right" : ""}`} style={sideW ? ({ "--sidebar-w": `${sideW}px` } as React.CSSProperties) : undefined}>
       <aside className="sidebar" hidden={!sidebarOpen} ref={sideRef}>
-        <Sidebar page={page === "heute" || page === "welt" || page === "wissen" ? page : null} inbox={inbox.length} projects={sideProjects}
+        <Sidebar page={page === "heute" || page === "welt" || page === "wissen" ? page : null} inbox={inbox.length} asks={inbox} onAsk={openInboxItem} projects={sideProjects}
           current={page === "project" && activeId ? { project: activeId, person: snap?.win ?? "" } : null}
-          recent={recentClosed} side={side} dark={resolved === "dark"} showWissen={wissenOn()}
+          recent={recentClosed} side={side} dark={resolved === "dark"} showWissen={wissenOn()} showWelt={weltOn()}
           limits={<LimitsMini onOpen={() => openSettings("abo")} />} update={<UpdateButton compact />}
           onPage={(p) => (p === "wissen" ? openWissen() : setPage(p))}
           onProject={(id) => { const p = byId(id); if (p) activate(p); }} onPerson={(id, person) => { const p = byId(id); if (p) openPerson(p, person); }}
@@ -571,7 +573,7 @@ export function App() {
 
         <div className={`workbench${split ? " split" : ""}`}>
         <div className="workbench-pane" hidden={leftPage === null}>
-        {(leftPage === "heute" || leftPage === "welt") && (
+        {weltOn() && (leftPage === "heute" || leftPage === "welt") && (
           <div className="view-switch" role="group" aria-label="Ansicht">
             <button aria-pressed={leftPage === "heute"} className={leftPage === "heute" ? "on" : ""} onClick={() => setPage("heute")}><LayoutDashboard size={14} aria-hidden="true" />Dashboard</button>
             <button aria-pressed={leftPage === "welt"} className={leftPage === "welt" ? "on" : ""} onClick={() => setPage("welt")}><Earth size={14} aria-hidden="true" />Welt</button>
@@ -591,6 +593,11 @@ export function App() {
         {leftPage === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
 
         {leftPage === "project" && !active && start}
+        {leftPage === "project" && active && (() => {
+          const sp = sideProjects.find((x) => x.id === active.id);
+          return sp && <ProjectBar project={sp} projects={sideProjects} person={snap?.win ?? ""} branch={snap?.branch} changed={snap?.changed}
+            onPerson={(id) => openPerson(active, id)} onProject={(id) => { const p = byId(id); if (p) activate(p); }} />;
+        })()}
 
         {projects.map((p) => (
           <ProjectView key={p.id} ref={(h) => { handles.current[p.id] = h; }}

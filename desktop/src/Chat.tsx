@@ -1118,6 +1118,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     : unseen ? (last?.kind === "error" ? "fehler" : "fertig")
     : "bereit";
   useEffect(() => { onStatus?.(status); }, [status]);
+  // Im Kopf: eine offene Frage an dich zählt wie eine Freigabe. Die Seitenleiste zählt Fragen selbst (Posteingang).
+  const shownStatus: ChatStatus = status === "bereit" && askTexts.current.length > 0 ? "freigabe" : status;
 
   const agentLabel = AGENTS.find(([a]) => a === agent)![1];
   const cliStatus = isApi(agent) ? "über die API, Schlüssel unter Einstellungen → Anbieter" : info === undefined ? "prüfe…" : info.installed ? (info.version || "bereit") : "nicht gefunden";
@@ -1132,7 +1134,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           {/* Nur das Nötige: Name und was der Agent gerade tut. Modell, Rechte und Kosten stehen im Feld darunter. */}
           <span className="agent-chip-text">
             <b>{profile?.name ?? agentLabel}</b>
-            <small className={`chat-state st-${status}`}><span className="st-dot" aria-hidden="true" />{STATUS_LABEL[status]}{where && `, ${where}`}</small>
+            <small className={`chat-state st-${shownStatus}`}><span className="st-dot" aria-hidden="true" />{shownStatus === status ? STATUS_LABEL[status] : "Wartet auf deine Antwort"}{where && `, ${where}`}</small>
           </span>
           {!isApi(agent) && info && !info.installed && <span className="status-dot bad" title={cliStatus} />}
           <ChevronDown size={14} aria-hidden="true" className="chip-caret" />
