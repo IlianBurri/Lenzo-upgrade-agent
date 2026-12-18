@@ -13,6 +13,7 @@ import { NeedsYou } from "./NeedsYou";
 import type { InboxItem } from "./inbox";
 import { loadUser } from "./teammate";
 import type { ChatStatus } from "./Chat";
+import { t } from "./i18n";
 
 export type NavPage = "heute" | "welt" | "wissen";
 export interface SideProject {
@@ -108,21 +109,21 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
     <>
       <nav className="side-section" aria-label="Lenzo">
         <div className="side-top">
-          <button className="icon-btn" title="Seitenleiste ausblenden (Strg B)" aria-label="Seitenleiste ausblenden" onClick={onHide}><HideIcon size={16} aria-hidden="true" /></button>
+          <button className="icon-btn" title={t("Seitenleiste ausblenden (Strg B)")} aria-label={t("Seitenleiste ausblenden")} onClick={onHide}><HideIcon size={16} aria-hidden="true" /></button>
         </div>
-        <button className="side-new" onClick={onNewSession}><SquarePen size={16} strokeWidth={1.8} aria-hidden="true" />Neue Sitzung</button>
-        {item("Skills", Sparkles, () => onSettings("skills"))}
-        {item("Automationen", Clock, onAutomation)}
+        <button className="side-new" onClick={onNewSession}><SquarePen size={16} strokeWidth={1.8} aria-hidden="true" />{t("Neue Sitzung")}</button>
+        {item(t("Skills"), Sparkles, () => onSettings("skills"))}
+        {item(t("Automationen"), Clock, onAutomation)}
       </nav>
 
       <div className="side-scroll">
         <NeedsYou items={asks} onOpen={onAsk} onAll={() => onPage("heute")} />
-        <nav className="side-section" aria-label="Offene Projekte">
+        <nav className="side-section" aria-label={t("Offene Projekte")}>
           <div className="side-title">
-            <span>Projekte</span>
-            <button ref={add.anchor} className="icon-btn" aria-haspopup="menu" aria-expanded={add.open} title="Neues Projekt oder Ordner öffnen" aria-label="Projekt hinzufügen" onClick={() => add.setOpen(!add.open)}><Plus size={15} aria-hidden="true" /></button>
+            <span>{t("Projekte")}</span>
+            <button ref={add.anchor} className="icon-btn" aria-haspopup="menu" aria-expanded={add.open} title={t("Neues Projekt oder Ordner öffnen")} aria-label={t("Projekt hinzufügen")} onClick={() => add.setOpen(!add.open)}><Plus size={15} aria-hidden="true" /></button>
           </div>
-          {projects.length === 0 && <p className="muted side-empty">Noch keins offen.</p>}
+          {projects.length === 0 && <p className="muted side-empty">{t("Noch keins offen.")}</p>}
           {projects.map((p) => {
             const shut = folded.includes(p.root);
             const here = current?.project === p.id;
@@ -134,29 +135,29 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
                   <button className={`side-fold${shut ? "" : " open"}`} aria-expanded={!shut} aria-label={shut ? `Agenten von ${p.name} zeigen` : `Agenten von ${p.name} ausblenden`} onClick={() => fold(p.root)}><ChevronRight size={13} aria-hidden="true" /></button>
                   <button className="side-item side-name" title={p.root} onClick={() => onProject(p.id)}>
                     <span className="side-label">{p.name}</span>
-                    {p.draft && <span className="draft-badge small">Entwurf</span>}
+                    {p.draft && <span className="draft-badge small">{t("Entwurf")}</span>}
                     {shut && <MarkText mark={topMark(p.people.map((x) => markOf(x.status, x.asks)))} />}
                   </button>
-                  <button className="side-x" title="Team, Manager und mehr" aria-label={`Menü von ${p.name}`} aria-haspopup="menu"
+                  <button className="side-x" title={t("Team, Manager und mehr")} aria-label={t("Menü von {name}", { name: p.name })} aria-haspopup="menu"
                     onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onProjectMenu(r.left, r.bottom + 4, p.id); }}><Ellipsis size={15} aria-hidden="true" /></button>
                 </div>
                 {!shut && p.people.map((a) => (
                   <div key={a.id || "allgemein"} className={`side-row side-person${here && current.person === a.id ? " on" : ""}`}
                     onContextMenu={(e) => { e.preventDefault(); if (a.id) onPersonMenu(e.clientX, e.clientY, p.id, a.id); }}>
-                    <button className="side-item" aria-current={here && current.person === a.id ? "true" : undefined} title={[a.name, a.title, a.manager ? "Manager dieses Projekts" : ""].filter(Boolean).join(" · ")} onClick={() => onPerson(p.id, a.id)}>
+                    <button className="side-item" aria-current={here && current.person === a.id ? "true" : undefined} title={[a.name, a.title, a.manager ? t("Manager dieses Projekts") : ""].filter(Boolean).join(" · ")} onClick={() => onPerson(p.id, a.id)}>
                       {a.id ? <AgentAvatar name={a.name} size={18} mood={moodOf(markOf(a.status, a.asks))} /> : <MessageSquare size={15} aria-hidden="true" className="side-icon" />}
-                      <span className="side-label side-two">{a.name}{a.note ? <small>{a.note}</small> : a.manager ? <small>Manager</small> : null}</span>
+                      <span className="side-label side-two">{a.name}{a.note ? <small>{a.note}</small> : a.manager ? <small>{t("Manager")}</small> : null}</span>
                       <MarkText mark={markOf(a.status, a.asks)} />
                     </button>
-                    {a.id && a.open && <button className="side-x" title="Chat beenden" aria-label={`Chat mit ${a.name} beenden`} onClick={() => onCloseChat(p.id, a.id)}><X size={13} aria-hidden="true" /></button>}
+                    {a.id && a.open && <button className="side-x" title={t("Chat beenden")} aria-label={t("Chat mit {name} beenden", { name: a.name })} onClick={() => onCloseChat(p.id, a.id)}><X size={13} aria-hidden="true" /></button>}
                   </div>
                 ))}
                 {/* Live-Team: die Agenten der anderen, Klick öffnet ihren Chat zum Mitlesen */}
                 {!shut && p.remote.map((r) => (
                   <div key={r.member} className="side-live">
-                    <button className={`side-member ${r.conflicts ? "hot" : ""}`} title="Änderungen im Team ansehen" onClick={() => onChanges(p.id)}>
+                    <button className={`side-member ${r.conflicts ? "hot" : ""}`} title={t("Änderungen im Team ansehen")} onClick={() => onChanges(p.id)}>
                       <span className={`live-online-dot ${r.online ? "on" : ""}`} aria-hidden="true" />{r.name}{r.online ? "" : " · offline"}
-                      {r.files > 0 && <span className="side-member-files">{r.files} {r.files === 1 ? "Datei" : "Dateien"}{r.conflicts ? ` · ${r.conflicts} gleich` : ""}</span>}
+                      {r.files > 0 && <span className="side-member-files">{r.files === 1 ? t("1 Datei") : t("{n} Dateien", { n: r.files })}{r.conflicts ? ` · ${t("{n} gleich", { n: r.conflicts })}` : ""}</span>}
                     </button>
                     {r.agents.map((a) => (
                       <button key={a.id} className={`side-item ${p.remoteWin?.member === r.member && p.remoteWin.agent === a.id ? "on" : ""}`} title={`Chat von ${a.name} mitlesen`} onClick={() => onRemote(p.id, r.member, a.id)}>
@@ -167,7 +168,7 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
                     ))}
                     {r.sessions.map((s) => (
                       <button key={s.doc} className="side-item" title={`${r.name} bearbeitet «${s.title}» gemeinsam. Klick zum Mitmachen.`} onClick={() => onJoinDoc(p.id, s.doc)}>
-                        <Users size={15} aria-hidden="true" className="side-icon" /><span className="side-label side-two">{s.title}<small>mitmachen</small></span>
+                        <Users size={15} aria-hidden="true" className="side-icon" /><span className="side-label side-two">{s.title}<small>{t("mitmachen")}</small></span>
                       </button>
                     ))}
                   </div>
@@ -178,12 +179,12 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
         </nav>
 
         {recent.length > 0 && (
-          <nav className="side-section" aria-label="Zuletzt geöffnet">
-            <button className="side-toggle" aria-expanded={showRecent} onClick={() => setShowRecent(!showRecent)}><ChevronRight size={13} aria-hidden="true" className={showRecent ? "open" : ""} />Zuletzt geöffnet</button>
+          <nav className="side-section" aria-label={t("Zuletzt geöffnet")}>
+            <button className="side-toggle" aria-expanded={showRecent} onClick={() => setShowRecent(!showRecent)}><ChevronRight size={13} aria-hidden="true" className={showRecent ? "open" : ""} />{t("Zuletzt geöffnet")}</button>
             {showRecent && recent.slice(0, 6).map((r) => (
               <div key={r.path} className="side-row side-person">
-                <button className="side-item" title={r.path} onClick={() => onRecent(r.path)}><span className="side-label">{r.name}</span>{r.draft && <span className="draft-badge small">Entwurf</span>}</button>
-                <button className="side-x" title="Aus der Liste entfernen" aria-label={`${r.name} aus der Liste entfernen`} onClick={() => onForget(r.path)}><X size={13} aria-hidden="true" /></button>
+                <button className="side-item" title={r.path} onClick={() => onRecent(r.path)}><span className="side-label">{r.name}</span>{r.draft && <span className="draft-badge small">{t("Entwurf")}</span>}</button>
+                <button className="side-x" title={t("Aus der Liste entfernen")} aria-label={t("{name} aus der Liste entfernen", { name: r.name })} onClick={() => onForget(r.path)}><X size={13} aria-hidden="true" /></button>
               </div>
             ))}
           </nav>
@@ -193,31 +194,31 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
       <div className="side-foot">
         {update}
         {limits}
-        <button className="side-item" onClick={onSearch}><Search size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">Suchen</span><kbd>Strg K</kbd></button>
+        <button className="side-item" onClick={onSearch}><Search size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">{t("Suchen")}</span><kbd>{t("Strg K")}</kbd></button>
         <div className="side-account">
           <button ref={account.anchor} className="side-item" aria-haspopup="menu" aria-expanded={account.open} onClick={() => account.setOpen(!account.open)}>
             <CircleUserRound size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">{name}</span>
             {inbox > 0 && <span className="side-count" aria-label={`${inbox} Fragen und Freigaben offen`}>{inbox}</span>}
           </button>
-          <button className="icon-btn" title="Einstellungen (Strg ,)" aria-label="Einstellungen" onClick={() => onSettings()}><SettingsIcon size={16} strokeWidth={1.8} aria-hidden="true" /></button>
+          <button className="icon-btn" title={t("Einstellungen (Strg ,)")} aria-label={t("Einstellungen")} onClick={() => onSettings()}><SettingsIcon size={16} strokeWidth={1.8} aria-hidden="true" /></button>
         </div>
       </div>
 
       {add.open && createPortal(
         <div className="more-menu" role="menu" onMouseDown={(e) => e.stopPropagation()} style={below(add.anchor.current)}>
-          <button role="menuitem" onClick={() => { add.setOpen(false); onNew(); }}><Sparkles size={15} aria-hidden="true" />Neues Projekt<kbd>Strg N</kbd></button>
-          <button role="menuitem" onClick={() => { add.setOpen(false); onFolder(); }}><FolderOpen size={15} aria-hidden="true" />Lokaler Ordner…<kbd>Strg O</kbd></button>
-          <button role="menuitem" onClick={() => { add.setOpen(false); onClone(); }}><Github size={15} aria-hidden="true" />Von GitHub…</button>
+          <button role="menuitem" onClick={() => { add.setOpen(false); onNew(); }}><Sparkles size={15} aria-hidden="true" />{t("Neues Projekt")}<kbd>{t("Strg N")}</kbd></button>
+          <button role="menuitem" onClick={() => { add.setOpen(false); onFolder(); }}><FolderOpen size={15} aria-hidden="true" />{t("Lokaler Ordner…")}<kbd>{t("Strg O")}</kbd></button>
+          <button role="menuitem" onClick={() => { add.setOpen(false); onClone(); }}><Github size={15} aria-hidden="true" />{t("Von GitHub…")}</button>
         </div>, document.body)}
       {account.open && createPortal(
         <div className="more-menu account-menu" role="menu" onMouseDown={(e) => e.stopPropagation()} style={above(account.anchor.current)}>
-          {page$("heute", "Heute", Inbox, inbox)}
-          {showWelt && page$("welt", "Welt", Earth)}
-          {showWissen && page$("wissen", "Wissen", BookOpen)}
+          {page$("heute", t("Heute"), Inbox, inbox)}
+          {showWelt && page$("welt", t("Welt"), Earth)}
+          {showWissen && page$("wissen", t("Wissen"), BookOpen)}
           <div className="menu-sep" role="separator" />
-          <button role="menuitem" onClick={() => { account.setOpen(false); onSettings("abo"); }}><Gauge size={15} aria-hidden="true" />Abo & Limits</button>
-          <button role="menuitem" onClick={() => { account.setOpen(false); onAgents(); }}><Bot size={15} aria-hidden="true" />Alle Agenten</button>
-          <button role="menuitem" onClick={() => { account.setOpen(false); onTheme(); }}>{dark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}{dark ? "Hell" : "Dunkel"}</button>
+          <button role="menuitem" onClick={() => { account.setOpen(false); onSettings("abo"); }}><Gauge size={15} aria-hidden="true" />{t("Abo & Limits")}</button>
+          <button role="menuitem" onClick={() => { account.setOpen(false); onAgents(); }}><Bot size={15} aria-hidden="true" />{t("Alle Agenten")}</button>
+          <button role="menuitem" onClick={() => { account.setOpen(false); onTheme(); }}>{dark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}{dark ? t("Hell") : t("Dunkel")}</button>
         </div>, document.body)}
     </>
   );

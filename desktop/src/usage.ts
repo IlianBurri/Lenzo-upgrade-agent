@@ -1,12 +1,13 @@
+import { t } from "./i18n";
 // Wofür jemand Lenzo nutzt (beim ersten Start gewählt, später unter Einstellungen → Allgemein änderbar).
 // Danach richtet sich, welche Bereiche im Projektkopf sofort sichtbar sind und welches Team vorgeschlagen wird.
 export type Usage = "code" | "schreiben" | "business";
 export type Area = "chat" | "plan" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git" | "terminal";
 
 export const USAGES: { id: Usage; label: string; hint: string }[] = [
-  { id: "code", label: "Programmieren", hint: "Apps und Websites bauen, mit Code, Git und Terminal." },
-  { id: "schreiben", label: "Recherche und Schreiben", hint: "Quellen finden, Texte entwerfen und überarbeiten." },
-  { id: "business", label: "Business und Organisation", hint: "Termine, Mails als Entwurf, Zahlen und Abläufe." },
+  { id: "code", label: t("Programmieren"), hint: t("Apps und Websites bauen, mit Code, Git und Terminal.") },
+  { id: "schreiben", label: t("Recherche und Schreiben"), hint: t("Quellen finden, Texte entwerfen und überarbeiten.") },
+  { id: "business", label: t("Business und Organisation"), hint: t("Termine, Mails als Entwurf, Zahlen und Abläufe.") },
 ];
 
 const KEY = "lenzo.usage";

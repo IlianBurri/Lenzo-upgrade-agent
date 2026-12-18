@@ -4,14 +4,15 @@ import { useState } from "react";
 import { CircleHelp, ExternalLink, ShieldAlert } from "lucide-react";
 import type { InboxItem } from "./inbox";
 import { senderLine } from "./question";
+import { t } from "./i18n";
 
 const ago = (at: number, now: number) => {
   const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return "gerade eben";
+  if (s < 60) return t("gerade eben");
   const m = Math.round(s / 60);
-  if (m < 60) return `vor ${m} min`;
+  if (m < 60) return t("vor {n} min", { n: m });
   const h = Math.round(m / 60);
-  return h < 24 ? `vor ${h} h` : `vor ${Math.round(h / 24)} T`;
+  return h < 24 ? t("vor {n} h", { n: h }) : t("vor {n} Tagen", { n: Math.round(h / 24) });
 };
 
 export function InboxList({ items, managerName, onAnswer, onDecide, onOpen }: {
@@ -39,7 +40,7 @@ export function InboxList({ items, managerName, onAnswer, onDecide, onOpen }: {
           <div className="inbox-body">
             <div className="inbox-meta">
               <b>{senderLine(it.project, managerName(it.root))}</b>
-              <span className="muted">{it.kind === "frage" ? "Frage" : "Freigabe"} von {it.agent}</span>
+              <span className="muted">{t(it.kind === "frage" ? "Frage von {name}" : "Freigabe von {name}", { name: it.agent })}</span>
               <span className="muted inbox-time">{ago(it.at, now)}</span>
             </div>
             <p className="inbox-text">{it.text}</p>
@@ -47,17 +48,17 @@ export function InboxList({ items, managerName, onAnswer, onDecide, onOpen }: {
             <div className="inbox-actions">
               {it.kind === "frage" ? (
                 <form className="inbox-reply" onSubmit={(e) => { e.preventDefault(); send(it); }}>
-                  <input value={drafts[it.id] ?? ""} placeholder={`Antwort an ${it.agent}`} aria-label={`Antwort an ${it.agent}`}
+                  <input value={drafts[it.id] ?? ""} placeholder={t("Antwort an {name}", { name: it.agent })} aria-label={t("Antwort an {name}", { name: it.agent })}
                     onChange={(e) => setDrafts((d) => ({ ...d, [it.id]: e.target.value }))} />
-                  <button type="submit" className="primary-btn" disabled={!(drafts[it.id] ?? "").trim()}>Antworten</button>
+                  <button type="submit" className="primary-btn" disabled={!(drafts[it.id] ?? "").trim()}>{t("Antworten")}</button>
                 </form>
               ) : (
                 <>
-                  <button className="primary-btn" onClick={() => onDecide(it, true)}>Erlauben</button>
-                  <button onClick={() => onDecide(it, false)}>Ablehnen</button>
+                  <button className="primary-btn" onClick={() => onDecide(it, true)}>{t("Erlauben")}</button>
+                  <button onClick={() => onDecide(it, false)}>{t("Ablehnen")}</button>
                 </>
               )}
-              <button className="inbox-open" onClick={() => onOpen(it)} title="Im Chat öffnen"><ExternalLink size={14} aria-hidden="true" /> Im Chat</button>
+              <button className="inbox-open" onClick={() => onOpen(it)} title={t("Im Chat öffnen")}><ExternalLink size={14} aria-hidden="true" /> {t("Im Chat")}</button>
             </div>
           </div>
         </li>
