@@ -29,7 +29,7 @@ pub struct Sessions {
 // Die Argumente kommen einzeln aus der Oberfläche (invoke), deshalb mehr als Clippy gern hätte
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>, effort: Option<String>, resume: Option<String>) -> Result<u32, String> {
+pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>, effort: Option<String>, resume: Option<String>, lean: Option<bool>) -> Result<u32, String> {
     // Der Agent arbeitet fest in seinem Projekt, auch wenn später ein anderes vorne ist
     let dir = root.project(&dir)?;
     // «default»: Claude Code fragt vor jedem Werkzeug die App (Rechte und Freigaben, permissions.ts)
@@ -58,6 +58,11 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
         // Rückfragen kommen als control_request über stdout, die Antwort geht über stdin (chat_respond)
         "--permission-prompt-tool", "stdio",
     ]);
+    // Schlanker Start (Einstellungen → Allgemein): nur die MCP-Server aus Lenzo, keine Plugins, Hooks und claude.ai-Verbindungen
+    // aus den eigenen Einstellungen. Skills und CLAUDE.md des Projekts gelten weiter. Spart bei vielen Plugins rund 60 % beim Start.
+    if lean.unwrap_or(false) {
+        cmd.args(["--strict-mcp-config", "--setting-sources", "project,local"]);
+    }
     // Gesperrte Bereiche zusätzlich hart abschalten, nicht nur pro Anfrage ablehnen
     let blocked = blocked_tools(&blocked)?;
     if !blocked.is_empty() {

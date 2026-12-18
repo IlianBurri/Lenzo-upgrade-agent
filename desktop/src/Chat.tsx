@@ -7,6 +7,9 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
+import { NO_TOKENS, addTokens, formatTokens, turnTokens, type Tokens } from "./tokens";
+import { LIGHT_MODEL, pickModel } from "./route";
+import { leanOn } from "./leanFlag";
 import { ProviderMark } from "./providerLogos";
 import { GraduationCap, Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
@@ -171,6 +174,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Arbeitsort (workCopy.ts): Agenten im Team haben eine eigene Kopie. Protokoll, Gedächtnis und Chats bleiben beim Projekt (root).
   const workDir = useRef(root);
   const startedIn = useRef("");
+  // Modell passend zur Aufgabe (route.ts): gilt für die laufende Sitzung, nur bei «Standard» und nur für Claude Code
+  const autoModel = useRef("");
+  const startedModel = useRef("");
   const stopProcess = useRef<(() => void) | null>(null);
   const runN = useRef(0);
   const [place, setPlace] = useState<CopyPlace | null>(null);
@@ -195,6 +201,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const proof = useProof(root, fixedProfile ?? "", fixed?.name ?? "Der Agent", team ?? []);
   // Von Claude Code seit dem Start des Prozesses gemeldete Kosten
   const processCost = useRef(0);
+  // Token dieser Sitzung (tokens.ts): neu gezählt, aus dem Cache, Antwort
+  const [tokens, setTokens] = useState<Tokens>(NO_TOKENS);
   const onTaskDoneRef = useRef(onTaskDone);
   onTaskDoneRef.current = onTaskDone;
   const turnError = useRef(false);
@@ -348,6 +356,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       if (typeof e.result === "string") lastAnswer.current = e.result;
       const total = e.total_cost_usd ?? 0, spent = turnCost(total, processCost.current);
       processCost.current = total;
+      const used = turnTokens(e.usage);
+      setTokens((t) => addTokens(t, used));
       finishTurn(!e.is_error, spent);
       setCost((c) => c + spent);
       if (e.is_error) push({ kind: "error", text: String(e.result ?? "Fehler") });
@@ -509,6 +519,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (p && p !== old && p.state !== "fragen") log("ergebnis", `Prüfung: ${proofText(p).title}`);
     if (c && p?.state === "rot" && proof.mayRepair() && !budgetHit() && (await loadChanges())?.tree === c.tree) {
       proof.markRepair();
+      // Hat das leichte Modell gearbeitet, bessert das Standardmodell nach (die Sitzung läuft mit ihm weiter)
+      if (autoModel.current === LIGHT_MODEL) {
+        autoModel.current = "";
+        push({ kind: "tool", text: "Die Prüfung ist rot: Lenzo nimmt für die Nachbesserung das Standardmodell." });
+      }
       setQueued((q) => [...q, { text: repairPrompt(p), shown: repairShown(p), n: 0, fromName: "Lenzo", from: task?.from, task: task?.task }]);
       return;
     }
@@ -744,6 +759,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     askTexts.current = c?.asks ?? [];
     pending.current = null;
     setCost(c?.cost ?? 0);
+    setTokens(NO_TOKENS);
+    autoModel.current = "";
     const note: Item[] = c?.busy ? [{ kind: "note", text: "Unterbrochen, als der Chat geschlossen wurde. Schreib «weiter», dann geht es dort weiter.", at: Date.now() }] : [];
     setItems(c ? [...c.items, ...note] : []);
   };
@@ -832,7 +849,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
       ? Promise.resolve({ dir: workDir.current, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), effort })
-      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
+      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model: (startedModel.current = model || autoModel.current), lean: leanOn(), blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
     lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, { ...args, resume: resumeId(session.current, agent, profileId) })).then((n) => {
       if (cancelled) { void invoke(cmd.stop, { id: n }); throw new Error("Die Sitzung wurde inzwischen beendet."); }
@@ -1049,7 +1066,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       const text = build();
       if (isApi(agent)) { await runApi(agent, text); return; }
       // Läuft der Prozess noch am alten Ort (Kopie ein- oder ausgeschaltet), startet er neu
-      if (sid.current !== null && sid.current > 0 && startedIn.current !== workDir.current) stopProcess.current?.();
+      // Ebenso, wenn Lenzo für diesen Auftrag ein anderes Modell gewählt hat (route.ts)
+      const wantModel = agent === "claude" ? model || autoModel.current : startedModel.current;
+      if (sid.current !== null && sid.current > 0 && (startedIn.current !== workDir.current || startedModel.current !== wantModel)) stopProcess.current?.();
       const id = sid.current === IDLE && lazyStart.current ? await lazyStart.current() : sid.current!;
       if (n !== runN.current) return;
       await invoke(CMD[agent].send, { id, text });
@@ -1095,6 +1114,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Läuft die Sitzung schon oder wird sie fortgesetzt, kennt der Agent Rolle, Projekt und Gespräch bereits
     const known = briefed.current || !!resumeId(session.current, agent, profileId);
     const learn = canLearn(req?.fromName) ? level : null;
+    // Neue Sitzung mit «Standard»: einfache, kurze Aufträge bekommen das leichte Modell (route.ts)
+    if (agent === "claude" && !model && !known) {
+      autoModel.current = pickModel({ text: typed, manager: isManager(), repair: req?.fromName === "Lenzo" });
+      if (autoModel.current) push({ kind: "tool", text: "Einfacher Auftrag: Lenzo nimmt Sonnet und spart damit Token. Ist die Prüfung danach rot, bessert das Standardmodell nach." });
+    }
     pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
     if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return false; }
@@ -1189,7 +1213,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             </select>
           </label>}
           {place && !place.copy && <p className="panel-note muted">Ohne eigene Kopie: {place.reason}</p>}
-          {cost > 0 && <div className="panel-row"><span>Kosten</span><span>{formatUsd(cost)} in dieser Sitzung</span></div>}
+          {agent === "claude" && !model && autoModel.current && <div className="panel-row"><span>Diese Sitzung</span><span title="Einfacher Auftrag: Lenzo hat das leichte Modell gewählt. Ist die Prüfung rot, bessert das Standardmodell nach.">Sonnet, automatisch gewählt</span></div>}
+          {tokens.fresh + tokens.cached > 0 && <div className="panel-row"><span>Token</span><span title="Neu: voll gezählte Eingabe. Cache: wiederverwendet, zählt viel weniger. Raus: Antworten des Modells.">{formatTokens(tokens)}</span></div>}
+          {cost > 0 && isApi(agent) && <div className="panel-row"><span>Kosten</span><span>{formatUsd(cost)} in dieser Sitzung</span></div>}
           <div className="panel-row">
             <span>Status</span>
             <span className={`agent-state ${isApi(agent) || info?.installed ? "ok" : ""}`}>{cliStatus}</span>
