@@ -19,3 +19,12 @@ test("API-Agenten bekommen dieselben Wissen-Werkzeuge mit gleichem Namen für di
   assert.ok(TOOLS.some((t) => t.name === "wissen_ticket_create"));
   assert.equal(permissionView({ id: "1", name: "wissen_ticket_create", input: { title: "x" } }).tool, "mcp__lenzo-wissen__wissen_ticket_create");
 });
+
+test("Obsidian: suchen und lesen frei, schreiben fragt immer, auch mit allen Rechten", () => {
+  const O = "mcp__lenzo-obsidian__";
+  assert.equal(decide(DEFAULT_PERMS, `${O}obsidian_search`, { query: "x" }), "allow");
+  assert.equal(decide(DEFAULT_PERMS, `${O}obsidian_read`, { path: "a.md" }), "allow");
+  assert.equal(classify(`${O}obsidian_write`, { path: "a.md", content: "x" }), "kritisch");
+  assert.equal(decide(OWN_PERMS, `${O}obsidian_write`, { path: "a.md", content: "x" }), "ask");
+  assert.deepEqual(describe(`${O}obsidian_write`, { path: "Startup/Ideen.md", content: "- Kanban", mode: "anhaengen" }), { title: "Obsidian: Notiz ergänzen", detail: "Startup/Ideen.md\n\n- Kanban" });
+});

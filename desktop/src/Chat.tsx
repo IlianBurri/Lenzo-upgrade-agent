@@ -176,6 +176,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const startedIn = useRef("");
   // Modell passend zur Aufgabe (route.ts): gilt für die laufende Sitzung, nur bei «Standard» und nur für Claude Code
   const autoModel = useRef("");
+  // Obsidian-Vault des Projekts (obsidian.rs), für den Hinweis an den Agenten
+  const vaultRef = useRef("");
   const startedModel = useRef("");
   const stopProcess = useRef<(() => void) | null>(null);
   const runN = useRef(0);
@@ -849,7 +851,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
       ? Promise.resolve({ dir: workDir.current, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), effort })
-      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model: (startedModel.current = model || autoModel.current), lean: leanOn(), blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
+      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model: (startedModel.current = model || autoModel.current), lean: leanOn(), project: root, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
     lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, { ...args, resume: resumeId(session.current, agent, profileId) })).then((n) => {
       if (cancelled) { void invoke(cmd.stop, { id: n }); throw new Error("Die Sitzung wurde inzwischen beendet."); }
@@ -1039,6 +1041,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
     brief.push(memoryBrief(memoryRef.current, agentKey()));
     knows.current = knownOf(memoryRef.current, agentKey());
+    if (vaultRef.current && agent === "claude") brief.push(`Für dieses Projekt ist der Obsidian-Vault «${vaultRef.current.split(/[\\/]/).filter(Boolean).pop()}» mit den Notizen des Nutzers verbunden (Werkzeuge obsidian_search, obsidian_list, obsidian_read, obsidian_write). Schau dort nach Plänen, Ideen und Entscheidungen, bevor du rätst. Jede Änderung an einer Notiz bestätigt der Nutzer.`);
     if (hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
     // Neue Sitzung in einem alten Chat (Anbieter gewechselt, Sitzung gelöscht): das bisherige Gespräch als Auszug
     brief.push(recap(prior));
@@ -1046,6 +1049,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   };
   /** Arbeitsort vor jedem Auftrag: Kopie anlegen und, wenn nichts offen ist, auf den Stand des Projekts bringen */
   const prepareWork = async () => {
+    vaultRef.current = await invoke<Record<string, string>>("obsidian_links").then((m) => m[root] ?? "").catch(() => "");
     const p = profileRef.current;
     if (!fixedProfile || p?.direct) { workDir.current = root; setPlace(null); return; }
     // Skills zuerst ins Projekt: sind sie dort versioniert, gelten sie in der Kopie nicht als Änderung des Agenten

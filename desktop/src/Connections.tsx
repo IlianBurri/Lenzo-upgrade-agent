@@ -8,6 +8,7 @@ import { CalendarDays, Check, Github, Globe, Laptop, Link2, LoaderCircle, Plug, 
 import { CATEGORIES, CONNECTORS, filterConnectors, toServer, type Category, type Connector } from "./connectors";
 import { emptyServer, type McpServer } from "./mcp";
 import { McpSettings } from "./McpSettings";
+import { ObsidianCard } from "./ObsidianCard";
 import { WorkspaceCards } from "./WorkspaceCards";
 import { agenda } from "./calendar";
 import { CONNECTOR_LOGOS, CONNECTOR_TILES, ink, readable } from "./connectorLogos";
@@ -92,6 +93,8 @@ export function Connections({ onGoGithub }: { onGoGithub?: () => void }) {
   return (
     <div className="settings-stack">
       <p className="muted">Verbindungen geben deinen Agenten neue Werkzeuge: Apps, Daten, Suche. Du meldest dich im Browser an, der Schlüssel landet im Schlüsselbund. Welche Agenten eine Verbindung bekommen, legst du unten fest, was sie ohne Rückfrage dürfen, in ihren Rechten («Verbundene Apps»). Zurzeit bekommt sie nur Claude Code.</p>
+
+      <ObsidianCard />
 
       <div className="conn-filter">
         <label className="catalog-search"><Search size={13} aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`${CONNECTORS.length} Apps durchsuchen`} /></label>
