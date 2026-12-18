@@ -42,6 +42,7 @@ import { resolveAvatar } from "./avatar";
 import { VISIT_MS, errandsBetween, type Visit } from "./world/model";
 import { closeQuestion, onRemote, resolveRemote } from "./remote";
 import { notificationFor, notify } from "./notify";
+import { t } from "./i18n";
 
 // Die 3D-Welt ist gross und wird erst geladen, wenn man sie öffnet
 const WorldView = lazy(() => import("./world/WorldView"));
@@ -260,7 +261,7 @@ export function App() {
     setTeams((t) => ({ ...t, [p.root]: removeFromTeam(p.root, id) }));
   };
 
-  const chatName = (id: string) => (id ? profiles.find((p) => p.id === id)?.name ?? "Agent" : "Allgemein");
+  const chatName = (id: string) => (id ? profiles.find((p) => p.id === id)?.name ?? t("Agent") : t("Allgemein"));
   // Ohne Projekt: erst einen Ordner wählen, danach öffnet sich der Chat des Agenten
   const pickAgent = (id: string) => {
     if (!active) { setPendingAgent(id); setPage("project"); return; }
@@ -369,7 +370,7 @@ export function App() {
     status: () => {
       const { projects: list, snaps: s, profiles: ps } = tgRef.current;
       if (!list.length) return "Kein Projekt offen.";
-      const name = (id: string) => (id ? ps.find((x) => x.id === id)?.name ?? "Agent" : "Allgemein");
+      const name = (id: string) => (id ? ps.find((x) => x.id === id)?.name ?? t("Agent") : t("Allgemein"));
       return list.map((p) => {
         const sn = s[p.id];
         const rows = (sn?.chats ?? [""]).map((c) => `  - ${name(c)}: ${STATUS_LABEL[sn?.statuses[c] ?? "bereit"]}`);

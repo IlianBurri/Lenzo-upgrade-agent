@@ -2133,3 +2133,6 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .obsidian-row select { min-width: 160px; }
 .obsidian-vault { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12.5px; }
 .obsidian-vault svg { color: var(--ok); }
+
+/* Sprache beim Einrichten (Onboarding.tsx) */
+.setup-lang { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }

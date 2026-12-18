@@ -25,7 +25,7 @@ function LeanToggle() {
   const [on, setOn] = useState(leanOn);
   return (
     <label className="settings-card">
-      <div><b>Schlanker Start (spart Token)</b><p className="muted">Agenten laden nur die Werkzeuge aus Lenzo, nicht deine eigenen Plugins, Hooks und claude.ai-Verbindungen aus Claude Code. Skills und Notizen des Projekts gelten weiter. Gilt ab der nächsten Sitzung.</p></div>
+      <div><b>{t("Schlanker Start (spart Token)")}</b><p className="muted">{t("Agenten laden nur die Werkzeuge aus Lenzo, nicht deine eigenen Plugins, Hooks und claude.ai-Verbindungen aus Claude Code. Skills und Notizen des Projekts gelten weiter. Gilt ab der nächsten Sitzung.")}</p></div>
       <input type="checkbox" checked={on} onChange={(e) => { setLeanOn(e.target.checked); setOn(e.target.checked); }} />
     </label>
   );
@@ -35,7 +35,7 @@ function WeltToggle() {
   const [on, setOn] = useState(weltOn);
   return (
     <label className="settings-card">
-      <div><b>Welt</b><p className="muted">Deine Agenten als kleines Dorf in 3D, eine Spielerei neben dem Dashboard. Wirkt nach einem Neustart der Ansicht.</p></div>
+      <div><b>{t("Welt")}</b><p className="muted">{t("Deine Agenten als kleines Dorf in 3D, eine Spielerei neben dem Dashboard. Wirkt nach einem Neustart der Ansicht.")}</p></div>
       <input type="checkbox" checked={on} onChange={(e) => { setWeltOn(e.target.checked); setOn(e.target.checked); }} />
     </label>
   );
@@ -45,7 +45,7 @@ function WissenToggle() {
   const [on, setOn] = useState(wissenOn);
   return (
     <label className="settings-card">
-      <div><b>Wissen (Beta)</b><p className="muted">Dein Wiki mit Tickets und Planung, wie Obsidian. Alles bleibt als Markdown auf diesem Rechner. Wirkt nach einem Neustart der Ansicht.</p></div>
+      <div><b>{t("Wissen (Beta)")}</b><p className="muted">{t("Dein Wiki mit Tickets und Planung, wie Obsidian. Alles bleibt als Markdown auf diesem Rechner. Wirkt nach einem Neustart der Ansicht.")}</p></div>
       <input type="checkbox" checked={on} onChange={(e) => { setWissenOn(e.target.checked); setOn(e.target.checked); }} />
     </label>
   );
@@ -55,14 +55,15 @@ import {
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
 import { ThemeSelector, type ThemePalette } from "./rare/ThemeSelector";
+import { LANGS, getLang, setLang, t } from "./i18n";
 
 type Section = "allgemein" | "aussehen" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 // Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
 export const SECTIONS: [Section, string, LucideIcon, string][] = [
-  ["allgemein", "Allgemein", UserRound, "#8e8e93"], ["aussehen", "Aussehen", Palette, "#007aff"], ["tasten", "Tastenkürzel", Keyboard, "#8e8e93"],
-  ["abo", "Abo & Limits", Gauge, "#ff9500"], ["anbieter", "Anbieter", Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
-  ["verbindungen", "Verbindungen", Link2, "#007aff"], ["handy", "Handy", Smartphone, "#34c759"], ["skills", "Skills", BookOpen, "#ff9500"], ["rechte", "Rechte", ShieldCheck, "#ff3b30"],
-  ["info", "Über Lenzo", Info, "#8e8e93"],
+  ["allgemein", t("Allgemein"), UserRound, "#8e8e93"], ["aussehen", t("Aussehen"), Palette, "#007aff"], ["tasten", t("Tastenkürzel"), Keyboard, "#8e8e93"],
+  ["abo", t("Abo & Limits"), Gauge, "#ff9500"], ["anbieter", t("Anbieter"), Plug, "#34c759"], ["github", "GitHub", Github, "#1c1c1e"],
+  ["verbindungen", t("Verbindungen"), Link2, "#007aff"], ["handy", t("Handy"), Smartphone, "#34c759"], ["skills", t("Skills"), BookOpen, "#ff9500"], ["rechte", t("Rechte"), ShieldCheck, "#ff3b30"],
+  ["info", t("Über Lenzo"), Info, "#8e8e93"],
 ];
 const GROUP_STARTS = new Set<Section>(["abo", "verbindungen", "info"]);
 /** Suchbegriffe je Bereich, damit die Suche auch Inhalte findet */
@@ -91,10 +92,10 @@ export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Ap
 
   return (
     <div className="settings">
-      <nav className="settings-nav" aria-label="Bereiche der Einstellungen">
+      <nav className="settings-nav" aria-label={t("Bereiche der Einstellungen")}>
         <label className="settings-search">
           <Search size={14} aria-hidden="true" />
-          <input value={query} placeholder="Suchen" aria-label="Einstellungen durchsuchen" onChange={(e) => setQuery(e.target.value)}
+          <input value={query} placeholder={t("Suchen")} aria-label={t("Einstellungen durchsuchen")} onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) setSection(shown[0][0]); }} />
         </label>
         {shown.map(([s, label, Icon, color]) => (
@@ -102,7 +103,7 @@ export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Ap
             <span className="settings-tile" style={{ background: color }} aria-hidden="true"><Icon size={13} strokeWidth={2.2} /></span>{label}
           </button>
         ))}
-        {shown.length === 0 && <p className="muted settings-none">Nichts gefunden.</p>}
+        {shown.length === 0 && <p className="muted settings-none">{t("Nichts gefunden.")}</p>}
       </nav>
       <div className="settings-main" key={section}>
         <h3>{title}</h3>
@@ -145,16 +146,22 @@ function General({ onWelcome, usage, onUsage }: { onWelcome?: () => void; usage?
   const [saved, setSaved] = useState(false);
   return (
     <div className="settings-stack">
-      <label className="field">Dein Name<input value={user.name} onChange={(e) => { setUser({ ...user, name: e.target.value }); setSaved(false); }} placeholder="So sprechen dich deine Agenten an" /></label>
-      <label className="field">Über dich<textarea rows={3} value={user.about} onChange={(e) => { setUser({ ...user, about: e.target.value }); setSaved(false); }} placeholder="Was deine Agenten über dich wissen sollen" /></label>
+      <div className="look-row">
+        <span className="muted">{t("Sprache")}</span>
+        <div className="segmented" role="radiogroup" aria-label="Sprache · Language · 语言">
+          {LANGS.map(([id, label]) => <button key={id} role="radio" aria-checked={getLang() === id} className={getLang() === id ? "on" : ""} onClick={() => { if (getLang() !== id) setLang(id); }}>{label}</button>)}
+        </div>
+      </div>
+      <label className="field">{t("Dein Name")}<input value={user.name} onChange={(e) => { setUser({ ...user, name: e.target.value }); setSaved(false); }} placeholder={t("So sprechen dich deine Agenten an")} /></label>
+      <label className="field">{t("Über dich")}<textarea rows={3} value={user.about} onChange={(e) => { setUser({ ...user, about: e.target.value }); setSaved(false); }} placeholder={t("Was deine Agenten über dich wissen sollen")} /></label>
       <div className="settings-row-end">
-        {saved && <span className="ok-msg">Gespeichert.</span>}
-        <button className="primary-btn" onClick={() => { saveUser({ name: user.name.trim(), about: user.about.trim() }); setSaved(true); }}>Speichern</button>
+        {saved && <span className="ok-msg">{t("Gespeichert.")}</span>}
+        <button className="primary-btn" onClick={() => { saveUser({ name: user.name.trim(), about: user.about.trim() }); setSaved(true); }}>{t("Speichern")}</button>
       </div>
       {usage && onUsage && (
         <div className="look-row">
-          <span className="muted">Nutzung</span>
-          <div className="segmented" role="radiogroup" aria-label="Wofür du Lenzo nutzt">
+          <span className="muted">{t("Nutzung")}</span>
+          <div className="segmented" role="radiogroup" aria-label={t("Wofür du Lenzo nutzt")}>
             {USAGES.map((u) => <button key={u.id} role="radio" aria-checked={usage === u.id} className={usage === u.id ? "on" : ""} title={u.hint} onClick={() => onUsage(u.id)}>{u.label}</button>)}
           </div>
         </div>
@@ -163,7 +170,7 @@ function General({ onWelcome, usage, onUsage }: { onWelcome?: () => void; usage?
       <LeanToggle />
       <WissenToggle />
       <WeltToggle />
-      {onWelcome && <div className="settings-card"><div><b>Einrichtung noch einmal</b><p className="muted">Aussehen, Nutzung, Anbieter, Arbeitsweise und Buddy neu wählen.</p></div><button onClick={onWelcome}>Starten</button></div>}
+      {onWelcome && <div className="settings-card"><div><b>{t("Einrichtung noch einmal")}</b><p className="muted">{t("Aussehen, Nutzung, Anbieter, Arbeitsweise und Buddy neu wählen.")}</p></div><button onClick={onWelcome}>{t("Starten")}</button></div>}
     </div>
   );
 }
