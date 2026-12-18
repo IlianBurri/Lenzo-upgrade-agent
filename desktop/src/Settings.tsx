@@ -19,6 +19,17 @@ import { loadUser, saveUser } from "./teammate";
 import { USAGES, type Usage } from "./usage";
 import { setWissenOn, wissenOn } from "./wissenFlag";
 import { setWeltOn, weltOn } from "./weltFlag";
+import { leanOn, setLeanOn } from "./leanFlag";
+
+function LeanToggle() {
+  const [on, setOn] = useState(leanOn);
+  return (
+    <label className="settings-card">
+      <div><b>Schlanker Start (spart Token)</b><p className="muted">Agenten laden nur die Werkzeuge aus Lenzo, nicht deine eigenen Plugins, Hooks und claude.ai-Verbindungen aus Claude Code. Skills und Notizen des Projekts gelten weiter. Gilt ab der nächsten Sitzung.</p></div>
+      <input type="checkbox" checked={on} onChange={(e) => { setLeanOn(e.target.checked); setOn(e.target.checked); }} />
+    </label>
+  );
+}
 
 function WeltToggle() {
   const [on, setOn] = useState(weltOn);
@@ -149,6 +160,7 @@ function General({ onWelcome, usage, onUsage }: { onWelcome?: () => void; usage?
         </div>
       )}
       <SleeplessSetting />
+      <LeanToggle />
       <WissenToggle />
       <WeltToggle />
       {onWelcome && <div className="settings-card"><div><b>Einrichtung noch einmal</b><p className="muted">Aussehen, Nutzung, Anbieter, Arbeitsweise und Buddy neu wählen.</p></div><button onClick={onWelcome}>Starten</button></div>}
