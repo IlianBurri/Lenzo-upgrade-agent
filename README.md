@@ -2,6 +2,8 @@
 
 <img src="web/public/icon.svg" width="56" alt="" />
 
+**Deutsch** · [English](README.en.md) · [中文](README.zh-CN.md)
+
 # Lenzo
 
 **Deine Agenten arbeiten. Du entscheidest.**
