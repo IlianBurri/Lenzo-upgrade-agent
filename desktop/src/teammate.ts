@@ -1,6 +1,7 @@
 // Agenten als Teamkollegen: dein Profil, Namensvorschläge, Arbeitsweise und das, was der Agent zu Beginn über dich erfährt.
 import type { AgentProfile, Prefs } from "./agentProfiles";
 import { DEFAULT_PERMS, type Perms } from "./permissions";
+import { t } from "./i18n";
 
 export interface UserProfile { name: string; about: string }
 
@@ -23,9 +24,9 @@ export const TONES: [Prefs["tone"], string][] = [["locker", "Locker"], ["sachlic
 export const LENGTHS: [Prefs["length"], string][] = [["kurz", "Kurz"], ["normal", "Normal"], ["ausfuehrlich", "Ausführlich"]];
 export const LANGUAGES: [Prefs["language"], string][] = [["de", "Deutsch"], ["en", "English"]];
 export const AUTONOMY: [Prefs["autonomy"], string, string][] = [
-  ["fragt", "Fragt oft nach", "Holt sich vor jedem Schritt dein OK."],
-  ["ausgewogen", "Ausgewogen", "Arbeitet selbst, fragt bei Befehlen."],
-  ["selbststaendig", "Selbstständig", "Arbeitet durch, wichtige Schritte fragen trotzdem."],
+  ["fragt", t("Fragt oft nach"), t("Holt sich vor jedem Schritt dein OK.")],
+  ["ausgewogen", t("Ausgewogen"), t("Arbeitet selbst, fragt bei Befehlen.")],
+  ["selbststaendig", t("Selbstständig"), t("Arbeitet durch, wichtige Schritte fragen trotzdem.")],
 ];
 
 /** Arbeitsweise → Startwerte für die Rechte. Das Web bleibt, wie es die Rolle vorsieht. */

@@ -28,3 +28,15 @@ test("Stile und eigene Farbe ergeben gültige Einstellungen", () => {
   assert.equal(own["--accent"], "#8c4623");
   assert.equal(appearanceVars({ ...DEFAULT_APPEARANCE, palette: "nord" }, "dark")["--bg"], "#242933");
 });
+
+test("Alte Grundfarbe Messing wird Schwarz-Weiss, selbst gewähltes bleibt", async () => {
+  const { loadAppearance, saveAppearance } = await import("../desktop/src/appearance.ts");
+  const store = (v: unknown) => { let s = JSON.stringify(v); return { getItem: () => s, setItem: (_: string, x: string) => { s = x; } }; };
+  const old = store({ theme: "dunkel", accent: "messing", palette: "lenzo" });
+  assert.equal(loadAppearance(old).accent, "neutral");
+  assert.equal(loadAppearance(old).palette, "ruhig");
+  assert.equal(loadAppearance(old).theme, "dunkel");
+  const chosen = store({});
+  saveAppearance({ ...loadAppearance(chosen), accent: "messing", palette: "lenzo" }, chosen);
+  assert.equal(loadAppearance(chosen).accent, "messing");
+});

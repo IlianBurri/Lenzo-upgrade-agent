@@ -29,7 +29,7 @@ pub struct Sessions {
 // Die Argumente kommen einzeln aus der Oberfläche (invoke), deshalb mehr als Clippy gern hätte
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>, effort: Option<String>, resume: Option<String>) -> Result<u32, String> {
+pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, dir: String, mode: String, model: String, blocked: Vec<String>, mcp: Vec<String>, browser: Option<bool>, wissen: Option<bool>, effort: Option<String>, resume: Option<String>, lean: Option<bool>, project: Option<String>) -> Result<u32, String> {
     // Der Agent arbeitet fest in seinem Projekt, auch wenn später ein anderes vorne ist
     let dir = root.project(&dir)?;
     // «default»: Claude Code fragt vor jedem Werkzeug die App (Rechte und Freigaben, permissions.ts)
@@ -58,6 +58,13 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
         // Rückfragen kommen als control_request über stdout, die Antwort geht über stdin (chat_respond)
         "--permission-prompt-tool", "stdio",
     ]);
+    // Obsidian-Vault, der mit dem Projekt verbunden ist (nicht mit der Arbeitskopie des Agenten)
+    let vault = project.as_deref().and_then(|p| crate::obsidian::vault_of(&app, p));
+    // Schlanker Start (Einstellungen → Allgemein): nur die MCP-Server aus Lenzo, keine Plugins, Hooks und claude.ai-Verbindungen
+    // aus den eigenen Einstellungen. Skills und CLAUDE.md des Projekts gelten weiter. Spart bei vielen Plugins rund 60 % beim Start.
+    if lean.unwrap_or(false) {
+        cmd.args(["--strict-mcp-config", "--setting-sources", "project,local"]);
+    }
     // Gesperrte Bereiche zusätzlich hart abschalten, nicht nur pro Anfrage ablehnen
     let blocked = blocked_tools(&blocked)?;
     if !blocked.is_empty() {
@@ -65,7 +72,7 @@ pub fn chat_start(app: AppHandle, root: State<Root>, sessions: State<Sessions>, 
     }
     // Eigene MCP-Server dieses Agenten (Einstellungen → MCP-Server). Die Nummer der Sitzung gehört schon jetzt zu ihr.
     let id = sessions.next.fetch_add(1, Ordering::Relaxed) + 1;
-    if let Some(cfg) = crate::mcp::session_config(&app, id, &mcp, browser.unwrap_or(false), wissen.unwrap_or(false))? {
+    if let Some(cfg) = crate::mcp::session_config(&app, id, &mcp, browser.unwrap_or(false), wissen.unwrap_or(false), vault.as_deref())? {
         cmd.arg("--mcp-config").arg(cfg);
     }
     let mut child = cmd
