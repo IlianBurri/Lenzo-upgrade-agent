@@ -2149,3 +2149,10 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .dictate-bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
 .dictate-bar i { display: block; height: 100%; background: var(--text); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { .dictate-time i { animation: none; } }
+
+/* Sleepless mit Hotspot (Sleepless.tsx) */
+.sleepless-card { flex-wrap: wrap; }
+.sleepless-card > .sleepless-hotspot { flex: 0 0 100%; display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.sleepless-hotspot.off { opacity: .6; }
+.sleepless-hotspot select { justify-self: start; min-width: 240px; max-width: 100%; }
+.sleepless-hotspot p { margin: 0; }

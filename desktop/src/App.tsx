@@ -26,7 +26,7 @@ import { weltOn } from "./weltFlag";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { UpdateButton } from "./UpdateButton";
 import { LimitsMini } from "./AboLimits";
-import { applySleepless } from "./Sleepless";
+import { applySleepless, watchNetSwitch } from "./Sleepless";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { CloneDialog } from "./CloneDialog";
@@ -133,7 +133,7 @@ export function App() {
     return () => removeEventListener("keydown", key);
   }, [settingsOpen, wizard]);
   // Aussehen: wird gesetzt, gemerkt und bei «Wie das System» an das Betriebssystem angepasst
-  useEffect(() => { void applySleepless(); }, []);
+  useEffect(() => { void applySleepless(); const off = watchNetSwitch(); return () => { void off.then((f) => f()); }; }, []);
   const [look, setLook] = useState<Appearance>(() => loadAppearance());
   const [resolved, setResolved] = useState<"dark" | "light">("dark");
   useEffect(() => {
