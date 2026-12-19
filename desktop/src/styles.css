@@ -2136,3 +2136,16 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 
 /* Sprache beim Einrichten (Onboarding.tsx) */
 .setup-lang { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
+
+/* Diktieren im Eingabefeld (Dictate.tsx) */
+.dictate { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.dictate-btn.on { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); background: color-mix(in srgb, var(--danger) 10%, var(--panel)); }
+.dictate-btn.on:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, var(--panel)); }
+.dictate-time { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.dictate-time i { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); animation: mk-pulse 1.2s ease-in-out infinite; }
+.dictate-pop { position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 30; display: grid; gap: 8px; width: 320px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 12px 32px rgba(0, 0, 0, .25); font-size: 13px; }
+.dictate-pop p { margin: 0; line-height: 1.45; }
+.dictate-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dictate-bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.dictate-bar i { display: block; height: 100%; background: var(--text); transition: width .3s; }
+@media (prefers-reduced-motion: reduce) { .dictate-time i { animation: none; } }

@@ -6,6 +6,7 @@ mod chats;
 mod claude;
 mod codex;
 mod copies;
+mod dictate;
 mod drafts;
 mod files;
 mod git;
@@ -53,6 +54,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(files::Root::default())
+        .manage(dictate::Dictate::default())
         .manage(claude::Sessions::default())
         .manage(codex::Sessions::default())
         .manage(term::Terms::default())
@@ -63,6 +65,11 @@ pub fn run() {
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             files::set_root,
+            dictate::dictate_status,
+            dictate::dictate_download,
+            dictate::dictate_start,
+            dictate::dictate_stop,
+            dictate::dictate_cancel,
             obsidian::obsidian_vaults,
             obsidian::obsidian_links,
             obsidian::obsidian_link,

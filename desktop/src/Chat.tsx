@@ -51,6 +51,7 @@ import { MEMORY_PATH, addMemory, knownOf, lessonReminder, memoryBrief, memoryNew
 import { LessonCard } from "./LessonCard";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
 import { getLang, t } from "./i18n";
+import { Dictate } from "./Dictate";
 
 export type Mode = "plan" | "default";
 type Agent = AgentKind;
@@ -1329,6 +1330,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           <div className="composer-bar">
             <button className="composer-plus" title={t("Dateien anhängen (oder ins Fenster ziehen)")} aria-label={t("Dateien anhängen")} disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
             {hasCalendar && <button className="composer-plus" title={t("Termine der nächsten 7 Tage einfügen")} aria-label={t("Termine einfügen")} disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
+            <Dictate disabled={locked} active={visible} onText={(text) => { setInput((v) => (!v ? text : /\s$/.test(v) ? v + text : `${v} ${text}`)); inputRef.current?.focus(); }} />
             {mode === "plan" && <button className="mode-pill" title={t("Nur planen: liest, ändert nichts. Klick schaltet zurück.")} onClick={() => setMode("default")}>{t("Nur planen")}</button>}
             <button type="button" className={`learn-btn${level ? " on" : ""}`} aria-pressed={!!level} disabled={locked} title={level ? t("Lernmodus ausschalten") : t("Lernmodus: Der Agent erklärt einfach und lässt dich den wichtigen Teil selbst schreiben")} onClick={() => setLevel(level ? null : "mittel")}><GraduationCap size={16} aria-hidden="true" />{t("Lernen")}</button>
             {level && <select className="learn-level" aria-label={t("Wie viel Hilfe?")} title={LEVELS.find((l) => l.id === level)?.hint} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>}
