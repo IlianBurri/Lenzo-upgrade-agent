@@ -2,7 +2,7 @@
 // Kleines Fenster über Lenzo. Ohne Anmeldung zeigt es zuerst «Mit GitHub verbinden».
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { pickFolder } from "./pick";
 import { Download, Github, LoaderCircle, Lock, Search, X } from "lucide-react";
 import { GitHubConnect } from "./GitHubConnect";
 
@@ -24,7 +24,7 @@ export function CloneDialog({ onCloned, onClose }: { onCloned: (path: string) =>
   useEffect(() => { if (login) invoke<Repo[]>("gh_repos").then(setRepos, (e) => setError(String(e))); }, [login]);
 
   const clone = async (r: Repo) => {
-    const parent = await open({ directory: true, title: `Wohin soll «${r.fullName}»?` });
+    const parent = await pickFolder(`Wohin soll «${r.fullName}»?`);
     if (typeof parent !== "string") return;
     setBusy(r.fullName); setError("");
     try { onCloned(await invoke<string>("gh_clone", { fullName: r.fullName, parent })); }

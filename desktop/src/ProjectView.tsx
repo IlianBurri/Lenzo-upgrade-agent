@@ -5,7 +5,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useReducer, us
 import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
 import { invoke } from "@tauri-apps/api/core";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { pickSave } from "./pick";
 import { Brain, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -45,6 +45,7 @@ import { PROJECT_MD, introPrompt, shouldOfferIntro, skipIntro } from "./intro";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
 import type { GitStatus } from "./git";
 import { AlertTriangle } from "lucide-react";
+import { ask } from "./Ask";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 /** Was rechts neben dem Gespräch offen ist. «chat» = nichts, das Gespräch hat die ganze Breite. */
@@ -84,7 +85,7 @@ export interface ProjectHandle {
   newChat(id: string): void;
   showGeneral(): void;
   /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
-  confirmClose(): boolean;
+  confirmClose(): Promise<boolean>;
   /** Live-Team: bei einem gemeinsamen Dokument mitmachen */
   joinCo(doc: string): void;
   /** Live-Team: Änderungen aller im Team zeigen */
@@ -420,7 +421,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   const saveAs = async () => {
     const name = bauplan?.idee ? bauplan.idee.toLowerCase().replace(/[^a-z0-9äöü]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) : "";
-    const dest = await saveDialog({ title: "Projekt speichern unter", defaultPath: name || "mein-projekt" });
+    const dest = await pickSave({ title: "Projekt speichern unter", name: name || "mein-projekt" });
     if (!dest) return;
     try {
       const r = await invoke<string>("save_project_as", { dest });
@@ -451,21 +452,21 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   };
 
   // Knopf im Kopf: beim zweiten Mal nachfragen, ein Durchlauf dauert ein paar Minuten und kostet
-  const introduceFromHead = () => {
-    if (known && !confirm(`«${folderName(root)}» nochmals einlesen? Ein Agent liest das Projekt durch und schreibt die Übersicht neu. Am Code ändert sich nichts.`)) return;
+  const introduceFromHead = async () => {
+    if (known && !(await ask(`«${folderName(root)}» nochmals einlesen? Ein Agent liest das Projekt durch und schreibt die Übersicht neu. Am Code ändert sich nichts.`, { ok: "Einlesen" }))) return;
     introduce();
   };
 
   // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
   const planMissing = isNew && !(bauplan && isComplete(bauplan));
   // Veröffentlichen: Befehl des Anbieters aus dem Bauplan im Terminal starten, sichtbar und mit Rückfrage
-  const publish = () => {
+  const publish = async () => {
     const d = bauplan ? deployFor(bauplan.hosting) : null;
     if (!d) { onError(`Für «${bauplan?.hosting.trim() || "offen"}» gibt es noch keinen Knopf. Wähl im Plan unter Hosting Vercel oder Netlify, oder bitte deinen Agent, das Projekt zu veröffentlichen.`); return; }
-    if (!confirm(`Projekt auf ${d.provider} veröffentlichen?
+    if (!(await ask(`Projekt auf ${d.provider} veröffentlichen?
 
 Im Terminal startet: ${d.command}
-Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Projekt.`)) return;
+Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Projekt.`, { ok: "Veröffentlichen" }))) return;
     setTermCommand((c) => ({ cmd: d.command, n: (c?.n ?? 0) + 1 }));
     setProjectTab("code");
     setShowTerm(true);
@@ -638,9 +639,9 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     openRemote,
     openChanges: () => setChangesOpen(true),
     joinCo,
-    confirmClose: () => {
-      if (tabsRef.current.some((t) => t.dirty) && !confirm(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`)) return false;
-      if (Object.values(statuses).some((st) => BUSY.includes(st)) && !confirm(`In «${folderName(root)}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?`)) return false;
+    confirmClose: async () => {
+      if (tabsRef.current.some((t) => t.dirty) && !(await ask(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`, { danger: true, ok: "Schliessen" }))) return false;
+      if (Object.values(statuses).some((st) => BUSY.includes(st)) && !(await ask(`In «${folderName(root)}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?`, { danger: true, ok: "Schliessen" }))) return false;
       return true;
     },
   }));
@@ -883,7 +884,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                 </span>
                 {member && tab && tab.path.startsWith(root) && (
                   <button className="tab-share with-icon" title="Diese Datei mit dem Live-Team gleichzeitig bearbeiten"
-                    onClick={() => { if (tab.dirty && !confirm("Die Datei hat ungespeicherte Änderungen. Trotzdem den gespeicherten Stand teilen?")) return; void shareCo(tab.path.slice(root.replace(/[\\/]+$/, "").length + 1), tab.name); }}>
+                    onClick={async () => { if (tab.dirty && !(await ask("Die Datei hat ungespeicherte Änderungen. Trotzdem den gespeicherten Stand teilen?", { ok: "Teilen" }))) return; void shareCo(tab.path.slice(root.replace(/[\\/]+$/, "").length + 1), tab.name); }}>
                     <Users size={13} aria-hidden="true" />Gemeinsam
                   </button>
                 )}

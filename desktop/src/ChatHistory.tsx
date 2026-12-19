@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { History, MessageSquarePlus, Trash2 } from "lucide-react";
 import { deleteChat, listChats, type ChatInfo } from "./chatStore";
 import { since } from "./projectOverview";
+import { ask } from "./Ask";
 
 export function ChatHistory({ root, agent, current, busy, beforeOpen, onPick, onNew, onDeleted }: {
   root: string; agent: string; current: string;
@@ -27,7 +28,7 @@ export function ChatHistory({ root, agent, current, busy, beforeOpen, onPick, on
     return () => { removeEventListener("mousedown", down); removeEventListener("keydown", key, true); };
   }, [open]);
   const remove = async (c: ChatInfo) => {
-    if (!confirm(`Chat «${c.title}» löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    if (!(await ask(`Chat «${c.title}» löschen? Das lässt sich nicht rückgängig machen.`, { danger: true, ok: "Löschen" }))) return;
     try { await deleteChat(root, c.id); onDeleted(c.id); await load(); } catch (e) { setError(String(e)); }
   };
   return (

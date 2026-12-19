@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Check, ExternalLink, LoaderCircle, MessageCircle, Send, Unplug } from "lucide-react";
+import { ask } from "./Ask";
 
 interface Status { bot: string | null; paired: boolean; invite: string | null }
 
@@ -83,7 +84,7 @@ export function DiscordSettings() {
 
       {st.bot && (
         <div className="settings-row-end">
-          <button className="danger with-icon" onClick={() => { if (confirm("Discord-Bot trennen? Lenzo vergisst Schlüssel und Kopplung.")) void invoke("dc_clear").then(() => { setCode(""); setNote(""); void load(); }); }}><Unplug size={14} aria-hidden="true" />Bot trennen</button>
+          <button className="danger with-icon" onClick={async () => { if (await ask("Discord-Bot trennen? Lenzo vergisst Schlüssel und Kopplung.", { danger: true, ok: "Trennen" })) void invoke("dc_clear").then(() => { setCode(""); setNote(""); void load(); }); }}><Unplug size={14} aria-hidden="true" />Bot trennen</button>
         </div>
       )}
       {note && <p className="ok-msg">{note}</p>}

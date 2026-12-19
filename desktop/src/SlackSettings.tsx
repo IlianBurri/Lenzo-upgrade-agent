@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Check, Copy, LoaderCircle, MessageCircle, Send, Unplug } from "lucide-react";
+import { ask } from "./Ask";
 
 interface Status { bot: string | null; team: string | null; paired: boolean }
 
@@ -90,7 +91,7 @@ export function SlackSettings() {
 
       {st.bot && (
         <div className="settings-row-end">
-          <button className="danger with-icon" onClick={() => { if (confirm("Slack-App trennen? Lenzo vergisst Schlüssel und Kopplung.")) void invoke("sl_clear").then(() => { setCode(""); setNote(""); void load(); }); }}><Unplug size={14} aria-hidden="true" />App trennen</button>
+          <button className="danger with-icon" onClick={async () => { if (await ask("Slack-App trennen? Lenzo vergisst Schlüssel und Kopplung.", { danger: true, ok: "Trennen" })) void invoke("sl_clear").then(() => { setCode(""); setNote(""); void load(); }); }}><Unplug size={14} aria-hidden="true" />App trennen</button>
         </div>
       )}
       {note && <p className="ok-msg">{note}</p>}

@@ -8,6 +8,7 @@ mod codex;
 mod copies;
 mod dictate;
 mod drafts;
+mod pick;
 mod files;
 mod git;
 mod glass;
@@ -65,6 +66,8 @@ pub fn run() {
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             files::set_root,
+            pick::pick_paths,
+            pick::pick_save,
             dictate::dictate_status,
             dictate::dictate_download,
             dictate::dictate_start,

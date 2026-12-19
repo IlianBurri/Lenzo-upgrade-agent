@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Brain, Check, Pencil, Plus, Trash2, X, Users } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { MEMORY_PATH, addMemory, parseMemory, serializeMemory, type Memory } from "./memory";
+import { ask } from "./Ask";
 
 export function MemoryView({ root, agents, visible, onShare }: { root: string; agents: { id: string; name: string }[]; visible: boolean; onShare?: () => void }) {
   const [list, setList] = useState<Memory[]>([]);
@@ -69,7 +70,7 @@ export function MemoryView({ root, agents, visible, onShare }: { root: string; a
           </ul>
         </section>
       ))}
-      {list.length > 0 && <div className="settings-row-end"><button className="danger" onClick={() => { if (confirm("Das ganze Gedächtnis dieses Projekts löschen?")) void save([]); }}>Alles vergessen</button></div>}
+      {list.length > 0 && <div className="settings-row-end"><button className="danger" onClick={async () => { if (await ask("Das ganze Gedächtnis dieses Projekts löschen?", { danger: true, ok: "Löschen" })) void save([]); }}>Alles vergessen</button></div>}
     </div>
   );
 }

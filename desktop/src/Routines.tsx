@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Braces, Circle, Play, Square, Trash2, X } from "lucide-react";
 import { describeStep, fieldsOf, makeField, newRoutine, tidy, type Routine, type Step } from "./routine";
+import { ask as askUser } from "./Ask";
 
 export function Routines({ browserOpen }: { browserOpen: boolean }) {
   const [list, setList] = useState<Routine[]>([]);
@@ -41,7 +42,7 @@ export function Routines({ browserOpen }: { browserOpen: boolean }) {
     setMsg(`Routine «${draft.name.trim()}» gespeichert. Agenten können sie jetzt auch abspielen.`);
   });
   const remove = (name: string) => run(async () => {
-    if (!confirm(`Routine «${name}» löschen?`)) return;
+    if (!(await askUser(`Routine «${name}» löschen?`, { danger: true, ok: "Löschen" }))) return;
     await invoke("routines_save", { list: list.filter((r) => r.name !== name) });
     await load();
   });

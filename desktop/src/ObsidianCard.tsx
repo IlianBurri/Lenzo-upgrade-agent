@@ -3,7 +3,7 @@
 // darin frei, jede Änderung an einer Notiz fragt zuerst (permissions.ts). Gilt ab der nächsten Sitzung des Agenten.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { pickFolder } from "./pick";
 import { Check, FolderOpen, Link2, Unplug } from "lucide-react";
 import { loadOpenProjects } from "./projects";
 
@@ -39,7 +39,7 @@ export function ObsidianCard() {
   const connect = async (root: string) => {
     let path: string | null = pick[root] ?? vaults[0]?.path ?? OTHER;
     if (path === OTHER) {
-      const chosen = await openDialog({ directory: true, multiple: false, title: "Obsidian-Vault wählen" });
+      const chosen = await pickFolder("Obsidian-Vault wählen");
       path = typeof chosen === "string" ? chosen : null;
     }
     if (path) await link(root, path);
