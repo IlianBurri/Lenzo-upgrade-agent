@@ -8,6 +8,7 @@ import { notesLabel, notesPrompt, notesShown, sameLine, type LineNote } from "./
 import { catchUpCopy, copyDiff, discardCopy, filesLabel, takeCopy, type CopyChanges } from "./workCopy";
 import { ProofRows } from "./ProofRows";
 import type { ProofHandle } from "./useProof";
+import { ask } from "./Ask";
 
 const SHOWN = 6;
 const kept = new Map<string, { tree: string; notes: LineNote[] }>();
@@ -55,8 +56,8 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
     setConflicts(c);
     if (!c.length) onTaken(changes.files.length);
   });
-  const discard = () => {
-    if (!confirm(`Die Änderungen von ${name} an ${filesLabel(changes.files.length)} verwerfen? Dein Projekt bleibt, wie es ist.`)) return;
+  const discard = async () => {
+    if (!(await ask(`Die Änderungen von ${name} an ${filesLabel(changes.files.length)} verwerfen? Dein Projekt bleibt, wie es ist.`, { danger: true, ok: "Verwerfen" }))) return;
     void act("discard", async () => { await discardCopy(root, agent); onDiscarded(); });
   };
   const red = proof.kept.proof?.tree === changes.tree && proof.kept.proof.state === "rot";

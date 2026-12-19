@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Check, ExternalLink, LoaderCircle, Send, Smartphone, Unplug } from "lucide-react";
 import { loadPolicy, savePolicy, type ResultPolicy } from "./useTelegram";
+import { ask } from "./Ask";
 
 interface Status { bot: string | null; paired: boolean }
 const POLICIES: [ResultPolicy, string][] = [["hintergrund", "Wenn Lenzo im Hintergrund ist"], ["immer", "Immer"], ["nie", "Nie"]];
@@ -93,7 +94,7 @@ export function TelegramSettings() {
 
       {st.bot && (
         <div className="settings-row-end">
-          <button className="danger with-icon" onClick={() => { if (confirm("Bot trennen? Lenzo vergisst Schlüssel und Kopplung.")) void invoke("tg_clear").then(() => { setCode(""); setNote(""); void load(); }); }}><Unplug size={14} aria-hidden="true" />Bot trennen</button>
+          <button className="danger with-icon" onClick={async () => { if (await ask("Bot trennen? Lenzo vergisst Schlüssel und Kopplung.", { danger: true, ok: "Trennen" })) void invoke("tg_clear").then(() => { setCode(""); setNote(""); void load(); }); }}><Unplug size={14} aria-hidden="true" />Bot trennen</button>
         </div>
       )}
       {note && <p className="ok-msg">{note}</p>}

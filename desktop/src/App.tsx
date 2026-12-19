@@ -2,7 +2,6 @@
 // Mehrere Projekte können gleichzeitig offen sein (ProjectView), jedes mit eigenem Team und eigenen laufenden Agenten.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
 import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
   ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, LayoutDashboard, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
@@ -27,6 +26,8 @@ import { loadUsage, saveUsage, type Usage } from "./usage";
 import { UpdateButton } from "./UpdateButton";
 import { LimitsMini } from "./AboLimits";
 import { applySleepless, watchNetSwitch } from "./Sleepless";
+import { pickFolder as chooseFolder } from "./pick";
+import { AskHost } from "./Ask";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { CloneDialog } from "./CloneDialog";
@@ -43,6 +44,7 @@ import { VISIT_MS, errandsBetween, type Visit } from "./world/model";
 import { closeQuestion, onRemote, resolveRemote } from "./remote";
 import { notificationFor, notify } from "./notify";
 import { t } from "./i18n";
+import { ask } from "./Ask";
 
 // Die 3D-Welt ist gross und wird erst geladen, wenn man sie öffnet
 const WorldView = lazy(() => import("./world/WorldView"));
@@ -214,12 +216,12 @@ export function App() {
   };
   const pickFolder = async (fresh: boolean) => {
     if (fresh) return newProject();
-    const dir = await open({ directory: true });
+    const dir = await chooseFolder();
     if (typeof dir === "string") await openPath(dir, false);
   };
-  const closeProject = (id: string) => {
+  const closeProject = async (id: string) => {
     const p = projects.find((x) => x.id === id);
-    if (!p || handles.current[id]?.confirmClose() === false) return;
+    if (!p || (await handles.current[id]?.confirmClose()) === false) return;
     const rest = projects.filter((x) => x.id !== id);
     setProjects(rest);
     persistOpen(rest);
@@ -269,9 +271,9 @@ export function App() {
     handle()?.openChat(id);
     setPage("project");
   };
-  const removeAgent = (id: string) => {
+  const removeAgent = async (id: string) => {
     const p = profiles.find((x) => x.id === id);
-    if (!p || !confirm(`«${p.name}» entfernen? Seine Chats in allen Projekten werden beendet.`)) return;
+    if (!p || !(await ask(`«${p.name}» entfernen? Seine Chats in allen Projekten werden beendet.`, { danger: true, ok: "Entfernen" }))) return;
     for (const h of Object.values(handles.current)) h?.closeChat(id);
     const next = loadProfiles().filter((x) => x.id !== id);
     saveProfiles(next);
@@ -620,6 +622,7 @@ export function App() {
         </div>
       </main>
 
+      <AskHost />
       {paletteOpen && <CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} />}
 
       {settingsOpen && (

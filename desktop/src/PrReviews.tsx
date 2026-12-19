@@ -3,6 +3,7 @@ import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, LoaderCircle, MessageSquarePlus, RefreshCw, ScanSearch } from "lucide-react";
 import { prComment, prReviewPrompt } from "./prReview";
+import { ask } from "./Ask";
 
 interface Pull { number: number; title: string; author: string; branch: string; url: string }
 
@@ -24,8 +25,8 @@ export function PrReviews({ root }: { root: string }) {
     const text = await invoke<string>("ai_suggest", { prompt: prReviewPrompt(p.title, diff) });
     setReviews((r) => ({ ...r, [p.number]: text.trim() }));
   });
-  const post = (p: Pull) => {
-    if (!confirm(`Review als Kommentar in «${p.title}» (#${p.number}) auf GitHub posten? Alle mit Zugriff auf das Repo sehen ihn.`)) return;
+  const post = async (p: Pull) => {
+    if (!(await ask(`Review als Kommentar in «${p.title}» (#${p.number}) auf GitHub posten? Alle mit Zugriff auf das Repo sehen ihn.`, { ok: "Posten" }))) return;
     void run(`c${p.number}`, async () => {
       const url = await invoke<string>("gh_pr_comment", { dir: root, number: p.number, body: prComment(reviews[p.number]) });
       setPosted((x) => ({ ...x, [p.number]: url }));

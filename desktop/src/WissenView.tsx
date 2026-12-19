@@ -11,6 +11,7 @@ import { Roadmap } from "./Roadmap";
 import { ContactsView, localToday } from "./ContactsView";
 import { CONTACTS_DIR, STAGES, addNote, contactsFrom, newContact, notesOf, toContact } from "./contacts";
 import { PRIORITIES, STATUSES, milestonesFrom, newMilestone, newTicket, projectsIn, setField, splitFront, ticketsFrom, toTicket, withBody, type Milestone } from "./tickets";
+import { ask, askText } from "./Ask";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
@@ -152,7 +153,7 @@ export function WissenView({ visible }: { visible: boolean }) {
 
   const newPage = async (dir = current ? dirOf(current) : "") => { await open(freePage(dir, pages)); };
   const newFolder = async () => {
-    const name = prompt("Name des Ordners, z. B. ein Projekt wie «Lenzo»")?.trim();
+    const name = (await askText("Name des Ordners", "z. B. ein Projekt wie «Lenzo»"))?.trim();
     if (!name) return;
     try {
       await invoke("wiki_mkdir", { path: name });
@@ -183,7 +184,7 @@ export function WissenView({ visible }: { visible: boolean }) {
     } catch (e) { setError(String(e)); setTitle(nameOf(current)); }
   };
   const remove = async () => {
-    if (!current || !confirm(`«${titleOf(current)}» in den Papierkorb des Wissens legen?`)) return;
+    if (!current || !(await ask(`«${titleOf(current)}» in den Papierkorb des Wissens legen?`, { danger: true, ok: "In den Papierkorb" }))) return;
     try { await invoke("wiki_trash", { path: current }); setCurrent(null); await load(); } catch (e) { setError(String(e)); }
   };
 

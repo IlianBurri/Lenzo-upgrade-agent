@@ -4,7 +4,7 @@ import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from ".
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { pickPaths } from "./pick";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { NO_TOKENS, addTokens, formatTokens, turnTokens, type Tokens } from "./tokens";
@@ -1009,7 +1009,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     }
   };
   const pickFiles = async () => {
-    const picked = await openDialog({ multiple: true, directory: false });
+    const picked = await pickPaths({ multiple: true });
     if (picked) await attach(Array.isArray(picked) ? picked : [picked]);
   };
   // Dateien ins Fenster ziehen: nur der sichtbare Chat nimmt sie an

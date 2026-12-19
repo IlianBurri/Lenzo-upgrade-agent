@@ -6,6 +6,7 @@ import { Check, Globe, Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles } from "./agentProfiles";
 import { OWN_CHAT, emptyServer, serverProblem, type McpServer } from "./mcp";
+import { ask } from "./Ask";
 
 /** Schlüssel=Wert pro Zeile, für Umgebungsvariablen und Header */
 const toLines = (m: Record<string, string>) => Object.entries(m).map(([k, v]) => `${k}=${v}`).join("\n");
@@ -64,7 +65,7 @@ export function McpSettings({ version = 0, connected = [], onChange }: { version
                 <input type="checkbox" checked={s.enabled} onChange={() => void persist(list.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))} /><span />
               </label>
               <button className="icon-btn" aria-label={`${s.name} bearbeiten`} onClick={() => setEditing({ index: i, s })}><Pencil size={14} /></button>
-              <button className="icon-btn danger" aria-label={`${s.name} entfernen`} onClick={() => { if (confirm(`«${s.name}» entfernen?`)) void persist(list.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
+              <button className="icon-btn danger" aria-label={`${s.name} entfernen`} onClick={async () => { if (await ask(`«${s.name}» entfernen?`, { danger: true, ok: "Entfernen" })) void persist(list.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
             </div>
             <div className="mcp-agents">
               <span className="muted">Für:</span>

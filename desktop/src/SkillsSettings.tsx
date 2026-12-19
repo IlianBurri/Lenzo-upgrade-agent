@@ -6,6 +6,7 @@ import { BookOpen, Download, Plus, Search, Trash2, Wrench, X } from "lucide-reac
 import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { SKILLS, SKILL_CATEGORIES, categoryOf, loadCustomSkills, saveCustomSkills, skillId, type Skill, type SkillCategory } from "./skills";
+import { ask } from "./Ask";
 
 interface ClaudeSkill { name: string; description: string; origin: string; path: string }
 
@@ -63,8 +64,8 @@ export function SkillsSettings() {
     setForm(null);
     setError("");
   };
-  const removeCustom = (id: string) => {
-    if (!confirm("Diesen Skill entfernen? Er wird auch bei allen Agenten abgewählt.")) return;
+  const removeCustom = async (id: string) => {
+    if (!(await ask("Diesen Skill entfernen? Er wird auch bei allen Agenten abgewählt.", { danger: true, ok: "Entfernen" }))) return;
     const next = custom.filter((s) => s.id !== id);
     saveCustomSkills(next);
     setCustom(next);
