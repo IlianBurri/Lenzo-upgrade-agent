@@ -17,6 +17,10 @@
   --lz-on-button: #fcfcfd;
   --lz-button-hover: #2a2d33;
   --lz-spark: #2f68cc;    /* Funken im Logo */
+  --lz-warn: #c9930c;     /* Zustände wie in der App: braucht dich, arbeitet, fertig */
+  --lz-warn-text: #8a6100;
+  --lz-busy: #2563d6;
+  --lz-ok: #0b7a53;
   --lz-font: "Geist Variable", "Inter", "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --lz-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --lz-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -45,6 +49,10 @@
   --lz-on-button: #08090a;
   --lz-button-hover: #d0d6e0;
   --lz-spark: #5b92ea;
+  --lz-warn: #e5c15c;
+  --lz-warn-text: #e0b84a;
+  --lz-busy: #6ea8fe;
+  --lz-ok: #3ddc97;
   --lz-glass: rgba(16, 17, 19, 0.55);
   --lz-glass-edge: rgba(255, 255, 255, 0.09);
   --lz-glass-shine: rgba(255, 255, 255, 0.06);
@@ -458,7 +466,7 @@ body {
 .mk-app {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
-  height: 520px;
+  height: 580px;
   font-size: 13px;
   line-height: 1.45;
   text-align: left;
@@ -519,10 +527,206 @@ body {
   font-size: 11px;
 }
 
-.mk-side__row em {
-  color: #d9a441;
+/* Zustand als Punkt mit Wort (MarkText in der App) */
+.mk-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--lz-muted);
   font-size: 11px;
   font-style: normal;
+  white-space: nowrap;
+}
+
+.mk-mark i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mk-mark--frage { color: var(--lz-warn-text); }
+.mk-mark--arbeitet { color: var(--lz-busy); }
+.mk-mark--fertig { color: var(--lz-ok); }
+.mk-mark--arbeitet i { animation: mk-pulse 1.4s ease-in-out infinite; }
+
+@keyframes mk-pulse { 50% { opacity: 0.35; } }
+
+/* «Braucht dich» oben in der Seitenleiste */
+.mk-side__title .mk-count,
+.mk-side__title svg {
+  margin-left: auto;
+}
+
+.mk-side__title {
+  display: flex;
+  align-items: center;
+}
+
+.mk-need {
+  display: grid;
+  gap: 1px;
+  margin: 0 0 4px;
+  padding: 5px 8px 6px;
+  border-left: 2px solid var(--lz-warn);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--lz-warn) 9%, transparent);
+  font-size: 12px;
+}
+
+.mk-need__who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--lz-text);
+}
+
+.mk-need__who i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lz-warn);
+}
+
+.mk-need__who span,
+.mk-need__text {
+  overflow: hidden;
+  color: var(--lz-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-need__who small {
+  margin-left: auto;
+  color: var(--lz-muted);
+  font-size: 10.5px;
+}
+
+/* Projektleiste über dem Chat */
+.mk-pbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--lz-line);
+  white-space: nowrap;
+}
+
+.mk-pbar__project {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 7px 0 9px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 7px;
+  background: var(--lz-surface);
+  color: var(--lz-text);
+}
+
+.mk-pbar__project svg,
+.mk-pbar__branch {
+  color: var(--lz-muted);
+}
+
+.mk-pbar__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mk-pbar__branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 11.5px var(--lz-mono);
+}
+
+.mk-pbar__branch small {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--lz-surface-2);
+  font: 10.5px var(--lz-font);
+}
+
+.mk-pbar__sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--lz-line-strong);
+}
+
+.mk-pbar__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px 0 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--lz-muted);
+}
+
+.mk-chat__head small.mk-mark--fertig {
+  color: var(--lz-ok);
+}
+
+.mk-pbar__agent.is-on {
+  border-color: var(--lz-line-strong);
+  background: var(--lz-surface);
+  color: var(--lz-text);
+}
+
+/* Unten in der Seitenleiste: Suche und du */
+.mk-side__foot .mk-side__row {
+  padding: 3px 0;
+}
+
+.mk-side__foot kbd {
+  color: var(--lz-muted);
+  font: 10.5px var(--lz-font);
+}
+
+.mk-side__foot .mk-side__row > svg:last-child {
+  color: var(--lz-muted);
+}
+
+.mk-side__project.is-closed svg {
+  transform: none;
+}
+
+.mk-learn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 2px;
+  padding: 2px 9px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.mk-learn + .mk-send {
+  margin-left: auto;
+}
+
+.mk-part .mk-inbox {
+  border-left: 2px solid var(--lz-warn);
+}
+
+.mk-inbox__kind {
+  margin-left: auto;
+  color: var(--lz-muted);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
 }
 
 .mk-side__title {
@@ -551,17 +755,17 @@ body {
 }
 
 .mk-side__foot {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+  display: grid;
+  gap: 1px;
   margin-top: auto;
-  padding: 6px 8px;
+  padding: 2px 8px 0;
 }
 
 .mk-chat {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   background: var(--lz-bg);
 }
 
@@ -855,11 +1059,12 @@ body {
   font-weight: 510;
 }
 
-.mk-inbox__title span {
+.mk-inbox__title span,
+.mk-side__title .mk-count {
   min-width: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: #d9a441;
+  background: var(--lz-warn);
   color: #1b1607;
   font-size: 11px;
   line-height: 18px;
@@ -1378,10 +1583,22 @@ body {
 
   .mk-app {
     grid-template-columns: minmax(0, 1fr);
-    height: 460px;
+    height: 580px;
   }
 
   .mk-side {
+    display: none;
+  }
+
+  /* Schmal: Projektleiste nur mit Projekt und den Agenten, die gerade etwas tun */
+  .mk-pbar {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .mk-pbar__branch,
+  .mk-pbar__sep,
+  .mk-pbar__agent--calm {
     display: none;
   }
 
@@ -1406,7 +1623,8 @@ body {
   .mk-btn.is-cue,
   .mk-dots,
   .mk-type,
-  .mk-count {
+  .mk-count,
+  .mk-mark--arbeitet i {
     animation: none;
   }
 

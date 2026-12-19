@@ -1,6 +1,6 @@
 # Design der Startseite (lenzo.fun)
 
-Stand 9. Dez. 2026. Ruhig wie DeepSeek Harness, aber mit eigenem Aufbau: wenig Teile, viel Luft, Text links und die App
+Stand 19. Dez. 2026. Ruhig wie DeepSeek Harness, aber mit eigenem Aufbau: wenig Teile, viel Luft, Text links und die App
 rechts. Überschriften der Abschnitte stehen links. Farben, Schrift und Wörter sind die von Lenzo.
 
 ## Aufbau
@@ -21,7 +21,7 @@ rechts. Überschriften der Abschnitte stehen links. Farben, Schrift und Wörter 
 ## App-Ausschnitte: gebaut, nicht fotografiert
 
 Die App im Titel und die Ausschnitte in den Karten sind React-Bausteine (`src/site/AppMock.tsx`), keine Screenshots.
-Aufbau und Wörter folgen der Desktop-App, die Texte stehen in `copy.ts` unter `ui`. So sind sie in jeder Sprache und
+Aufbau und Wörter folgen der Desktop-App, die Texte stehen in `copy.ts` unter `ui`. Das Fenster im Titel zeigt das Aussehen ab Lenzo Desktop mit Projektleiste: oben die Leiste mit Projekt, Branch und Agenten, links «Braucht dich» und Zustände als Punkt mit Wort (gelb braucht dich, blau arbeitet, grün fertig, Farben `--lz-warn`, `--lz-busy`, `--lz-ok` wie in der App). Schmal fallen Branch und ruhige Agenten weg. So sind sie in jeder Sprache und
 in hell wie dunkel scharf, und eine neue Sprache braucht nur Text. Projekt, Agenten und Auftrag sind ein Beispiel.
 Für Screenreader trägt das Fenster eine Beschreibung, der Inhalt selbst ist ausgeblendet.
 
