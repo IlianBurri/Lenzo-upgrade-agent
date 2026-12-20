@@ -168,7 +168,9 @@ mod tests {
         let dir = std::env::temp_dir();
         let r = run(&dir, "echo hallo && echo fehler 1>&2", Duration::from_secs(10), &[]).unwrap();
         assert_eq!((r.code, r.stdout.trim(), r.stderr.trim(), r.timed_out), (Some(0), "hallo", "fehler", false));
-        let slow = run(&dir, "sleep 5", Duration::from_millis(300), &[]).unwrap();
+        // cmd kennt kein «sleep»: unter Windows wartet ping gleich lange
+        let wait = if cfg!(windows) { "ping -n 6 127.0.0.1 > nul" } else { "sleep 5" };
+        let slow = run(&dir, wait, Duration::from_millis(300), &[]).unwrap();
         assert!(slow.timed_out);
         assert!(clip("x".repeat(70_000)).len() < 31_000);
     }
