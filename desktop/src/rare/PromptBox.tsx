@@ -3,14 +3,15 @@
 // Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (Lizenz: https://github.com/swamimalode07/rare-ui).
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
+import { t } from "../i18n";
 
 export interface Effort { id: string; label: string; color?: string }
 
 /** Stufen beim Halten: kurz tippen sendet «Schnell», halten lädt auf */
 export const EFFORTS: Effort[] = [
-  { id: "quick", label: "Schnell" },
-  { id: "think", label: "Nachdenken", color: "#F5A524" },
-  { id: "deep", label: "Gründlich nachdenken", color: "#F2552C" },
+  { id: "quick", label: t("Schnell") },
+  { id: "think", label: t("Nachdenken"), color: "#F5A524" },
+  { id: "deep", label: t("Gründlich nachdenken"), color: "#F2552C" },
 ];
 
 /** Was Claude Code zusätzlich bekommt, damit es länger nachdenkt (im Chat sichtbar bleibt nur dein Text) */
@@ -130,7 +131,7 @@ export function useCharge(efforts: Effort[], canSend: boolean, onSend: (effort: 
   return { level, charging, fill, begin, release, cancel: reset, pressing: () => press.current };
 }
 
-export function SendButton({ charge, efforts, canSend, streaming, onStop, onClickSend, hint = "Halten zum gründlicheren Nachdenken" }: {
+export function SendButton({ charge, efforts, canSend, streaming, onStop, onClickSend, hint = t("Halten zum gründlicheren Nachdenken") }: {
   charge: ReturnType<typeof useCharge>; efforts: Effort[]; canSend: boolean; streaming: boolean;
   onStop: () => void; onClickSend: () => void; hint?: string;
 }) {
@@ -153,8 +154,8 @@ export function SendButton({ charge, efforts, canSend, streaming, onStop, onClic
       <span className={`pb-send-wrap${streaming ? " streaming" : ""}`}>
         {streaming && <span className="pb-spinner" aria-hidden="true" />}
         <button type="button" className={`pb-send${ready ? " ready" : ""}${charge.charging ? " charging" : ""}`}
-          disabled={!ready} aria-label={streaming ? "Stoppen" : "Senden, halten zum gründlicheren Nachdenken"}
-          title={streaming ? "Stoppen" : "Senden (Enter), halten für gründlicheres Nachdenken"}
+          disabled={!ready} aria-label={streaming ? t("Stoppen") : t("Senden, halten zum gründlicheren Nachdenken")}
+          title={streaming ? t("Stoppen") : t("Senden (Enter), halten für gründlicheres Nachdenken")}
           style={{ "--pb-fill": `${(1 - charge.fill) * 100}%`, "--pb-tint": effort.color ?? "var(--muted)", transform: `scale(${1 - 0.08 * charge.fill})` } as React.CSSProperties}
           onMouseDown={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()}
           onPointerDown={(e) => { pointered.current = false; if (e.button !== 0 || streaming) return; pointered.current = true; e.currentTarget.setPointerCapture(e.pointerId); charge.begin("pointer"); }}

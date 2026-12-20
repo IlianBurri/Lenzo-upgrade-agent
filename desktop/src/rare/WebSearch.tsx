@@ -4,6 +4,7 @@
 // Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (Lizenz: https://github.com/swamimalode07/rare-ui).
 import { useState } from "react";
 import { siteHue, siteName, type WebSource } from "./webSources";
+import { t } from "../i18n";
 
 const COLUMNS = 4;
 const STACK = 4;
@@ -37,7 +38,7 @@ export function WebSearch({ sources, searching, query, onOpen }: {
   const [expanded, setExpanded] = useState(false);
   const count = sources.length;
   const ring = searching ? Math.min(1, Math.max(0.08, 1 - (1 - STEP) ** count)) : 1;
-  const text = searching ? (query ? `Sucht «${query}»` : "Sucht im Web") : `${count} ${count === 1 ? "Seite" : "Seiten"} durchsucht`;
+  const text = searching ? (query ? t("Sucht «{query}»", { query }) : t("Sucht im Web")) : count === 1 ? t("1 Seite durchsucht") : t("{n} Seiten durchsucht", { n: count });
   const overflow = !expanded && count >= COLUMNS;
   const shown = overflow ? sources.slice(0, COLUMNS - 1) : sources;
   const hidden = overflow ? sources.slice(COLUMNS - 1) : [];
@@ -72,7 +73,7 @@ export function WebSearch({ sources, searching, query, onOpen }: {
             </li>
           )}
           {expanded && count >= COLUMNS && (
-            <li><button type="button" className="ws-card ws-less" onClick={() => setExpanded(false)}>Weniger zeigen</button></li>
+            <li><button type="button" className="ws-card ws-less" onClick={() => setExpanded(false)}>{t("Weniger zeigen")}</button></li>
           )}
         </ol>
       )}

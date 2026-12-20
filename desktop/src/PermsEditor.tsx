@@ -1,10 +1,11 @@
 // Rechte eines Agenten einstellen: pro Bereich Nein, Fragen oder Ja. Kompakt auf der Agenten-Karte, ausführlich im Formular.
 import { FileText, Globe, Plug, ShieldAlert, SquareTerminal, type LucideIcon } from "lucide-react";
 import { AREAS, LEVELS, type Area, type Level, type Perms } from "./permissions";
+import { t } from "./i18n";
 
 export const AREA_ICON: Record<Area, LucideIcon> = { dateien: FileText, befehle: SquareTerminal, web: Globe, apps: Plug };
 const NEXT: Record<Level, Level> = { aus: "fragen", fragen: "frei", frei: "aus" };
-const LEVEL_LABEL: Record<Level, string> = { aus: "gesperrt", fragen: "fragt nach", frei: "erlaubt" };
+const LEVEL_LABEL: Record<Level, string> = { aus: t("gesperrt"), fragen: t("fragt nach"), frei: t("erlaubt") };
 
 export function PermsEditor({ value, onChange, codex = false }: { value: Perms; onChange: (p: Perms) => void; codex?: boolean }) {
   return (
@@ -25,8 +26,8 @@ export function PermsEditor({ value, onChange, codex = false }: { value: Perms; 
           </div>
         );
       })}
-      <p className="perm-note muted"><ShieldAlert size={14} aria-hidden="true" />Pushen, Veröffentlichen, Löschen mit rm -rf und ähnliche Schritte fragen immer nach.</p>
-      {codex && <p className="perm-note muted">Codex kann nicht nachfragen: «Fragen» wirkt dort wie «Nein».</p>}
+      <p className="perm-note muted"><ShieldAlert size={14} aria-hidden="true" />{t("Pushen, Veröffentlichen, Löschen mit rm -rf und ähnliche Schritte fragen immer nach.")}</p>
+      {codex && <p className="perm-note muted">{t("Codex kann nicht nachfragen: «Fragen» wirkt dort wie «Nein».")}</p>}
     </fieldset>
   );
 }
@@ -38,7 +39,7 @@ export function PermsChips({ value, onChange }: { value: Perms; onChange?: (p: P
       {AREAS.map((a) => {
         const Icon = AREA_ICON[a.id];
         const lv = value[a.id];
-        const title = `${a.label}: ${LEVEL_LABEL[lv]}${onChange ? " · klicken zum Ändern" : ""}`;
+        const title = `${a.label}: ${LEVEL_LABEL[lv]}${onChange ? ` · ${t("klicken zum Ändern")}` : ""}`;
         return onChange
           ? <button key={a.id} type="button" className={`perm-chip lv-${lv}`} title={title} aria-label={title} onClick={() => onChange({ ...value, [a.id]: NEXT[lv] })}><Icon size={13} aria-hidden="true" /></button>
           : <span key={a.id} className={`perm-chip lv-${lv}`} title={title} aria-label={title}><Icon size={13} aria-hidden="true" /></span>;

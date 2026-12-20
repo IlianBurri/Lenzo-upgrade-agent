@@ -1,10 +1,11 @@
 // Live-Team eines Projekts: Verbindung zum Relay (useLiveTeam) und das Fenster dazu (LiveTeamPanel).
 // Schlüssel liegen im Schlüsselbund (team_secret_*), im Speicher der App steht nur, welcher Raum zu welchem Projekt gehört.
 import { useEffect, useReducer, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, Copy, Link2, LogOut, RefreshCw, UserPlus, Users, X } from "lucide-react";
 import { LiveTeam, createTeam, inviteLink, isMember, isOwner, joinState, parseInvite, type TeamEvent, type TeamMessage, type TeamState } from "./liveTeam";
 import { loadUser } from "./teammate";
+import { t as tr } from "./i18n";
 
 const roomKey = (root: string) => `lenzo.live:${root}`;
 export const DEFAULT_RELAY = "ws://localhost:8787";
@@ -41,7 +42,7 @@ export function useLiveTeam(root: string, onMessage?: (msg: TeamMessage) => void
     let t!: LiveTeam;
     const save = (s: TeamState) => { void invoke("team_secret_save", { room: s.room, value: JSON.stringify(s) }).catch((e) => setNote(String(e))); };
     const onEvent = (e: TeamEvent) => {
-      if (e.type === "welcomed") setNote(`Du bist jetzt im Team «${t.state.name}».`);
+      if (e.type === "welcomed") setNote(tr("Du bist jetzt im Team «{name}».", { name: t.state.name }));
       if (e.type === "rejected") { setNote("Der Beitritt wurde abgelehnt."); void forget(t.state.room); return; }
       if (e.type === "removed") { setNote("Du wurdest aus dem Team entfernt."); void forget(t.state.room); return; }
       if (e.type === "message") onMessageRef.current?.(e.msg);
@@ -108,7 +109,7 @@ export function LiveTeamButton({ live, onClick }: { live: LiveTeamHandle; onClic
   const t = live.team;
   const online = t && isMember(t.state) ? t.state.members.filter((m) => t.online(m.id)).length : 0;
   return (
-    <button className={`icon-btn live-btn ${t ? "on" : ""}`} onClick={onClick} title={t ? `Live-Team «${t.state.name}»` : "Live-Team: gemeinsam am Projekt arbeiten"} aria-label="Live-Team">
+    <button className={`icon-btn live-btn ${t ? "on" : ""}`} onClick={onClick} title={t ? tr("Live-Team «{name}»", { name: t.state.name }) : tr("Live-Team: gemeinsam am Projekt arbeiten")} aria-label={tr("Live-Team")}>
       <Users size={16} aria-hidden="true" />
       {t && isMember(t.state) && <span className="live-count">{online}</span>}
       {!!t?.requests.size && <span className="live-dot" aria-label="Beitrittsanfrage" />}
@@ -135,34 +136,34 @@ export function LiveTeamPanel({ live, projectName, onClose }: { live: LiveTeamHa
   return (
     <div className="agent-layer open live-layer">
       <div className="agent-backdrop" onClick={onClose} />
-      <section className="agent-window live-panel" role="dialog" aria-modal="true" aria-label="Live-Team">
+      <section className="agent-window live-panel" role="dialog" aria-modal="true" aria-label={tr("Live-Team")}>
         <header className="live-head">
           <Users size={18} aria-hidden="true" />
           <b>{t ? t.state.name : "Live-Team"}</b>
           {t && <span className={`live-status st-${live.status}`}>{live.status === "verbunden" ? "Verbunden" : live.status === "verbinde" ? "Verbinde…" : live.status === "getrennt" ? "Getrennt, verbinde neu…" : ""}</span>}
           <span className="spacer" />
-          <button className="icon-btn" title="Schliessen (Esc)" aria-label="Schliessen" onClick={onClose}><X size={16} /></button>
+          <button className="icon-btn" title={tr("Schliessen (Esc)")} aria-label={tr("Schliessen")} onClick={onClose}><X size={16} /></button>
         </header>
         <div className="live-body">
           {live.note && <p className="ok-msg">{live.note}</p>}
 
           {!t && (
             <>
-              <p className="muted">Arbeitet zu mehreren an diesem Projekt: ihr seht die Agenten der anderen, ihre Änderungen und Chats live. Alles ist Ende-zu-Ende verschlüsselt.</p>
+              <p className="muted">{tr("Arbeitet zu mehreren an diesem Projekt: ihr seht die Agenten der anderen, ihre Änderungen und Chats live. Alles ist Ende-zu-Ende verschlüsselt.")}</p>
               <div className="live-cards">
                 <form className="live-card" onSubmit={(e) => { e.preventDefault(); run(() => live.create(name.trim() || projectName, relay.trim())); }}>
-                  <b><Users size={15} aria-hidden="true" /> Team gründen</b>
+                  <b><Users size={15} aria-hidden="true" /> {tr("Team gründen")}</b>
                   <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
                   <details>
                     <summary className="muted">Relay-Adresse</summary>
                     <input value={relay} onChange={(e) => setRelay(e.target.value)} aria-label="Relay-Adresse" spellCheck={false} />
-                    <small className="muted">Leitet nur verschlüsselte Nachrichten weiter. Zum Testen lokal: {DEFAULT_RELAY}</small>
+                    <small className="muted">{tr("Leitet nur verschlüsselte Nachrichten weiter. Zum Testen lokal: {relay}", { relay: DEFAULT_RELAY })}</small>
                   </details>
                   <button className="primary-btn">Gründen</button>
                 </form>
                 <form className="live-card" onSubmit={(e) => { e.preventDefault(); run(() => live.join(link)); }}>
-                  <b><Link2 size={15} aria-hidden="true" /> Mit Link beitreten</b>
-                  <textarea rows={3} value={link} placeholder="lenzo://team?…" onChange={(e) => setLink(e.target.value)} aria-label="Einladungslink" spellCheck={false} />
+                  <b><Link2 size={15} aria-hidden="true" /> {tr("Mit Link beitreten")}</b>
+                  <textarea rows={3} value={link} placeholder="lenzo://team?…" onChange={(e) => setLink(e.target.value)} aria-label={tr("Einladungslink")} spellCheck={false} />
                   <button className="primary-btn" disabled={!link.trim()}>Beitreten</button>
                 </form>
               </div>
@@ -172,7 +173,7 @@ export function LiveTeamPanel({ live, projectName, onClose }: { live: LiveTeamHa
           {t && !isMember(t.state) && (
             <div className="live-wait">
               <span className="dots" aria-hidden="true"><i /><i /><i /></span>
-              <p>Anfrage an «{t.state.name}» gesendet. Sobald der Gründer bestätigt, bist du drin.</p>
+              <p>{tr("Anfrage an «{name}» gesendet. Sobald der Gründer bestätigt, bist du drin.", { name: t.state.name })}</p>
               <button onClick={() => run(live.leave)}>Abbrechen</button>
             </div>
           )}
@@ -182,7 +183,7 @@ export function LiveTeamPanel({ live, projectName, onClose }: { live: LiveTeamHa
               {[...t.requests.values()].map((r) => (
                 <div key={r.id} className="live-request" role="alert">
                   <UserPlus size={16} aria-hidden="true" />
-                  <span><b>{r.name}</b> möchte beitreten</span>
+                  <span><b>{r.name}</b> {tr("möchte beitreten")}</span>
                   <span className="spacer" />
                   <button className="primary-btn with-icon" onClick={() => run(() => t.approve(r.id))}><Check size={14} aria-hidden="true" />Annehmen</button>
                   <button onClick={() => run(() => t.reject(r.id))}>Ablehnen</button>
@@ -191,15 +192,15 @@ export function LiveTeamPanel({ live, projectName, onClose }: { live: LiveTeamHa
 
               {isOwner(t.state) && (
                 <div className="live-invite">
-                  <span className="field-label">Einladungslink</span>
+                  <span className="field-label">{tr("Einladungslink")}</span>
                   <div className="live-invite-row">
-                    <input readOnly value={invite} aria-label="Einladungslink" onFocus={(e) => e.target.select()} />
+                    <input readOnly value={invite} aria-label={tr("Einladungslink")} onFocus={(e) => e.target.select()} />
                     <button className="with-icon" onClick={() => void navigator.clipboard.writeText(invite).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
                       {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied ? "Kopiert" : "Kopieren"}
                     </button>
-                    <button className="icon-btn" title="Neuer Link (der alte gilt nicht mehr)" aria-label="Neuer Link" onClick={() => { t.newLink(); live.refresh(); }}><RefreshCw size={14} /></button>
+                    <button className="icon-btn" title={tr("Neuer Link (der alte gilt nicht mehr)")} aria-label={tr("Neuer Link")} onClick={() => { t.newLink(); live.refresh(); }}><RefreshCw size={14} /></button>
                   </div>
-                  <small className="muted">Schick den Link an dein Team. Jeden Beitritt bestätigst du hier.</small>
+                  <small className="muted">{tr("Schick den Link an dein Team. Jeden Beitritt bestätigst du hier.")}</small>
                 </div>
               )}
 
@@ -217,7 +218,7 @@ export function LiveTeamPanel({ live, projectName, onClose }: { live: LiveTeamHa
                 ))}
               </ul>
               <div className="live-foot">
-                <button className="danger with-icon" onClick={() => run(live.leave)}><LogOut size={14} aria-hidden="true" />{isOwner(t.state) ? "Team auf diesem Rechner beenden" : "Team verlassen"}</button>
+                <button className="danger with-icon" onClick={() => run(live.leave)}><LogOut size={14} aria-hidden="true" />{isOwner(t.state) ? tr("Team auf diesem Rechner beenden") : tr("Team verlassen")}</button>
               </div>
             </>
           )}

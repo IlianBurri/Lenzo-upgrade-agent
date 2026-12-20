@@ -2,20 +2,21 @@
 // abgelegt in «<Projekt>/Tickets/». Das Board liest nur diese Köpfe, der Text darunter ist eine Wiki-Seite wie jede andere.
 import { titleOf } from "./wiki";
 import { localDay } from "./log";
+import { t } from "./i18n";
 
 export type Status = "backlog" | "offen" | "in-arbeit" | "erledigt";
 export type Priority = "hoch" | "mittel" | "niedrig";
 
 export const STATUSES: { id: Status; label: string }[] = [
-  { id: "backlog", label: "Später" },
-  { id: "offen", label: "Offen" },
-  { id: "in-arbeit", label: "In Arbeit" },
-  { id: "erledigt", label: "Erledigt" },
+  { id: "backlog", label: t("Später") },
+  { id: "offen", label: t("Offen") },
+  { id: "in-arbeit", label: t("In Arbeit") },
+  { id: "erledigt", label: t("Erledigt") },
 ];
 export const PRIORITIES: { id: Priority; label: string }[] = [
-  { id: "hoch", label: "Hoch" },
-  { id: "mittel", label: "Mittel" },
-  { id: "niedrig", label: "Niedrig" },
+  { id: "hoch", label: t("Hoch") },
+  { id: "mittel", label: t("Mittel") },
+  { id: "niedrig", label: t("Niedrig") },
 ];
 
 export interface Ticket {

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { parseLimits, rememberLimits } from "./limits";
 import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from "./autoReview";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { pickPaths } from "./pick";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { NO_TOKENS, addTokens, formatTokens, turnTokens, type Tokens } from "./tokens";
@@ -50,7 +50,7 @@ import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, tur
 import { MEMORY_PATH, addMemory, knownOf, lessonReminder, memoryBrief, memoryNews, parseLessons, parseMemory, parseRemember, serializeMemory, type Known, type Lesson, type Memory } from "./memory";
 import { LessonCard } from "./LessonCard";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
-import { getLang, t } from "./i18n";
+import { getLang, num, t } from "./i18n";
 import { Dictate } from "./Dictate";
 
 export type Mode = "plan" | "default";
@@ -83,7 +83,7 @@ export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: t("Bereit"), d
 // Was der Agent darf, steht in seinen Rechten (permissions.ts). «Nur planen» liest höchstens.
 const MODES: [Mode, string][] = [
   ["default", "Arbeiten nach Rechten"],
-  ["plan", "Nur planen (liest, ändert nichts)"],
+  ["plan", t("Nur planen (liest, ändert nichts)")],
 ];
 
 
@@ -238,8 +238,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     remoteIds.current.delete(a.requestId);
     if (always && !a.critical) sessionAllowed.current.add(a.tool);
     setApprovals((list) => list.filter((x) => x.requestId !== a.requestId));
-    push({ kind: allow ? "granted" : "denied", text: `${allow ? "Erlaubt" : "Abgelehnt"}${always && !a.critical ? " (für diese Sitzung)" : ""}: ${a.title}  ${a.detail}` });
-    log(allow ? "erlaubt" : "abgelehnt", `${a.title}: ${a.detail}${always && !a.critical ? " (für diese Sitzung)" : ""} · von dir`);
+    push({ kind: allow ? "granted" : "denied", text: `${allow ? t("Erlaubt") : t("Abgelehnt")}${always && !a.critical ? ` ${t("(für diese Sitzung)")}` : ""}: ${a.title}  ${a.detail}` });
+    log(allow ? "erlaubt" : "abgelehnt", `${a.title}: ${a.detail}${always && !a.critical ? ` ${t("(für diese Sitzung)")}` : ""} · ${t("von dir")}`);
     if (allow && a.tool === "WebFetch" && typeof (a.input as { url?: unknown })?.url === "string") onBrowseRef.current?.((a.input as { url: string }).url);
     const waiting = apiAsk.current.get(a.requestId);
     if (waiting) { apiAsk.current.delete(a.requestId); waiting(allow); return; }
@@ -287,8 +287,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
     }
     else {
-      if (d === "deny") push({ kind: "denied", text: `Gesperrt durch die Rechte: ${a.title}  ${a.detail}` });
-      log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(tool) ? "für diese Sitzung erlaubt" : "nach den Rechten"}`);
+      if (d === "deny") push({ kind: "denied", text: `${t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}` });
+      log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(tool) ? t("für diese Sitzung erlaubt") : t("nach den Rechten")}`);
       invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow: d === "allow", input: a.input, message: d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "" })
         .catch((err) => push({ kind: "error", text: String(err) }));
     }
@@ -384,7 +384,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       // Was er sich selbst gemerkt hat, weiss er schon
       if (!fix && knows.current) knows.current = { ...knows.current, ...knownOf(list.filter((m) => !before.has(m.id)), agentKey()) };
       return true;
-    } catch (err) { push({ kind: "error", text: `Gedächtnis konnte nicht gespeichert werden: ${err}` }); return false; }
+    } catch (err) { push({ kind: "error", text: t("Gedächtnis konnte nicht gespeichert werden: {err}", { err: String(err) }) }); return false; }
   };
   /** Karte «Für nächstes Mal merken?»: Regel speichern oder Vorschlag weglegen */
   const keepLesson = async (at: number, k: number, text: string, scope: Lesson["scope"]) => {
@@ -405,7 +405,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         if (i < 0) return list;
         const next = [...list];
         next[i] = { ...next[i], open: false, text: r.text || next[i].text };
-        return [...next, ...r.notes.map((n) => ({ kind: "memory" as const, text: `Gemerkt${n.scope === "mich" ? " (für sich)" : ""}: ${n.text}` }))];
+        return [...next, ...r.notes.map((n) => ({ kind: "memory" as const, text: `${t("Gemerkt")}${n.scope === "mich" ? ` ${t("(für sich)")}` : ""}: ${n.text}` }))];
       });
       if (r.notes.length) void remember(r.notes);
     }
@@ -449,7 +449,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         if (i < 0) return list;
         const next = [...list], at = checked && v.right ? lastExercise(list) : -1;
         if (at >= 0) next[at] = { ...next[at], exercise: { ...next[at].exercise!, state: "richtig" } };
-        next[i] = { ...next[i], open: false, text: x.text || (x.exercise ? "Hier ist deine Übung:" : next[i].text), ...(x.exercise ? { exercise: x.exercise } : {}) };
+        next[i] = { ...next[i], open: false, text: x.text || (x.exercise ? t("Hier ist deine Übung:") : next[i].text), ...(x.exercise ? { exercise: x.exercise } : {}) };
         return next;
       });
     }
@@ -492,7 +492,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         const i = list.map((x) => x.kind).lastIndexOf("assistant");
         if (i < 0) return list;
         const next = [...list];
-        next[i] = { ...next[i], open: false, text: r.text || "Für diesen Auftrag würde ich diese Agenten dazuholen:", team: r.proposal ? { ...r.proposal, state: "offen" } : undefined };
+        next[i] = { ...next[i], open: false, text: r.text || t("Für diesen Auftrag würde ich diese Agenten dazuholen:"), team: r.proposal ? { ...r.proposal, state: "offen" } : undefined };
         return next;
       });
       if (r.proposal) log("frage", `Team-Vorschlag: ${r.proposal.names.join(", ")}`);
@@ -505,7 +505,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       const i = list.map((x) => x.kind).lastIndexOf("assistant");
       if (i < 0) return list;
       const next = [...list];
-      next[i] = { ...next[i], open: false, text: text || next[i].text || "Ich schlage diese Aufträge vor:", proposals: delegations.map((d) => ({ ...d, state: "offen" as const })) };
+      next[i] = { ...next[i], open: false, text: text || next[i].text || t("Ich schlage diese Aufträge vor:"), proposals: delegations.map((d) => ({ ...d, state: "offen" as const })) };
       return next;
     });
   };
@@ -520,7 +520,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const old = c && proof.kept.proof?.tree === c.tree ? proof.kept.proof : null;
     const again = !old || old.state === "rot" || old.state === "unklar";
     const p = c && ok && !asked && again ? await proof.check(c) : old;
-    if (p && p !== old && p.state !== "fragen") log("ergebnis", `Prüfung: ${proofText(p).title}`);
+    if (p && p !== old && p.state !== "fragen") log("ergebnis", `${t("Prüfung")}: ${proofText(p).title}`);
     if (c && p?.state === "rot" && proof.mayRepair() && !budgetHit() && (await loadChanges())?.tree === c.tree) {
       proof.markRepair();
       // Hat das leichte Modell gearbeitet, bessert das Standardmodell nach (die Sitzung läuft mit ihm weiter)
@@ -569,7 +569,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const codexTurnEnd = (ok: boolean) => {
     setBusy(false);
     finishTurn(ok);
-    if (!ok && !turnError.current) push({ kind: "error", text: "Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?" });
+    if (!ok && !turnError.current) push({ kind: "error", text: t("Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?") });
     turnError.current = false;
     onDoneRef.current();
   };
@@ -631,8 +631,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           let d = sessionAllowed.current.has(v.tool) && !critical ? "allow" as const : decide(permsRef.current, v.tool, v.input);
           if (mode === "plan" && v.tool !== "Read" && v.tool !== "Grep" && v.tool !== `${BROWSER}browser_read`) d = "deny";
           if (d === "ask" && !critical && await autoReview(v.tool, v.input)) return "allow";
-          if (d === "deny") push({ kind: "denied", text: `Gesperrt${mode === "plan" ? " (nur planen)" : " durch die Rechte"}: ${a.title}  ${a.detail}` });
-          if (d !== "ask") log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(v.tool) ? "für diese Sitzung erlaubt" : "nach den Rechten"}`);
+          if (d === "deny") push({ kind: "denied", text: `${mode === "plan" ? t("Gesperrt (nur planen)") : t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}` });
+          if (d !== "ask") log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(v.tool) ? t("für diese Sitzung erlaubt") : t("nach den Rechten")}`);
           return d;
         },
         ask: (call, raw) => enrichBrowser(raw.tool, raw.input).then((input) => ({ ...raw, input })).then((v) => new Promise<boolean>((resolve) => {
@@ -646,7 +646,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         onText: (t) => { if (!run.stopped) { push({ kind: "assistant", text: t }); lastAnswer.current = t; } },
         onTool: (call, _result, ok) => {
           if (run.stopped) return;
-          const label = `${call.name}  ${short(call.input)}${ok ? "" : "  (nicht ausgeführt)"}`;
+          const label = `${call.name}  ${short(call.input)}${ok ? "" : `  ${t("(nicht ausgeführt)")}`}`;
           push({ kind: "tool", text: label });
           log("werkzeug", label);
         },
@@ -656,7 +656,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       apiHistory.current = r.history;
       session.current = { provider: agent, profile: profileIdRef.current, id: "api" };
       lastAnswer.current = r.text;
-      if (r.usage.input + r.usage.output > 0) push({ kind: "tool", text: `${r.steps} Schritt(e) · ${r.usage.input.toLocaleString("de-CH")} Token rein, ${r.usage.output.toLocaleString("de-CH")} raus` });
+      if (r.usage.input + r.usage.output > 0) push({ kind: "tool", text: t("{steps} Schritt(e) · {in} Token rein, {out} raus", { steps: r.steps, in: num(r.usage.input), out: num(r.usage.output) }) });
       finishTurn(true);
     } catch (err) {
       if (run.stopped) return;
@@ -704,8 +704,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setModel(p.model);
     if (!fixedProfile) { localStorage.setItem("lenzo.agent", a); localStorage.setItem(`lenzo.model.${a}`, p.model); }
     // Skills des Agenten ins Projekt legen, damit Claude Code sie lädt
-    installSkills(root, p).then((n) => { if (n && !itemsRef.current.some((x) => x.kind === "user")) push({ kind: "tool", text: `${n} Skill(s) für «${p.name}» ins Projekt gelegt (.claude/skills)` }); },
-      (err) => push({ kind: "error", text: `Skills konnten nicht geschrieben werden: ${err}` }));
+    installSkills(root, p).then((n) => { if (n && !itemsRef.current.some((x) => x.kind === "user")) push({ kind: "tool", text: t("{n} Skill(s) für «{name}» ins Projekt gelegt (.claude/skills)", { n, name: p.name }) }); },
+      (err) => push({ kind: "error", text: t("Skills konnten nicht geschrieben werden: {err}", { err: String(err) }) }));
   };
   // Fenster eines Agenten: beim Öffnen die Skills ins Projekt legen
   useEffect(() => { if (fixedProfile) chooseProfile(fixedProfile); }, [fixedProfile]);
@@ -716,7 +716,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setQueued([]);
     setTimeout(() => void loadChanges(), 800);
     if (currentTask.current) { onTaskDoneRef.current?.({ ...currentTask.current, result: "Der Nutzer hat die Arbeit gestoppt.", ok: false }); currentTask.current = null; }
-    push({ kind: "tool", text: "Gestoppt. Mit der nächsten Nachricht geht es hier weiter." });
+    push({ kind: "tool", text: t("Gestoppt. Mit der nächsten Nachricht geht es hier weiter.") });
     log("gestoppt", "Arbeit gestoppt");
   };
   const firstStop = useRef(stopRequest);
@@ -746,7 +746,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, knows: knows.current, busy: st.busy });
     } catch (err) {
       console.warn("Chat speichern:", err);
-      if (!saveFailed.current) { saveFailed.current = true; push({ kind: "error", text: `Dieser Chat konnte nicht gespeichert werden: ${err}` }); }
+      if (!saveFailed.current) { saveFailed.current = true; push({ kind: "error", text: t("Dieser Chat konnte nicht gespeichert werden: {err}", { err: String(err) }) }); }
     }
   };
   const flushRef = useRef(flush);
@@ -765,7 +765,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     setCost(c?.cost ?? 0);
     setTokens(NO_TOKENS);
     autoModel.current = "";
-    const note: Item[] = c?.busy ? [{ kind: "note", text: "Unterbrochen, als der Chat geschlossen wurde. Schreib «weiter», dann geht es dort weiter.", at: Date.now() }] : [];
+    const note: Item[] = c?.busy ? [{ kind: "note", text: t("Unterbrochen, als der Chat geschlossen wurde. Schreib «weiter», dann geht es dort weiter."), at: Date.now() }] : [];
     setItems(c ? [...c.items, ...note] : []);
   };
   useEffect(() => {
@@ -787,7 +787,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     await flush();
     try {
       const c = id ? await readChat(root, id) : null;
-      if (id && !c) throw new Error("Der Chat lässt sich nicht lesen.");
+      if (id && !c) throw new Error(t("Der Chat lässt sich nicht lesen."));
       show(c);
       setGen((g) => g + 1);
     } catch (err) { push({ kind: "error", text: String(err) }); }
@@ -924,28 +924,28 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     try {
       const r = await undoCopy(root, fixedProfile, id);
       push({ kind: "note", text: undoNote(r) });
-      if (!r.conflicts.length) { proof.clear(); log("abgelehnt", "Übernommene Änderungen zurückgenommen"); onDoneRef.current(); }
+      if (!r.conflicts.length) { proof.clear(); log("abgelehnt", t("Übernommene Änderungen zurückgenommen")); onDoneRef.current(); }
     } catch (e) { push({ kind: "error", text: String(e) }); }
     await loadChanges();
     setUndoing(false);
   };
   const renderItem = (it: Item, i: number) => (
           <div key={i} className="msg-wrap">
-            {it.from && <span className="msg-from">{it.from === "Du" ? "Deine Antwort" : it.from === "Dashboard" ? "Dein Auftrag vom Dashboard" : `Auftrag von ${it.from}`}</span>}
+            {it.from && <span className="msg-from">{it.from === "Du" ? t("Deine Antwort") : it.from === "Dashboard" ? t("Dein Auftrag vom Dashboard") : t("Auftrag von {name}", { name: it.from })}</span>}
             {it.kind === "search" && it.search
               ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
               : it.kind === "assistant"
               ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.open ? hideDraft(it.text) : it.text} />
-              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? "Geht, sobald der Agent fertig ist" : "Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt."} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
+              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? t("Geht, sobald der Agent fertig ist") : t("Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt.")} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
             {it.exercise && i !== openExercise && exerciseCard(i)}
             {it.lessons?.map((l, k) => <LessonCard key={`${l.text}:${k}`} lesson={l} name={profile?.name ?? ""} onKeep={(text, scope) => keepLesson(i, k, text, scope)} onDrop={() => dropLesson(i, k)} />)}
             {it.team && (
               <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
                 <span className="team-proposal-faces">{it.team.names.map((n) => <AgentAvatar key={n} name={n} size={24} />)}</span>
-                <div className="proposal-text"><b>Ins Team holen: {it.team.names.join(", ")}</b>{it.team.reason && <span>{it.team.reason}</span>}</div>
+                <div className="proposal-text"><b>{t("Ins Team holen: {names}", { names: it.team.names.join(", ") })}</b>{it.team.reason && <span>{it.team.reason}</span>}</div>
                 {it.team.state === "offen" ? (
                   <div className="proposal-actions">
-                    <button className="primary-btn with-icon" onClick={() => decideTeam(i, true)}><UserPlus size={14} aria-hidden="true" />Ins Team holen</button>
+                    <button className="primary-btn with-icon" onClick={() => decideTeam(i, true)}><UserPlus size={14} aria-hidden="true" />{t("Ins Team holen")}</button>
                     <button onClick={() => decideTeam(i, false)}>Verwerfen</button>
                   </div>
                 ) : <span className="muted proposal-state">{it.team.state === "uebernommen" ? "Im Team" : "Verworfen"}</span>}
@@ -954,7 +954,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             {it.proposals?.map((p, k) => (
               <div key={k} className={`proposal ${p.state}`}>
                 <AgentAvatar name={p.to} size={26} />
-                <div className="proposal-text"><b>Auftrag an {p.to}</b><span>{p.task}</span></div>
+                <div className="proposal-text"><b>{t("Auftrag an {name}", { name: p.to })}</b><span>{p.task}</span></div>
                 {p.state === "offen" ? (
                   <div className="proposal-actions">
                     <button className="primary-btn with-icon" onClick={() => decideProposal(i, k, true)}><Send size={14} aria-hidden="true" />Losschicken</button>
@@ -1009,7 +1009,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     }
   };
   const pickFiles = async () => {
-    const picked = await openDialog({ multiple: true, directory: false });
+    const picked = await pickPaths({ multiple: true });
     if (picked) await attach(Array.isArray(picked) ? picked : [picked]);
   };
   // Dateien ins Fenster ziehen: nur der sichtbare Chat nimmt sie an
@@ -1114,7 +1114,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     fromYou.current = answersQuestion(req?.fromName) || req?.fromName === "Dashboard";
     if (req?.fromName !== "Lenzo") proof.newTask();
     routineRun.current = req?.fromName === "Routine";
-    log("auftrag", req?.fromName ? `von ${req.fromName}: ${req.shown ?? text}` : text);
+    log("auftrag", req?.fromName ? `${t("von {name}", { name: req.fromName })}: ${req.shown ?? text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";
     // Gründlicher nachdenken (gehalten beim Senden): Claude Code bekommt den Hinweis, der Chat zeigt nur deinen Text
@@ -1129,7 +1129,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     }
     pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
-    if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: "Bitte zuerst ein Modell wählen (oben auf den Agenten klicken)." }); return false; }
+    if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: t("Bitte zuerst ein Modell wählen (oben auf den Agenten klicken).") }); return false; }
     void dispatch(() => compose(withEffort, items, known, learn));
     return true;
   };
@@ -1154,7 +1154,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const shownStatus: ChatStatus = status === "bereit" && askTexts.current.length > 0 ? "freigabe" : status;
 
   const agentLabel = AGENTS.find(([a]) => a === agent)![1];
-  const cliStatus = isApi(agent) ? "über die API, Schlüssel unter Einstellungen → Anbieter" : info === undefined ? "prüfe…" : info.installed ? (info.version || "bereit") : "nicht gefunden";
+  const cliStatus = isApi(agent) ? t("über die API, Schlüssel unter Einstellungen → Anbieter") : info === undefined ? t("prüfe…") : info.installed ? (info.version || t("bereit")) : t("nicht gefunden");
 
   return (
     <div className="chat">
@@ -1210,7 +1210,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             <span>{t("Rechte")}</span>
             <PermsChips value={perms} />
           </div>
-          {fixedProfile && profile && <label className="panel-row" title={changes ? "Zuerst die offenen Änderungen übernehmen oder verwerfen" : "Eigene Kopie: Änderungen kommen erst ins Projekt, wenn du sie übernimmst"}>
+          {fixedProfile && profile && <label className="panel-row" title={changes ? t("Zuerst die offenen Änderungen übernehmen oder verwerfen") : t("Eigene Kopie: Änderungen kommen erst ins Projekt, wenn du sie übernimmst")}>
             <span>{t("Arbeitet in")}</span>
             <select value={profile.direct ? "direkt" : "kopie"} disabled={busy || !!changes} onChange={(e) => {
               const all = loadProfiles().map((p) => (p.id === profile.id ? { ...p, direct: e.target.value === "direkt" || undefined } : p));
@@ -1220,7 +1220,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
               <option value="direkt">{t("Direkt im Projekt")}</option>
             </select>
           </label>}
-          {place && !place.copy && <p className="panel-note muted">Ohne eigene Kopie: {place.reason}</p>}
+          {place && !place.copy && <p className="panel-note muted">{t("Ohne eigene Kopie: {reason}", { reason: place.reason })}</p>}
           {agent === "claude" && !model && autoModel.current && <div className="panel-row"><span>{t("Diese Sitzung")}</span><span title={t("Einfacher Auftrag: Lenzo hat das leichte Modell gewählt. Ist die Prüfung rot, bessert das Standardmodell nach.")}>{t("Sonnet, automatisch gewählt")}</span></div>}
           {tokens.fresh + tokens.cached > 0 && <div className="panel-row"><span>{t("Token")}</span><span title={t("Neu: voll gezählte Eingabe. Cache: wiederverwendet, zählt viel weniger. Raus: Antworten des Modells.")}>{formatTokens(tokens)}</span></div>}
           {cost > 0 && isApi(agent) && <div className="panel-row"><span>{t("Kosten")}</span><span>{t("{cost} in dieser Sitzung", { cost: formatUsd(cost) })}</span></div>}
@@ -1266,10 +1266,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
           onNotes={(text, shown) => send(`${text}\n\n${lessonReminder}`, { text: "", n: 0, shown })}
-          onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: `${filesLabel(n)} ins Projekt übernommen. Committen kannst du unter Git.`, ...(id ? { taken: id } : {}) })); log("erlaubt", `${filesLabel(n)} aus der Arbeitskopie übernommen`); onDoneRef.current(); }}
-          onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: "Änderungen verworfen. Dein Projekt ist unverändert." }); log("abgelehnt", "Änderungen in der Arbeitskopie verworfen"); }}
+          onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: t("{files} ins Projekt übernommen. Committen kannst du unter Git.", { files: filesLabel(n) }), ...(id ? { taken: id } : {}) })); log("erlaubt", t("{files} aus der Arbeitskopie übernommen", { files: filesLabel(n) })); onDoneRef.current(); }}
+          onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: t("Änderungen verworfen. Dein Projekt ist unverändert.") }); log("abgelehnt", t("Änderungen in der Arbeitskopie verworfen")); }}
           onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}
-        {queued.length > 0 && <div className="msg muted waiting">{queued.length} Auftrag/Aufträge warten, bis {profile?.name ?? agentLabel} frei ist.</div>}
+        {queued.length > 0 && <div className="msg muted waiting">{t("{n} Auftrag/Aufträge warten, bis {name} frei ist.", { n: queued.length, name: profile?.name ?? agentLabel })}</div>}
         {approvals.map((a) => (
           <div key={a.requestId} className={`approval ${a.critical ? "critical" : ""}`} role="alertdialog" aria-label={`Freigabe: ${a.title}`}>
             <div className="approval-head">
@@ -1295,8 +1295,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       )}
       {!!profile?.budget && budgetHit() && (
         <div className="budget-note" role="status">
-          <span><b>Tagesbudget erreicht.</b> {profile.name} hat heute {formatUsd(spentToday(profile.id))} von {formatUsd(profile.budget)} verbraucht.{queued.length > 0 ? ` ${queued.length} Auftrag/Aufträge warten.` : ""}</span>
-          <button onClick={() => setBudgetExtra((x) => x + (profile.budget ?? 0))}>Heute nochmal {formatUsd(profile.budget)} freigeben</button>
+          <span><b>{t("Tagesbudget erreicht.")}</b> {t("{name} hat heute {spent} von {budget} verbraucht.", { name: profile.name, spent: formatUsd(spentToday(profile.id)), budget: formatUsd(profile.budget) })}{queued.length > 0 ? ` ${t("{n} Auftrag/Aufträge warten.", { n: queued.length })}` : ""}</span>
+          <button onClick={() => setBudgetExtra((x) => x + (profile.budget ?? 0))}>{t("Heute nochmal {budget} freigeben", { budget: formatUsd(profile.budget) })}</button>
         </div>
       )}
       {/* Eingabe als grosse Bubble: «+» für Dateien und der Pfeil zum Senden sitzen darin */}

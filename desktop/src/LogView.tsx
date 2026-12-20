@@ -1,10 +1,11 @@
 // Protokoll-Reiter: was die Agenten in diesem Projekt getan haben, wer was erlaubt hat und was es heute gekostet hat.
 // Liest .lenzo/protokoll.jsonl und lädt alle paar Sekunden neu, solange der Reiter offen ist.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { RefreshCw, ScrollText } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { KIND_LABEL, LOG_PATH, costByAgent, dayOf, formatUsd, localDay, parseLog, type LogEntry, type LogKind } from "./log";
+import { t, locale } from "./i18n";
 
 const FILTERS: [string, string, LogKind[]][] = [
   ["alle", "Alles", []],
@@ -39,9 +40,9 @@ export function LogView({ root, visible }: { root: string; visible: boolean }) {
       <div className="log-top">
         <h2><ScrollText size={18} aria-hidden="true" /> Protokoll</h2>
         <span className="spacer" />
-        <button className="icon-btn" title="Neu laden" aria-label="Neu laden" onClick={() => void load()}><RefreshCw size={15} /></button>
+        <button className="icon-btn" title={t("Neu laden")} aria-label={t("Neu laden")} onClick={() => void load()}><RefreshCw size={15} /></button>
       </div>
-      <p className="muted">Alles, was Agenten in diesem Projekt tun, und jede Freigabe. Die Datei liegt in <code>{LOG_PATH}</code>.</p>
+      <p className="muted">{t("Alles, was Agenten in diesem Projekt tun, und jede Freigabe. Die Datei liegt in")} <code>{LOG_PATH}</code>.</p>
 
       {costs.length > 0 && (
         <div className="log-costs">
@@ -54,22 +55,22 @@ export function LogView({ root, visible }: { root: string; visible: boolean }) {
         <div className="segmented">{FILTERS.map(([id, label]) => <button key={id} className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{label}</button>)}</div>
         {agents.length > 1 && (
           <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
-            <option value="alle">Alle Agenten</option>
+            <option value="alle">{t("Alle Agenten")}</option>
             {agents.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         )}
       </div>
 
-      {shown.length === 0 && <p className="muted log-empty">{entries.length === 0 ? "Noch nichts passiert. Sobald ein Agent arbeitet, steht es hier." : "Nichts für diesen Filter."}</p>}
+      {shown.length === 0 && <p className="muted log-empty">{entries.length === 0 ? t("Noch nichts passiert. Sobald ein Agent arbeitet, steht es hier.") : t("Nichts für diesen Filter.")}</p>}
       <ol className="log-list">
         {shown.slice(0, limit).map((e, i) => {
           const day = dayOf(e.t);
           const showDay = i === 0 || dayOf(shown[i - 1].t) !== day;
           return (
             <li key={`${e.t}-${i}`}>
-              {showDay && <div className="log-day">{day === today ? "Heute" : new Date(e.t).toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })}</div>}
+              {showDay && <div className="log-day">{day === today ? t("Heute") : new Date(e.t).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>}
               <div className={`log-row k-${e.kind}`}>
-                <time className="muted">{new Date(e.t).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
+                <time className="muted">{new Date(e.t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
                 {e.agent ? <AgentAvatar name={e.name} size={18} /> : <span className="log-dot" />}
                 <span className="log-name">{e.name || "Allgemein"}</span>
                 <span className={`log-kind k-${e.kind}`}>{KIND_LABEL[e.kind] ?? e.kind}</span>

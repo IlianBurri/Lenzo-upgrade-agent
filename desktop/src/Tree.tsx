@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ChevronRight } from "lucide-react";
 import { fileIcon, folderIcon } from "./fileIcons";
 

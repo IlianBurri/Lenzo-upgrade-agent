@@ -4,8 +4,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
-import { invoke } from "@tauri-apps/api/core";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { invoke } from "./invoke";
+import { pickSave } from "./pick";
 import { Brain, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
@@ -45,6 +45,8 @@ import { PROJECT_MD, introPrompt, shouldOfferIntro, skipIntro } from "./intro";
 import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type ChangeMsg, type MemberChanges } from "./liveChanges";
 import type { GitStatus } from "./git";
 import { AlertTriangle } from "lucide-react";
+import { ask } from "./Ask";
+import { t, locale } from "./i18n";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 /** Was rechts neben dem Gespräch offen ist. «chat» = nichts, das Gespräch hat die ganze Breite. */
@@ -84,7 +86,7 @@ export interface ProjectHandle {
   newChat(id: string): void;
   showGeneral(): void;
   /** Fragt nach, wenn noch etwas offen ist. true = darf geschlossen werden */
-  confirmClose(): boolean;
+  confirmClose(): Promise<boolean>;
   /** Live-Team: bei einem gemeinsamen Dokument mitmachen */
   joinCo(doc: string): void;
   /** Live-Team: Änderungen aller im Team zeigen */
@@ -348,9 +350,9 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       timer = setTimeout(() => {
         const content = co.text.toString();
         // JSON (z. B. das Gedächtnis) nur speichern, wenn es gültig ist: halb getippt würde es die Datei zerstören
-        if (path.endsWith(".json")) { try { JSON.parse(content); } catch { setCoSaved("nicht gespeichert, JSON ist gerade unvollständig"); return; } }
+        if (path.endsWith(".json")) { try { JSON.parse(content); } catch { setCoSaved(t("nicht gespeichert, JSON ist gerade unvollständig")); return; } }
         void invoke("write_file", { path: `${root}/${path}`, content })
-          .then(() => setCoSaved(`gespeichert ${new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`), (e) => setCoSaved(String(e)));
+          .then(() => setCoSaved(t("gespeichert {time}", { time: new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })), (e) => setCoSaved(String(e)));
       }, 1200);
     });
     coRef.current = { co, path, title, host: loadUser().name.trim() || "Ich", isHost: true };
@@ -420,7 +422,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
 
   const saveAs = async () => {
     const name = bauplan?.idee ? bauplan.idee.toLowerCase().replace(/[^a-z0-9äöü]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) : "";
-    const dest = await saveDialog({ title: "Projekt speichern unter", defaultPath: name || "mein-projekt" });
+    const dest = await pickSave({ title: t("Projekt speichern unter"), name: name || "mein-projekt" });
     if (!dest) return;
     try {
       const r = await invoke<string>("save_project_as", { dest });
@@ -439,7 +441,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   // Projekt kennenlernen: der Manager (sonst der allgemeine Chat) liest es durch und legt Übersicht und Gedächtnis an
   const introduce = () => {
     // Neues Projekt ohne Plan: der Agent ist gesperrt, der Auftrag würde nur still warten
-    if (planMissingRef.current) { setProjectTab("plan"); onError("In diesem neuen Projekt gibt es noch nichts kennenzulernen. Füll zuerst den Plan aus oder öffne ein bestehendes Projekt."); return; }
+    if (planMissingRef.current) { setProjectTab("plan"); onError(t("In diesem neuen Projekt gibt es noch nichts kennenzulernen. Füll zuerst den Plan aus oder öffne ein bestehendes Projekt.")); return; }
     setIntroOffer(false);
     setKnown(true);
     skipIntro(root);
@@ -451,21 +453,18 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   };
 
   // Knopf im Kopf: beim zweiten Mal nachfragen, ein Durchlauf dauert ein paar Minuten und kostet
-  const introduceFromHead = () => {
-    if (known && !confirm(`«${folderName(root)}» nochmals einlesen? Ein Agent liest das Projekt durch und schreibt die Übersicht neu. Am Code ändert sich nichts.`)) return;
+  const introduceFromHead = async () => {
+    if (known && !(await ask(t("«{name}» nochmals einlesen? Ein Agent liest das Projekt durch und schreibt die Übersicht neu. Am Code ändert sich nichts.", { name: folderName(root) }), { ok: t("Einlesen") }))) return;
     introduce();
   };
 
   // Planung fehlt: Der Agent bleibt gesperrt, bis die Pflichtfelder ausgefüllt sind
   const planMissing = isNew && !(bauplan && isComplete(bauplan));
   // Veröffentlichen: Befehl des Anbieters aus dem Bauplan im Terminal starten, sichtbar und mit Rückfrage
-  const publish = () => {
+  const publish = async () => {
     const d = bauplan ? deployFor(bauplan.hosting) : null;
-    if (!d) { onError(`Für «${bauplan?.hosting.trim() || "offen"}» gibt es noch keinen Knopf. Wähl im Plan unter Hosting Vercel oder Netlify, oder bitte deinen Agent, das Projekt zu veröffentlichen.`); return; }
-    if (!confirm(`Projekt auf ${d.provider} veröffentlichen?
-
-Im Terminal startet: ${d.command}
-Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Projekt.`)) return;
+    if (!d) { onError(t("Für «{hosting}» gibt es noch keinen Knopf. Wähl im Plan unter Hosting Vercel oder Netlify, oder bitte deinen Agent, das Projekt zu veröffentlichen.", { hosting: bauplan?.hosting.trim() || t("offen") })); return; }
+    if (!(await ask(`${t("Projekt auf {provider} veröffentlichen?", { provider: d.provider })}\n\n${t("Im Terminal startet: {command}", { command: d.command })}\n${t("Beim ersten Mal meldest du dich dort bei {provider} an und verknüpfst das Projekt.", { provider: d.provider })}`, { ok: t("Veröffentlichen") }))) return;
     setTermCommand((c) => ({ cmd: d.command, n: (c?.n ?? 0) + 1 }));
     setProjectTab("code");
     setShowTerm(true);
@@ -592,7 +591,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   const planTaskDone = async (jobId: string, r: { task: string; ok: boolean }) => {
     const jobs = await readJobs();
     await writeJobs(jobs.map((j) => (j.id === jobId ? (r.ok ? finishJob(j) : { ...j, status: "offen" as const }) : j)));
-    if (!r.ok) { if (planRunningRef.current) onError(`Die Aufgabe «${r.task}» hat nicht geklappt. Das Abarbeiten ist angehalten.`); stopPlan(); return; }
+    if (!r.ok) { if (planRunningRef.current) onError(t("Die Aufgabe «{task}» hat nicht geklappt. Das Abarbeiten ist angehalten.", { task: r.task })); stopPlan(); return; }
     if (planRunningRef.current) await runPlanNext();
   };
   const startPlan = () => { planRunningRef.current = true; setPlanRunning(true); void runPlanNext().catch((e) => { stopPlan(); fail(e); }); };
@@ -638,9 +637,9 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
     openRemote,
     openChanges: () => setChangesOpen(true),
     joinCo,
-    confirmClose: () => {
-      if (tabsRef.current.some((t) => t.dirty) && !confirm(`«${folderName(root)}» hat ungespeicherte Dateien. Trotzdem schliessen?`)) return false;
-      if (Object.values(statuses).some((st) => BUSY.includes(st)) && !confirm(`In «${folderName(root)}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?`)) return false;
+    confirmClose: async () => {
+      if (tabsRef.current.some((t) => t.dirty) && !(await ask(t("«{name}» hat ungespeicherte Dateien. Trotzdem schliessen?", { name: folderName(root) }), { danger: true, ok: t("Schliessen") }))) return false;
+      if (Object.values(statuses).some((st) => BUSY.includes(st)) && !(await ask(t("In «{name}» arbeiten noch Agenten. Beim Schliessen werden sie gestoppt. Trotzdem schliessen?", { name: folderName(root) }), { danger: true, ok: t("Schliessen") }))) return false;
       return true;
     },
   }));
@@ -695,23 +694,23 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
 
   // Knöpfe für die rechte Seite: im Kopf des Gesprächs, und im Kopf der rechten Seite, sobald sie offen ist
   const areaNav = (
-    <nav className="area-nav" aria-label="Bereiche des Projekts">
+    <nav className="area-nav" aria-label={t("Bereiche des Projekts")}>
       {MAIN_AREAS.map(([id, label, Icon]) => {
         const on = shows(id) && !moreArea;
         return <button key={id} className={on ? "on" : ""} aria-pressed={on} title={label} onClick={() => pick(id)}><Icon size={15} aria-hidden="true" /><span>{label}</span>{id === "plan" && planMissing && <i className="tab-dot" aria-hidden="true" />}</button>;
       })}
       {moreArea && (() => { const Icon = moreArea[2]; return <button className="on" aria-pressed="true" title={moreArea[1]} onClick={() => pick(moreArea[0])}><Icon size={15} aria-hidden="true" /><span>{moreArea[1]}</span></button>; })()}
-      <button className="area-more" aria-haspopup="menu" aria-expanded={!!more} title="Weitere Bereiche" aria-label="Weitere Bereiche"
+      <button className="area-more" aria-haspopup="menu" aria-expanded={!!more} title={t("Weitere Bereiche")} aria-label={t("Weitere Bereiche")}
         onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMore(more ? null : { top: r.bottom + 6, right: Math.max(8, innerWidth - r.right) }); }}><Ellipsis size={16} aria-hidden="true" /></button>
     </nav>
   );
   const talkTools = (id: string) => (
     <>
-      {draft && <button className="primary-btn with-icon" onClick={() => void saveAs()} title="Ordner wählen, in dem das Projekt liegen soll"><Save size={15} aria-hidden="true" /><span>Speichern unter…</span></button>}
-      {(pages[id]?.length ?? 0) > 0 && (readerHidden[id] || panelOpen) && <button className="icon-btn" title="Seiten des Agenten zeigen" aria-label="Seiten des Agenten zeigen" onClick={() => { setReaderHidden((h) => ({ ...h, [id]: false })); setProjectTab("chat"); }}><PanelRightOpen size={15} aria-hidden="true" /></button>}
+      {draft && <button className="primary-btn with-icon" onClick={() => void saveAs()} title={t("Ordner wählen, in dem das Projekt liegen soll")}><Save size={15} aria-hidden="true" /><span>{t("Speichern unter…")}</span></button>}
+      {(pages[id]?.length ?? 0) > 0 && (readerHidden[id] || panelOpen) && <button className="icon-btn" title={t("Seiten des Agenten zeigen")} aria-label={t("Seiten des Agenten zeigen")} onClick={() => { setReaderHidden((h) => ({ ...h, [id]: false })); setProjectTab("chat"); }}><PanelRightOpen size={15} aria-hidden="true" /></button>}
       {live.team && <LiveTeamButton live={live} onClick={() => setLiveOpen(true)} />}
       {/* Schlicht: im Gespräch nur ein Knopf, der Plan, Code, Browser und den Rest als Menü öffnet */}
-      {!panelOpen && <button className="icon-btn area-more" aria-haspopup="menu" aria-expanded={!!more} title="Plan, Code, Browser und mehr" aria-label="Bereiche öffnen"
+      {!panelOpen && <button className="icon-btn area-more" aria-haspopup="menu" aria-expanded={!!more} title={t("Plan, Code, Browser und mehr")} aria-label={t("Bereiche öffnen")}
         onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMore(more ? null : { top: r.bottom + 6, right: Math.max(8, innerWidth - r.right), all: true }); }}>
         <PanelRightOpen size={16} aria-hidden="true" />{planMissing && <i className="tab-dot" aria-hidden="true" />}</button>}
     </>
@@ -720,9 +719,9 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
   const notice = introOffer && (
     <div className="intro-offer" role="status">
       <Sparkles size={15} aria-hidden="true" />
-      <span><b>Lenzo kennt dieses Projekt noch nicht.</b> {props.manager ? profiles.find((p) => p.id === props.manager)?.name ?? "Ein Agent" : "Ein Agent"} liest es durch, schreibt eine kurze Übersicht und merkt sich das Wichtigste. Am Code ändert sich nichts.</span>
+      <span><b>{t("Lenzo kennt dieses Projekt noch nicht.")}</b> {t("{name} liest es durch, schreibt eine kurze Übersicht und merkt sich das Wichtigste. Am Code ändert sich nichts.", { name: (props.manager ? profiles.find((p) => p.id === props.manager)?.name : undefined) ?? t("Ein Agent") })}</span>
       <button className="primary-btn" onClick={introduce}>Kennenlernen</button>
-      <button className="icon-btn" onClick={() => { setIntroOffer(false); skipIntro(root); }} title="Nicht jetzt (später im Menü «…»)" aria-label="Nicht jetzt"><X size={14} aria-hidden="true" /></button>
+      <button className="icon-btn" onClick={() => { setIntroOffer(false); skipIntro(root); }} title={t("Nicht jetzt (später im Menü «…»)")} aria-label={t("Nicht jetzt")}><X size={14} aria-hidden="true" /></button>
     </div>
   );
   // Der Name des Projekts steht in der Projektleiste darüber, im Chat-Kopf nur «Neues Projekt»
@@ -734,17 +733,17 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
       <div className="talk">
         {/* Gleiche Dateien wie jemand anders im Team: kleine Warnung oben, Klick zeigt die Änderungen */}
         {overlap.length > 0 && !changesOpen && (
-          <button className="live-conflict" onClick={() => setChangesOpen(true)} title="Änderungen im Team ansehen">
+          <button className="live-conflict" onClick={() => setChangesOpen(true)} title={t("Änderungen im Team ansehen")}>
             <AlertTriangle size={14} aria-hidden="true" />
-            {overlap[0].others[0].name}{overlap[0].others[0].by ? ` (${overlap[0].others[0].by})` : ""} ändert auch <code>{overlap[0].path}</code>
-            {overlap.length > 1 ? ` und ${overlap.length - 1} weitere` : ""}
+            {overlap[0].others[0].name}{overlap[0].others[0].by ? ` (${overlap[0].others[0].by})` : ""} {t("ändert auch")} <code>{overlap[0].path}</code>
+            {overlap.length > 1 ? ` ${t("und {n} weitere", { n: overlap.length - 1 })}` : ""}
           </button>
         )}
         {coOpen && coRef.current && active && (
           <CoEditor key={coOpen.path} co={coRef.current.co} title={coOpen.title} path={coOpen.path} host={coOpen.host} isHost={coOpen.isHost} theme={theme}
             saved={coSaved} onClose={closeCo}
             onSaveMine={async (text) => {
-              if (coOpen.path.endsWith(".json")) { try { JSON.parse(text); } catch { throw new Error("Das JSON ist gerade unvollständig. Kurz warten, dann nochmal."); } }
+              if (coOpen.path.endsWith(".json")) { try { JSON.parse(text); } catch { throw new Error(t("Das JSON ist gerade unvollständig. Kurz warten, dann nochmal.")); } }
               await invoke("write_file", { path: `${root}/${coOpen.path}`, content: text });
             }} />
         )}
@@ -768,7 +767,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
         {agentChats.map((id) => {
           const urls = pages[id] ?? [];
           return (
-            <section key={`${id}:${chatGen[id] ?? 0}`} className="talk-chat" hidden={win !== id} aria-label={`Chat mit ${chatName(id)}`}>
+            <section key={`${id}:${chatGen[id] ?? 0}`} className="talk-chat" hidden={win !== id} aria-label={t("Chat mit {name}", { name: chatName(id) })}>
               <Chat {...chatProps}
                 runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
                 onJoinTeam={(names) => joinFromManager(id, names)} where={draft ? place : undefined} tools={win === id ? talkTools(id) : undefined} notice={win === id && notice} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
@@ -781,14 +780,14 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
         })}
       </div>
 
-      <section className="panel" hidden={!panelOpen} ref={panelRef} aria-label="Bereich des Projekts" style={panelW && !covered ? { flexBasis: panelW } : undefined}>
-        {!covered && <Resizer label="Breite der rechten Seite" min={360} max={Math.max(400, (frameRef.current?.clientWidth ?? 1200) - 340)} invert style={{ left: -4 }}
+      <section className="panel" hidden={!panelOpen} ref={panelRef} aria-label={t("Bereich des Projekts")} style={panelW && !covered ? { flexBasis: panelW } : undefined}>
+        {!covered && <Resizer label={t("Breite der rechten Seite")} min={360} max={Math.max(400, (frameRef.current?.clientWidth ?? 1200) - 340)} invert style={{ left: -4 }}
           get={() => panelRef.current?.getBoundingClientRect().width ?? 600} set={setPanelW} onReset={() => setPanelW(null)} />}
         <header className="panel-head">
           {panelOpen && areaNav}
           <span className="spacer" />
-          {!narrow && <button className="icon-btn" title={wide ? "Gespräch wieder zeigen" : "Ganze Breite"} aria-label="Ganze Breite" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}</button>}
-          <button className="icon-btn" title={narrow ? "Zurück zum Gespräch" : "Rechte Seite schliessen"} aria-label="Rechte Seite schliessen" onClick={() => { setProjectTab("chat"); setWide(false); }}><X size={16} aria-hidden="true" /></button>
+          {!narrow && <button className="icon-btn" title={wide ? t("Gespräch wieder zeigen") : t("Ganze Breite")} aria-label={t("Ganze Breite")} aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}</button>}
+          <button className="icon-btn" title={narrow ? t("Zurück zum Gespräch") : t("Rechte Seite schliessen")} aria-label={t("Rechte Seite schliessen")} onClick={() => { setProjectTab("chat"); setWide(false); }}><X size={16} aria-hidden="true" /></button>
         </header>
         {projectTab === "plan" && (
           <div className="project-body">
@@ -848,13 +847,13 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
 
         {(projectTab === "code" || showTerm) && (
           <div className="code" hidden={projectTab !== "code"} style={treeW ? ({ "--tree-w": `${treeW}px` } as React.CSSProperties) : undefined}>
-            <Resizer label="Breite des Dateibaums" min={160} max={520} style={{ left: `calc(var(--tree-w, 230px) - 4px)` }}
+            <Resizer label={t("Breite des Dateibaums")} min={160} max={520} style={{ left: `calc(var(--tree-w, 230px) - 4px)` }}
               get={() => treeW ?? 230} set={setTreeW} onReset={() => setTreeW(null)} />
             <aside className="code-tree">
               <div className="code-tree-head">
                 <FolderTree size={14} aria-hidden="true" />
                 <span>{folderName(root)}</span>
-                <button className="icon-btn" title="Dateibaum neu laden" aria-label="Dateibaum neu laden" onClick={() => void refresh()}><RefreshCw size={13} aria-hidden="true" /></button>
+                <button className="icon-btn" title={t("Dateibaum neu laden")} aria-label={t("Dateibaum neu laden")} onClick={() => void refresh()}><RefreshCw size={13} aria-hidden="true" /></button>
               </div>
               <Tree key={root} entries={entries} onOpen={openFile} active={activeFile} />
             </aside>
@@ -873,17 +872,17 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                 })}
                 <span className="tabs-tools">
                   {(focusSide === "rechts" ? rightTab : tab) && (
-                    <button className="icon-btn" title="Änderungen seit dem letzten Commit zeigen (alt ↔ neu)" aria-label="Änderungen zeigen"
+                    <button className="icon-btn" title={t("Änderungen seit dem letzten Commit zeigen (alt ↔ neu)")} aria-label={t("Änderungen zeigen")}
                       onClick={() => void showChanges((focusSide === "rechts" ? rightTab : tab)!.path)}><GitCompare size={14} aria-hidden="true" /></button>
                   )}
                   {tabs.length > 0 && (
-                    <button className={`icon-btn${rightTab ? " on" : ""}`} title={rightTab ? "Rechte Seite schliessen" : "Zweite Datei daneben öffnen"} aria-label="Nebeneinander" aria-pressed={!!rightTab}
+                    <button className={`icon-btn${rightTab ? " on" : ""}`} title={rightTab ? t("Rechte Seite schliessen") : t("Zweite Datei daneben öffnen")} aria-label={t("Nebeneinander")} aria-pressed={!!rightTab}
                       onClick={toggleSplit}><Columns2 size={14} aria-hidden="true" /></button>
                   )}
                 </span>
                 {member && tab && tab.path.startsWith(root) && (
-                  <button className="tab-share with-icon" title="Diese Datei mit dem Live-Team gleichzeitig bearbeiten"
-                    onClick={() => { if (tab.dirty && !confirm("Die Datei hat ungespeicherte Änderungen. Trotzdem den gespeicherten Stand teilen?")) return; void shareCo(tab.path.slice(root.replace(/[\\/]+$/, "").length + 1), tab.name); }}>
+                  <button className="tab-share with-icon" title={t("Diese Datei mit dem Live-Team gleichzeitig bearbeiten")}
+                    onClick={async () => { if (tab.dirty && !(await ask(t("Die Datei hat ungespeicherte Änderungen. Trotzdem den gespeicherten Stand teilen?"), { ok: t("Teilen") }))) return; void shareCo(tab.path.slice(root.replace(/[\\/]+$/, "").length + 1), tab.name); }}>
                     <Users size={13} aria-hidden="true" />Gemeinsam
                   </button>
                 )}
@@ -893,9 +892,9 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                   // Vergleich: alt links, neu rechts (nur lesen; bearbeiten geht in der normalen Ansicht)
                   <div className="editor editor-diff">
                     <div className="editor-side-head">
-                      {gitTab ? <><span>{gitTab.name}</span><span className="muted">letzter Commit ↔ jetzt</span></> : <><span>{tab!.name}</span><span className="muted">↔</span><span>{rightTab!.name}</span></>}
+                      {gitTab ? <><span>{gitTab.name}</span><span className="muted">{t("letzter Commit ↔ jetzt")}</span></> : <><span>{tab!.name}</span><span className="muted">↔</span><span>{rightTab!.name}</span></>}
                       <span className="spacer" />
-                      <button className="link" onClick={() => setCompare(null)}>Vergleich schliessen</button>
+                      <button className="link" onClick={() => setCompare(null)}>{t("Vergleich schliessen")}</button>
                     </div>
                     <DiffEditor original={gitTab ? (compare as { base: string }).base : tab!.content} modified={gitTab ? gitTab.content : rightTab!.content}
                       originalModelPath={`diff-alt:${gitTab?.path ?? tab!.path}`} modifiedModelPath={`diff-neu:${gitTab?.path ?? rightTab!.path}`}
@@ -910,7 +909,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                           onChange={(v) => setTabs((p) => p.map((t) => (t.path === tab.path ? { ...t, content: v ?? "", dirty: true } : t)))}
                           onMount={(ed, m) => ed.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, () => save(tab.path))} />)
                       ) : (
-                        <div className="empty muted code-empty"><FileCode2 size={34} strokeWidth={1.4} aria-hidden="true" /><span>Datei links auswählen</span></div>
+                        <div className="empty muted code-empty"><FileCode2 size={34} strokeWidth={1.4} aria-hidden="true" /><span>{t("Datei links auswählen")}</span></div>
                       )}
                     </div>
                     {rightTab && (
@@ -918,7 +917,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                         <div className="editor-side-head">
                           <span title={rightTab.path}>{rightTab.name}{rightTab.dirty ? " ●" : ""}</span><span className="spacer" />
                           {tab && tab.path !== rightTab.path && <button className="link" onClick={() => setCompare("seiten")}>Unterschiede</button>}
-                          <button className="icon-btn" title="Rechte Seite schliessen" aria-label="Rechte Seite schliessen" onClick={toggleSplit}><X size={13} aria-hidden="true" /></button>
+                          <button className="icon-btn" title={t("Rechte Seite schliessen")} aria-label={t("Rechte Seite schliessen")} onClick={toggleSplit}><X size={13} aria-hidden="true" /></button>
                         </div>
                         {mdFrame(rightTab, <Editor key={`r:${rightTab.path}`} path={rightTab.path} theme={theme === "light" ? "vs" : "vs-dark"} value={rightTab.content}
                           options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
@@ -930,7 +929,7 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
                 )}
               </div>
               <div className="term-bar">
-                <button className="with-icon" onClick={() => setShowTerm(!showTerm)}><SquareTerminal size={15} aria-hidden="true" />{showTerm ? "Terminal schliessen" : "Terminal öffnen"}</button>
+                <button className="with-icon" onClick={() => setShowTerm(!showTerm)}><SquareTerminal size={15} aria-hidden="true" />{showTerm ? t("Terminal schliessen") : t("Terminal öffnen")}</button>
               </div>
               {showTerm && <Terminal key={termCommand?.n ?? 0} root={root} command={termCommand?.cmd} to={win ? chatName(win) : "den Chat"}
                 onSend={planMissing ? undefined : (text) => { giveTask(win ?? "", { text: terminalPrompt(text), shown: terminalShown(text) }); uncover(); }} />}
@@ -947,12 +946,12 @@ Beim ersten Mal meldest du dich dort bei ${d.provider} an und verknüpfst das Pr
           {more.all && <div className="menu-sep" role="separator" />}
           {MORE_AREAS.map(([id, label, Icon]) => (
             <button key={id} role="menuitem" className={shows(id) ? "on" : ""} onClick={() => pick(id)}><Icon size={15} aria-hidden="true" />{label}
-              {id === "git" && gitBar && <kbd>{gitBar.branch}{gitBar.changed > 0 ? `, ${gitBar.changed} geändert` : ""}</kbd>}</button>
+              {id === "git" && gitBar && <kbd>{gitBar.branch}{gitBar.changed > 0 ? `, ${t("{n} geändert", { n: gitBar.changed })}` : ""}</kbd>}</button>
           ))}
           {!draft && <div className="menu-sep" role="separator" />}
-          {!draft && !planMissing && known !== null && <button role="menuitem" title="Ein Agent liest das Projekt durch, schreibt eine Übersicht und merkt sich das Wichtigste" onClick={() => { setMore(null); introduceFromHead(); }}><Sparkles size={15} aria-hidden="true" />{known ? "Projekt neu einlesen" : "Projekt kennenlernen"}</button>}
-          {!draft && <button role="menuitem" onClick={() => { setMore(null); setLiveOpen(true); }}><Users size={15} aria-hidden="true" />Live-Team…</button>}
-          {!draft && bauplan && <button role="menuitem" onClick={() => { setMore(null); publish(); }}><Rocket size={15} aria-hidden="true" />Veröffentlichen…</button>}
+          {!draft && !planMissing && known !== null && <button role="menuitem" title={t("Ein Agent liest das Projekt durch, schreibt eine Übersicht und merkt sich das Wichtigste")} onClick={() => { setMore(null); introduceFromHead(); }}><Sparkles size={15} aria-hidden="true" />{known ? t("Projekt neu einlesen") : t("Projekt kennenlernen")}</button>}
+          {!draft && <button role="menuitem" onClick={() => { setMore(null); setLiveOpen(true); }}><Users size={15} aria-hidden="true" />{t("Live-Team…")}</button>}
+          {!draft && bauplan && <button role="menuitem" onClick={() => { setMore(null); publish(); }}><Rocket size={15} aria-hidden="true" />{t("Veröffentlichen…")}</button>}
         </div>, document.body)}
     </div>
   );

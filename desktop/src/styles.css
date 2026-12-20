@@ -2150,6 +2150,17 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .dictate-bar i { display: block; height: 100%; background: var(--text); transition: width .3s; }
 @media (prefers-reduced-motion: reduce) { .dictate-time i { animation: none; } }
 
+/* Rückfragen in Lenzo statt Fenster des Systems (Ask.tsx) */
+.ask-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .35); animation: ask-in .12s ease-out; }
+.ask { display: grid; gap: 14px; width: min(420px, 100%); padding: 18px; border: 1px solid var(--line); border-radius: calc(var(--radius) + 4px); background: var(--panel); box-shadow: 0 18px 48px rgba(0, 0, 0, .3); }
+.ask p { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.ask input { width: 100%; }
+.ask-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.ask .danger-btn { border-color: var(--danger); background: var(--danger); color: var(--bg); }
+.ask .danger-btn:hover:not(:disabled) { filter: brightness(1.08); background: var(--danger); }
+@keyframes ask-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ask-backdrop { animation: none; } }
+
 /* Sleepless mit Hotspot (Sleepless.tsx) */
 .sleepless-card { flex-wrap: wrap; }
 .sleepless-card > .sleepless-hotspot { flex: 0 0 100%; display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }

@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { t as tr, locale } from "./i18n";
 // Token eines Auftrags aus Claude Code: «result.usage» gilt für die eine Runde (geprüft mit Claude Code 2.1, «modelUsage» zählt dagegen
 // seit dem Start des Prozesses). Neu = voll gezählte Eingabe, Cache = günstig wiederverwendet, raus = Antwort des Modells.
 export interface Tokens { fresh: number; cached: number; out: number }
@@ -16,7 +16,7 @@ export const addTokens = (a: Tokens, b: Tokens): Tokens => ({ fresh: a.fresh + b
 
 /** 1234 → «1234», 45 600 → «45,6k», 2 300 000 → «2,3 Mio.» */
 export function shortCount(v: number): string {
-  if (v < 10_000) return Math.round(v).toLocaleString("de-CH");
+  if (v < 10_000) return Math.round(v).toLocaleString(locale());
   if (v < 1_000_000) return `${(v / 1000).toFixed(v < 100_000 ? 1 : 0).replace(".", ",").replace(/,0$/, "")}k`;
   return `${(v / 1_000_000).toFixed(1).replace(".", ",").replace(/,0$/, "")} Mio.`;
 }

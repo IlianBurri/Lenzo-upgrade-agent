@@ -3,6 +3,7 @@
 // Schritt für Schritt übersetzen. Platzhalter: t("{n} offen", { n: 3 }). Ein Wechsel lädt die Ansicht neu.
 import { EN } from "./en";
 import { ZH } from "./zh";
+import { ERR_EN, ERR_ZH } from "./errors";
 
 export type Lang = "de" | "en" | "zh";
 export const LANGS: [Lang, string][] = [["de", "Deutsch"], ["en", "English"], ["zh", "中文"]];
@@ -46,4 +47,40 @@ export function t(de: string, vars?: Record<string, string | number>): string {
 }
 
 /** Zahl im Format der Sprache */
-export const num = (n: number) => n.toLocaleString(lang === "de" ? "de-CH" : lang === "zh" ? "zh-CN" : "en-US");
+export const num = (n: number) => n.toLocaleString(locale());
+
+/** Locale für Datum und Zahl, passend zur Sprache */
+export const locale = () => (lang === "de" ? "de-CH" : lang === "zh" ? "zh-CN" : "en-US");
+
+/** Tastenkürzel in der Sprache: «Strg K» → «Ctrl K» */
+export const keyLabel = (k: string) => k.replace("Strg", t("Strg")).replace("Umschalt", t("Umschalt"));
+
+const ERR: Record<Lang, Record<string, string>> = { de: {}, en: ERR_EN, zh: ERR_ZH };
+const holes = (key: string): string[] => key.match(/\{[^{}]*\}/g) ?? [];
+let patterns: { re: RegExp; key: string }[] | undefined;
+
+/** Fehlermeldung aus dem Rust-Teil übersetzen, auch mit eingesetzten Werten («GitHub nicht erreichbar: timeout»).
+ *  Eingesetzte Werte werden selbst wieder übersetzt (verschachtelte Meldungen). Unbekanntes bleibt, wie es ist. */
+export function trError(msg: string): string {
+  const dict = ERR[lang];
+  if (lang === "de" || !msg) return msg;
+  if (dict[msg]) return dict[msg];
+  patterns ??= Object.keys(dict).filter((k) => holes(k).length).map((key) => ({
+    key,
+    re: new RegExp("^" + key.split(/\{[^{}]*\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]*?)") + "$"),
+  }));
+  for (const { re, key } of patterns) {
+    const m = msg.match(re);
+    if (!m) continue;
+    const names = holes(key);
+    const values = m.slice(1);
+    let i = 0;
+    // Gleich benannte Platzhalter in der Übersetzung bekommen den Wert an derselben Stelle; «{}» der Reihe nach
+    return dict[key].replace(/\{[^{}]*\}/g, (h) => {
+      const at = h === "{}" ? names.findIndex((n, j) => n === "{}" && j >= i) : names.indexOf(h);
+      if (h === "{}" && at >= 0) i = at + 1;
+      return at >= 0 ? trError(values[at]) : h;
+    });
+  }
+  return msg;
+}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CornerDownLeft, Search, type LucideIcon } from "lucide-react";
 import { rankCommands, type Command } from "./commands";
+import { keyLabel, t } from "./i18n";
 
 export function CommandPalette({ commands, onClose }: { commands: Command<LucideIcon>[]; onClose: () => void }) {
   const [query, setQuery] = useState("");
@@ -32,12 +33,12 @@ export function CommandPalette({ commands, onClose }: { commands: Command<Lucide
       <div className="palette" role="dialog" aria-modal="true" aria-label="Befehle" onMouseDown={(e) => e.stopPropagation()}>
         <label className="palette-input">
           <Search size={18} aria-hidden="true" />
-          <input autoFocus value={query} placeholder="Suchen oder Befehl eingeben" aria-label="Befehl suchen" role="combobox" aria-expanded="true" aria-controls="palette-list"
+          <input autoFocus value={query} placeholder={t("Suchen oder Befehl eingeben")} aria-label={t("Befehl suchen")} role="combobox" aria-expanded="true" aria-controls="palette-list"
             aria-activedescendant={shown[sel] ? `cmd-${shown[sel].id}` : undefined} onChange={(e) => setQuery(e.target.value)} onKeyDown={key} />
           <kbd>Esc</kbd>
         </label>
         <ul className="palette-list" id="palette-list" role="listbox" ref={list}>
-          {shown.length === 0 && <li className="palette-empty muted">Nichts gefunden.</li>}
+          {shown.length === 0 && <li className="palette-empty muted">{t("Nichts gefunden.")}</li>}
           {shown.map((c, i) => {
             const head = !query && c.group !== lastGroup ? c.group : "";
             lastGroup = c.group;
@@ -49,7 +50,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command<Lucide
                   onMouseMove={() => setSel(i)} onClick={() => run(c)}>
                   {Icon && <Icon size={16} aria-hidden="true" />}
                   <span className="palette-label">{c.label}{c.detail && <small className="muted">{c.detail}</small>}</span>
-                  {c.keys ? <kbd>{c.keys}</kbd> : i === sel ? <CornerDownLeft size={13} aria-hidden="true" className="muted" /> : null}
+                  {c.keys ? <kbd>{keyLabel(c.keys)}</kbd> : i === sel ? <CornerDownLeft size={13} aria-hidden="true" className="muted" /> : null}
                 </button>
               </li>
             );

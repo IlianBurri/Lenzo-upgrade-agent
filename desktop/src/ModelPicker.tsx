@@ -12,20 +12,21 @@ import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { defaultModel, isApi, type AgentKind as Agent } from "./agentProfiles";
 import { ProviderMark } from "./providerLogos";
 import { EffortSlider } from "./EffortSlider";
+import { t } from "./i18n";
 
 interface Option { value: string; label: string; note: string; speed?: number; depth?: number }
 
 const OPTIONS: Record<Agent, Option[]> = {
   claude: [
-    { value: "sonnet", label: "Sonnet", note: "Ausgewogen, für den Alltag", speed: 4, depth: 4 },
-    { value: "opus", label: "Opus", note: "Am gründlichsten, teurer", speed: 2, depth: 5 },
-    { value: "haiku", label: "Haiku", note: "Schnell und günstig", speed: 5, depth: 2 },
+    { value: "sonnet", label: "Sonnet", note: t("Ausgewogen, für den Alltag"), speed: 4, depth: 4 },
+    { value: "opus", label: "Opus", note: t("Am gründlichsten, teurer"), speed: 2, depth: 5 },
+    { value: "haiku", label: "Haiku", note: t("Schnell und günstig"), speed: 5, depth: 2 },
   ],
   codex: [],
   anthropic: [
-    { value: "claude-opus-5-5", label: "Opus 5.5", note: "Am gründlichsten, teurer", speed: 2, depth: 5 },
-    { value: "claude-sonnet-5-5", label: "Sonnet 5.5", note: "Ausgewogen, für den Alltag", speed: 4, depth: 4 },
-    { value: "claude-haiku-5-5", label: "Haiku 5.5", note: "Schnell und günstig", speed: 5, depth: 2 },
+    { value: "claude-opus-5-5", label: "Opus 5.5", note: t("Am gründlichsten, teurer"), speed: 2, depth: 5 },
+    { value: "claude-sonnet-5-5", label: "Sonnet 5.5", note: t("Ausgewogen, für den Alltag"), speed: 4, depth: 4 },
+    { value: "claude-haiku-5-5", label: "Haiku 5.5", note: t("Schnell und günstig"), speed: 5, depth: 2 },
   ],
   // Bei diesen Anbietern tippst du den Modellnamen in die Suche (z. B. «anthropic/claude-sonnet-5.5» bei OpenRouter, «qwen3» bei Ollama)
   openai: [], openrouter: [], gemini: [], ollama: [],
@@ -49,12 +50,12 @@ export function pickerEntries(agent: Agent, value: string, query: string): Picke
   const list: PickerEntry[] = [];
   if (!needsModel) list.push({ id: "", label: "Standard", note: fallback || "Das Modell, das das CLI von sich aus nimmt", group });
   for (const o of OPTIONS[agent]) list.push({ id: o.value, label: o.label, note: o.note, group, speed: o.speed, depth: o.depth });
-  if (value && !list.some((e) => e.id === value)) list.push({ id: value, label: value, note: "Eigener Modellname", group: "Eigenes Modell", custom: true });
+  if (value && !list.some((e) => e.id === value)) list.push({ id: value, label: value, note: t("Eigener Modellname"), group: t("Eigenes Modell"), custom: true });
   const q = query.trim().toLowerCase();
   const hits = q ? list.filter((e) => `${e.label} ${e.id} ${e.note}`.toLowerCase().includes(q)) : list;
   const typed = query.trim();
   if (typed && !list.some((e) => e.id.toLowerCase() === typed.toLowerCase() || e.label.toLowerCase() === typed.toLowerCase())) {
-    hits.push({ id: typed, label: `«${typed}» verwenden`, note: "Eigener Modellname", group: "Eigenes Modell", custom: true });
+    hits.push({ id: typed, label: t("«{name}» verwenden", { name: typed }), note: t("Eigener Modellname"), group: t("Eigenes Modell"), custom: true });
   }
   return hits;
 }
@@ -81,7 +82,7 @@ function Meter({ label, value }: { label: string; value: number }) {
   return (
     <span className="mp-meter">
       <span>{label}</span>
-      <span className="mp-meter-bars" role="img" aria-label={`${value} von ${METER}`}>
+      <span className="mp-meter-bars" role="img" aria-label={t("{n} von {max}", { n: value, max: METER })}>
         {Array.from({ length: METER }, (_, i) => <i key={i} className={i < value ? "on" : ""} style={{ transitionDelay: `${i * 30}ms` }} />)}
       </span>
     </span>
@@ -110,7 +111,7 @@ export function ModelPicker({ agent, value, onChange, effort, onEffort }: { agen
   const current = entries[active];
   const fallback = defaultModel(agent);
   const needsModel = isApi(agent) && !fallback;
-  const selectedLabel = OPTIONS[agent].find((o) => o.value === value)?.label ?? (value || (needsModel ? "Modell wählen" : "Standard"));
+  const selectedLabel = OPTIONS[agent].find((o) => o.value === value)?.label ?? (value || (needsModel ? t("Modell wählen") : t("Standard")));
   const open = phase === "open";
 
   const show = () => {
@@ -278,8 +279,8 @@ export function ModelPicker({ agent, value, onChange, effort, onEffort }: { agen
           <div ref={contentRef} className={`mp-panel${phase === "closing" ? " closing" : ""}`} style={{ width: PANEL_W }} onKeyDown={onPanelKey}>
             <div className="mp-search">
               <Search size={13} aria-hidden="true" />
-              <input ref={inputRef} value={query} placeholder={CUSTOM_HINT[agent] ?? "Modell suchen oder Namen eintippen"}
-                role="combobox" aria-expanded={open} aria-controls={listId} aria-label="Modell suchen"
+              <input ref={inputRef} value={query} placeholder={CUSTOM_HINT[agent] ?? t("Modell suchen oder Namen eintippen")}
+                role="combobox" aria-expanded={open} aria-controls={listId} aria-label={t("Modell suchen")}
                 aria-activedescendant={current ? `${uid}-o${active}` : undefined}
                 onChange={(e) => { setQuery(e.target.value); setActive(0); }} />
             </div>
@@ -302,7 +303,7 @@ export function ModelPicker({ agent, value, onChange, effort, onEffort }: { agen
                   })}
                 </div>
               ))}
-              {entries.length === 0 && <div className="mp-empty">Kein Modell passt</div>}
+              {entries.length === 0 && <div className="mp-empty">{t("Kein Modell passt")}</div>}
             </div>
             {onEffort && (agent === "claude" || agent === "codex") && (
               <div className="mp-effort"><EffortSlider value={effort ?? ""} onChange={onEffort} codex={agent === "codex"} /></div>

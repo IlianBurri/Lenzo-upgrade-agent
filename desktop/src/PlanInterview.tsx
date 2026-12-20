@@ -1,11 +1,12 @@
 // «Mit KI planen»: du sagst, was du bauen willst und was dir wichtig ist. Die KI stellt in bis zu drei Runden
 // Rückfragen mit Antworten zum Anklicken und schreibt danach den ganzen Plan. Kleines Fenster über Lenzo.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ArrowRight, Check, LoaderCircle, Sparkles, X } from "lucide-react";
 import type { Bauplan, FieldKey } from "./bauplan";
 import { PixelButton } from "./PixelButton";
 import { EXPERIENCE, MAX_ROUNDS, PRIORITY, STACK_GROUPS, interviewPrompt, parseInterview, type InterviewQuestion, type InterviewTurn, type Preferences } from "./planCatalog";
+import { t } from "./i18n";
 
 const LANG_PICKS = STACK_GROUPS.find((g) => g.id === "sprachen")!.options.slice(0, 12);
 
@@ -55,10 +56,10 @@ export function PlanInterview({ idea: initialIdea, onDone, onClose }: { idea: st
   return (
     <div className="agent-layer open wizard-layer">
       <div className="agent-backdrop" onClick={() => !busy && onClose()} />
-      <section className="agent-window wizard" role="dialog" aria-modal="true" aria-label="Mit KI planen">
+      <section className="agent-window wizard" role="dialog" aria-modal="true" aria-label={t("Mit KI planen")}>
         <header className="wizard-head">
           <span className="personal-plus"><Sparkles size={20} aria-hidden="true" /></span>
-          <div className="wizard-title"><b>Mit KI planen</b><small className="muted">{questions ? `Rückfragen, Runde ${round} von ${MAX_ROUNDS}` : "Erzähl kurz, was du vorhast"}</small></div>
+          <div className="wizard-title"><b>{t("Mit KI planen")}</b><small className="muted">{questions ? t("Rückfragen, Runde {n} von {max}", { n: round, max: MAX_ROUNDS }) : t("Erzähl kurz, was du vorhast")}</small></div>
           <button className="icon-btn" aria-label="Schliessen" disabled={busy} onClick={onClose}><X size={16} /></button>
         </header>
 
@@ -66,7 +67,7 @@ export function PlanInterview({ idea: initialIdea, onDone, onClose }: { idea: st
           {!questions ? (
             <>
               <label className="field">Was willst du bauen?
-                <textarea autoFocus rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="z. B. Eine App, mit der Gäste in meinem Café einen Tisch reservieren und vorbestellen." />
+                <textarea autoFocus rows={3} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder={t("z. B. Eine App, mit der Gäste in meinem Café einen Tisch reservieren und vorbestellen.")} />
               </label>
               <div className="pref-row"><span>Erfahrung</span>
                 <div className="segmented">{EXPERIENCE.map(([v, l]) => <button key={v} className={prefs.experience === v ? "on" : ""} onClick={() => setPrefs({ ...prefs, experience: v })}>{l}</button>)}</div>
@@ -74,42 +75,42 @@ export function PlanInterview({ idea: initialIdea, onDone, onClose }: { idea: st
               <div className="pref-row"><span>Wichtig</span>
                 <div className="segmented">{PRIORITY.map(([v, l]) => <button key={v} className={prefs.priority === v ? "on" : ""} onClick={() => setPrefs({ ...prefs, priority: v })}>{l}</button>)}</div>
               </div>
-              <span className="field-label">Sprachen, die du magst oder kennst <small className="muted">(optional)</small></span>
+              <span className="field-label">{t("Sprachen, die du magst oder kennst")} <small className="muted">{t("(optional)")}</small></span>
               <div className="choice-row">
                 {LANG_PICKS.map((l) => {
                   const on = prefs.languages.includes(l);
                   return <button key={l} className={`choice ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setPrefs({ ...prefs, languages: on ? prefs.languages.filter((x) => x !== l) : [...prefs.languages, l] })}>{l}</button>;
                 })}
               </div>
-              <label className="field">Sonst noch etwas? <small className="muted">(optional)</small>
-                <input value={prefs.notes} onChange={(e) => setPrefs({ ...prefs, notes: e.target.value })} placeholder="z. B. Soll auf meinem Handy laufen, ich habe schon eine Domain" />
+              <label className="field">{t("Sonst noch etwas?")} <small className="muted">{t("(optional)")}</small>
+                <input value={prefs.notes} onChange={(e) => setPrefs({ ...prefs, notes: e.target.value })} placeholder={t("z. B. Soll auf meinem Handy laufen, ich habe schon eine Domain")} />
               </label>
             </>
           ) : (
             questions.map((q, i) => (
               <div key={i} className="interview-q">
-                <b>{q.question}</b>{q.multi && <small className="muted"> · mehrere möglich</small>}
+                <b>{q.question}</b>{q.multi && <small className="muted"> · {t("mehrere möglich")}</small>}
                 <div className="choice-row">
                   {q.options.map((o) => {
                     const on = (answers[i] ?? []).includes(o);
                     return <button key={o} className={`choice ${on ? "on" : ""}`} aria-pressed={on} onClick={() => pick(i, q, o)}>{o}</button>;
                   })}
                 </div>
-                <input value={free[i] ?? ""} onChange={(e) => setFree({ ...free, [i]: e.target.value })} placeholder="Oder eigene Antwort" />
+                <input value={free[i] ?? ""} onChange={(e) => setFree({ ...free, [i]: e.target.value })} placeholder={t("Oder eigene Antwort")} />
               </div>
             ))
           )}
-          {busy && <div className="interview-busy"><LoaderCircle size={18} className="spin" aria-hidden="true" /><span className="thinking-text">{questions ? "Die KI denkt über deine Antworten nach" : "Die KI liest deine Idee"}</span><span className="dots" aria-hidden="true"><i /><i /><i /></span></div>}
+          {busy && <div className="interview-busy"><LoaderCircle size={18} className="spin" aria-hidden="true" /><span className="thinking-text">{questions ? t("Die KI denkt über deine Antworten nach") : t("Die KI liest deine Idee")}</span><span className="dots" aria-hidden="true"><i /><i /><i /></span></div>}
           {error && <p className="error">{error}</p>}
         </div>
 
         <footer className="wizard-foot">
-          {questions && <button className="link-btn" disabled={busy} onClick={() => void ask(turns, MAX_ROUNDS)}>Keine Fragen mehr, Plan schreiben</button>}
+          {questions && <button className="link-btn" disabled={busy} onClick={() => void ask(turns, MAX_ROUNDS)}>{t("Keine Fragen mehr, Plan schreiben")}</button>}
           <span className="spacer" />
           <PixelButton busy={busy} disabled={!questions && !idea.trim()} onClick={() => (questions ? submitAnswers() : void ask([], 1))}>
-            {!questions ? <>Los geht's<ArrowRight size={15} aria-hidden="true" /></>
-              : round >= MAX_ROUNDS - 1 ? <><Check size={15} aria-hidden="true" />Plan schreiben</>
-              : <>Weiter<ArrowRight size={15} aria-hidden="true" /></>}
+            {!questions ? <>{t("Los geht's")}<ArrowRight size={15} aria-hidden="true" /></>
+              : round >= MAX_ROUNDS - 1 ? <><Check size={15} aria-hidden="true" />{t("Plan schreiben")}</>
+              : <>{t("Weiter")}<ArrowRight size={15} aria-hidden="true" /></>}
           </PixelButton>
         </footer>
       </section>

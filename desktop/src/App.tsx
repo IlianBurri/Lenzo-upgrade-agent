@@ -1,8 +1,7 @@
 // Aufbau: links die einzige Navigation (Sidebar.tsx), rechts davon Heute, die Welt, das Wissen oder das offene Projekt.
 // Mehrere Projekte können gleichzeitig offen sein (ProjectView), jedes mit eigenem Team und eigenen laufenden Agenten.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { invoke } from "./invoke";
 import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
   ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, LayoutDashboard, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
@@ -27,6 +26,8 @@ import { loadUsage, saveUsage, type Usage } from "./usage";
 import { UpdateButton } from "./UpdateButton";
 import { LimitsMini } from "./AboLimits";
 import { applySleepless, watchNetSwitch } from "./Sleepless";
+import { pickFolder as chooseFolder } from "./pick";
+import { AskHost } from "./Ask";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "./appearance";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { CloneDialog } from "./CloneDialog";
@@ -43,6 +44,7 @@ import { VISIT_MS, errandsBetween, type Visit } from "./world/model";
 import { closeQuestion, onRemote, resolveRemote } from "./remote";
 import { notificationFor, notify } from "./notify";
 import { t } from "./i18n";
+import { ask } from "./Ask";
 
 // Die 3D-Welt ist gross und wird erst geladen, wenn man sie öffnet
 const WorldView = lazy(() => import("./world/WorldView"));
@@ -53,8 +55,8 @@ type Page = "project" | "agenten" | "wissen" | "heute" | "welt";
 
 const RECENT_KEY = "lenzo.recent";
 const AREA_COMMANDS: [Area, string, LucideIcon][] = [
-  ["chat", "Chat", MessageSquare], ["plan", "Plan", ClipboardList], ["code", "Code", Code2], ["browser", "Browser", Globe], ["jobs", "Jobs", ListChecks], ["managen", "Managen", PackageCheck],
-  ["git", "Git", GitBranch], ["terminal", "Terminal", SquareTerminal], ["protokoll", "Protokoll", ScrollText], ["gedaechtnis", "Gedächtnis", Brain],
+  ["chat", t("Chat"), MessageSquare], ["plan", t("Plan"), ClipboardList], ["code", t("Code"), Code2], ["browser", t("Browser"), Globe], ["jobs", t("Jobs"), ListChecks], ["managen", t("Managen"), PackageCheck],
+  ["git", "Git", GitBranch], ["terminal", t("Terminal"), SquareTerminal], ["protokoll", t("Protokoll"), ScrollText], ["gedaechtnis", t("Gedächtnis"), Brain],
 ];
 /** Kleine Vorlieben der Oberfläche (Seitenleiste offen), gemerkt pro Rechner */
 const pref = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
@@ -214,12 +216,12 @@ export function App() {
   };
   const pickFolder = async (fresh: boolean) => {
     if (fresh) return newProject();
-    const dir = await open({ directory: true });
+    const dir = await chooseFolder();
     if (typeof dir === "string") await openPath(dir, false);
   };
-  const closeProject = (id: string) => {
+  const closeProject = async (id: string) => {
     const p = projects.find((x) => x.id === id);
-    if (!p || handles.current[id]?.confirmClose() === false) return;
+    if (!p || (await handles.current[id]?.confirmClose()) === false) return;
     const rest = projects.filter((x) => x.id !== id);
     setProjects(rest);
     persistOpen(rest);
@@ -269,9 +271,9 @@ export function App() {
     handle()?.openChat(id);
     setPage("project");
   };
-  const removeAgent = (id: string) => {
+  const removeAgent = async (id: string) => {
     const p = profiles.find((x) => x.id === id);
-    if (!p || !confirm(`«${p.name}» entfernen? Seine Chats in allen Projekten werden beendet.`)) return;
+    if (!p || !(await ask(t("«{name}» entfernen? Seine Chats in allen Projekten werden beendet.", { name: p.name }), { danger: true, ok: t("Entfernen") }))) return;
     for (const h of Object.values(handles.current)) h?.closeChat(id);
     const next = loadProfiles().filter((x) => x.id !== id);
     saveProfiles(next);
@@ -291,20 +293,20 @@ export function App() {
     const inTeam = !!project && (teams[project.root] ?? []).includes(id);
     const manages = !!project && managerFor(project.root) === id;
     return [
-      { label: "Chat öffnen", icon: MessageSquare, onClick: () => (project ? openPerson(project, id) : pickAgent(id)) },
-      { label: "Neuer Chat", icon: MessageSquarePlus, disabled: !project, onClick: () => { if (project) activate(project); h?.newChat(id); } },
-      { label: "Stoppen", icon: Square, disabled: !isOpen, onClick: () => h?.stop(id) },
-      { label: "Chat beenden", icon: X, disabled: !isOpen, onClick: () => h?.closeChat(id) },
+      { label: t("Chat öffnen"), icon: MessageSquare, onClick: () => (project ? openPerson(project, id) : pickAgent(id)) },
+      { label: t("Neuer Chat"), icon: MessageSquarePlus, disabled: !project, onClick: () => { if (project) activate(project); h?.newChat(id); } },
+      { label: t("Stoppen"), icon: Square, disabled: !isOpen, onClick: () => h?.stop(id) },
+      { label: t("Chat beenden"), icon: X, disabled: !isOpen, onClick: () => h?.closeChat(id) },
       "sep",
       ...(project && !p?.personal ? [inTeam
-        ? { label: "Aus dem Projekt-Team nehmen", icon: UserMinus, onClick: () => leaveTeam(project, id) }
-        : { label: "Ins Projekt-Team holen", icon: UserPlus, onClick: () => joinTeam(project.root, id) }] : []),
+        ? { label: t("Aus dem Projekt-Team nehmen"), icon: UserMinus, onClick: () => leaveTeam(project, id) }
+        : { label: t("Ins Projekt-Team holen"), icon: UserPlus, onClick: () => joinTeam(project.root, id) }] : []),
       ...(project && (inTeam || p?.personal) ? [manages
-        ? { label: "Nicht mehr Manager dieses Projekts", icon: Crown, onClick: () => setManager(project.root, null) }
-        : { label: "Zum Manager dieses Projekts machen", icon: Crown, onClick: () => setManager(project.root, id) }] : []),
-      ...(p?.personal ? [] : [{ label: "Zu deinem Buddy machen", icon: Star, onClick: () => makePersonal(id) }]),
-      { label: "Bearbeiten", icon: Pencil, onClick: () => { const x = loadProfiles().find((y) => y.id === id); if (x) setWizard({ edit: x }); } },
-      { label: "Entfernen", icon: Trash2, danger: true, onClick: () => removeAgent(id) },
+        ? { label: t("Nicht mehr Manager dieses Projekts"), icon: Crown, onClick: () => setManager(project.root, null) }
+        : { label: t("Zum Manager dieses Projekts machen"), icon: Crown, onClick: () => setManager(project.root, id) }] : []),
+      ...(p?.personal ? [] : [{ label: t("Zu deinem Buddy machen"), icon: Star, onClick: () => makePersonal(id) }]),
+      { label: t("Bearbeiten"), icon: Pencil, onClick: () => { const x = loadProfiles().find((y) => y.id === id); if (x) setWizard({ edit: x }); } },
+      { label: t("Entfernen"), icon: Trash2, danger: true, onClick: () => removeAgent(id) },
     ];
   };
   /** Menü «…» eines Projekts: Manager, wer dazukommt, neue Agenten, schliessen */
@@ -316,13 +318,13 @@ export function App() {
     const leads = [...(buddy ? [buddy] : []), ...inTeam];
     const boss = managerFor(p.root);
     return [
-      ...(leads.length ? [{ heading: "Manager" }, ...leads.map((x) => ({ label: x.name, checked: boss === x.id, onClick: () => setManager(p.root, x.id) })), "sep" as const] : []),
-      ...(rest.length ? [{ heading: "Ins Team holen" }, ...rest.map((x) => ({ label: x.name, icon: UserPlus, onClick: () => joinTeam(p.root, x.id) })), "sep" as const] : []),
-      ...(buddy ? [] : [{ label: "Buddy einrichten…", icon: Star, onClick: () => { activate(p); setWizard({ personal: true }); } }]),
-      { label: "Neuer Agent…", icon: Plus, onClick: () => { activate(p); setWizard({}); } },
-      ...((snaps[p.id]?.remote.length ?? 0) > 0 ? [{ label: "Änderungen im Live-Team", icon: Users, onClick: () => { activate(p); handles.current[p.id]?.openChanges(); } }] : []),
+      ...(leads.length ? [{ heading: t("Manager") }, ...leads.map((x) => ({ label: x.name, checked: boss === x.id, onClick: () => setManager(p.root, x.id) })), "sep" as const] : []),
+      ...(rest.length ? [{ heading: t("Ins Team holen") }, ...rest.map((x) => ({ label: x.name, icon: UserPlus, onClick: () => joinTeam(p.root, x.id) })), "sep" as const] : []),
+      ...(buddy ? [] : [{ label: t("Buddy einrichten…"), icon: Star, onClick: () => { activate(p); setWizard({ personal: true }); } }]),
+      { label: t("Neuer Agent…"), icon: Plus, onClick: () => { activate(p); setWizard({}); } },
+      ...((snaps[p.id]?.remote.length ?? 0) > 0 ? [{ label: t("Änderungen im Live-Team"), icon: Users, onClick: () => { activate(p); handles.current[p.id]?.openChanges(); } }] : []),
       "sep",
-      { label: "Projekt schliessen", icon: X, onClick: () => closeProject(p.id) },
+      { label: t("Projekt schliessen"), icon: X, onClick: () => closeProject(p.id) },
     ];
   };
 
@@ -365,11 +367,11 @@ export function App() {
       // Der Manager des Projekts übernimmt (ohne eigenen Manager der Buddy)
       const lead = ps.find((x) => x.id === managerOf(p.root, ps, loadTeam(p.root)));
       handles.current[p.id]?.ask(lead?.id ?? "", text, "Handy");
-      return `${lead?.name ?? "Der allgemeine Chat"} in ${tgRef.current.snaps[p.id]?.name ?? folderName(p.root)}`;
+      return `${lead?.name ?? t("Der allgemeine Chat")} in ${tgRef.current.snaps[p.id]?.name ?? folderName(p.root)}`;
     },
     status: () => {
       const { projects: list, snaps: s, profiles: ps } = tgRef.current;
-      if (!list.length) return "Kein Projekt offen.";
+      if (!list.length) return t("Kein Projekt offen.");
       const name = (id: string) => (id ? ps.find((x) => x.id === id)?.name ?? t("Agent") : t("Allgemein"));
       return list.map((p) => {
         const sn = s[p.id];
@@ -446,7 +448,7 @@ export function App() {
         const on = Object.entries(sn?.workingFor ?? {}).filter(([, f]) => f === id).map(([a]) => chatName(a));
         return {
           id, name: chatName(id), title: profiles.find((x) => x.id === id)?.title, status: sn?.statuses[id], asks: mine.filter((x) => x.agentId === id).length,
-          manager: !!id && id === boss, open: !!sn?.chats.includes(id), note: from ? `für ${chatName(from)}` : on.length ? `wartet auf ${on.join(", ")}` : undefined,
+          manager: !!id && id === boss, open: !!sn?.chats.includes(id), note: from ? t("für {name}", { name: chatName(from) }) : on.length ? t("wartet auf {names}", { names: on.join(", ") }) : undefined,
         };
       }),
     };
@@ -474,38 +476,38 @@ export function App() {
   // Alles, was die Befehlspalette anbietet. Wird nur gebaut, solange sie offen ist.
   const commands = (): Command<LucideIcon>[] => {
     const list: Command<LucideIcon>[] = [];
-    for (const p of projects) list.push({ id: `p:${p.id}`, group: "Offene Projekte", label: snaps[p.id]?.name ?? folderName(p.root), detail: p.root, icon: Folder, run: () => activate(p) });
-    for (const r of recentClosed.slice(0, 8)) list.push({ id: `r:${r.path}`, group: "Zuletzt geöffnet", label: r.name, detail: r.path, icon: History, run: () => void openPath(r.path, false) });
+    for (const p of projects) list.push({ id: `p:${p.id}`, group: t("Offene Projekte"), label: snaps[p.id]?.name ?? folderName(p.root), detail: p.root, icon: Folder, run: () => activate(p) });
+    for (const r of recentClosed.slice(0, 8)) list.push({ id: `r:${r.path}`, group: t("Zuletzt geöffnet"), label: r.name, detail: r.path, icon: History, run: () => void openPath(r.path, false) });
     list.push(
-      { id: "new", group: "Projekt", label: "Neues Projekt", keys: "Strg N", icon: Sparkles, run: () => void pickFolder(true) },
-      { id: "open", group: "Projekt", label: "Lokalen Ordner öffnen…", keys: "Strg O", icon: FolderOpen, run: () => void pickFolder(false) },
-      { id: "clone", group: "Projekt", label: "Von GitHub klonen…", icon: Github, run: () => setCloneOpen(true) },
+      { id: "new", group: t("Projekt"), label: t("Neues Projekt"), keys: "Strg N", icon: Sparkles, run: () => void pickFolder(true) },
+      { id: "open", group: t("Projekt"), label: t("Lokalen Ordner öffnen…"), keys: "Strg O", icon: FolderOpen, run: () => void pickFolder(false) },
+      { id: "clone", group: t("Projekt"), label: t("Von GitHub klonen…"), icon: Github, run: () => setCloneOpen(true) },
     );
     if (active) {
-      for (const [area, label, Icon] of AREA_COMMANDS) list.push({ id: `a:${area}`, group: "Bereiche", label: `Gehe zu: ${label}`, icon: Icon, words: snap?.name, run: () => { setPage("project"); handle()?.setTab(area); } });
-      list.push({ id: "close", group: "Projekt", label: "Projekt schliessen", detail: snap?.name, icon: X, run: () => closeProject(active.id) });
+      for (const [area, label, Icon] of AREA_COMMANDS) list.push({ id: `a:${area}`, group: t("Bereiche"), label: t("Gehe zu: {label}", { label }), icon: Icon, words: snap?.name, run: () => { setPage("project"); handle()?.setTab(area); } });
+      list.push({ id: "close", group: t("Projekt"), label: t("Projekt schliessen"), detail: snap?.name, icon: X, run: () => closeProject(active.id) });
     }
-    for (const p of profiles) list.push({ id: `ag:${p.id}`, group: "Agenten", label: `Chat mit ${p.name}`, detail: p.personal ? "Dein Buddy" : p.title, icon: MessageSquare, run: () => pickAgent(p.id) });
-    if (active) list.push({ id: "general", group: "Agenten", label: "Allgemeiner Chat", icon: MessageSquare, run: () => { setPage("project"); handle()?.showGeneral(); } });
-    if (active) list.push({ id: "intro", group: "Projekt", label: "Projekt kennenlernen", detail: "Übersicht und Gedächtnis anlegen lassen", icon: Sparkles, words: "einlesen verstehen memory gedächtnis übersicht", run: () => { setPage("project"); handle()?.introduce(); } });
+    for (const p of profiles) list.push({ id: `ag:${p.id}`, group: t("Agenten"), label: t("Chat mit {name}", { name: p.name }), detail: p.personal ? t("Dein Buddy") : p.title, icon: MessageSquare, run: () => pickAgent(p.id) });
+    if (active) list.push({ id: "general", group: t("Agenten"), label: t("Allgemeiner Chat"), icon: MessageSquare, run: () => { setPage("project"); handle()?.showGeneral(); } });
+    if (active) list.push({ id: "intro", group: t("Projekt"), label: t("Projekt kennenlernen"), detail: t("Übersicht und Gedächtnis anlegen lassen"), icon: Sparkles, words: "einlesen verstehen memory gedächtnis übersicht", run: () => { setPage("project"); handle()?.introduce(); } });
     list.push(
-      { id: "agent-new", group: "Agenten", label: "Teamkollegen einrichten…", icon: Plus, run: () => setWizard({}) },
-      { id: "agents", group: "Agenten", label: "Alle Agenten verwalten", icon: Bot, run: () => setPage("agenten") },
+      { id: "agent-new", group: t("Agenten"), label: t("Teamkollegen einrichten…"), icon: Plus, run: () => setWizard({}) },
+      { id: "agents", group: t("Agenten"), label: t("Alle Agenten verwalten"), icon: Bot, run: () => setPage("agenten") },
     );
     list.push(
-      { id: "today", group: "Ansicht", label: "Heute öffnen", detail: inbox.length ? `${inbox.length} offen` : "Was dich braucht, alle Projekte", icon: Sun, words: "posteingang fragen freigaben übersicht projekte dashboard", run: () => setPage("heute") },
+      { id: "today", group: t("Ansicht"), label: t("Heute öffnen"), detail: inbox.length ? t("{n} offen", { n: inbox.length }) : t("Was dich braucht, alle Projekte"), icon: Sun, words: "posteingang fragen freigaben übersicht projekte dashboard", run: () => setPage("heute") },
     );
-    if (weltOn()) list.push({ id: "world", group: "Ansicht", label: "Welt öffnen", detail: "Deine Agenten in 3D", icon: Earth, words: "3d karte dorf", run: () => setPage("welt") });
+    if (weltOn()) list.push({ id: "world", group: t("Ansicht"), label: t("Welt öffnen"), detail: t("Deine Agenten in 3D"), icon: Earth, words: "3d karte dorf", run: () => setPage("welt") });
     if (wissenOn()) list.push(
-      { id: "wissen", group: "Ansicht", label: "Wissen öffnen", detail: "Wiki, Tickets, Roadmap", icon: BookOpen, run: openWissen },
-      { id: "split", group: "Ansicht", label: split ? "Wissen daneben schliessen" : "Wissen daneben öffnen", keys: "Strg \\", icon: Columns2, run: toggleSplit },
+      { id: "wissen", group: t("Ansicht"), label: t("Wissen öffnen"), detail: t("Wiki, Tickets, Roadmap"), icon: BookOpen, run: openWissen },
+      { id: "split", group: t("Ansicht"), label: split ? t("Wissen daneben schliessen") : t("Wissen daneben öffnen"), keys: "Strg \\", icon: Columns2, run: toggleSplit },
     );
     list.push(
-      { id: "sideside", group: "Ansicht", label: side === "rechts" ? "Seitenleiste nach links" : "Seitenleiste nach rechts", icon: PanelRight, run: () => setSide(side === "rechts" ? "links" : "rechts") },
-      { id: "sidebar", group: "Ansicht", label: sidebarOpen ? "Seitenleiste ausblenden" : "Seitenleiste einblenden", keys: "Strg B", icon: PanelLeft, run: () => setSidebarOpen(!sidebarOpen) },
-      { id: "theme", group: "Ansicht", label: resolved === "dark" ? "Helles Erscheinungsbild" : "Dunkles Erscheinungsbild", icon: resolved === "dark" ? Sun : Moon, run: flipTheme },
+      { id: "sideside", group: t("Ansicht"), label: side === "rechts" ? t("Seitenleiste nach links") : t("Seitenleiste nach rechts"), icon: PanelRight, run: () => setSide(side === "rechts" ? "links" : "rechts") },
+      { id: "sidebar", group: t("Ansicht"), label: sidebarOpen ? t("Seitenleiste ausblenden") : t("Seitenleiste einblenden"), keys: "Strg B", icon: PanelLeft, run: () => setSidebarOpen(!sidebarOpen) },
+      { id: "theme", group: t("Ansicht"), label: resolved === "dark" ? t("Helles Erscheinungsbild") : t("Dunkles Erscheinungsbild"), icon: resolved === "dark" ? Sun : Moon, run: flipTheme },
     );
-    for (const [id, label, Icon] of SECTIONS) list.push({ id: `s:${id}`, group: "Einstellungen", label: `Einstellungen: ${label}`, icon: Icon, run: () => openSettings(id) });
+    for (const [id, label, Icon] of SECTIONS) list.push({ id: `s:${id}`, group: t("Einstellungen"), label: `${t("Einstellungen")}: ${label}`, icon: Icon, run: () => openSettings(id) });
     return list;
   };
 
@@ -513,17 +515,17 @@ export function App() {
   const start = (
     <div className="start">
       <LogoMark size={56} />
-      <h2>Woran arbeitest du heute?</h2>
-      {pendingAgent && <p className="muted start-note">Wähl ein Projekt, dann öffnet sich der Chat mit «{chatName(pendingAgent)}».</p>}
+      <h2>{t("Woran arbeitest du heute?")}</h2>
+      {pendingAgent && <p className="muted start-note">{t("Wähl ein Projekt, dann öffnet sich der Chat mit «{name}».", { name: chatName(pendingAgent) })}</p>}
       <div className="start-cards">
         <button className="start-card" onClick={() => void pickFolder(true)}>
-          <SparkArt /><b>Neues Projekt</b><span className="muted">Sofort loslegen: erst planen, dann baut dein Agent. Wo es gespeichert wird, wählst du später.</span>
+          <SparkArt /><b>{t("Neues Projekt")}</b><span className="muted">{t("Sofort loslegen: erst planen, dann baut dein Agent. Wo es gespeichert wird, wählst du später.")}</span>
         </button>
         <button className="start-card start-card-folder" onMouseEnter={() => setFolderHover(true)} onMouseLeave={() => { setFolderHover(false); setFolderOpen(false); }} onFocus={() => setFolderHover(true)} onBlur={() => setFolderHover(false)} onClick={() => { setFolderOpen(true); setTimeout(() => { void pickFolder(false); setFolderOpen(false); }, 420); }}>
-          <RareFolder scale={0.22} hovered={folderHover} open={folderOpen} /><b>Lokaler Ordner</b><span className="muted">Einen Ordner auf deinem Rechner öffnen und direkt weiterarbeiten.</span>
+          <RareFolder scale={0.22} hovered={folderHover} open={folderOpen} /><b>{t("Lokaler Ordner")}</b><span className="muted">{t("Einen Ordner auf deinem Rechner öffnen und direkt weiterarbeiten.")}</span>
         </button>
         <button className="start-card" onClick={() => setCloneOpen(true)}>
-          <GithubArt /><b>Von GitHub</b><span className="muted">Eins deiner Repos klonen und gleich damit arbeiten.</span>
+          <GithubArt /><b>{t("Von GitHub")}</b><span className="muted">{t("Eins deiner Repos klonen und gleich damit arbeiten.")}</span>
         </button>
       </div>
     </div>
@@ -560,32 +562,32 @@ export function App() {
       </aside>
 
       <main className="main" ref={mainRef}>
-        {sidebarOpen && <Resizer label="Breite der Seitenleiste" min={180} max={480} invert={side === "rechts"} style={side === "rechts" ? { right: -4 } : { left: -4 }}
+        {sidebarOpen && <Resizer label={t("Breite der Seitenleiste")} min={180} max={480} invert={side === "rechts"} style={side === "rechts" ? { right: -4 } : { left: -4 }}
           get={() => sideRef.current?.getBoundingClientRect().width ?? 240} set={setSideW} onReset={() => setSideW(null)} />}
         {outdated && (
           <div className="outdated" role="alert">
-            <b>Lenzo braucht einen Neustart.</b> Die Oberfläche ist neuer als die laufende App, deshalb fehlen ihr ein paar Befehle. Schliess Lenzo und starte es neu.
-            <button className="icon-btn" aria-label="Hinweis schliessen" onClick={() => setOutdated(false)}><X size={14} /></button>
+            <b>{t("Lenzo braucht einen Neustart.")}</b> {t("Die Oberfläche ist neuer als die laufende App, deshalb fehlen ihr ein paar Befehle. Schliess Lenzo und starte es neu.")}
+            <button className="icon-btn" aria-label={t("Hinweis schliessen")} onClick={() => setOutdated(false)}><X size={14} /></button>
           </div>
         )}
-        {error && !(outdated && /^Command \S+ not found$/.test(error)) && <div className="error" role="alert">{error}<button className="icon-btn" aria-label="Meldung schliessen" onClick={() => setError("")}><X size={14} /></button></div>}
+        {error && !(outdated && /^Command \S+ not found$/.test(error)) && <div className="error" role="alert">{error}<button className="icon-btn" aria-label={t("Meldung schliessen")} onClick={() => setError("")}><X size={14} /></button></div>}
 
-        {!sidebarOpen && <button className="icon-btn side-show" title="Seitenleiste einblenden (Strg B)" aria-label="Seitenleiste einblenden" onClick={() => setSidebarOpen(true)}>{side === "rechts" ? <PanelRight size={16} aria-hidden="true" /> : <PanelLeft size={16} aria-hidden="true" />}{inbox.length > 0 && <span className="side-show-dot" aria-label={`${inbox.length} offen`} />}</button>}
+        {!sidebarOpen && <button className="icon-btn side-show" title={t("Seitenleiste einblenden (Strg B)")} aria-label={t("Seitenleiste einblenden")} onClick={() => setSidebarOpen(true)}>{side === "rechts" ? <PanelRight size={16} aria-hidden="true" /> : <PanelLeft size={16} aria-hidden="true" />}{inbox.length > 0 && <span className="side-show-dot" aria-label={`${inbox.length} offen`} />}</button>}
 
         <div className={`workbench${split ? " split" : ""}`}>
         <div className="workbench-pane" hidden={leftPage === null}>
         {weltOn() && (leftPage === "heute" || leftPage === "welt") && (
-          <div className="view-switch" role="group" aria-label="Ansicht">
+          <div className="view-switch" role="group" aria-label={t("Ansicht")}>
             <button aria-pressed={leftPage === "heute"} className={leftPage === "heute" ? "on" : ""} onClick={() => setPage("heute")}><LayoutDashboard size={14} aria-hidden="true" />Dashboard</button>
-            <button aria-pressed={leftPage === "welt"} className={leftPage === "welt" ? "on" : ""} onClick={() => setPage("welt")}><Earth size={14} aria-hidden="true" />Welt</button>
+            <button aria-pressed={leftPage === "welt"} className={leftPage === "welt" ? "on" : ""} onClick={() => setPage("welt")}><Earth size={14} aria-hidden="true" />{t("Welt")}</button>
           </div>
         )}
         {leftPage === "heute" && <Today projects={dashProjects} inbox={inbox} managerName={managerName} start={restoring ? null : start} onAnswer={answerInbox} onDecide={decideInbox} onOpenItem={openInboxItem}
           onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => { const p = byId(id); if (p) openPerson(p, agent); }} onManager={(project, x, y) => setMenu({ x, y, project })}
           onTask={(id, agent, text) => handles.current[id]?.ask(agent, text, "Dashboard")} />}
-        {leftPage === "welt" && (projects.length === 0 ? <div className="world-fail"><p>Noch ist die Welt leer. Öffne ein Projekt, dann bekommt es hier seinen Ort.</p></div> : (
+        {leftPage === "welt" && (projects.length === 0 ? <div className="world-fail"><p>{t("Noch ist die Welt leer. Öffne ein Projekt, dann bekommt es hier seinen Ort.")}</p></div> : (
           <div className="world-page">
-            <Suspense fallback={<div className="world-load muted">Die Welt wird aufgebaut…</div>}>
+            <Suspense fallback={<div className="world-load muted">{t("Die Welt wird aufgebaut…")}</div>}>
               <WorldView projects={world} night={resolved === "dark"} visible onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => { const p = byId(id); if (p) openPerson(p, agent); }}
                 onAnswer={(id, text) => { const it = inbox.find((x) => x.id === id); if (it) answerInbox(it, text); }} onCards={() => setPage("heute")} />
             </Suspense>
@@ -612,7 +614,7 @@ export function App() {
         {/* Wissen bleibt geladen, wenn man kurz wegwechselt (Seite, Suche, offene Ordner) */}
         {wissenSeen && (
           <div className="wissen-wrap" hidden={!wissenShown} ref={wissenRef} style={split && wissenW ? { flex: `0 0 ${wissenW}px` } : undefined}>
-            {split && <Resizer label="Breite des Wissens" min={320} max={Math.max(360, (mainRef.current?.getBoundingClientRect().width ?? 1200) - 320)} invert style={{ left: -4 }}
+            {split && <Resizer label={t("Breite des Wissens")} min={320} max={Math.max(360, (mainRef.current?.getBoundingClientRect().width ?? 1200) - 320)} invert style={{ left: -4 }}
               get={() => wissenRef.current?.getBoundingClientRect().width ?? 500} set={setWissenW} onReset={() => setWissenW(null)} />}
             <WissenView visible={wissenShown} />
           </div>
@@ -620,13 +622,14 @@ export function App() {
         </div>
       </main>
 
+      <AskHost />
       {paletteOpen && <CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} />}
 
       {settingsOpen && (
         <div className="agent-layer open settings-layer">
           <div className="agent-backdrop" onClick={() => setSettingsOpen(false)} />
-          <section className="agent-window settings-window" role="dialog" aria-modal="true" aria-label="Einstellungen">
-            <button className="icon-btn settings-close" title="Schliessen (Esc)" aria-label="Einstellungen schliessen" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
+          <section className="agent-window settings-window" role="dialog" aria-modal="true" aria-label={t("Einstellungen")}>
+            <button className="icon-btn settings-close" title={t("Schliessen (Esc)")} aria-label={t("Einstellungen schliessen")} onClick={() => setSettingsOpen(false)}><X size={16} /></button>
             <Settings look={look} onLook={setLook} usage={usage} onUsage={changeUsage}
               onWelcome={() => { setSettingsOpen(false); setSetup(true); }} />
           </section>

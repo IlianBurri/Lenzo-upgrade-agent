@@ -1,7 +1,7 @@
 // Diktieren im Eingabefeld: Klick startet die Aufnahme, nochmals Klick fügt den Text ein, Esc bricht ab.
 // Erkannt wird lokal mit Whisper (dictate.rs). Fehlt das Sprachmodell, fragt Lenzo einmal, ob es geladen werden soll.
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { Loader2, Mic, Square } from "lucide-react";
 import { t } from "./i18n";

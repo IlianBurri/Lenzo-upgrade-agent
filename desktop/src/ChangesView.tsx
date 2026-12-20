@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, GitBranch, LoaderCircle, X } from "lucide-react";
 import { diffLines, isShared, personalBranch, type FileChange, type MemberChanges, type Overlap } from "./liveChanges";
+import { t } from "./i18n";
 
 export interface ChangesProps {
   myName: string;
@@ -32,10 +33,10 @@ export function ChangesView({ myName, mine, others, overlaps, diff, onDiff, onBr
   return (
     <div className="agent-layer open changes-layer">
       <div className="agent-backdrop" onClick={onClose} />
-      <section className="agent-window changes-window" role="dialog" aria-modal="true" aria-label="Änderungen im Team">
+      <section className="agent-window changes-window" role="dialog" aria-modal="true" aria-label={t("Änderungen im Team")}>
         <header className="live-head">
-          <GitBranch size={18} aria-hidden="true" /><b>Änderungen im Team</b><span className="spacer" />
-          <button className="icon-btn" title="Schliessen (Esc)" aria-label="Schliessen" onClick={onClose}><X size={16} /></button>
+          <GitBranch size={18} aria-hidden="true" /><b>{t("Änderungen im Team")}</b><span className="spacer" />
+          <button className="icon-btn" title={t("Schliessen (Esc)")} aria-label={t("Schliessen")} onClick={onClose}><X size={16} /></button>
         </header>
         <div className="changes-body">
           <div className="changes-list">
@@ -43,24 +44,24 @@ export function ChangesView({ myName, mine, others, overlaps, diff, onDiff, onBr
               <div className="live-conflict-box" role="alert">
                 <AlertTriangle size={16} aria-hidden="true" />
                 <div>
-                  <b>Gleiche Dateien</b>
-                  {overlaps.map((o) => <p key={o.path}><code>{o.path}</code>: {o.others.map((x) => `${x.name}${x.by ? ` (${x.by})` : ""}`).join(", ")} und du{o.mine ? ` (${o.mine})` : ""}</p>)}
-                  <small className="muted">Sprecht euch ab, wer weitermacht, sonst gibt es beim Zusammenführen Konflikte.</small>
+                  <b>{t("Gleiche Dateien")}</b>
+                  {overlaps.map((o) => <p key={o.path}><code>{o.path}</code>: {o.others.map((x) => `${x.name}${x.by ? ` (${x.by})` : ""}`).join(", ")} {t("und du")}{o.mine ? ` (${o.mine})` : ""}</p>)}
+                  <small className="muted">{t("Sprecht euch ab, wer weitermacht, sonst gibt es beim Zusammenführen Konflikte.")}</small>
                 </div>
               </div>
             )}
 
             <div className="changes-member">
-              <div className="changes-head"><b>Du</b><code className="changes-branch">{mine?.branch || "kein Git"}</code></div>
+              <div className="changes-head"><b>{t("Du")}</b><code className="changes-branch">{mine?.branch || t("kein Git")}</code></div>
               {mine && isShared(mine.branch) && (
                 <div className="changes-hint">
-                  <span>Im Team arbeitet jeder auf einem eigenen Branch. Deine Änderungen kommen mit.</span>
+                  <span>{t("Im Team arbeitet jeder auf einem eigenen Branch. Deine Änderungen kommen mit.")}</span>
                   <button className="primary-btn" disabled={busy} onClick={() => { setBusy(true); setError(""); onBranch().catch((e) => setError(String(e))).finally(() => setBusy(false)); }}>
                     {busy ? "Lege an…" : `Eigenen Branch ${own} anlegen`}
                   </button>
                 </div>
               )}
-              <FileList files={mine?.files ?? []} hot={hot} empty="Noch keine Änderungen." />
+              <FileList files={mine?.files ?? []} hot={hot} empty={t("Noch keine Änderungen.")} />
             </div>
 
             {others.map((o) => (
@@ -69,7 +70,7 @@ export function ChangesView({ myName, mine, others, overlaps, diff, onDiff, onBr
                   <span className={`live-online-dot ${o.online ? "on" : ""}`} aria-hidden="true" /><b>{o.name}</b>
                   <code className="changes-branch">{o.changes?.branch ?? "…"}</code>
                 </div>
-                <FileList files={o.changes?.files ?? []} hot={hot} empty={o.changes ? "Keine Änderungen." : o.online ? "Wartet auf den Stand…" : "Offline."}
+                <FileList files={o.changes?.files ?? []} hot={hot} empty={o.changes ? t("Keine Änderungen.") : o.online ? t("Wartet auf den Stand…") : t("Offline.")}
                   active={open?.member === o.member ? open.path : undefined} onPick={(p) => show(o.member, p)} />
               </div>
             ))}
@@ -77,8 +78,8 @@ export function ChangesView({ myName, mine, others, overlaps, diff, onDiff, onBr
           </div>
 
           <div className="changes-diff" aria-live="polite">
-            {!open ? <p className="muted changes-empty">Klick auf eine Datei von jemand anderem, um seine Änderung zu sehen.</p>
-              : loaded === null ? <p className="muted changes-empty"><LoaderCircle size={16} className="spin" aria-hidden="true" /> Hole die Änderung…</p>
+            {!open ? <p className="muted changes-empty">{t("Klick auf eine Datei von jemand anderem, um seine Änderung zu sehen.")}</p>
+              : loaded === null ? <p className="muted changes-empty"><LoaderCircle size={16} className="spin" aria-hidden="true" /> {t("Hole die Änderung…")}</p>
               : (
                 <>
                   <div className="changes-diff-head"><code>{open.path}</code><span className="muted"> · {others.find((o) => o.member === open.member)?.name}</span></div>
@@ -97,7 +98,7 @@ function FileList({ files, hot, empty, active, onPick }: { files: FileChange[]; 
   return (
     <ul className="changes-files">
       {files.map((f) => {
-        const body = <><span className={`changes-status s-${f.status.trim()[0] ?? "M"}`}>{f.status.trim() === "??" ? "N" : f.status.trim()[0]}</span><span className="changes-path">{f.path}</span>{f.by && <small className="muted">{f.by}</small>}{hot.has(f.path) && <AlertTriangle size={13} className="changes-hot" aria-label="Ändert auch jemand anders" />}</>;
+        const body = <><span className={`changes-status s-${f.status.trim()[0] ?? "M"}`}>{f.status.trim() === "??" ? "N" : f.status.trim()[0]}</span><span className="changes-path">{f.path}</span>{f.by && <small className="muted">{f.by}</small>}{hot.has(f.path) && <AlertTriangle size={13} className="changes-hot" aria-label={t("Ändert auch jemand anders")} />}</>;
         return <li key={f.path}>{onPick ? <button className={active === f.path ? "on" : ""} onClick={() => onPick(f.path)}>{body}</button> : <div>{body}</div>}</li>;
       })}
     </ul>

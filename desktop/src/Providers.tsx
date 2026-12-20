@@ -1,15 +1,16 @@
 // Anbieter: Claude Code und Codex (lokales CLI, keine Schlüssel nötig) und API-Schlüssel für die Anbieter-APIs.
 // Schlüssel werden nur im Schlüsselbund gespeichert. Die Oberfläche bekommt nie den Wert zurück.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ProviderMark } from "./providerLogos";
+import { t } from "./i18n";
 
 type CliState = { name: string; installed: boolean; version: string };
 const API_PROVIDERS: { id: "anthropic" | "openai" | "openrouter" | "gemini"; label: string; hint: string }[] = [
-  { id: "anthropic", label: "Anthropic (Claude)", hint: "Schlüssel aus der Anthropic-Konsole" },
-  { id: "openai", label: "OpenAI", hint: "Schlüssel aus dem OpenAI-Dashboard" },
-  { id: "openrouter", label: "OpenRouter", hint: "Ein Schlüssel für viele Modelle (openrouter.ai → Keys)" },
-  { id: "gemini", label: "Google Gemini", hint: "Schlüssel aus Google AI Studio" },
+  { id: "anthropic", label: "Anthropic (Claude)", hint: t("Schlüssel aus der Anthropic-Konsole") },
+  { id: "openai", label: "OpenAI", hint: t("Schlüssel aus dem OpenAI-Dashboard") },
+  { id: "openrouter", label: "OpenRouter", hint: t("Ein Schlüssel für viele Modelle (openrouter.ai → Keys)") },
+  { id: "gemini", label: "Google Gemini", hint: t("Schlüssel aus Google AI Studio") },
 ];
 
 function ApiKeyRow({ id, label, hint }: { id: "anthropic" | "openai" | "openrouter" | "gemini"; label: string; hint: string }) {
@@ -42,7 +43,7 @@ function ApiKeyRow({ id, label, hint }: { id: "anthropic" | "openai" | "openrout
       <div className="prov-head"><b className="prov-title"><ProviderMark agent={id} size={24} />{label}</b><span className="muted">{present === null ? "" : present ? "Schlüssel gespeichert" : "kein Schlüssel"}</span></div>
       <p className="muted">{hint}</p>
       <form className="prov-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <input type="password" autoComplete="off" spellCheck={false} placeholder={present ? "Neuer Schlüssel (ersetzt den alten)" : "API-Schlüssel einfügen"} value={value} onChange={(e) => setValue(e.target.value)} />
+        <input type="password" autoComplete="off" spellCheck={false} placeholder={present ? t("Neuer Schlüssel (ersetzt den alten)") : t("API-Schlüssel einfügen")} value={value} onChange={(e) => setValue(e.target.value)} />
         <button disabled={!value.trim()}>Speichern</button>
       </form>
       <div className="prov-actions">
@@ -63,17 +64,17 @@ export function Providers({ keysOnly = false }: { keysOnly?: boolean }) {
 
   return (
     <div className="providers">
-      {!keysOnly && <p className="muted">Entweder das lokale CLI nutzen, das du schon angemeldet hast, oder einen API-Schlüssel hinterlegen. Beides geht nebeneinander.</p>}
+      {!keysOnly && <p className="muted">{t("Entweder das lokale CLI nutzen, das du schon angemeldet hast, oder einen API-Schlüssel hinterlegen. Beides geht nebeneinander.")}</p>}
       {!keysOnly && cli.map((c) => (
         <div key={c.name} className="prov">
-          <div className="prov-head"><b className="prov-title"><ProviderMark agent={c.name === "codex" ? "codex" : "claude"} size={24} />{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || "bereit") : "nicht gefunden"}</span></div>
-          {!c.installed && <p className="muted">Installiere das CLI und melde dich einmal darin an.</p>}
+          <div className="prov-head"><b className="prov-title"><ProviderMark agent={c.name === "codex" ? "codex" : "claude"} size={24} />{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || t("bereit")) : t("nicht gefunden")}</span></div>
+          {!c.installed && <p className="muted">{t("Installiere das CLI und melde dich einmal darin an.")}</p>}
         </div>
       ))}
       {API_PROVIDERS.map((p) => <ApiKeyRow key={p.id} id={p.id} label={`${p.label} (API)`} hint={p.hint} />)}
       <div className="prov">
-        <div className="prov-head"><b className="prov-title"><ProviderMark agent="ollama" size={24} />Ollama (lokal)</b><span className="muted">kein Schlüssel nötig</span></div>
-        <p className="muted">Läuft auf deinem Rechner (http://localhost:11434). Modell mit «ollama pull» laden und im Agenten eintragen. Für Werkzeuge braucht es ein Modell, das Tool-Aufrufe kann.</p>
+        <div className="prov-head"><b className="prov-title"><ProviderMark agent="ollama" size={24} />{t("Ollama (lokal)")}</b><span className="muted">{t("kein Schlüssel nötig")}</span></div>
+        <p className="muted">{t("Läuft auf deinem Rechner (http://localhost:11434). Modell mit «ollama pull» laden und im Agenten eintragen. Für Werkzeuge braucht es ein Modell, das Tool-Aufrufe kann.")}</p>
       </div>
     </div>
   );

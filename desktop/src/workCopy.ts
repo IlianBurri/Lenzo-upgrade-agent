@@ -1,6 +1,6 @@
 // Arbeitskopien der Agenten (copies.rs): Agenten im Team arbeiten in ihrem eigenen Git-Worktree. Ins Projekt kommt ihre
 // Arbeit erst, wenn du sie übernimmst (CopyCard.tsx). Der allgemeine Chat arbeitet immer direkt im Projekt.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 
 export interface CopyPlace { path: string; copy: boolean; reason: string }
 export interface CopyFile { path: string; status: string; added: number | null; removed: number | null }

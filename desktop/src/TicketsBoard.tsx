@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { LayoutGrid, List, Plus, Search, X } from "lucide-react";
 import { PRIORITIES, STATUSES, byPriority, type Priority, type Status, type Ticket } from "./tickets";
+import { t } from "./i18n";
 
 interface Props {
   tickets: Ticket[];
@@ -91,14 +92,14 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
       <div className="tickets-head">
         <h2>Tickets</h2>
         <select value={project} aria-label="Projekt" onChange={(e) => onProject(e.target.value)}>
-          <option value="">Alle Projekte</option>
+          <option value="">{t("Alle Projekte")}</option>
           {projects.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
-        {milestone && <button className="filter-chip" title="Filter entfernen" onClick={() => onMilestone("")}>Meilenstein: {milestone} <X size={12} aria-hidden="true" /></button>}
+        {milestone && <button className="filter-chip" title={t("Filter entfernen")} onClick={() => onMilestone("")}>{t("Meilenstein:")} {milestone} <X size={12} aria-hidden="true" /></button>}
         <label className="wissen-search tickets-search">
           <Search size={13} aria-hidden="true" />
-          <input value={query} placeholder="Filtern" aria-label="Tickets filtern" onChange={(e) => setQuery(e.target.value)} />
-          {query && <button className="icon-btn" aria-label="Filter leeren" onClick={() => setQuery("")}><X size={12} /></button>}
+          <input value={query} placeholder={t("Filtern")} aria-label={t("Tickets filtern")} onChange={(e) => setQuery(e.target.value)} />
+          {query && <button className="icon-btn" aria-label={t("Filter leeren")} onClick={() => setQuery("")}><X size={12} /></button>}
         </label>
         <span className="spacer" />
         <div className="segmented" role="tablist" aria-label="Ansicht">
@@ -116,12 +117,12 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
                 <header>
                   <b>{s.label}</b><small className="muted">{col.length}</small>
                   <span className="spacer" />
-                  <button className="icon-btn" aria-label={`Ticket in «${s.label}» anlegen`} title="Neues Ticket" onClick={() => { setAdding(s.id); setDraft(""); }}><Plus size={14} /></button>
+                  <button className="icon-btn" aria-label={t("Ticket in «{column}» anlegen", { column: s.label })} title={t("Neues Ticket")} onClick={() => { setAdding(s.id); setDraft(""); }}><Plus size={14} /></button>
                 </header>
                 <ul>
                   {adding === s.id && (
                     <li>
-                      <input className="ticket-new" autoFocus value={draft} placeholder={`Was ist zu tun?${project ? ` (${project})` : ""}`}
+                      <input className="ticket-new" autoFocus value={draft} placeholder={`${t("Was ist zu tun?")}${project ? ` (${project})` : ""}`}
                         onChange={(e) => setDraft(e.target.value)} onBlur={() => submit(s.id)}
                         onKeyDown={(e) => { if (e.key === "Enter") submit(s.id); if (e.key === "Escape") { setDraft(""); setAdding(null); } }} />
                     </li>
@@ -134,7 +135,7 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
         </div>
       ) : (
         <div className="ticket-list">
-          {shown.length === 0 ? <p className="muted">Noch keine Tickets. Wechsle zum Board und leg mit + eins an.</p> : (
+          {shown.length === 0 ? <p className="muted">{t("Noch keine Tickets. Wechsle zum Board und leg mit + eins an.")}</p> : (
             <table>
               <thead><tr><th>Nr.</th><th>Titel</th><th>Status</th><th>Priorität</th><th>Meilenstein</th><th>Labels</th>{!project && <th>Projekt</th>}</tr></thead>
               <tbody>

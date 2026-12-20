@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { CircleCheck, GraduationCap, LoaderCircle } from "lucide-react";
 import { isFilled, pieces, type Exercise } from "./learn";
+import { t } from "./i18n";
 
 export type ExerciseAction = "pruefen" | "tipp" | "loesung";
 
@@ -20,14 +21,14 @@ export function ExerciseCard({ exercise: e, busy, current, onSave, onAct }: {
   const open = e.state === "offen" && current, many = answers.length > 1;
   const set = (n: number, v: string) => setAnswers((a) => a.map((x, i) => (i === n ? v : x)));
   const act = (what: ExerciseAction) => { setDoing(what); onAct(what, answers); };
-  const label = (n: number) => (many ? `Lücke ${n + 1}` : "Dein Code");
+  const label = (n: number) => (many ? t("Lücke {n}", { n: n + 1 }) : t("Dein Code"));
   const spin = (what: ExerciseAction) => busy && doing === what && <LoaderCircle size={14} className="spin" aria-hidden="true" />;
   return (
-    <section className={`exercise is-${e.state}`} aria-label={`Übung: ${e.title}`}>
+    <section className={`exercise is-${e.state}`} aria-label={t("Übung: {title}", { title: e.title })}>
       <header>
         {e.state === "richtig" ? <CircleCheck size={16} aria-hidden="true" /> : <GraduationCap size={16} aria-hidden="true" />}
         <b>{e.title}</b>{e.file && <span className="muted">{e.file}</span>}
-        {e.state !== "offen" && <span className="exercise-state">{e.state === "richtig" ? "Gelöst" : "Lösung angesehen"}</span>}
+        {e.state !== "offen" && <span className="exercise-state">{e.state === "richtig" ? t("Gelöst") : t("Lösung angesehen")}</span>}
       </header>
       <p>{e.task}</p>
       <div className="exercise-code">
@@ -49,9 +50,9 @@ export function ExerciseCard({ exercise: e, busy, current, onSave, onAct }: {
       </div>
       {open && (
         <div className="exercise-actions">
-          <button type="button" className="primary-btn with-icon" disabled={busy || !isFilled(e, answers)} onClick={() => act("pruefen")}>{spin("pruefen")}{e.tries ? "Nochmals prüfen" : "Prüfen"}</button>
+          <button type="button" className="primary-btn with-icon" disabled={busy || !isFilled(e, answers)} onClick={() => act("pruefen")}>{spin("pruefen")}{e.tries ? t("Nochmals prüfen") : t("Prüfen")}</button>
           <button type="button" className="with-icon" disabled={busy} onClick={() => act("tipp")}>{spin("tipp")}Tipp</button>
-          <button type="button" className="with-icon" disabled={busy} onClick={() => act("loesung")}>{spin("loesung")}Lösung zeigen</button>
+          <button type="button" className="with-icon" disabled={busy} onClick={() => act("loesung")}>{spin("loesung")}{t("Lösung zeigen")}</button>
           {e.tries > 0 && <span className="muted">{e.tries} {e.tries === 1 ? "Versuch" : "Versuche"}</span>}
         </div>
       )}

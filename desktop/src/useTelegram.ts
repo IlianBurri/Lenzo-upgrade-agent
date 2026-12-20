@@ -1,7 +1,7 @@
 // Brücke zum Handy (Telegram, telegram.rs, Discord, discord.rs, und Slack, slack.rs): schickt Freigaben mit Knöpfen und fertige Antworten,
 // nimmt Knopfdrücke und Aufträge entgegen. Läuft, solange die App offen ist.
 import { useEffect, useRef } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { buttonData, onRemote, parseButton, parseCommand, resolveRemote } from "./remote";
 

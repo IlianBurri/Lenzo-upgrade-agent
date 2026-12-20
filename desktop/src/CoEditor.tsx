@@ -6,6 +6,7 @@ import type * as Monaco from "monaco-editor";
 import { MonacoBinding } from "y-monaco";
 import { Download, Users, X } from "lucide-react";
 import type { CoDoc } from "./coDoc";
+import { t } from "./i18n";
 
 const LANG: Record<string, string> = { ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript", json: "json", md: "markdown", css: "css", html: "html", rs: "rust", py: "python", yml: "yaml", yaml: "yaml", toml: "ini", sh: "shell" };
 const language = (path: string) => LANG[path.split(".").pop()?.toLowerCase() ?? ""] ?? "plaintext";
@@ -46,16 +47,16 @@ export function CoEditor({ co, title, path, host, isHost, theme, saved, onSaveMi
           <Users size={17} aria-hidden="true" />
           <span className="co-title"><b>{title}</b><small className="muted">{path} · {isHost ? `du bist Gastgeber${saved ? ` · ${saved}` : ""}` : `bei ${host}`}</small></span>
           <span className="spacer" />
-          <span className="co-peers" aria-label="Wer mitmacht">
-            {peers.length === 0 && <small className="muted">Noch niemand dabei</small>}
+          <span className="co-peers" aria-label={t("Wer mitmacht")}>
+            {peers.length === 0 && <small className="muted">{t("Noch niemand dabei")}</small>}
             {peers.map((p) => <span key={p.client} className="co-peer" style={{ background: p.color }} title={p.name}>{p.name.slice(0, 1).toUpperCase()}</span>)}
           </span>
           {!isHost && (
-            <button className="with-icon" title="Aktuellen Stand in deine eigene Datei schreiben" onClick={() => void onSaveMine(co.text.toString()).then(() => setNote("In deine Datei übernommen."), (e) => setNote(String(e)))}>
-              <Download size={14} aria-hidden="true" />In meine Datei
+            <button className="with-icon" title={t("Aktuellen Stand in deine eigene Datei schreiben")} onClick={() => void onSaveMine(co.text.toString()).then(() => setNote(t("In deine Datei übernommen.")), (e) => setNote(String(e)))}>
+              <Download size={14} aria-hidden="true" />{t("In meine Datei")}
             </button>
           )}
-          <button className="icon-btn" title="Schliessen (Esc)" aria-label="Schliessen" onClick={onClose}><X size={16} /></button>
+          <button className="icon-btn" title={t("Schliessen (Esc)")} aria-label={t("Schliessen")} onClick={onClose}><X size={16} /></button>
         </header>
         {note && <p className="ok-msg co-note">{note}</p>}
         <div className="co-editor">

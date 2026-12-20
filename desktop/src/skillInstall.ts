@@ -1,6 +1,6 @@
 // Schreibt die Skills eines Agenten als .claude/skills/<id>/SKILL.md in das offene Projekt.
 // Claude Code lädt Skills aus diesem Ordner von selbst. Vorhandene Dateien werden überschrieben.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import type { AgentProfile } from "./agentProfiles";
 import { skillById, skillFile } from "./skills";
 

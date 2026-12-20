@@ -1,7 +1,7 @@
 // Einstellungen mit eigenen Bereichen links: Allgemein, Aussehen, Konto, Verbindungen, Handy, GitHub, Anbieter, Skills, Rechte, Tastenkürzel.
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Pipette, Plug, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
@@ -55,7 +55,7 @@ import {
   type Accent, type Appearance, type Font, type FontSize, type Palette as PaletteId, type Radius, type SidebarWidth,
 } from "./appearance";
 import { ThemeSelector, type ThemePalette } from "./rare/ThemeSelector";
-import { LANGS, getLang, setLang, t } from "./i18n";
+import { LANGS, getLang, keyLabel, setLang, t } from "./i18n";
 
 type Section = "allgemein" | "aussehen" | "abo" | "verbindungen" | "handy" | "github" | "anbieter" | "skills" | "rechte" | "tasten" | "info";
 // Wie die Systemeinstellungen: Gruppen, je Bereich ein Symbol auf einer flachen Farbfläche, oben eine Suche
@@ -72,9 +72,9 @@ const KEYWORDS: Partial<Record<Section, string>> = {
   verbindungen: "mcp kalender mail google microsoft slack notion apps", handy: "telegram discord slack freigaben", rechte: "freigaben erlauben auto review prüfen", skills: "claude skills importieren",
 };
 const SHORTCUTS: [string, string][] = [
-  ["Strg K", "Befehle: alles suchen und ausführen (auch Strg Umschalt P)"], ["Strg B", "Seitenleiste ein- und ausblenden"], ["Strg ,", "Einstellungen"], ["Strg \\", "Wissen daneben öffnen"],
-  ["Strg N", "Neues Projekt"], ["Strg O", "Lokalen Ordner öffnen"], ["Strg S", "Datei oder Plan speichern"], ["Enter", "Nachricht senden"],
-  ["Umschalt Enter", "Neue Zeile im Chat"], ["Esc", "Menüs und Fenster schliessen"], ["Rechtsklick auf Agent", "Stoppen, Bearbeiten, Entfernen …"],
+  ["Strg K", t("Befehle: alles suchen und ausführen (auch Strg Umschalt P)")], ["Strg B", t("Seitenleiste ein- und ausblenden")], ["Strg ,", t("Einstellungen")], ["Strg \\", t("Wissen daneben öffnen")],
+  ["Strg N", t("Neues Projekt")], ["Strg O", t("Lokalen Ordner öffnen")], ["Strg S", t("Datei oder Plan speichern")], ["Enter", t("Nachricht senden")],
+  ["Umschalt Enter", t("Neue Zeile im Chat")], ["Esc", t("Menüs und Fenster schliessen")], [t("Rechtsklick auf Agent"), t("Stoppen, Bearbeiten, Entfernen …")],
 ];
 
 export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Appearance; onLook: (a: Appearance) => void; onWelcome?: () => void; usage?: Usage; onUsage?: (u: Usage) => void }) {
@@ -114,7 +114,7 @@ export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Ap
         {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
         {section === "github" && (
           <div className="settings-stack">
-            <p className="muted">Mit GitHub klonst du Repos direkt in Lenzo, pushst eigene Branches und öffnest Pull Requests. Auf main pusht Lenzo nie direkt.</p>
+            <p className="muted">{t("Mit GitHub klonst du Repos direkt in Lenzo, pushst eigene Branches und öffnest Pull Requests. Auf main pusht Lenzo nie direkt.")}</p>
             <GitHubConnect />
           </div>
         )}
@@ -122,15 +122,15 @@ export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Ap
         {section === "skills" && <SkillsSettings />}
         {section === "rechte" && <DefaultRights />}
         {section === "tasten" && (
-          <ul className="shortcut-list">{SHORTCUTS.map(([k, what]) => <li key={k}><kbd>{k}</kbd><span>{what}</span></li>)}</ul>
+          <ul className="shortcut-list">{SHORTCUTS.map(([k, what]) => <li key={k}><kbd>{keyLabel(k)}</kbd><span>{what}</span></li>)}</ul>
         )}
         {section === "info" && (
           <div className="settings-stack">
             <p><b>Lenzo Desktop</b> <span className="muted">0.1.0</span></p>
-            <p className="muted">Deine Agenten laufen lokal über Claude Code oder Codex mit deinem eigenen Abo. Schlüssel liegen im Schlüsselbund des Systems, Einstellungen und Agenten auf diesem Gerät.</p>
-            <h4>Danke an</h4>
+            <p className="muted">{t("Deine Agenten laufen lokal über Claude Code oder Codex mit deinem eigenen Abo. Schlüssel liegen im Schlüsselbund des Systems, Einstellungen und Agenten auf diesem Gerät.")}</p>
+            <h4>{t("Danke an")}</h4>
             <p className="muted credits">
-              Modellauswahl, Fluid Orb, Ordner, Chat-Eingabe, Status, Websuche und Theme-Auswahl nach Komponenten von{" "}
+              {t("Modellauswahl, Fluid Orb, Ordner, Chat-Eingabe, Status, Websuche und Theme-Auswahl nach Komponenten von")}{" "}
               <a href="https://rareui.com" onClick={(e) => { e.preventDefault(); void invoke("open_link", { url: "https://rareui.com" }); }}>Rare UI</a>{" "}
               (© 2026 Swami Malode, MIT + Commons Clause + Attribution).
             </p>
@@ -189,60 +189,60 @@ function Look({ look, onLook }: { look: Appearance; onLook: (a: Appearance) => v
   );
   return (
     <div className="settings-stack">
-      <h4>Farbschema</h4>
-      <ThemeSelector label="Farbschema" value={look.theme} onChange={(theme) => set({ theme: theme as Appearance["theme"] })} options={[
-        { value: "dunkel", label: "Dunkel", colors: previewPalette(look.palette, look.accent, "dark") },
-        { value: "hell", label: "Hell", colors: previewPalette(look.palette, look.accent, "light") },
-        { value: "system", label: "Wie das System", colors: previewPalette(look.palette, look.accent, "light"), split: previewPalette(look.palette, look.accent, "dark") },
+      <h4>{t("Farbschema")}</h4>
+      <ThemeSelector label={t("Farbschema")} value={look.theme} onChange={(theme) => set({ theme: theme as Appearance["theme"] })} options={[
+        { value: "dunkel", label: t("Dunkel"), colors: previewPalette(look.palette, look.accent, "dark") },
+        { value: "hell", label: t("Hell"), colors: previewPalette(look.palette, look.accent, "light") },
+        { value: "system", label: t("Wie das System"), colors: previewPalette(look.palette, look.accent, "light"), split: previewPalette(look.palette, look.accent, "dark") },
       ]} />
 
-      <h4>Stile</h4>
-      <ThemeSelector label="Stil" size="sm" value={activeStyle ?? null} onChange={(id) => { const st = STYLES.find((x) => x.id === id); if (st) set(st.set); }}
+      <h4>{t("Stile")}</h4>
+      <ThemeSelector label={t("Stil")} size="sm" value={activeStyle ?? null} onChange={(id) => { const st = STYLES.find((x) => x.id === id); if (st) set(st.set); }}
         options={STYLES.map((st) => {
           const mode = st.set.theme === "hell" ? "light" : st.set.theme === "dunkel" ? "dark" : dark ? "dark" : "light";
           return { value: st.id, label: st.label, colors: previewPalette(st.set.palette ?? look.palette, st.set.accent ?? look.accent, mode) };
         })} />
 
-      <h4>Vorschau</h4>
+      <h4>{t("Vorschau")}</h4>
       <div className="look-preview" aria-hidden="true">
         <div className="pv-side"><i className="on" /><i /><i /><i /></div>
         <div className="pv-main">
-          <span className="pv-msg">Bau mir eine Startseite</span>
-          <span className="pv-answer">Gern. Ich fange mit dem Aufbau an und frage dich bei den Farben.</span>
-          <span className="pv-btn">Erlauben</span>
+          <span className="pv-msg">{t("Bau mir eine Startseite")}</span>
+          <span className="pv-answer">{t("Gern. Ich fange mit dem Aufbau an und frage dich bei den Farben.")}</span>
+          <span className="pv-btn">{t("Erlauben")}</span>
         </div>
       </div>
 
-      <h4>Farben</h4>
-      <Seg label="Farbwelt" value={look.palette} options={(Object.keys(PALETTES) as PaletteId[]).map((p) => [p, PALETTES[p].label])} onPick={(palette) => set({ palette })} />
+      <h4>{t("Farben")}</h4>
+      <Seg label={t("Farbwelt")} value={look.palette} options={(Object.keys(PALETTES) as PaletteId[]).map((p) => [p, PALETTES[p].label])} onPick={(palette) => set({ palette })} />
       <div className="look-row">
-        <span className="muted">Akzent</span>
-        <div className="swatches" role="radiogroup" aria-label="Akzentfarbe">
+        <span className="muted">{t("Akzent")}</span>
+        <div className="swatches" role="radiogroup" aria-label={t("Akzentfarbe")}>
           {(Object.keys(ACCENTS) as Exclude<Accent, "eigene">[]).map((a) => (
             <button key={a} role="radio" aria-checked={look.accent === a} title={ACCENTS[a].label} aria-label={ACCENTS[a].label}
               className={`swatch ${look.accent === a ? "on" : ""}`} style={{ background: ACCENTS[a].dark }} onClick={() => set({ accent: a })} />
           ))}
           {/* Eigene Farbe: Regenbogenring, innen die gewählte Farbe oder eine Pipette */}
-          <label className={`swatch-own ${look.accent === "eigene" ? "on" : ""}`} title="Eigene Farbe wählen">
+          <label className={`swatch-own ${look.accent === "eigene" ? "on" : ""}`} title={t("Eigene Farbe wählen")}>
             <span className="swatch-own-inner" style={look.accent === "eigene" ? { background: look.customAccent } : undefined}>
               {look.accent !== "eigene" && <Pipette size={12} aria-hidden="true" />}
             </span>
-            <input type="color" className="color-input" value={look.customAccent} aria-label="Eigene Akzentfarbe wählen" onChange={(e) => set({ accent: "eigene", customAccent: e.target.value })} />
+            <input type="color" className="color-input" value={look.customAccent} aria-label={t("Eigene Akzentfarbe wählen")} onChange={(e) => set({ accent: "eigene", customAccent: e.target.value })} />
           </label>
         </div>
       </div>
 
-      <h4>Schrift und Form</h4>
-      <Seg label="Schrift" value={look.font} options={(Object.keys(FONTS) as Font[]).map((f) => [f, FONTS[f].label])} onPick={(font) => set({ font })} />
-      <Seg label="Schriftgrösse" value={look.fontSize} options={(Object.keys(FONT_SIZES) as FontSize[]).map((f) => [f, FONT_SIZES[f].label])} onPick={(fontSize) => set({ fontSize })} />
-      <Seg label="Ecken" value={look.radius} options={(Object.keys(RADII) as Radius[]).map((r) => [r, RADII[r].label])} onPick={(radius) => set({ radius })} />
+      <h4>{t("Schrift und Form")}</h4>
+      <Seg label={t("Schrift")} value={look.font} options={(Object.keys(FONTS) as Font[]).map((f) => [f, FONTS[f].label])} onPick={(font) => set({ font })} />
+      <Seg label={t("Schriftgrösse")} value={look.fontSize} options={(Object.keys(FONT_SIZES) as FontSize[]).map((f) => [f, FONT_SIZES[f].label])} onPick={(fontSize) => set({ fontSize })} />
+      <Seg label={t("Ecken")} value={look.radius} options={(Object.keys(RADII) as Radius[]).map((r) => [r, RADII[r].label])} onPick={(radius) => set({ radius })} />
 
-      <h4>Aufbau</h4>
-      <Seg label="Dichte" value={look.density} options={DENSITIES} onPick={(density) => set({ density })} />
-      <Seg label="Seitenleiste" value={look.sidebar} options={(Object.keys(SIDEBARS) as SidebarWidth[]).map((w) => [w, SIDEBARS[w].label])} onPick={(sidebar) => set({ sidebar })} />
-      <Seg label="Bewegung" value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
+      <h4>{t("Aufbau")}</h4>
+      <Seg label={t("Dichte")} value={look.density} options={DENSITIES} onPick={(density) => set({ density })} />
+      <Seg label={t("Seitenleiste")} value={look.sidebar} options={(Object.keys(SIDEBARS) as SidebarWidth[]).map((w) => [w, SIDEBARS[w].label])} onPick={(sidebar) => set({ sidebar })} />
+      <Seg label={t("Bewegung")} value={look.motion} options={MOTIONS} onPick={(motion) => set({ motion })} />
 
-      <div className="settings-row-end"><button onClick={() => onLook({ ...DEFAULT_APPEARANCE })}>Zurücksetzen</button></div>
+      <div className="settings-row-end"><button onClick={() => onLook({ ...DEFAULT_APPEARANCE })}>{t("Zurücksetzen")}</button></div>
     </div>
   );
 }
@@ -252,14 +252,14 @@ function DefaultRights() {
   const [review, setReview] = useState(loadAutoReview);
   return (
     <div className="settings-stack">
-      <p className="muted">Damit starten neue eigene Agenten. Vorlagen bringen ihre eigenen Rechte mit. Jeden Agenten kannst du danach einzeln anpassen.</p>
+      <p className="muted">{t("Damit starten neue eigene Agenten. Vorlagen bringen ihre eigenen Rechte mit. Jeden Agenten kannst du danach einzeln anpassen.")}</p>
       <PermsEditor value={perms} onChange={(p) => { setPerms(p); saveDefaultPerms(p); }} />
       <div className="settings-card">
         <div>
           <b>Auto Review</b>
-          <p className="muted">Bei «Fragen» prüft zuerst ein schnelles Modell (Haiku über dein Claude Code), ob der Schritt harmlos ist, zum Beispiel eine Code-Änderung im Projekt oder «npm test». Nur dann läuft er ohne Rückfrage, und im Chat steht, warum. Nie geprüft, also immer gefragt: Pushen, Löschen, Veröffentlichen, Web, Browser, Apps, Geheimnisse und Befehle mit Netz. Kostet ein wenig von deinem Abo.</p>
+          <p className="muted">{t("Bei «Fragen» prüft zuerst ein schnelles Modell (Haiku über dein Claude Code), ob der Schritt harmlos ist, zum Beispiel eine Code-Änderung im Projekt oder «npm test». Nur dann läuft er ohne Rückfrage, und im Chat steht, warum. Nie geprüft, also immer gefragt: Pushen, Löschen, Veröffentlichen, Web, Browser, Apps, Geheimnisse und Befehle mit Netz. Kostet ein wenig von deinem Abo.")}</p>
         </div>
-        <label className="switch" title={review ? "Ausschalten" : "Einschalten"}>
+        <label className="switch" title={review ? t("Ausschalten") : t("Einschalten")}>
           <input type="checkbox" checked={review} onChange={() => { saveAutoReview(!review); setReview(!review); }} aria-label="Auto Review" /><span />
         </label>
       </div>
