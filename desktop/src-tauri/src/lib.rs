@@ -6,7 +6,9 @@ mod chats;
 mod claude;
 mod codex;
 mod copies;
+mod dictate;
 mod drafts;
+mod net;
 mod files;
 mod git;
 mod glass;
@@ -31,10 +33,11 @@ mod power;
 mod workspace;
 mod wstools;
 mod wissen_tools;
+mod obsidian;
 
-/// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft|browser|wissen» (ohne Fenster)
+/// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft|browser|wissen|obsidian» (ohne Fenster)
 pub fn mcp_stdio(provider: &str) {
-    match provider { "browser" => browsectl::run_stdio(), "wissen" => wissen_tools::run_stdio(), p => wstools::run_stdio(p) }
+    match provider { "browser" => browsectl::run_stdio(), "wissen" => wissen_tools::run_stdio(), "obsidian" => obsidian::run_stdio(), p => wstools::run_stdio(p) }
 }
 
 pub fn run() {
@@ -52,6 +55,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(files::Root::default())
+        .manage(dictate::Dictate::default())
         .manage(claude::Sessions::default())
         .manage(codex::Sessions::default())
         .manage(term::Terms::default())
@@ -59,9 +63,18 @@ pub fn run() {
         .manage(discord::Bot::default())
         .manage(slack::Bot::default())
         .manage(power::Awake::default())
+        .manage(net::Watch::default())
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             files::set_root,
+            dictate::dictate_status,
+            dictate::dictate_download,
+            dictate::dictate_start,
+            dictate::dictate_stop,
+            dictate::dictate_cancel,
+            obsidian::obsidian_vaults,
+            obsidian::obsidian_links,
+            obsidian::obsidian_link,
             files::close_root,
             files::list_dir,
             files::read_file,
@@ -184,6 +197,8 @@ pub fn run() {
             slack::sl_resume,
             slack::sl_manifest,
             power::awake_set,
+            net::wifi_saved,
+            net::net_watch_set,
             glass::glass_mode,
             oauth::open_link,
             workspace::ws_connect,

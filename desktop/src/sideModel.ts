@@ -1,5 +1,6 @@
 // Was die Seitenleiste zeigt (Sidebar.tsx): pro Projekt seine Leute und in einem Wort, was sie gerade tun.
 import type { ChatStatus } from "./Chat";
+import { t } from "./i18n";
 
 export type Side = "links" | "rechts";
 
@@ -11,7 +12,7 @@ export function peopleOf(profiles: { id: string; personal?: boolean }[], team: s
 }
 
 export type Mark = "frage" | "fehler" | "arbeitet" | "wartet" | "fertig";
-export const MARK_LABEL: Record<Mark, string> = { frage: "braucht dich", fehler: "Fehler", arbeitet: "arbeitet", wartet: "wartet", fertig: "fertig" };
+export const MARK_LABEL: Record<Mark, string> = { frage: t("braucht dich"), fehler: t("Fehler"), arbeitet: t("arbeitet"), wartet: t("wartet"), fertig: t("fertig") };
 const ORDER: Mark[] = ["frage", "fehler", "arbeitet", "wartet", "fertig"];
 
 /** Ein Wort pro Agent. Ruhige Agenten haben keins. */

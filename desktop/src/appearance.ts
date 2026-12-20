@@ -21,7 +21,7 @@ export interface Appearance {
 // Standard: ruhig wie Linear, neutrale Grautöne, Akzent nur für Hauptknöpfe und Auswahl, dicht, folgt Hell/Dunkel des Systems
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: "system", accent: "neutral", fontSize: "normal",
-  palette: "ruhig", customAccent: "#d9a866", font: "geist", radius: "normal", density: "kompakt", sidebar: "normal", motion: "an",
+  palette: "ruhig", customAccent: "#71717a", font: "geist", radius: "normal", density: "kompakt", sidebar: "normal", motion: "an",
 };
 
 // Je Akzent eine Farbe für dunkle und eine dunklere für helle Flächen (Kontrast für Text)
@@ -43,10 +43,10 @@ export const PALETTES: Record<Palette, { label: string; dark: Surface; light: Su
   ruhig: { label: "Ruhig",
     dark: { bg: "#0e0e10", panel: "#131316", raised: "#1a1a1e", hover: "#212126", line: "#25252b", text: "#e8e8ea", muted: "#8b8b94" },
     light: { bg: "#fafafa", panel: "#ffffff", raised: "#f4f4f5", hover: "#ececee", line: "#e4e4e7", text: "#18181b", muted: "#6b6b74" } },
-  lenzo: { label: "Lenzo",
+  lenzo: { label: "Messing",
     dark: { bg: "#0f1013", panel: "#15161a", raised: "#1c1e23", hover: "#23252b", line: "#26282f", text: "#e9e7e2", muted: "#8d909b" },
     light: { bg: "#f7f6f3", panel: "#ffffff", raised: "#f1efea", hover: "#e9e6df", line: "#e2dfd8", text: "#16171d", muted: "#62656f" } },
-  apple: { label: "Apple",
+  apple: { label: "Kiesel",
     dark: { bg: "#161618", panel: "#1e1e20", raised: "#2c2c2e", hover: "#3a3a3c", line: "#38383a", text: "#f5f5f7", muted: "#98989d" },
     light: { bg: "#f5f5f7", panel: "#ffffff", raised: "#ececf0", hover: "#e5e5ea", line: "#d2d2d7", text: "#1d1d1f", muted: "#6e6e73" } },
   nord: { label: "Nord",
@@ -72,7 +72,7 @@ export const FONT_SIZES: Record<FontSize, { label: string; px: number }> = {
 };
 export const FONTS: Record<Font, { label: string; css: string }> = {
   geist: { label: "Geist", css: `"Geist Variable", system-ui, "Segoe UI", sans-serif` },
-  apple: { label: "SF (Apple)", css: `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Segoe UI Variable", "Inter Variable", system-ui, sans-serif` },
+  apple: { label: "SF Pro", css: `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Segoe UI Variable", "Inter Variable", system-ui, sans-serif` },
   system: { label: "System", css: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` },
   serif: { label: "Serif", css: `"Iowan Old Style", "Palatino Linotype", Georgia, serif` },
   mono: { label: "Mono", css: `ui-monospace, "Geist Mono", "JetBrains Mono", Consolas, monospace` },
@@ -85,8 +85,8 @@ export const MOTIONS: [Motion, string][] = [["an", "Animationen an"], ["reduzier
 /** Fertige Stile: setzen mehrere Einstellungen auf einmal, alles bleibt danach einzeln änderbar */
 export const STYLES: { id: string; label: string; set: Partial<Appearance> }[] = [
   { id: "ruhig", label: "Ruhig", set: { palette: "ruhig", accent: "neutral", font: "geist", radius: "normal", density: "kompakt" } },
-  { id: "apple", label: "Apple", set: { palette: "apple", accent: "systemblau", font: "apple", radius: "rund", density: "normal" } },
-  { id: "lenzo", label: "Lenzo", set: { palette: "lenzo", accent: "messing", font: "geist", radius: "normal", density: "normal" } },
+  { id: "apple", label: "Kiesel", set: { palette: "apple", accent: "systemblau", font: "apple", radius: "rund", density: "normal" } },
+  { id: "lenzo", label: "Messing", set: { palette: "lenzo", accent: "messing", font: "geist", radius: "normal", density: "normal" } },
   { id: "nord", label: "Nord", set: { palette: "nord", accent: "petrol", font: "geist", radius: "normal" } },
   { id: "mitternacht", label: "Mitternacht", set: { palette: "mitternacht", accent: "violett", font: "geist", radius: "rund" } },
   { id: "graphit", label: "Graphit", set: { palette: "graphit", accent: "blau", font: "system", radius: "eckig", density: "kompakt" } },
@@ -118,12 +118,22 @@ export function normalize(raw: unknown): Appearance {
   };
 }
 
+// Bis Dezember 2026 war Messing die Grundfarbe. Wer es nie selbst gewählt hat (gespeichert vor Version 2), bekommt Schwarz-Weiss.
+const VERSION = 2;
+export function migrate(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || (raw as { v?: unknown }).v === VERSION) return raw;
+  const r = { ...(raw as Record<string, unknown>) };
+  if (r.accent === "messing") r.accent = "neutral";
+  if (r.palette === "lenzo") r.palette = "ruhig";
+  return r;
+}
+
 export function loadAppearance(storage: Pick<Storage, "getItem"> = localStorage): Appearance {
-  try { return normalize(JSON.parse(storage.getItem(KEY) ?? "null")); } catch { return { ...DEFAULT_APPEARANCE }; }
+  try { return normalize(migrate(JSON.parse(storage.getItem(KEY) ?? "null"))); } catch { return { ...DEFAULT_APPEARANCE }; }
 }
 
 export function saveAppearance(a: Appearance, storage: Pick<Storage, "setItem"> = localStorage): void {
-  storage.setItem(KEY, JSON.stringify(a));
+  storage.setItem(KEY, JSON.stringify({ ...a, v: VERSION }));
 }
 
 export function resolveTheme(theme: Theme, prefersDark: boolean): "dark" | "light" {
