@@ -31,10 +31,11 @@ mod power;
 mod workspace;
 mod wstools;
 mod wissen_tools;
+mod obsidian;
 
-/// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft|browser|wissen» (ohne Fenster)
+/// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft|browser|wissen|obsidian» (ohne Fenster)
 pub fn mcp_stdio(provider: &str) {
-    match provider { "browser" => browsectl::run_stdio(), "wissen" => wissen_tools::run_stdio(), p => wstools::run_stdio(p) }
+    match provider { "browser" => browsectl::run_stdio(), "wissen" => wissen_tools::run_stdio(), "obsidian" => obsidian::run_stdio(), p => wstools::run_stdio(p) }
 }
 
 pub fn run() {
@@ -62,6 +63,9 @@ pub fn run() {
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             files::set_root,
+            obsidian::obsidian_vaults,
+            obsidian::obsidian_links,
+            obsidian::obsidian_link,
             files::close_root,
             files::list_dir,
             files::read_file,

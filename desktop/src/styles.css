@@ -2124,3 +2124,15 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .swatch-own:hover .swatch-own-inner { width: 16px; height: 16px; }
 .swatch-own .color-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; cursor: pointer; }
 .swatch-own:focus-within { outline: 2px solid var(--text); outline-offset: 3px; }
+
+/* Obsidian unter Verbindungen (ObsidianCard.tsx): eine Zeile pro offenem Projekt */
+.obsidian-rows { display: grid; gap: 6px; }
+.obsidian-row { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.obsidian-row:first-child { border-top: 0; }
+.obsidian-row b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obsidian-row select { min-width: 160px; }
+.obsidian-vault { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12.5px; }
+.obsidian-vault svg { color: var(--ok); }
+
+/* Sprache beim Einrichten (Onboarding.tsx) */
+.setup-lang { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }

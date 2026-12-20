@@ -8,6 +8,7 @@ import { moodOf } from "./avatar";
 import { MarkText } from "./MarkText";
 import { markOf, topMark } from "./sideModel";
 import type { SideProject } from "./Sidebar";
+import { t } from "./i18n";
 
 export function ProjectBar({ project: p, projects, person, branch, changed, onPerson, onProject }: {
   project: SideProject;
@@ -31,14 +32,14 @@ export function ProjectBar({ project: p, projects, person, branch, changed, onPe
   const agents = p.people.filter((a) => a.id);
   const r = anchor.current?.getBoundingClientRect();
   return (
-    <header className="project-bar" aria-label={`Projekt ${p.name}`}>
+    <header className="project-bar" aria-label={t("Projekt {name}", { name: p.name })}>
       <button ref={anchor} type="button" className="pbar-project" aria-haspopup="menu" aria-expanded={open} title={p.root} onClick={() => setOpen(!open)}>
         <span className={`pbar-dot mk-${mark(p) ?? "ruhig"}`} aria-hidden="true" />
         <b>{p.name}</b><ChevronDown size={14} aria-hidden="true" />
       </button>
-      {branch && <span className="pbar-branch" title={changed ? `${changed} geänderte Dateien` : "Keine offenen Änderungen"}><GitBranch size={13} aria-hidden="true" />{branch}{changed ? <small>{changed}</small> : null}</span>}
+      {branch && <span className="pbar-branch" title={changed ? t("{n} geänderte Dateien", { n: changed }) : t("Keine offenen Änderungen")}><GitBranch size={13} aria-hidden="true" />{branch}{changed ? <small>{changed}</small> : null}</span>}
       {agents.length > 0 && <span className="pbar-sep" aria-hidden="true" />}
-      <nav className="pbar-agents" aria-label="Agenten in diesem Projekt">
+      <nav className="pbar-agents" aria-label={t("Agenten in diesem Projekt")}>
         {agents.map((a) => {
           const m = markOf(a.status, a.asks);
           return (

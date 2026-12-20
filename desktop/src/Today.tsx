@@ -16,6 +16,7 @@ import { loadUser } from "./teammate";
 import { WeekChart } from "./WeekChart";
 import { copyChanges, filesLabel } from "./workCopy";
 import type { Visit, WorldAsk, WorldPerson } from "./world/model";
+import { getLang, t } from "./i18n";
 
 export interface TodayProject {
   id: string;
@@ -36,7 +37,7 @@ export interface TodayProject {
 
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
 const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "wartet", "freigabe"];
-const STATE_LABEL = { frage: "braucht dich", problem: "Fehler", arbeitet: "arbeitet", fertig: "fertig", ruhig: "" };
+const STATE_LABEL = { frage: t("braucht dich"), problem: t("Fehler"), arbeitet: t("arbeitet"), fertig: t("fertig"), ruhig: "" };
 
 interface Ready { project: string; root: string; projectName: string; id: string; name: string; tree: string; files: number; added: number; removed: number }
 /** Erst beim Anzeigen gelesen: die Prüfung wird oft später fertig als der Agent */
@@ -125,7 +126,7 @@ export function Today({ projects, inbox, managerName, start, onAnswer, onDecide,
     <div className="today">
       <header className="today-head">
         <h1>{greeting()}{name && `, ${name}`}</h1>
-        <span className="muted">{new Date().toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })}</span>
+        <span className="muted">{new Date().toLocaleDateString(getLang() === "de" ? "de-CH" : getLang() === "zh" ? "zh-CN" : "en-US", { weekday: "long", day: "numeric", month: "long" })}</span>
         {projects.length > 0 && <p className="muted">{summaryLine({ asks: inbox.length, open: ready.length, working: working.length })}</p>}
       </header>
 
@@ -133,8 +134,8 @@ export function Today({ projects, inbox, managerName, start, onAnswer, onDecide,
         <div className="today-cols">
           <div className="today-main">
             <QuickTask projects={projects} onSend={onTask} />
-            {inbox.length > 0 && part("Braucht dich", inbox.length, <InboxList items={inbox} managerName={managerName} onAnswer={onAnswer} onDecide={onDecide} onOpen={onOpenItem} />)}
-            {ready.length > 0 && part("Bereit zum Übernehmen", ready.length, (
+            {inbox.length > 0 && part(t("Braucht dich"), inbox.length, <InboxList items={inbox} managerName={managerName} onAnswer={onAnswer} onDecide={onDecide} onOpen={onOpenItem} />)}
+            {ready.length > 0 && part(t("Bereit zum Übernehmen"), ready.length, (
               <ul className="today-list">
                 {ready.map((r) => {
                   const proof = proofOf(r);
@@ -144,21 +145,21 @@ export function Today({ projects, inbox, managerName, start, onAnswer, onDecide,
                       <button className="today-row" onClick={() => onOpenAgent(r.project, r.id)}>
                         <AgentAvatar name={r.name} size={20} /><b>{r.name}</b>
                         <span className="muted today-text">{r.projectName} · {filesLabel(r.files)} <span className="today-plus">+{r.added}</span> <span className="today-minus">−{r.removed}</span></span>
-                        <span className={`today-proof is-${proof?.state ?? "offen"}`}><Icon size={14} aria-hidden="true" />{proof && proof.state !== "fragen" ? proofText(proof).title : "Noch nicht geprüft"}</span>
+                        <span className={`today-proof is-${proof?.state ?? "offen"}`}><Icon size={14} aria-hidden="true" />{proof && proof.state !== "fragen" ? proofText(proof).title : t("Noch nicht geprüft")}</span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
             ))}
-            {people("Arbeitet gerade", working)}
-            {people("Fertig", done)}
-            {part("Letzte Aktivität", 0, feed.length === 0 ? <p className="muted today-quiet">Sobald deine Agenten etwas tun, steht es hier.</p> : (
+            {people(t("Arbeitet gerade"), working)}
+            {people(t("Fertig"), done)}
+            {part(t("Letzte Aktivität"), 0, feed.length === 0 ? <p className="muted today-quiet">{t("Sobald deine Agenten etwas tun, steht es hier.")}</p> : (
               <ul className="today-list today-feed">
                 {feed.map((e, i) => (
                   <li key={`${e.t}:${i}`}>
                     <button className="today-row" title={e.text} onClick={() => (projects.some((p) => p.id === e.project.id && p.people.some((x) => x.id === e.agent)) ? onOpenAgent(e.project.id, e.agent) : onOpen(e.project.id))}>
-                      <AgentAvatar name={e.name || "Allgemein"} size={20} /><b>{e.name || "Allgemein"}</b>
+                      <AgentAvatar name={e.name || t("Allgemein")} size={20} /><b>{e.name || t("Allgemein")}</b>
                       <span className={`today-kind is-${e.kind}`}>{KIND_LABEL[e.kind]}</span><span className="muted today-text">{e.text}</span>
                       <span className="muted today-time">{e.project.name} · {since(e.t)}</span>
                     </button>
@@ -170,23 +171,23 @@ export function Today({ projects, inbox, managerName, start, onAnswer, onDecide,
 
           <aside className="today-side">
             <section className="today-part">
-              <h2>Letzte 7 Tage</h2>
+              <h2>{t("Letzte 7 Tage")}</h2>
               <div className="today-weeks">
-                <WeekChart title="Erledigte Aufträge" days={week} value={(d) => d.done} format={(n) => String(n)} />
-                <div title="Bei Abo-Login ein geschätzter API-Gegenwert"><WeekChart title="Kosten" days={week} value={(d) => d.cost} format={usd} /></div>
+                <WeekChart title={t("Erledigte Aufträge")} days={week} value={(d) => d.done} format={(n) => String(n)} />
+                <div title={t("Bei Abo-Login ein geschätzter API-Gegenwert")}><WeekChart title={t("Kosten")} days={week} value={(d) => d.cost} format={usd} /></div>
               </div>
             </section>
-            {part("Projekte", projects.length, (
+            {part(t("Projekte"), projects.length, (
               <ul className="today-list">
                 {cards.map((p) => {
                   const a = activity[p.root];
                   return (
                     <li key={p.id} className="today-project">
                       <button className="today-row" title={p.root} onClick={() => onOpen(p.id)}>
-                        <i className={`today-dot is-${p.state}`} aria-hidden="true" /><b className="today-text">{p.name}</b>{p.draft && <span className="draft-badge small">Entwurf</span>}
-                        <span className={`today-time ${p.state === "frage" || p.state === "problem" ? `is-${p.state}` : "muted"}`}>{STATE_LABEL[p.state] || (a?.last ? since(a.last.t) : "ruhig")}{a?.costToday ? ` · ${usd(a.costToday)}` : ""}</span>
+                        <i className={`today-dot is-${p.state}`} aria-hidden="true" /><b className="today-text">{p.name}</b>{p.draft && <span className="draft-badge small">{t("Entwurf")}</span>}
+                        <span className={`today-time ${p.state === "frage" || p.state === "problem" ? `is-${p.state}` : "muted"}`}>{STATE_LABEL[p.state] || (a?.last ? since(a.last.t) : t("ruhig"))}{a?.costToday ? ` · ${usd(a.costToday)}` : ""}</span>
                       </button>
-                      {!p.manager && <button className="today-manager" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onManager(p.id, r.left, r.bottom + 4); }}>Manager wählen</button>}
+                      {!p.manager && <button className="today-manager" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onManager(p.id, r.left, r.bottom + 4); }}>{t("Manager wählen")}</button>}
                     </li>
                   );
                 })}

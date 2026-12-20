@@ -50,6 +50,7 @@ import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, tur
 import { MEMORY_PATH, addMemory, knownOf, lessonReminder, memoryBrief, memoryNews, parseLessons, parseMemory, parseRemember, serializeMemory, type Known, type Lesson, type Memory } from "./memory";
 import { LessonCard } from "./LessonCard";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
+import { getLang, t } from "./i18n";
 
 export type Mode = "plan" | "default";
 type Agent = AgentKind;
@@ -76,7 +77,7 @@ export type RunRequest = { text: string; n: number; from?: string; fromName?: st
 type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
 export type { ChatStatus } from "./chatStatus";
-export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: "Bereit", denkt: "Denkt nach", schreibt: "Schreibt", arbeitet: "Arbeitet", wartet: "Wartet", freigabe: "Wartet auf dich", fertig: "Fertig", fehler: "Fehler" };
+export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: t("Bereit"), denkt: t("Denkt nach"), schreibt: t("Schreibt"), arbeitet: t("Arbeitet"), wartet: t("Wartet"), freigabe: t("Wartet auf dich"), fertig: t("Fertig"), fehler: t("Fehler") };
 
 // Was der Agent darf, steht in seinen Rechten (permissions.ts). «Nur planen» liest höchstens.
 const MODES: [Mode, string][] = [
@@ -176,6 +177,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const startedIn = useRef("");
   // Modell passend zur Aufgabe (route.ts): gilt für die laufende Sitzung, nur bei «Standard» und nur für Claude Code
   const autoModel = useRef("");
+  // Obsidian-Vault des Projekts (obsidian.rs), für den Hinweis an den Agenten
+  const vaultRef = useRef("");
   const startedModel = useRef("");
   const stopProcess = useRef<(() => void) | null>(null);
   const runN = useRef(0);
@@ -522,7 +525,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       // Hat das leichte Modell gearbeitet, bessert das Standardmodell nach (die Sitzung läuft mit ihm weiter)
       if (autoModel.current === LIGHT_MODEL) {
         autoModel.current = "";
-        push({ kind: "tool", text: "Die Prüfung ist rot: Lenzo nimmt für die Nachbesserung das Standardmodell." });
+        push({ kind: "tool", text: t("Die Prüfung ist rot: Lenzo nimmt für die Nachbesserung das Standardmodell.") });
       }
       setQueued((q) => [...q, { text: repairPrompt(p), shown: repairShown(p), n: 0, fromName: "Lenzo", from: task?.from, task: task?.task }]);
       return;
@@ -849,7 +852,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
       ? Promise.resolve({ dir: workDir.current, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), effort })
-      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model: (startedModel.current = model || autoModel.current), lean: leanOn(), blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
+      : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model: (startedModel.current = model || autoModel.current), lean: leanOn(), project: root, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
     lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, { ...args, resume: resumeId(session.current, agent, profileId) })).then((n) => {
       if (cancelled) { void invoke(cmd.stop, { id: n }); throw new Error("Die Sitzung wurde inzwischen beendet."); }
@@ -991,10 +994,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const canSend = loaded && !locked && !busy && sid.current !== null && (input.trim().length > 0 || files.length > 0);
   const efforts = agent === "claude" ? EFFORTS : EFFORTS.slice(0, 1);
   const charge = useCharge(efforts, canSend, (e) => send(undefined, undefined, e.id));
-  const placeholder = useRotatingPlaceholder(locked ? ["Plan zuerst ausfüllen"] : [
-    profile ? `Schreib ${profile.name} einen Auftrag oder eine Frage` : "Auftrag oder Frage zum Projekt",
-    ...(agent === "claude" ? ["Senden gedrückt halten: gründlicher nachdenken"] : []),
-    "Dateien hierher ziehen, um sie anzuhängen",
+  const placeholder = useRotatingPlaceholder(locked ? [t("Plan zuerst ausfüllen")] : [
+    profile ? t("Schreib {name} einen Auftrag oder eine Frage", { name: profile.name }) : t("Auftrag oder Frage zum Projekt"),
+    ...(agent === "claude" ? [t("Senden gedrückt halten: gründlicher nachdenken")] : []),
+    t("Dateien hierher ziehen, um sie anzuhängen"),
   ], !input && !locked);
   const attach = async (paths: string[]) => {
     for (const path of paths) {
@@ -1036,9 +1039,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (isManager()) brief.push(teamBrief(teamProfiles(), poolProfiles()));
     if (projectMdRef.current) brief.push(projectBrief(projectMdRef.current));
     brief.push(questionBrief());
+    // Sprache der Oberfläche (i18n): der Agent antwortet dem Nutzer in dieser Sprache
+    if (getLang() !== "de") brief.push(getLang() === "en" ? "Always answer the user in English." : "请始终用简体中文回答用户。");
     // Was im Gedächtnis steht, und wie sich der Agent etwas merkt
     brief.push(memoryBrief(memoryRef.current, agentKey()));
     knows.current = knownOf(memoryRef.current, agentKey());
+    if (vaultRef.current && agent === "claude") brief.push(`Für dieses Projekt ist der Obsidian-Vault «${vaultRef.current.split(/[\\/]/).filter(Boolean).pop()}» mit den Notizen des Nutzers verbunden (Werkzeuge obsidian_search, obsidian_list, obsidian_read, obsidian_write). Schau dort nach Plänen, Ideen und Entscheidungen, bevor du rätst. Jede Änderung an einer Notiz bestätigt der Nutzer.`);
     if (hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
     // Neue Sitzung in einem alten Chat (Anbieter gewechselt, Sitzung gelöscht): das bisherige Gespräch als Auszug
     brief.push(recap(prior));
@@ -1046,6 +1052,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   };
   /** Arbeitsort vor jedem Auftrag: Kopie anlegen und, wenn nichts offen ist, auf den Stand des Projekts bringen */
   const prepareWork = async () => {
+    vaultRef.current = await invoke<Record<string, string>>("obsidian_links").then((m) => m[root] ?? "").catch(() => "");
     const p = profileRef.current;
     if (!fixedProfile || p?.direct) { workDir.current = root; setPlace(null); return; }
     // Skills zuerst ins Projekt: sind sie dort versioniert, gelten sie in der Kopie nicht als Änderung des Agenten
@@ -1117,7 +1124,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Neue Sitzung mit «Standard»: einfache, kurze Aufträge bekommen das leichte Modell (route.ts)
     if (agent === "claude" && !model && !known) {
       autoModel.current = pickModel({ text: typed, manager: isManager(), repair: req?.fromName === "Lenzo" });
-      if (autoModel.current) push({ kind: "tool", text: "Einfacher Auftrag: Lenzo nimmt Sonnet und spart damit Token. Ist die Prüfung danach rot, bessert das Standardmodell nach." });
+      if (autoModel.current) push({ kind: "tool", text: t("Einfacher Auftrag: Lenzo nimmt Sonnet und spart damit Token. Ist die Prüfung danach rot, bessert das Standardmodell nach.") });
     }
     pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
@@ -1151,14 +1158,14 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   return (
     <div className="chat">
       <div className="chat-head" onContextMenu={onHeadMenu && ((e) => { e.preventDefault(); onHeadMenu(e.clientX, e.clientY); })}>
-        <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title="Agent, Modell und Verbindung">
+        <button type="button" className="agent-chip" aria-expanded={panel} onClick={() => setPanel(!panel)} title={t("Agent, Modell und Verbindung")}>
           {profile
             ? <AgentAvatar name={profile.name} size={28} mood={moodOf(markOf(status))} />
             : <ProviderMark agent={agent} size={26} />}
           {/* Nur das Nötige: Name und was der Agent gerade tut. Modell, Rechte und Kosten stehen im Feld darunter. */}
           <span className="agent-chip-text">
             <b>{profile?.name ?? agentLabel}</b>
-            <small className={`chat-state st-${shownStatus}`}><span className="st-dot" aria-hidden="true" />{shownStatus === status ? STATUS_LABEL[status] : "Wartet auf deine Antwort"}{where && `, ${where}`}</small>
+            <small className={`chat-state st-${shownStatus}`}><span className="st-dot" aria-hidden="true" />{shownStatus === status ? STATUS_LABEL[status] : t("Wartet auf deine Antwort")}{where && `, ${where}`}</small>
           </span>
           {!isApi(agent) && info && !info.installed && <span className="status-dot bad" title={cliStatus} />}
           <ChevronDown size={14} aria-hidden="true" className="chip-caret" />
@@ -1173,53 +1180,53 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       {panel && (
         <div className="chat-panel">
           {!fixedProfile && <label className="panel-row">
-            <span>Profil</span>
+            <span>{t("Profil")}</span>
             <select value={profile ? profileId : ""} onFocus={() => setProfiles(loadProfiles())} onChange={(e) => chooseProfile(e.target.value)}>
-              <option value="">Ohne Profil</option>
+              <option value="">{t("Ohne Profil")}</option>
               {profiles.map((p) => {
                 return <option key={p.id} value={p.id}>{p.name}</option>;
               })}
             </select>
           </label>}
           <label className="panel-row">
-            <span>Agent</span>
+            <span>{t("Agent")}</span>
             <select value={agent} onChange={(e) => { const a = e.target.value as Agent; setAgent(a); if (!fixedProfile) localStorage.setItem("lenzo.agent", a); setModel(fixedProfile ? "" : localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
               {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
             </select>
           </label>
           <div className="panel-row">
-            <span>Modell</span>
+            <span>{t("Modell")}</span>
             <ModelPicker agent={agent} value={model} onChange={(v) => { setModel(v); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v); }}
               effort={effort} onEffort={(v) => { setEffort(v); saveEffort(effortKey, v); }} />
           </div>
           <div className="panel-row">
-            <span>Modus</span>
-            <select className="mode-select" value={mode} aria-label="Modus" onChange={(e) => setMode(e.target.value as Mode)}>
+            <span>{t("Modus")}</span>
+            <select className="mode-select" value={mode} aria-label={t("Modus")} onChange={(e) => setMode(e.target.value as Mode)}>
               {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
             </select>
           </div>
-          <div className="panel-row" title="Ändern unter Agenten → Bearbeiten">
-            <span>Rechte</span>
+          <div className="panel-row" title={t("Ändern unter Agenten → Bearbeiten")}>
+            <span>{t("Rechte")}</span>
             <PermsChips value={perms} />
           </div>
           {fixedProfile && profile && <label className="panel-row" title={changes ? "Zuerst die offenen Änderungen übernehmen oder verwerfen" : "Eigene Kopie: Änderungen kommen erst ins Projekt, wenn du sie übernimmst"}>
-            <span>Arbeitet in</span>
+            <span>{t("Arbeitet in")}</span>
             <select value={profile.direct ? "direkt" : "kopie"} disabled={busy || !!changes} onChange={(e) => {
               const all = loadProfiles().map((p) => (p.id === profile.id ? { ...p, direct: e.target.value === "direkt" || undefined } : p));
               saveProfiles(all); setProfiles(all); setPlace(null);
             }}>
-              <option value="kopie">Eigener Kopie</option>
-              <option value="direkt">Direkt im Projekt</option>
+              <option value="kopie">{t("Eigener Kopie")}</option>
+              <option value="direkt">{t("Direkt im Projekt")}</option>
             </select>
           </label>}
           {place && !place.copy && <p className="panel-note muted">Ohne eigene Kopie: {place.reason}</p>}
-          {agent === "claude" && !model && autoModel.current && <div className="panel-row"><span>Diese Sitzung</span><span title="Einfacher Auftrag: Lenzo hat das leichte Modell gewählt. Ist die Prüfung rot, bessert das Standardmodell nach.">Sonnet, automatisch gewählt</span></div>}
-          {tokens.fresh + tokens.cached > 0 && <div className="panel-row"><span>Token</span><span title="Neu: voll gezählte Eingabe. Cache: wiederverwendet, zählt viel weniger. Raus: Antworten des Modells.">{formatTokens(tokens)}</span></div>}
-          {cost > 0 && isApi(agent) && <div className="panel-row"><span>Kosten</span><span>{formatUsd(cost)} in dieser Sitzung</span></div>}
+          {agent === "claude" && !model && autoModel.current && <div className="panel-row"><span>{t("Diese Sitzung")}</span><span title={t("Einfacher Auftrag: Lenzo hat das leichte Modell gewählt. Ist die Prüfung rot, bessert das Standardmodell nach.")}>{t("Sonnet, automatisch gewählt")}</span></div>}
+          {tokens.fresh + tokens.cached > 0 && <div className="panel-row"><span>{t("Token")}</span><span title={t("Neu: voll gezählte Eingabe. Cache: wiederverwendet, zählt viel weniger. Raus: Antworten des Modells.")}>{formatTokens(tokens)}</span></div>}
+          {cost > 0 && isApi(agent) && <div className="panel-row"><span>{t("Kosten")}</span><span>{t("{cost} in dieser Sitzung", { cost: formatUsd(cost) })}</span></div>}
           <div className="panel-row">
-            <span>Status</span>
+            <span>{t("Status")}</span>
             <span className={`agent-state ${isApi(agent) || info?.installed ? "ok" : ""}`}>{cliStatus}</span>
-            {!isApi(agent) && info && !info.installed && <button onClick={() => void checkAgents()}>Erneut prüfen</button>}
+            {!isApi(agent) && info && !info.installed && <button onClick={() => void checkAgents()}>{t("Erneut prüfen")}</button>}
           </div>
         </div>
       )}
@@ -1227,7 +1234,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       <div className="chat-log">
         {items.length === 0 && !busy && (profile
           ? <div className="chat-hello"><FluidOrb size={72} color={orbColor} title={profile.name} /><p>{greeting(profile, loadUser())}</p></div>
-          : <div className="chat-empty muted">Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.</div>)}
+          : <div className="chat-empty muted">{t("Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.")}</div>)}
         {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.lessons?.length || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
           if (seg.type === "item") return renderItem(items[seg.index], seg.index);
           // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge.
@@ -1269,11 +1276,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
               <b>{profile?.name ?? agentLabel} möchte: {a.title}</b>
             </div>
             {a.detail && <code className="approval-detail">{a.detail}</code>}
-            {a.critical && <p className="approval-note">Dieser Schritt wirkt nach aussen oder lässt sich schwer rückgängig machen. Lenzo fragt hier immer.</p>}
+            {a.critical && <p className="approval-note">{t("Dieser Schritt wirkt nach aussen oder lässt sich schwer rückgängig machen. Lenzo fragt hier immer.")}</p>}
             <div className="approval-actions">
-              <button className="primary-btn with-icon" onClick={() => respond(a, true)}><Check size={15} aria-hidden="true" />Erlauben</button>
-              {!a.critical && <button className="with-icon" onClick={() => respond(a, true, true)} title={`${a.tool} in dieser Sitzung nicht mehr nachfragen`}><CheckCheck size={15} aria-hidden="true" />Für diese Sitzung</button>}
-              <button className="danger with-icon" onClick={() => respond(a, false)}><ShieldX size={15} aria-hidden="true" />Ablehnen</button>
+              <button className="primary-btn with-icon" onClick={() => respond(a, true)}><Check size={15} aria-hidden="true" />{t("Erlauben")}</button>
+              {!a.critical && <button className="with-icon" onClick={() => respond(a, true, true)} title={t("{tool} in dieser Sitzung nicht mehr nachfragen", { tool: a.tool })}><CheckCheck size={15} aria-hidden="true" />{t("Für diese Sitzung")}</button>}
+              <button className="danger with-icon" onClick={() => respond(a, false)}><ShieldX size={15} aria-hidden="true" />{t("Ablehnen")}</button>
             </div>
           </div>
         ))}
@@ -1282,7 +1289,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       {locked && (
         <p className="chat-lock muted">
           Erst den Plan ausfüllen, dann arbeitet der Agent am Projekt.
-          {onOpenPlan && <button className="primary-btn" onClick={onOpenPlan}>Plan ausfüllen</button>}
+          {onOpenPlan && <button className="primary-btn" onClick={onOpenPlan}>{t("Plan ausfüllen")}</button>}
         </p>
       )}
       {!!profile?.budget && budgetHit() && (
@@ -1294,7 +1301,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       {/* Eingabe als grosse Bubble: «+» für Dateien und der Pfeil zum Senden sitzen darin */}
       <div className="chat-input">
         <div className={`composer ${dragOver ? "drag" : ""} ${locked ? "locked" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}>
-          {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />Dateien loslassen zum Anhängen</div>}
+          {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />{t("Dateien loslassen zum Anhängen")}</div>}
           {files.length > 0 && (
             <div className="attach-list">
               {files.map((f) => {
@@ -1320,11 +1327,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             onBlur={() => { if (charge.pressing() === "key") charge.cancel(); }}
           />
           <div className="composer-bar">
-            <button className="composer-plus" title="Dateien anhängen (oder ins Fenster ziehen)" aria-label="Dateien anhängen" disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
-            {hasCalendar && <button className="composer-plus" title="Termine der nächsten 7 Tage einfügen" aria-label="Termine einfügen" disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
-            {mode === "plan" && <button className="mode-pill" title="Nur planen: liest, ändert nichts. Klick schaltet zurück." onClick={() => setMode("default")}>Nur planen</button>}
-            <button type="button" className={`learn-btn${level ? " on" : ""}`} aria-pressed={!!level} disabled={locked} title={level ? "Lernmodus ausschalten" : "Lernmodus: Der Agent erklärt einfach und lässt dich den wichtigen Teil selbst schreiben"} onClick={() => setLevel(level ? null : "mittel")}><GraduationCap size={16} aria-hidden="true" />Lernen</button>
-            {level && <select className="learn-level" aria-label="Wie viel Hilfe?" title={LEVELS.find((l) => l.id === level)?.hint} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>}
+            <button className="composer-plus" title={t("Dateien anhängen (oder ins Fenster ziehen)")} aria-label={t("Dateien anhängen")} disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
+            {hasCalendar && <button className="composer-plus" title={t("Termine der nächsten 7 Tage einfügen")} aria-label={t("Termine einfügen")} disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
+            {mode === "plan" && <button className="mode-pill" title={t("Nur planen: liest, ändert nichts. Klick schaltet zurück.")} onClick={() => setMode("default")}>{t("Nur planen")}</button>}
+            <button type="button" className={`learn-btn${level ? " on" : ""}`} aria-pressed={!!level} disabled={locked} title={level ? t("Lernmodus ausschalten") : t("Lernmodus: Der Agent erklärt einfach und lässt dich den wichtigen Teil selbst schreiben")} onClick={() => setLevel(level ? null : "mittel")}><GraduationCap size={16} aria-hidden="true" />{t("Lernen")}</button>
+            {level && <select className="learn-level" aria-label={t("Wie viel Hilfe?")} title={LEVELS.find((l) => l.id === level)?.hint} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>}
             <span className="spacer" />
             <SendButton charge={charge} efforts={efforts} canSend={canSend} streaming={busy} onStop={stop} onClickSend={() => send()} />
           </div>

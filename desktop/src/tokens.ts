@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 // Token eines Auftrags aus Claude Code: «result.usage» gilt für die eine Runde (geprüft mit Claude Code 2.1, «modelUsage» zählt dagegen
 // seit dem Start des Prozesses). Neu = voll gezählte Eingabe, Cache = günstig wiederverwendet, raus = Antwort des Modells.
 export interface Tokens { fresh: number; cached: number; out: number }
@@ -21,8 +22,8 @@ export function shortCount(v: number): string {
 }
 
 export function formatTokens(t: Tokens): string {
-  const parts = [`${shortCount(t.fresh)} neu`];
-  if (t.cached) parts.push(`${shortCount(t.cached)} aus dem Cache`);
-  parts.push(`${shortCount(t.out)} raus`);
+  const parts = [tr("{n} neu", { n: shortCount(t.fresh) })];
+  if (t.cached) parts.push(tr("{n} aus dem Cache", { n: shortCount(t.cached) }));
+  parts.push(tr("{n} raus", { n: shortCount(t.out) }));
   return parts.join(" · ");
 }
