@@ -33,6 +33,17 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      # Diktieren (whisper-rs): Linux und macOS nehmen die mitgelieferte Schnittstelle. Windows erzeugt sie mit LLVM
+      # (auf den Runnern installiert) selbst, weil dort manche C-Typen kleiner sind und die mitgelieferte nicht passt.
+      - name: Whisper-Schnittstelle
+        shell: bash
+        working-directory: .
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+          else
+            echo "WHISPER_DONT_GENERATE_BINDINGS=1" >> "$GITHUB_ENV"
+          fi
       - name: Bibliotheken für die App-Ansicht
         if: runner.os == 'Linux'
         run: |
