@@ -1,7 +1,7 @@
 // Unterer Teil von Einstellungen → Verbindungen: deine Verbindungen (ein- und ausschalten, Agenten zuweisen, bearbeiten)
 // und ganz unten «Eigener Server» für Fortgeschrittene. Der Katalog darüber steht in Connections.tsx.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, Globe, Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles } from "./agentProfiles";

@@ -2,7 +2,7 @@
 // Die Abschnitte mit ## liest Lenzo wieder ein, alles andere bleibt einfach im Dokument stehen.
 import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, LayoutList, MessageSquare, Save, Sparkles, Undo2, Users } from "lucide-react";
 import { BAUPLAN_PATH, extractMarkdown, revisePrompt } from "./bauplan";
 import { ask } from "./Ask";

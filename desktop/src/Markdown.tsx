@@ -1,7 +1,7 @@
 // Antworten der Agenten als Markdown (fett, Listen, Code), wie auf der Website (web/src/ui.tsx).
 // DOMPurify entfernt Skripte und gefährliche Links. Links öffnen im Lenzo-Browser statt das App-Fenster wegzunavigieren.
 import { useMemo } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 

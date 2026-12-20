@@ -1,6 +1,6 @@
 // Jobs-Tab: Aufträge und Routinen anlegen. Routinen laufen zur eingestellten Zeit beim gewählten Agenten (ProjectView prüft das).
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { CalendarClock, Check, ListChecks, LoaderCircle, Pause, Play, Plus, Square, Trash2 } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { JOBS_PATH, SCHEDULES, WEEKDAYS, finishJob, newJob, nextDue, parseJobs, parsePlanTasks, planTasksPrompt, replacePlanJobs, serializeJobs, startJob, type Job, type Schedule } from "./job-store";

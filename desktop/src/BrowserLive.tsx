@@ -1,10 +1,10 @@
 // Live-Leiste der Browser-Steuerung (browsectl.rs): was der Agent im Browser gerade tut, und «Übernehmen».
 // Übernommen heisst: Agenten warten, du klickst selbst (z. B. Anmeldung), mit «Zurückgeben» machen sie weiter.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { AppWindow, Hand, MousePointerClick, Play } from "lucide-react";
-import { t } from "./i18n";
+import { t, locale } from "./i18n";
 
 interface Step { action: string; detail: string; at: number }
 
@@ -43,7 +43,7 @@ export function BrowserLive({ compact = false }: { compact?: boolean }) {
           <li key={s.at + i} className={i === 0 ? "now" : ""}>
             <span className="browser-live-action">{s.action}</span>
             {s.detail && <span className="browser-live-detail">{s.detail}</span>}
-            <span className="muted">{new Date(s.at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
+            <span className="muted">{new Date(s.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
           </li>
         ))}
       </ol>

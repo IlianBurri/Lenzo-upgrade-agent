@@ -1,7 +1,7 @@
 // Git-Reiter: was sich geändert hat, Unterschiede ansehen, Branch wählen oder anlegen, committen, pushen, Pull Request.
 // Pushen geht nie direkt auf main oder master (git.rs). GitHub-Teile brauchen eine Anmeldung (Einstellungen → GitHub).
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, CloudUpload, GitBranch, GitCommitHorizontal, GitPullRequest, LoaderCircle, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { GitHubWork } from "./GitHubWork";

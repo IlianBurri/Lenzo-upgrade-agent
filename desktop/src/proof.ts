@@ -3,7 +3,7 @@
 //
 // Tests starten Code, den der Agent geschrieben hat. Darum fragt Lenzo einmal pro Projekt. Die Erlaubnis liegt in der App und nicht
 // im Projekt (dort könnte ein Agent sie ändern) und gilt nur, solange der Befehl und seine Skripte gleich bleiben.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { t as tr } from "./i18n";
 
 export interface Clue { name: string; hash: string; text: string | null }

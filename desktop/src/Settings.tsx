@@ -1,7 +1,7 @@
 // Einstellungen mit eigenen Bereichen links: Allgemein, Aussehen, Konto, Verbindungen, Handy, GitHub, Anbieter, Skills, Rechte, Tastenkürzel.
 // Öffnet sich über das Konto unten links.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Palette, Pipette, Plug, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";

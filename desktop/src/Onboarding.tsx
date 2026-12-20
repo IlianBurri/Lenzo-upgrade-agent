@@ -1,7 +1,7 @@
 // Einrichtung beim ersten Start, wie bei einem neuen Mac: ein grosser Schritt pro Seite, alles überspringbar,
 // alles später in den Einstellungen änderbar. Danach startet Lenzo so, wie man es eingerichtet hat.
 import { useEffect, useMemo, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ArrowLeft, ArrowRight, Briefcase, Check, Code2, Dices, PenLine, type LucideIcon } from "lucide-react";
 import { LogoMark } from "./LogoMark";
 import { ProviderMark } from "./providerLogos";

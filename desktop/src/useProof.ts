@@ -1,6 +1,6 @@
 // Ablauf der Prüfung für die Änderungen eines Agenten (Regeln und Texte in proof.ts, Anzeige in ProofRows.tsx).
 import { useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { loadProfiles } from "./agentProfiles";
 import { copyDiff, type CopyChanges } from "./workCopy";
 import { alteredSince, copyCheck, copyClues, diffTooLong, findCheck, judge, loadKept, loadRule, packagesChanged, parseReview, pickReviewer, reviewPrompt, saveKept, saveRule, type Kept, type Proof, type Review } from "./proof";

@@ -1,6 +1,6 @@
 // Gespeicherte Chats: Verlauf, Sitzung des CLI und offene Fragen überstehen das Schliessen von Fenster und App.
 // Die Dateien liegen im Datenordner von Lenzo (chats.rs). Hier steht, was hineinkommt und wie ein Agent weitermacht.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import type { Msg } from "./apiAgent";
 import type { Item } from "./Chat";
 import type { Known } from "./memory";

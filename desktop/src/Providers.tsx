@@ -1,7 +1,7 @@
 // Anbieter: Claude Code und Codex (lokales CLI, keine Schlüssel nötig) und API-Schlüssel für die Anbieter-APIs.
 // Schlüssel werden nur im Schlüsselbund gespeichert. Die Oberfläche bekommt nie den Wert zurück.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ProviderMark } from "./providerLogos";
 import { t } from "./i18n";
 

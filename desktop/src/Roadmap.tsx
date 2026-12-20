@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Flag, Plus } from "lucide-react";
 import { daysUntil, monthsSpan, positionIn, stateOf, type Milestone, type MilestoneState } from "./tickets";
-import { t } from "./i18n";
+import { t, locale } from "./i18n";
 
 interface Props {
   milestones: Milestone[];
@@ -16,8 +16,8 @@ interface Props {
 }
 
 const STATE_LABEL: Record<MilestoneState, string> = { erreicht: "Erreicht", verspaetet: "Überfällig", bald: "Bald", geplant: "Geplant", "ohne-datum": "Ohne Datum" };
-const MONTH = new Intl.DateTimeFormat("de-CH", { month: "short" });
-const DAY = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "long", year: "numeric" });
+const MONTH = new Intl.DateTimeFormat(locale(), { month: "short" });
+const DAY = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" });
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function when(m: Milestone, today: string): string {

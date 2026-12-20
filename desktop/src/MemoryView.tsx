@@ -1,6 +1,6 @@
 // Gedächtnis-Reiter: was die Agenten über dieses Projekt und über dich wissen. Selbst ergänzen, ändern, löschen.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Brain, Check, Pencil, Plus, Trash2, X, Users } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { MEMORY_PATH, addMemory, parseMemory, serializeMemory, type Memory } from "./memory";

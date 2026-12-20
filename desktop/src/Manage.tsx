@@ -1,6 +1,6 @@
 // Managen-Tab: veraltete Pakete des Projekts. Ein Klick gibt das Upgrade an den gewählten Agenten (manage-store.ts schreibt den Auftrag).
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ArrowUpCircle, LoaderCircle, RefreshCw } from "lucide-react";
 import { parseOutdated, upgradePrompt, type Bump, type Outdated } from "./manage-store";
 import { t } from "./i18n";

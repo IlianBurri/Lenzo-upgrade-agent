@@ -1,6 +1,6 @@
 // Git-Reiter → Pull Requests prüfen: offene PRs des Repos, Review durch Claude Code, auf Knopfdruck als Kommentar posten.
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ExternalLink, LoaderCircle, MessageSquarePlus, RefreshCw, ScanSearch } from "lucide-react";
 import { prComment, prReviewPrompt } from "./prReview";
 import { ask } from "./Ask";

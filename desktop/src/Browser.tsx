@@ -1,13 +1,13 @@
 // Browser-Reiter: Adresszeile und Steuerung für das Browserfenster (browser.rs), dazu der Verlauf.
 // Ruft ein Agent mit Browser-Zugriff eine Seite ab, steht sie im Verlauf; ist das Fenster offen, lädt es sie gleich (`follow`).
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { AppWindow, ArrowLeft, ArrowRight, Bot, ExternalLink, Globe, House, LoaderCircle, RotateCw, X } from "lucide-react";
 import { HOME_URL, toUrl } from "./browserUrl";
 import { BrowserLive } from "./BrowserLive";
 import { Routines } from "./Routines";
-import { t } from "./i18n";
+import { t, locale } from "./i18n";
 
 interface Visit { url: string; by: string; at: number }
 
@@ -90,7 +90,7 @@ export function Browser({ follow }: { follow?: { url: string; by: string; n: num
               <button className="visit" onClick={() => go(v.url, v.by)} title={t("{url} im Browserfenster öffnen", { url: v.url })}>
                 {v.by ? <span className="visit-by"><Bot size={13} aria-hidden="true" />{v.by}</span> : <Globe size={14} aria-hidden="true" className="muted" />}
                 <span className="visit-url">{v.url.replace(/^https?:\/\//, "")}</span>
-                <span className="muted visit-time">{new Date(v.at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="muted visit-time">{new Date(v.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span>
                 <ExternalLink size={14} aria-hidden="true" className="muted" />
               </button>
             </li>

@@ -1,7 +1,7 @@
 // Repo von GitHub klonen: Liste deiner Repos mit Suche, Ordner wählen, klonen und als Projekt öffnen.
 // Kleines Fenster über Lenzo. Ohne Anmeldung zeigt es zuerst «Mit GitHub verbinden».
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { pickFolder } from "./pick";
 import { Download, Github, LoaderCircle, Lock, Search, X } from "lucide-react";
 import { GitHubConnect } from "./GitHubConnect";

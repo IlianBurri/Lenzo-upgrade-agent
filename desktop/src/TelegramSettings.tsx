@@ -1,6 +1,6 @@
 // Einstellungen → Handy: eigenen Telegram-Bot eintragen, mit deinem Chat koppeln, festlegen, was aufs Handy kommt.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { Check, ExternalLink, LoaderCircle, Send, Smartphone, Unplug } from "lucide-react";
 import { loadPolicy, savePolicy, type ResultPolicy } from "./useTelegram";

@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { CalendarClock, Plus, Search, X } from "lucide-react";
 import { STAGES, followUp, initials, type Contact, type Stage } from "./contacts";
-import { t } from "./i18n";
+import { t, locale } from "./i18n";
 
-const DAY = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short" });
+const DAY = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" });
 const fmt = (d: string) => (d ? DAY.format(new Date(`${d}T12:00:00`)) : "");
 export const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const FOLLOW_LABEL = { ueberfaellig: "überfällig", heute: "heute", bald: "bald", spaeter: "", "": "" } as const;

@@ -1,7 +1,7 @@
 // Aufbau: links die einzige Navigation (Sidebar.tsx), rechts davon Heute, die Welt, das Wissen oder das offene Projekt.
 // Mehrere Projekte können gleichzeitig offen sein (ProjectView), jedes mit eigenem Team und eigenen laufenden Agenten.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
   ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, LayoutDashboard, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";

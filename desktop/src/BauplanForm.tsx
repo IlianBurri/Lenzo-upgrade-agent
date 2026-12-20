@@ -3,7 +3,7 @@
 // «Mit KI planen» führt ein kurzes Interview mit Rückfragen und schreibt den ganzen Plan.
 // Stack und Hosting haben einen Katalog nach Gruppen mit Suche (planCatalog.ts).
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, MessagesSquare, Search, Sparkles } from "lucide-react";
 import { GROUPED, filterGroups } from "./planCatalog";
 import { PixelButton } from "./PixelButton";

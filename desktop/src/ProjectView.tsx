@@ -4,7 +4,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { pickSave } from "./pick";
 import { Brain, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentReader } from "./AgentReader";
@@ -46,7 +46,7 @@ import { changesMsg, diffMsg, overlaps, personalBranch, touchedPath, type Change
 import type { GitStatus } from "./git";
 import { AlertTriangle } from "lucide-react";
 import { ask } from "./Ask";
-import { t } from "./i18n";
+import { t, locale } from "./i18n";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 /** Was rechts neben dem Gespräch offen ist. «chat» = nichts, das Gespräch hat die ganze Breite. */
@@ -352,7 +352,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         // JSON (z. B. das Gedächtnis) nur speichern, wenn es gültig ist: halb getippt würde es die Datei zerstören
         if (path.endsWith(".json")) { try { JSON.parse(content); } catch { setCoSaved(t("nicht gespeichert, JSON ist gerade unvollständig")); return; } }
         void invoke("write_file", { path: `${root}/${path}`, content })
-          .then(() => setCoSaved(`gespeichert ${new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`), (e) => setCoSaved(String(e)));
+          .then(() => setCoSaved(t("gespeichert {time}", { time: new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })), (e) => setCoSaved(String(e)));
       }, 1200);
     });
     coRef.current = { co, path, title, host: loadUser().name.trim() || "Ich", isHost: true };

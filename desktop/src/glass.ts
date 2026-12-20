@@ -2,7 +2,7 @@
 // Fenster und Seitenleiste werden durchsichtig, der Rest der App bleibt eine flache Fläche.
 // Das Glas folgt dem Hell/Dunkel des Fensters, darum stellt Lenzo das Fenster auf sein eigenes Aussehen ein,
 // sonst läge z. B. helles Glas unter heller Schrift.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 let native = false;

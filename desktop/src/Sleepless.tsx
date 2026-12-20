@@ -1,7 +1,7 @@
 // Sleepless-Schalter (power.rs): Laptop zuklappen, Agenten arbeiten weiter, solange Lenzo läuft (Windows und Linux).
 // Dazu auf Wunsch der Hotspot (net.rs): Ist das Internet weg, verbindet Lenzo das Handy und geht später ins WLAN zurück.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { notify } from "./notify";

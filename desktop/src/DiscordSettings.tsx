@@ -1,6 +1,6 @@
 // Einstellungen → Handy: eigenen Discord-Bot eintragen und mit deinem Konto koppeln (wie TelegramSettings).
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { Check, ExternalLink, LoaderCircle, MessageCircle, Send, Unplug } from "lucide-react";
 import { ask } from "./Ask";

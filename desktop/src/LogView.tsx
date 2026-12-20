@@ -1,11 +1,11 @@
 // Protokoll-Reiter: was die Agenten in diesem Projekt getan haben, wer was erlaubt hat und was es heute gekostet hat.
 // Liest .lenzo/protokoll.jsonl und lädt alle paar Sekunden neu, solange der Reiter offen ist.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { RefreshCw, ScrollText } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { KIND_LABEL, LOG_PATH, costByAgent, dayOf, formatUsd, localDay, parseLog, type LogEntry, type LogKind } from "./log";
-import { t } from "./i18n";
+import { t, locale } from "./i18n";
 
 const FILTERS: [string, string, LogKind[]][] = [
   ["alle", "Alles", []],
@@ -68,9 +68,9 @@ export function LogView({ root, visible }: { root: string; visible: boolean }) {
           const showDay = i === 0 || dayOf(shown[i - 1].t) !== day;
           return (
             <li key={`${e.t}-${i}`}>
-              {showDay && <div className="log-day">{day === today ? "Heute" : new Date(e.t).toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })}</div>}
+              {showDay && <div className="log-day">{day === today ? t("Heute") : new Date(e.t).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>}
               <div className={`log-row k-${e.kind}`}>
-                <time className="muted">{new Date(e.t).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
+                <time className="muted">{new Date(e.t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
                 {e.agent ? <AgentAvatar name={e.name} size={18} /> : <span className="log-dot" />}
                 <span className="log-name">{e.name || "Allgemein"}</span>
                 <span className={`log-kind k-${e.kind}`}>{KIND_LABEL[e.kind] ?? e.kind}</span>

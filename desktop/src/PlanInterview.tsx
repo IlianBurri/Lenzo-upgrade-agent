@@ -1,7 +1,7 @@
 // «Mit KI planen»: du sagst, was du bauen willst und was dir wichtig ist. Die KI stellt in bis zu drei Runden
 // Rückfragen mit Antworten zum Anklicken und schreibt danach den ganzen Plan. Kleines Fenster über Lenzo.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { ArrowRight, Check, LoaderCircle, Sparkles, X } from "lucide-react";
 import type { Bauplan, FieldKey } from "./bauplan";
 import { PixelButton } from "./PixelButton";

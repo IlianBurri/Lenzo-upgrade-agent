@@ -1,9 +1,9 @@
 // Abo-Verbrauch anzeigen (limits.ts): 5-Stunden-Fenster und Wochenlimit des Claude-Abos.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { loadLimits, onLimits, parseLimits, rememberLimits, resetText, usedNow, type Limits, type Window } from "./limits";
-import { t } from "./i18n";
+import { t, locale } from "./i18n";
 
 function useLimits() {
   const [l, setL] = useState<Limits | null>(loadLimits);
@@ -51,7 +51,7 @@ export function AboLimits() {
       <Bar label={t("Aktuelles 5-Stunden-Fenster")} w={l?.fiveHour} />
       <Bar label={t("Diese Woche")} w={l?.week} />
       <div className="settings-row-end">
-        {l && <span className="muted small">Stand: {new Date(l.seenAt).toLocaleString("de-CH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
+        {l && <span className="muted small">Stand: {new Date(l.seenAt).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
         <button className="with-icon" disabled={busy} onClick={() => void check()} title={t("Schickt eine winzige Anfrage an Haiku")}>
           {busy ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}{t("Jetzt prüfen")}
         </button>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { parseLimits, rememberLimits } from "./limits";
 import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from "./autoReview";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { pickPaths } from "./pick";

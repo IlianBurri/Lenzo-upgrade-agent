@@ -1,7 +1,7 @@
 // Editor einer Wissens-Seite: Milkdown Crepe (wie Notion: «/» für Blöcke, Tabellen, Bilder, Checklisten), gespeichert
 // wird reines Markdown. Bilder liegen in _anhaenge/ und werden für die Anzeige als data:-URL geholt (wiki_asset).
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Crepe } from "@milkdown/crepe";
 import { insert } from "@milkdown/kit/utils";
 import "@milkdown/crepe/theme/common/style.css";

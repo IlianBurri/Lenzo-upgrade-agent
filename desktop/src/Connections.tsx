@@ -3,7 +3,7 @@
 // Agenten-Zuweisung und ganz unten «Eigener Server» (McpSettings). Technisch ist jede Verbindung ein MCP-Server.
 // Ob ein Agent eine Verbindung ohne Rückfrage nutzt, bestimmen seine Rechte («Verbundene Apps»).
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { CalendarDays, Check, Github, Globe, Laptop, Link2, LoaderCircle, Plug, Search, Unplug } from "lucide-react";
 import { CATEGORIES, CONNECTORS, filterConnectors, toServer, type Category, type Connector } from "./connectors";
 import { emptyServer, type McpServer } from "./mcp";

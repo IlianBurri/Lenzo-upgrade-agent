@@ -1,8 +1,7 @@
 // Daten für die Übersicht «Alle Projekte» (Dashboard.tsx): pro Projekt der Zustand auf einen Blick. Was die Agenten gerade tun, kommt aus den
 // Chats (ProjectSnapshot), Kosten und letzte Aktivität aus dem Protokoll des Projekts (.lenzo/protokoll.jsonl).
 import { dayOf, localDay, type LogEntry } from "./log";
-import { getLang, t } from "./i18n";
-const locale = () => (getLang() === "de" ? "de-CH" : getLang() === "zh" ? "zh-CN" : "en-US");
+import { t, locale } from "./i18n";
 
 export type ProjectState = "frage" | "problem" | "arbeitet" | "fertig" | "ruhig";
 

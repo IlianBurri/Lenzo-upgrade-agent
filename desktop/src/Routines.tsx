@@ -1,6 +1,6 @@
 // Routinen im Browser-Reiter: aufzeichnen, Schritte prüfen und Felder setzen, speichern, abspielen.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { Braces, Circle, Play, Square, Trash2, X } from "lucide-react";
 import { describeStep, fieldsOf, makeField, newRoutine, tidy, type Routine, type Step } from "./routine";

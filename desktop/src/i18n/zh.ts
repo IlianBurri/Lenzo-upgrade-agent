@@ -1202,4 +1202,5 @@ export const ZH: Record<string, string> = {
   "Abgebrochen nach {time}": "{time} 后中止",
   "Abgebrochen": "已中止",
   "(Doppelklick: zurücksetzen)": "（双击：重置）",
+  "gespeichert {time}": "已保存 {time}",
 };

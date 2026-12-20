@@ -2,7 +2,7 @@
 // Anmeldung im Browser mit deinem App-Zugang (workspace.rs). Danach trägt Lenzo sich selbst als Werkzeug-Server ein
 // (lenzo-desktop --mcp google|microsoft), den du wie jede Verbindung Agenten zuweist.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, Link2, LoaderCircle, Mail, Unplug } from "lucide-react";
 import { BUILTIN } from "./oauthApps";
 import { emptyServer, type McpServer } from "./mcp";

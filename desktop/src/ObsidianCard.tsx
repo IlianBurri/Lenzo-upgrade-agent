@@ -2,7 +2,7 @@
 // Lenzo schlägt die Vaults vor, die Obsidian kennt (obsidian.rs), sonst wählst du einen Ordner. Agenten suchen und lesen
 // darin frei, jede Änderung an einer Notiz fragt zuerst (permissions.ts). Gilt ab der nächsten Sitzung des Agenten.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { pickFolder } from "./pick";
 import { Check, FolderOpen, Link2, Unplug } from "lucide-react";
 import { loadOpenProjects } from "./projects";

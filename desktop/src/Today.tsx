@@ -1,7 +1,7 @@
 // «Heute», das Dashboard von Lenzo. Links, was dich braucht, was bereitliegt und wer arbeitet, mit einem Feld für neue Aufträge.
 // Rechts die letzten 7 Tage, die Projekte und was zuletzt geschah. Alles kommt aus den Chats, Arbeitskopien und Protokollen der Projekte.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Circle, CircleCheck, CircleX } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { STATUS_LABEL, type ChatStatus } from "./Chat";
@@ -16,7 +16,7 @@ import { loadUser } from "./teammate";
 import { WeekChart } from "./WeekChart";
 import { copyChanges, filesLabel } from "./workCopy";
 import type { Visit, WorldAsk, WorldPerson } from "./world/model";
-import { getLang, t } from "./i18n";
+import { t, locale } from "./i18n";
 
 export interface TodayProject {
   id: string;
@@ -126,7 +126,7 @@ export function Today({ projects, inbox, managerName, start, onAnswer, onDecide,
     <div className="today">
       <header className="today-head">
         <h1>{greeting()}{name && `, ${name}`}</h1>
-        <span className="muted">{new Date().toLocaleDateString(getLang() === "de" ? "de-CH" : getLang() === "zh" ? "zh-CN" : "en-US", { weekday: "long", day: "numeric", month: "long" })}</span>
+        <span className="muted">{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</span>
         {projects.length > 0 && <p className="muted">{summaryLine({ asks: inbox.length, open: ready.length, working: working.length })}</p>}
       </header>
 

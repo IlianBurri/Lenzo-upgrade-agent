@@ -1,6 +1,6 @@
 // Git-Reiter → GitHub: Prüfungen des letzten Pushs (rote behebt ein Agent) und offene Issues als Auftrag (Regeln in ghTasks.ts).
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { CircleCheck, CircleDashed, CircleMinus, CircleX, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { PROTECTED_BRANCHES } from "./git";
 import { checkPrompt, checkShown, checksLabel, issueBranch, issuePrompt, issueShown, linkIssue, logExcerpt, sortChecks, type GhCheck, type GhChecks, type GhIssue } from "./ghTasks";

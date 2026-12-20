@@ -1,7 +1,7 @@
 // Live-Team eines Projekts: Verbindung zum Relay (useLiveTeam) und das Fenster dazu (LiveTeamPanel).
 // Schlüssel liegen im Schlüsselbund (team_secret_*), im Speicher der App steht nur, welcher Raum zu welchem Projekt gehört.
 import { useEffect, useReducer, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, Copy, Link2, LogOut, RefreshCw, UserPlus, Users, X } from "lucide-react";
 import { LiveTeam, createTeam, inviteLink, isMember, isOwner, joinState, parseInvite, type TeamEvent, type TeamMessage, type TeamState } from "./liveTeam";
 import { loadUser } from "./teammate";

@@ -1,7 +1,7 @@
 // Neben dem Gespräch: die Seiten, die der Agent geöffnet hat, als Reiter und als Lesetext (reader.rs).
 // So sieht man direkt neben dem Chat, was der Agent liest. Die volle Seite öffnet das Browserfenster.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { AppWindow, Globe, LoaderCircle, PanelRightClose, RotateCw } from "lucide-react";
 import { BrowserLive } from "./BrowserLive";
 import { t } from "./i18n";

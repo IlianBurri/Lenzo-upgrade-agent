@@ -1,6 +1,6 @@
 // Einstellungen → Handy: eigene Slack-App eintragen und mit deinem Konto koppeln (wie DiscordSettings).
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { Check, Copy, LoaderCircle, MessageCircle, Send, Unplug } from "lucide-react";
 import { ask } from "./Ask";

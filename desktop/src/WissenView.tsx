@@ -1,7 +1,7 @@
 // «Wissen»: dein persönliches Wiki, wie Obsidian. Links der Seitenbaum mit Suche, in der Mitte die Seite (WikiEditor),
 // rechts, was auf die Seite verlinkt und wohin sie verlinkt. Speichert automatisch.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { ArrowLeft, ChevronDown, Copy, Flag, UserRound, ChevronRight, FileText, Folder, FolderPlus, Link2, Plus, Search, SquareCheck, Trash2, X } from "lucide-react";
 import { WikiEditor, type WikiEditorHandle } from "./WikiEditor";

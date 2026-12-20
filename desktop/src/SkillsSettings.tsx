@@ -1,7 +1,7 @@
 // Einstellungen → Skills: alle Skills mit Beschreibung, Zuweisung an Agenten per Klick, eigene Skills anlegen.
 // Zugewiesene Skills landen beim Öffnen eines Agenten als .claude/skills/<id>/SKILL.md im Projekt.
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { BookOpen, Download, Plus, Search, Trash2, Wrench, X } from "lucide-react";
 import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";

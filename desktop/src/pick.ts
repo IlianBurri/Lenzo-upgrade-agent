@@ -1,5 +1,5 @@
 // Datei- und Ordnerauswahl über pick.rs (mit Lenzo als Eltern-Fenster, bleibt so im Vollbild). null = abgebrochen.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 
 export const pickPaths = (o: { directory?: boolean; multiple?: boolean; title?: string } = {}) =>
   invoke<string[] | null>("pick_paths", { directory: !!o.directory, multiple: !!o.multiple, title: o.title ?? null });

@@ -1,7 +1,7 @@
 // Mit GitHub verbinden per Gerätecode (github.rs): Lenzo zeigt einen kurzen Code, du gibst ihn auf github.com ein,
 // danach ist Lenzo verbunden. Ohne Lenzo-Server. Der Schlüssel landet im Schlüsselbund, hier sieht man nur, ob und als wer man angemeldet ist.
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { Check, Copy, Github, LoaderCircle, LogOut } from "lucide-react";
 import { t } from "./i18n";
 

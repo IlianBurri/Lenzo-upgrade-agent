@@ -1202,4 +1202,5 @@ export const EN: Record<string, string> = {
   "Abgebrochen nach {time}": "Stopped after {time}",
   "Abgebrochen": "Stopped",
   "(Doppelklick: zurücksetzen)": "(double-click: reset)",
+  "gespeichert {time}": "saved {time}",
 };
