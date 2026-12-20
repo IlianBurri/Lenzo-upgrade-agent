@@ -2,16 +2,17 @@
 // Detail (der letzte Schritt) und Zeit. Beim Nachdenken dreht sich das Lenzo-Zeichen. Für Lenzo ohne motion umgesetzt.
 // Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (Lizenz: https://github.com/swamimalode07/rare-ui).
 import { useEffect, useState } from "react";
+import { t as tr } from "../i18n";
 
 export type AiState = "thinking" | "researching" | "analyzing" | "writing" | "done" | "error";
 
 const LABEL: Record<AiState, (t?: string) => string> = {
-  thinking: () => "Denkt nach",
-  researching: () => "Recherchiert",
-  analyzing: () => "Liest und prüft",
-  writing: () => "Schreibt",
-  done: (t) => (t ? `Gearbeitet ${t}` : "Fertig"),
-  error: (t) => (t ? `Abgebrochen nach ${t}` : "Abgebrochen"),
+  thinking: () => tr("Denkt nach"),
+  researching: () => tr("Recherchiert"),
+  analyzing: () => tr("Liest und prüft"),
+  writing: () => tr("Schreibt"),
+  done: (t) => (t ? tr("Gearbeitet {time}", { time: t }) : tr("Fertig")),
+  error: (t) => (t ? tr("Abgebrochen nach {time}", { time: t }) : tr("Abgebrochen")),
 };
 
 /** Zustand aus einem Werkzeug-Schritt im Chat («Read  src/app.ts», «WebSearch  …», «Edit  …») */

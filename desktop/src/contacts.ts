@@ -3,14 +3,15 @@
 // Wer [[Name]] in einer Seite oder einem Ticket schreibt, verlinkt den Kontakt wie jede andere Seite.
 import { daysUntil, isDate, joinFront, setField, splitFront, str, type Value } from "./tickets";
 import { titleOf } from "./wiki";
+import { t } from "./i18n";
 
 export type Stage = "lead" | "gespraech" | "kunde" | "partner" | "ruhend";
 export const STAGES: { id: Stage; label: string }[] = [
-  { id: "lead", label: "Lead" },
-  { id: "gespraech", label: "Im Gespräch" },
-  { id: "kunde", label: "Kunde" },
-  { id: "partner", label: "Partner" },
-  { id: "ruhend", label: "Ruhend" },
+  { id: "lead", label: t("Lead") },
+  { id: "gespraech", label: t("Im Gespräch") },
+  { id: "kunde", label: t("Kunde") },
+  { id: "partner", label: t("Partner") },
+  { id: "ruhend", label: t("Ruhend") },
 ];
 
 export interface Contact {

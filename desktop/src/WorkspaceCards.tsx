@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Check, Link2, LoaderCircle, Mail, Unplug } from "lucide-react";
 import { BUILTIN } from "./oauthApps";
 import { emptyServer, type McpServer } from "./mcp";
+import { t } from "./i18n";
 
 type Provider = "google" | "microsoft";
 const ID_KEY = (p: Provider) => `lenzo.clientId.${p}`;
@@ -13,7 +14,7 @@ const ID_KEY = (p: Provider) => `lenzo.clientId.${p}`;
 const INFO: Record<Provider, { title: string; tools: string; steps: string[] }> = {
   google: {
     title: "Google",
-    tools: "Gmail (suchen, lesen, Entwürfe), Google Kalender (ansehen, eintragen), Google Drive (suchen, lesen)",
+    tools: t("Gmail (suchen, lesen, Entwürfe), Google Kalender (ansehen, eintragen), Google Drive (suchen, lesen)"),
     steps: [
       "console.cloud.google.com öffnen und ein Projekt anlegen, z. B. «Lenzo».",
       "Unter «APIs und Dienste» die Gmail API, die Google Calendar API und die Google Drive API aktivieren.",
@@ -24,7 +25,7 @@ const INFO: Record<Provider, { title: string; tools: string; steps: string[] }> 
   },
   microsoft: {
     title: "Microsoft 365",
-    tools: "Outlook (suchen, lesen, Entwürfe), Outlook-Kalender (ansehen, eintragen), OneDrive (suchen, lesen)",
+    tools: t("Outlook (suchen, lesen, Entwürfe), Outlook-Kalender (ansehen, eintragen), OneDrive (suchen, lesen)"),
     steps: [
       "entra.microsoft.com öffnen → «App-Registrierungen» → «Neue Registrierung».",
       "Kontotypen: «Konten in einem beliebigen Organisationsverzeichnis und persönliche Microsoft-Konten».",
@@ -86,9 +87,9 @@ export function WorkspaceCards({ onChange }: { onChange?: () => void }) {
           const ready = !!builtinId(p) || (ids[p].trim().length > 8 && (p !== "google" || !!BUILTIN.googleClientSecret || secret.trim().length > 5));
           return (
             <div key={p} className={`conn-card ${on ? "on" : ""}`}>
-              <div className="conn-head"><Mail size={16} aria-hidden="true" /><b>{info.title}</b>{on && <span className="conn-ok"><Check size={12} />verbunden</span>}</div>
+              <div className="conn-head"><Mail size={16} aria-hidden="true" /><b>{info.title}</b>{on && <span className="conn-ok"><Check size={12} />{t("verbunden")}</span>}</div>
               <small className="muted">{info.tools}</small>
-              <small className="conn-auth">Mails werden nie gesendet, nur als Entwurf angelegt.</small>
+              <small className="conn-auth">{t("Mails werden nie gesendet, nur als Entwurf angelegt.")}</small>
               {on ? (
                 <button className="with-icon" disabled={!!busy} onClick={() => void disconnect(p)}><Unplug size={14} aria-hidden="true" />Trennen</button>
               ) : (
@@ -96,12 +97,12 @@ export function WorkspaceCards({ onChange }: { onChange?: () => void }) {
                   {!builtinId(p) && (
                     <>
                       <input value={ids[p]} onChange={(e) => setIds({ ...ids, [p]: e.target.value })} placeholder={p === "google" ? "Client-ID (…apps.googleusercontent.com)" : "Anwendungs-ID (Client)"} spellCheck={false} />
-                      {p === "google" && !BUILTIN.googleClientSecret && <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Client-Secret der Desktop-App" autoComplete="off" />}
-                      <details className="gh-help"><summary>So bekommst du die ID (einmal, ca. 5 Minuten)</summary><ol>{info.steps.map((s) => <li key={s}>{s}</li>)}</ol></details>
+                      {p === "google" && !BUILTIN.googleClientSecret && <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={t("Client-Secret der Desktop-App")} autoComplete="off" />}
+                      <details className="gh-help"><summary>{t("So bekommst du die ID (einmal, ca. 5 Minuten)")}</summary><ol>{info.steps.map((s) => <li key={s}>{s}</li>)}</ol></details>
                     </>
                   )}
                   <button className="primary-btn with-icon" disabled={!!busy || !ready} onClick={() => void connect(p)}>
-                    {busy === p ? <><LoaderCircle size={14} className="spin" />Warte auf Browser…</> : <><Link2 size={14} aria-hidden="true" />Verbinden</>}
+                    {busy === p ? <><LoaderCircle size={14} className="spin" />{t("Warte auf Browser…")}</> : <><Link2 size={14} aria-hidden="true" />{t("Verbinden")}</>}
                   </button>
                 </>
               )}

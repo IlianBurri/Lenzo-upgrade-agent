@@ -1,5 +1,6 @@
 // GitHub im Git-Reiter (GitHubWork.tsx): rote Prüfungen und Issues als Auftrag an einen Agenten. Hier die Regeln und Texte.
 import { branchSlug } from "./git";
+import { t } from "./i18n";
 
 export interface GhCheck { id: number; name: string; state: "gut" | "rot" | "laeuft" | "egal"; url: string; /** GitHub Actions: die Ausgabe lässt sich laden */ log: boolean; summary: string }
 /** checks = null: der Branch ist noch nicht auf GitHub */
@@ -10,10 +11,11 @@ const ORDER = { rot: 0, laeuft: 1, gut: 2, egal: 3 };
 export const sortChecks = (c: GhCheck[]) => [...c].sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.name.localeCompare(b.name));
 export function checksLabel(c: GhCheck[]): string {
   const n = (s: GhCheck["state"]) => c.filter((x) => x.state === s).length;
-  if (!c.length) return "Für diesen Stand gibt es keine Prüfungen.";
-  if (n("rot")) return `${n("rot")} von ${c.length} fehlgeschlagen${n("laeuft") ? `, ${n("laeuft")} ${n("laeuft") === 1 ? "läuft" : "laufen"} noch` : ""}`;
-  if (n("laeuft")) return `${n("laeuft")} von ${c.length} ${n("laeuft") === 1 ? "läuft" : "laufen"} noch`;
-  return "Alles bestanden";
+  if (!c.length) return t("Für diesen Stand gibt es keine Prüfungen.");
+  const run = (k: number) => (k === 1 ? t("{n} läuft noch", { n: k }) : t("{n} laufen noch", { n: k }));
+  if (n("rot")) return t("{n} von {total} fehlgeschlagen", { n: n("rot"), total: c.length }) + (n("laeuft") ? `, ${run(n("laeuft"))}` : "");
+  if (n("laeuft")) return n("laeuft") === 1 ? t("{n} von {total} läuft noch", { n: 1, total: c.length }) : t("{n} von {total} laufen noch", { n: n("laeuft"), total: c.length });
+  return t("Alles bestanden");
 }
 
 const LINES = 160, MAX = 14_000;

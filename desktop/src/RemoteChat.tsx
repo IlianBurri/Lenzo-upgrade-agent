@@ -5,6 +5,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { STATUS_LABEL } from "./Chat";
 import type { AvatarIcon } from "./avatar";
 import type { RemoteAgent, SharedItem } from "./liveShare";
+import { t } from "./i18n";
 
 export function RemoteChat({ owner, online, agent, items, onClose }: { owner: string; online: boolean; agent: RemoteAgent; items: SharedItem[]; onClose: () => void }) {
   const bottom = useRef<HTMLDivElement>(null);
@@ -18,23 +19,23 @@ export function RemoteChat({ owner, online, agent, items, onClose }: { owner: st
   return (
     <div className="agent-layer open remote-layer">
       <div className="agent-backdrop" onClick={onClose} />
-      <section className="agent-window remote-window" role="dialog" aria-modal="true" aria-label={`Chat von ${agent.name} mitlesen`}>
+      <section className="agent-window remote-window" role="dialog" aria-modal="true" aria-label={t("Chat von {name} mitlesen", { name: agent.name })}>
         <header className="agent-window-head">
           <AgentAvatar name={agent.name} avatar={avatar} size={30} />
           <span className="agent-window-title">
             <b>{agent.name}<span className="remote-owner"> · von {owner}</span></b>
-            <small><span className={`status-mark st-${agent.status}`} /> {STATUS_LABEL[agent.status] ?? agent.status}{agent.workingFor ? ` · für ${agent.workingFor}` : ""}{online ? "" : " · offline"}</small>
+            <small><span className={`status-mark st-${agent.status}`} /> {STATUS_LABEL[agent.status] ?? agent.status}{agent.workingFor ? ` · ${t("für {name}", { name: agent.workingFor })}` : ""}{online ? "" : ` · ${t("offline")}`}</small>
           </span>
-          <span className="remote-badge"><Eye size={13} aria-hidden="true" />Nur lesen</span>
-          <button className="icon-btn" title="Schliessen (Esc)" aria-label="Schliessen" onClick={onClose}><X size={16} aria-hidden="true" /></button>
+          <span className="remote-badge"><Eye size={13} aria-hidden="true" />{t("Nur lesen")}</span>
+          <button className="icon-btn" title={t("Schliessen (Esc)")} aria-label={t("Schliessen")} onClick={onClose}><X size={16} aria-hidden="true" /></button>
         </header>
         <div className="agent-window-body">
           <div className="chat remote-chat">
             <div className="chat-log">
-              {items.length === 0 && <div className="chat-empty muted">{online ? `Noch nichts zu sehen. Sobald ${agent.name} arbeitet, erscheint es hier.` : `${owner} ist gerade nicht verbunden.`}</div>}
+              {items.length === 0 && <div className="chat-empty muted">{online ? t("Noch nichts zu sehen. Sobald {name} arbeitet, erscheint es hier.", { name: agent.name }) : t("{name} ist gerade nicht verbunden.", { name: owner })}</div>}
               {items.map((it, i) => (
                 <div key={i} className="msg-wrap">
-                  {it.from && <span className="msg-from">Auftrag von {it.from}</span>}
+                  {it.from && <span className="msg-from">{t("Auftrag von {name}", { name: it.from })}</span>}
                   <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}</div>
                 </div>
               ))}

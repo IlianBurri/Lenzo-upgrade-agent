@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Flag, Plus } from "lucide-react";
 import { daysUntil, monthsSpan, positionIn, stateOf, type Milestone, type MilestoneState } from "./tickets";
+import { t } from "./i18n";
 
 interface Props {
   milestones: Milestone[];
@@ -24,7 +25,7 @@ function when(m: Milestone, today: string): string {
   const d = daysUntil(m.date, today);
   const date = DAY.format(new Date(`${m.date}T12:00:00`));
   if (d === 0) return `${date} · heute`;
-  return d > 0 ? `${date} · in ${d} ${d === 1 ? "Tag" : "Tagen"}` : `${date} · vor ${-d} ${d === -1 ? "Tag" : "Tagen"}`;
+  return d > 0 ? `${date} · ${d === 1 ? t("in 1 Tag") : t("in {n} Tagen", { n: d })}` : `${date} · ${d === -1 ? t("vor 1 Tag") : t("vor {n} Tagen", { n: -d })}`;
 }
 
 export function Roadmap({ milestones, projects, project, onProject, onOpen, onShowTickets, onCreate }: Props) {
@@ -47,7 +48,7 @@ export function Roadmap({ milestones, projects, project, onProject, onOpen, onSh
       <div className="tickets-head">
         <h2>Roadmap</h2>
         <select value={project} aria-label="Projekt" onChange={(e) => onProject(e.target.value)}>
-          <option value="">Alle Projekte</option>
+          <option value="">{t("Alle Projekte")}</option>
           {projects.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
         <span className="spacer" />
@@ -56,7 +57,7 @@ export function Roadmap({ milestones, projects, project, onProject, onOpen, onSh
 
       {adding && (
         <form className="roadmap-new" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <input autoFocus value={name} placeholder={`Name, z. B. «Beta»${project ? ` (${project})` : ""}`} aria-label="Name des Meilensteins" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }} />
+          <input autoFocus value={name} placeholder={`${t("Name, z. B. «Beta»")}${project ? ` (${project})` : ""}`} aria-label={t("Name des Meilensteins")} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }} />
           <input type="date" value={date} aria-label="Zieldatum" onChange={(e) => setDate(e.target.value)} />
           <button className="primary-btn" type="submit" disabled={!name.trim()}>Anlegen</button>
           <button type="button" onClick={() => setAdding(false)}>Abbrechen</button>
@@ -64,13 +65,13 @@ export function Roadmap({ milestones, projects, project, onProject, onOpen, onSh
       )}
 
       {dated.length > 0 && (
-        <div className="timeline" role="img" aria-label="Zeitleiste der Meilensteine">
+        <div className="timeline" role="img" aria-label={t("Zeitleiste der Meilensteine")}>
           <div className="timeline-months">
             {months.map((mo) => <span key={mo}>{MONTH.format(new Date(`${mo}-15T12:00:00`))}{mo.endsWith("-01") ? ` ${mo.slice(0, 4)}` : ""}</span>)}
           </div>
           {rows.map((p) => (
             <div key={p || "-"} className="timeline-row">
-              {!project && <small className="muted">{p || "Ohne Projekt"}</small>}
+              {!project && <small className="muted">{p || t("Ohne Projekt")}</small>}
               <div className="timeline-track">
                 {dated.filter((m) => m.project === p).map((m) => {
                   const pos = positionIn(months, m.date);
@@ -88,7 +89,7 @@ export function Roadmap({ milestones, projects, project, onProject, onOpen, onSh
       )}
 
       {shown.length === 0 ? (
-        <div className="empty muted">Noch keine Meilensteine. Leg einen an, oder trag bei einem Ticket einen Meilenstein ein.</div>
+        <div className="empty muted">{t("Noch keine Meilensteine. Leg einen an, oder trag bei einem Ticket einen Meilenstein ein.")}</div>
       ) : (
         <ul className="milestones">
           {shown.map((m) => {
@@ -104,10 +105,10 @@ export function Roadmap({ milestones, projects, project, onProject, onOpen, onSh
                   <span className="spacer" />
                   <small className="muted">{when(m, today)}</small>
                 </div>
-                <div className="progress" aria-label={`${m.done} von ${m.tickets.length} Tickets erledigt`}><span style={{ width: `${pct}%` }} /></div>
+                <div className="progress" aria-label={t("{done} von {total} Tickets erledigt", { done: m.done, total: m.tickets.length })}><span style={{ width: `${pct}%` }} /></div>
                 <div className="milestone-foot">
-                  <small className="muted">{m.tickets.length ? `${m.done} von ${m.tickets.length} Tickets erledigt` : "Noch keine Tickets"}</small>
-                  {m.tickets.length > 0 && <button className="link" onClick={() => onShowTickets(m)}>Tickets anzeigen</button>}
+                  <small className="muted">{m.tickets.length ? t("{done} von {total} Tickets erledigt", { done: m.done, total: m.tickets.length }) : t("Noch keine Tickets")}</small>
+                  {m.tickets.length > 0 && <button className="link" onClick={() => onShowTickets(m)}>{t("Tickets anzeigen")}</button>}
                 </div>
               </li>
             );

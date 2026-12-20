@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AppWindow, Globe, LoaderCircle, PanelRightClose, RotateCw } from "lucide-react";
 import { BrowserLive } from "./BrowserLive";
+import { t } from "./i18n";
 
 interface Page { url: string; title: string; text: string }
 
@@ -24,19 +25,19 @@ export function AgentReader({ urls, onHide }: { urls: string[]; onHide: () => vo
   const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
   return (
-    <aside className="reader" aria-label="Seiten des Agenten">
+    <aside className="reader" aria-label={t("Seiten des Agenten")}>
       <div className="reader-tabs">
         {urls.map((u) => (
           <button key={u} className={u === current ? "on" : ""} title={u} onClick={() => setCurrent(u)}><Globe size={12} aria-hidden="true" />{host(u)}</button>
         ))}
         <span className="spacer" />
-        <button className="icon-btn" title="Neu laden" aria-label="Neu laden" onClick={() => load(current)}><RotateCw size={14} /></button>
-        <button className="icon-btn" title="Im Browserfenster öffnen" aria-label="Im Browserfenster öffnen" onClick={() => void invoke("browser_open", { url: current })}><AppWindow size={14} /></button>
-        <button className="icon-btn" title="Seitenleiste ausblenden" aria-label="Seitenleiste ausblenden" onClick={onHide}><PanelRightClose size={15} /></button>
+        <button className="icon-btn" title={t("Neu laden")} aria-label={t("Neu laden")} onClick={() => load(current)}><RotateCw size={14} /></button>
+        <button className="icon-btn" title={t("Im Browserfenster öffnen")} aria-label={t("Im Browserfenster öffnen")} onClick={() => void invoke("browser_open", { url: current })}><AppWindow size={14} /></button>
+        <button className="icon-btn" title={t("Seitenleiste ausblenden")} aria-label={t("Seitenleiste ausblenden")} onClick={onHide}><PanelRightClose size={15} /></button>
       </div>
       <BrowserLive compact />
       <div className="reader-body">
-        {page === "laden" || page === undefined ? <div className="empty muted"><LoaderCircle size={20} className="spin" aria-hidden="true" />Seite lädt…</div>
+        {page === "laden" || page === undefined ? <div className="empty muted"><LoaderCircle size={20} className="spin" aria-hidden="true" />{t("Seite lädt…")}</div>
           : "error" in page ? <p className="error">{page.error}</p>
           : (
             <article>

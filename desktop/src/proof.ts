@@ -4,6 +4,7 @@
 // Tests starten Code, den der Agent geschrieben hat. Darum fragt Lenzo einmal pro Projekt. Die Erlaubnis liegt in der App und nicht
 // im Projekt (dort könnte ein Agent sie ändern) und gilt nur, solange der Befehl und seine Skripte gleich bleiben.
 import { invoke } from "@tauri-apps/api/core";
+import { t as tr } from "./i18n";
 
 export interface Clue { name: string; hash: string; text: string | null }
 export interface Clues { now: Clue[]; before: Clue[] }
@@ -139,29 +140,29 @@ export function judge(run: CheckRun): Pick<Proof, "state" | "passed" | "failed" 
   return { ...base, ...counts, state: run.code === 0 ? "gut" : "rot" };
 }
 
-const tests = (n: number) => `${n} ${n === 1 ? "Test" : "Tests"}`;
+const tests = (n: number) => (n === 1 ? tr("1 Test") : tr("{n} Tests", { n }));
 /** Überschrift und Zusatz für die Karte */
 export function proofText(p: Proof): { title: string; note: string } {
-  const by = p.check ? `Von Lenzo ausgeführt: ${p.check.command}` : "";
+  const by = p.check ? tr("Von Lenzo ausgeführt: {command}", { command: p.check.command }) : "";
   const what = p.check?.kind;
   switch (p.state) {
-    case "laeuft": return { title: "Lenzo prüft…", note: p.check?.command ?? "" };
+    case "laeuft": return { title: tr("Lenzo prüft…"), note: p.check?.command ?? "" };
     case "gut":
-      if (what === "typen") return { title: "Typen stimmen, keine Tests im Projekt", note: by };
-      if (what === "bauen") return { title: "Build klappt, keine Tests im Projekt", note: by };
-      if (p.passed === 0) return { title: "Kein Test gelaufen", note: by };
-      return { title: p.passed ? `${tests(p.passed)} bestanden` : what === "eigen" ? "Prüfung bestanden" : "Tests bestanden", note: by };
+      if (what === "typen") return { title: tr("Typen stimmen, keine Tests im Projekt"), note: by };
+      if (what === "bauen") return { title: tr("Build klappt, keine Tests im Projekt"), note: by };
+      if (p.passed === 0) return { title: tr("Kein Test gelaufen"), note: by };
+      return { title: p.passed ? tr("{tests} bestanden", { tests: tests(p.passed) }) : what === "eigen" ? tr("Prüfung bestanden") : tr("Tests bestanden"), note: by };
     case "rot": {
-      const t = what === "typen" ? "Typprüfung schlägt fehl" : what === "bauen" ? "Build schlägt fehl" : p.failed ? `${p.failed} von ${tests(p.failed + (p.passed ?? 0))} ${p.failed === 1 ? "schlägt" : "schlagen"} fehl` : what === "eigen" ? "Prüfung schlägt fehl" : "Tests schlagen fehl";
-      return { title: t, note: p.repaired ? "Auch nach dem Nachbessern. Jetzt entscheidest du." : by };
+      const t = what === "typen" ? tr("Typprüfung schlägt fehl") : what === "bauen" ? tr("Build schlägt fehl") : p.failed ? (p.failed === 1 ? tr("{n} von {tests} schlägt fehl", { n: p.failed, tests: tests(p.failed + (p.passed ?? 0)) }) : tr("{n} von {tests} schlagen fehl", { n: p.failed, tests: tests(p.failed + (p.passed ?? 0)) })) : what === "eigen" ? tr("Prüfung schlägt fehl") : tr("Tests schlagen fehl");
+      return { title: t, note: p.repaired ? tr("Auch nach dem Nachbessern. Jetzt entscheidest du.") : by };
     }
-    case "vorher": return { title: "Prüfung schlägt fehl, aber schon vorher", note: "Auch ohne diese Änderungen. Ob sie etwas kaputt machen, lässt sich so nicht sagen." };
-    case "unklar": return { title: "Nicht geprüft", note: `«${p.check?.command ?? "Der Befehl"}» liess sich nicht zu Ende ausführen.` };
-    case "keine": return { title: "Nicht getestet", note: "Lenzo hat in diesem Projekt keine Tests gefunden." };
-    case "pakete": return { title: "Nicht geprüft: neue Pakete", note: "Die Änderungen brauchen Pakete, die im Projekt noch nicht installiert sind. Installier sie nach dem Übernehmen und teste dann." };
+    case "vorher": return { title: tr("Prüfung schlägt fehl, aber schon vorher"), note: tr("Auch ohne diese Änderungen. Ob sie etwas kaputt machen, lässt sich so nicht sagen.") };
+    case "unklar": return { title: tr("Nicht geprüft"), note: tr("«{command}» liess sich nicht zu Ende ausführen.", { command: p.check?.command ?? tr("Der Befehl") }) };
+    case "keine": return { title: tr("Nicht getestet"), note: tr("Lenzo hat in diesem Projekt keine Tests gefunden.") };
+    case "pakete": return { title: tr("Nicht geprüft: neue Pakete"), note: tr("Die Änderungen brauchen Pakete, die im Projekt noch nicht installiert sind. Installier sie nach dem Übernehmen und teste dann.") };
     case "fragen": return p.changed
-      ? { title: "Der Test-Befehl ist jetzt anders", note: "Er oder seine Skripte wurden geändert, seit du ihn erlaubt hast. Schau ihn dir an, bevor er läuft." }
-      : { title: "Darf Lenzo das prüfen?", note: "Dabei läuft auf deinem Rechner auch Code, den der Agent geschrieben hat." };
+      ? { title: tr("Der Test-Befehl ist jetzt anders"), note: tr("Er oder seine Skripte wurden geändert, seit du ihn erlaubt hast. Schau ihn dir an, bevor er läuft.") }
+      : { title: tr("Darf Lenzo das prüfen?"), note: tr("Dabei läuft auf deinem Rechner auch Code, den der Agent geschrieben hat.") };
   }
 }
 

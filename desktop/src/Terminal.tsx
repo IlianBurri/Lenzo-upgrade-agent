@@ -5,6 +5,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "@xterm/xterm/css/xterm.css";
+import { t } from "./i18n";
 
 /** Shell im Projektordner. Neue Sitzung bei Ordnerwechsel. command: wird nach dem Start eingetippt (z. B. Veröffentlichen).
  *  Markierter Text lässt sich mit einem Klick an den Agenten geben, mit dem du gerade sprichst (to). */
@@ -57,8 +58,8 @@ export function Terminal({ root, command, to, onSend }: { root: string; command?
     <div className="term-wrap">
       <div className="term" ref={host} />
       {picked && onSend && (
-        <button type="button" className="term-send with-icon" title="Der Agent sucht die Ursache und behebt sie" onMouseDown={(e) => e.preventDefault()}
-          onClick={() => { onSend(picked); xterm.current?.clearSelection(); }}><MessageSquare size={14} aria-hidden="true" />An {to} schicken</button>
+        <button type="button" className="term-send with-icon" title={t("Der Agent sucht die Ursache und behebt sie")} onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { onSend(picked); xterm.current?.clearSelection(); }}><MessageSquare size={14} aria-hidden="true" />{t("An {name} schicken", { name: to })}</button>
       )}
     </div>
   );

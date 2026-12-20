@@ -7,13 +7,14 @@ import { insert } from "@milkdown/kit/utils";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import { WIKI_HREF, assetPath, fromEditor, relativeTo, toEditor } from "./wiki";
+import { t } from "./i18n";
 
 export interface WikiEditorHandle { insertMarkdown(md: string): void }
 
 const toBase64 = (file: File) => new Promise<string>((resolve, reject) => {
   const r = new FileReader();
   r.onload = () => resolve(String(r.result));
-  r.onerror = () => reject(new Error("Datei konnte nicht gelesen werden."));
+  r.onerror = () => reject(new Error(t("Datei konnte nicht gelesen werden.")));
   r.readAsDataURL(file);
 });
 
@@ -36,7 +37,7 @@ export const WikiEditor = forwardRef<WikiEditorHandle, { path: string; markdown:
         defaultValue: toEditor(markdown),
         features: { [Crepe.Feature.AI]: false, [Crepe.Feature.TopBar]: false },
         featureConfigs: {
-          [Crepe.Feature.Placeholder]: { text: "Schreib los, oder tippe / für Überschriften, Listen, Tabellen und Bilder" },
+          [Crepe.Feature.Placeholder]: { text: t("Schreib los, oder tippe / für Überschriften, Listen, Tabellen und Bilder") },
           [Crepe.Feature.ImageBlock]: {
             onUpload: async (file: File) => relativeTo(path, await invoke<string>("wiki_attach", { name: file.name, data: await toBase64(file) })),
             proxyDomURL: async (url: string) => {

@@ -7,6 +7,7 @@ import { AppWindow, ArrowLeft, ArrowRight, Bot, ExternalLink, Globe, House, Load
 import { HOME_URL, toUrl } from "./browserUrl";
 import { BrowserLive } from "./BrowserLive";
 import { Routines } from "./Routines";
+import { t } from "./i18n";
 
 interface Visit { url: string; by: string; at: number }
 
@@ -55,17 +56,17 @@ export function Browser({ follow }: { follow?: { url: string; by: string; n: num
       <form className="browser-bar" onSubmit={(e) => { e.preventDefault(); editing.current = false; go(input || HOME_URL); }}>
         <button type="button" className="icon-btn" title="Zurück" aria-label="Zurück" disabled={!open} onClick={() => void nav("back")}><ArrowLeft size={16} /></button>
         <button type="button" className="icon-btn" title="Vorwärts" aria-label="Vorwärts" disabled={!open} onClick={() => void nav("forward")}><ArrowRight size={16} /></button>
-        <button type="button" className="icon-btn" title="Neu laden" aria-label="Neu laden" disabled={!open} onClick={() => void nav("reload")}>{loading ? <LoaderCircle size={16} className="spin" /> : <RotateCw size={15} />}</button>
+        <button type="button" className="icon-btn" title={t("Neu laden")} aria-label={t("Neu laden")} disabled={!open} onClick={() => void nav("reload")}>{loading ? <LoaderCircle size={16} className="spin" /> : <RotateCw size={15} />}</button>
         <button type="button" className="icon-btn" title="Startseite" aria-label="Startseite" onClick={() => go(HOME_URL)}><House size={15} /></button>
         <label className="browser-url">
           <Globe size={14} aria-hidden="true" />
-          <input value={input} spellCheck={false} aria-label="Adresse oder Suche" autoFocus
+          <input value={input} spellCheck={false} aria-label={t("Adresse oder Suche")} autoFocus
             onFocus={(e) => { editing.current = true; e.target.select(); }} onBlur={() => { editing.current = false; }}
-            onChange={(e) => setInput(e.target.value)} placeholder="Adresse oder Suchbegriff, Enter öffnet das Browserfenster" />
+            onChange={(e) => setInput(e.target.value)} placeholder={t("Adresse oder Suchbegriff, Enter öffnet das Browserfenster")} />
         </label>
         {open
-          ? <button type="button" className="with-icon" onClick={() => void nav("close")}><X size={15} aria-hidden="true" />Fenster schliessen</button>
-          : <button type="submit" className="primary-btn with-icon"><AppWindow size={15} aria-hidden="true" />Browser öffnen</button>}
+          ? <button type="button" className="with-icon" onClick={() => void nav("close")}><X size={15} aria-hidden="true" />{t("Fenster schliessen")}</button>
+          : <button type="submit" className="primary-btn with-icon"><AppWindow size={15} aria-hidden="true" />{t("Browser öffnen")}</button>}
       </form>
       {error && <p className="error">{error}</p>}
 
@@ -74,19 +75,19 @@ export function Browser({ follow }: { follow?: { url: string; by: string; n: num
         <div className={`browser-state ${open ? "on" : ""}`}>
           <AppWindow size={30} strokeWidth={1.4} aria-hidden="true" />
           <div>
-            <b>{open ? "Browserfenster ist offen" : "Der Browser öffnet sich in einem eigenen Fenster"}</b>
-            <p className="muted">{open ? current || "Lädt…" : "Gib oben eine Adresse oder einen Suchbegriff ein. Agenten mit Browser-Zugriff zeigen hier, welche Seiten sie gelesen haben."}</p>
+            <b>{open ? t("Browserfenster ist offen") : t("Der Browser öffnet sich in einem eigenen Fenster")}</b>
+            <p className="muted">{open ? current || t("Lädt…") : t("Gib oben eine Adresse oder einen Suchbegriff ein. Agenten mit Browser-Zugriff zeigen hier, welche Seiten sie gelesen haben.")}</p>
           </div>
         </div>
 
         <Routines browserOpen={open} />
 
         <h3 className="browser-h">Verlauf</h3>
-        {visits.length === 0 && <p className="muted">Noch keine Seiten.</p>}
+        {visits.length === 0 && <p className="muted">{t("Noch keine Seiten.")}</p>}
         <ul className="visits">
           {visits.map((v) => (
             <li key={v.url}>
-              <button className="visit" onClick={() => go(v.url, v.by)} title={`${v.url} im Browserfenster öffnen`}>
+              <button className="visit" onClick={() => go(v.url, v.by)} title={t("{url} im Browserfenster öffnen", { url: v.url })}>
                 {v.by ? <span className="visit-by"><Bot size={13} aria-hidden="true" />{v.by}</span> : <Globe size={14} aria-hidden="true" className="muted" />}
                 <span className="visit-url">{v.url.replace(/^https?:\/\//, "")}</span>
                 <span className="muted visit-time">{new Date(v.at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}</span>

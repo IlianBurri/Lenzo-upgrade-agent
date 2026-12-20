@@ -7,6 +7,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles } from "./agentProfiles";
 import { OWN_CHAT, emptyServer, serverProblem, type McpServer } from "./mcp";
 import { ask } from "./Ask";
+import { t } from "./i18n";
 
 /** Schlüssel=Wert pro Zeile, für Umgebungsvariablen und Header */
 const toLines = (m: Record<string, string>) => Object.entries(m).map(([k, v]) => `${k}=${v}`).join("\n");
@@ -44,33 +45,33 @@ export function McpSettings({ version = 0, connected = [], onChange }: { version
     return { ...s, agents: next.length === agents.length + 1 ? [] : next };
   };
 
-  if (list === null) return <p className="muted">Lädt…</p>;
+  if (list === null) return <p className="muted">{t("Lädt…")}</p>;
   const e = editing?.s;
   return (
     <div className="settings-stack">
       {error && <p className="error">{error}</p>}
 
-      <h4>Deine Verbindungen</h4>
-      {list.length === 0 && <p className="muted">Noch keine. Wähl oben im Katalog eine aus.</p>}
+      <h4>{t("Deine Verbindungen")}</h4>
+      {list.length === 0 && <p className="muted">{t("Noch keine. Wähl oben im Katalog eine aus.")}</p>}
       <ul className="mcp-list">
         {list.map((s, i) => (
           <li key={s.name} className={`mcp-item ${s.enabled ? "" : "off"}`}>
             <div className="mcp-item-head">
               {s.kind === "http" ? <Globe size={16} aria-hidden="true" /> : <Server size={16} aria-hidden="true" />}
               <b>{s.name}</b>
-              {s.oauth && <span className={`chip ${connected.includes(s.name) ? "conn-chip-ok" : "conn-chip-off"}`}>{connected.includes(s.name) ? "angemeldet" : "nicht angemeldet"}</span>}
-              {s.tokenFrom === "github" && <span className="chip">über GitHub-Anmeldung</span>}
+              {s.oauth && <span className={`chip ${connected.includes(s.name) ? "conn-chip-ok" : "conn-chip-off"}`}>{connected.includes(s.name) ? t("angemeldet") : t("nicht angemeldet")}</span>}
+              {s.tokenFrom === "github" && <span className="chip">{t("über GitHub-Anmeldung")}</span>}
               <code className="muted mcp-cmd">{s.kind === "http" ? s.url : [s.command, ...s.args].join(" ")}</code>
               <label className="switch" title={s.enabled ? "Ausschalten" : "Einschalten"}>
                 <input type="checkbox" checked={s.enabled} onChange={() => void persist(list.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))} /><span />
               </label>
               <button className="icon-btn" aria-label={`${s.name} bearbeiten`} onClick={() => setEditing({ index: i, s })}><Pencil size={14} /></button>
-              <button className="icon-btn danger" aria-label={`${s.name} entfernen`} onClick={async () => { if (await ask(`«${s.name}» entfernen?`, { danger: true, ok: "Entfernen" })) void persist(list.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
+              <button className="icon-btn danger" aria-label={t("{name} entfernen", { name: s.name })} onClick={async () => { if (await ask(t("«{name}» entfernen?", { name: s.name }), { danger: true, ok: t("Entfernen") })) void persist(list.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
             </div>
             <div className="mcp-agents">
               <span className="muted">Für:</span>
               <button className={`chip ${s.agents.length === 0 ? "on" : ""}`} onClick={() => void persist(list.map((x, j) => (j === i ? { ...x, agents: [] } : x)))}>Alle</button>
-              {[{ id: OWN_CHAT, name: "Dein Chat" }, ...agents].map((a) => {
+              {[{ id: OWN_CHAT, name: t("Dein Chat") }, ...agents].map((a) => {
                 const on = s.agents.length === 0 || s.agents.includes(a.id);
                 return (
                   <button key={a.id} className={`chip agent-chip-sm ${on ? "on" : ""}`} onClick={() => void persist(list.map((x, j) => (j === i ? toggleAgent(x, a.id) : x)))}>
@@ -83,36 +84,36 @@ export function McpSettings({ version = 0, connected = [], onChange }: { version
         ))}
       </ul>
 
-      <h4>Eigener Server</h4>
+      <h4>{t("Eigener Server")}</h4>
       {!editing && (
-        <div><button className="with-icon" onClick={() => setEditing({ index: -1, s: emptyServer() })}><Plus size={14} aria-hidden="true" />Eigenen MCP-Server eintragen</button>
-          <small className="muted"> Für Fortgeschrittene: ein Programm auf deinem Rechner oder eine Adresse im Netz.</small></div>
+        <div><button className="with-icon" onClick={() => setEditing({ index: -1, s: emptyServer() })}><Plus size={14} aria-hidden="true" />{t("Eigenen MCP-Server eintragen")}</button>
+          <small className="muted"> {t("Für Fortgeschrittene: ein Programm auf deinem Rechner oder eine Adresse im Netz.")}</small></div>
       )}
       {editing && e && (
         <form className="mcp-form" onSubmit={(ev) => { ev.preventDefault(); void saveEdit(); }}>
           <div className="mcp-form-head"><b>{editing.index < 0 ? "Neuer Server" : `${e.name} bearbeiten`}</b><button type="button" className="icon-btn" aria-label="Abbrechen" onClick={() => { setEditing(null); setError(""); }}><X size={15} /></button></div>
-          <label className="field">Name<input value={e.name} onChange={(x) => setEditing({ ...editing, s: { ...e, name: x.target.value.toLowerCase() } })} placeholder="z. B. playwright" /></label>
-          <div className="pref-row"><span>Art</span>
+          <label className="field">{t("Name")}<input value={e.name} onChange={(x) => setEditing({ ...editing, s: { ...e, name: x.target.value.toLowerCase() } })} placeholder={t("z. B. playwright")} /></label>
+          <div className="pref-row"><span>{t("Art")}</span>
             <div className="segmented">
-              <button type="button" className={e.kind === "stdio" ? "on" : ""} onClick={() => setEditing({ ...editing, s: { ...e, kind: "stdio" } })}>Programm</button>
-              <button type="button" className={e.kind === "http" ? "on" : ""} onClick={() => setEditing({ ...editing, s: { ...e, kind: "http" } })}>Adresse (HTTP)</button>
+              <button type="button" className={e.kind === "stdio" ? "on" : ""} onClick={() => setEditing({ ...editing, s: { ...e, kind: "stdio" } })}>{t("Programm")}</button>
+              <button type="button" className={e.kind === "http" ? "on" : ""} onClick={() => setEditing({ ...editing, s: { ...e, kind: "http" } })}>{t("Adresse (HTTP)")}</button>
             </div>
           </div>
           {e.kind === "stdio" ? (
             <>
-              <label className="field">Befehl<input value={e.command} onChange={(x) => setEditing({ ...editing, s: { ...e, command: x.target.value } })} placeholder="z. B. npx" /></label>
-              <label className="field">Argumente <small className="muted">(eins pro Zeile)</small><textarea rows={3} value={e.args.join("\n")} onChange={(x) => setEditing({ ...editing, s: { ...e, args: x.target.value.split("\n") } })} /></label>
-              <label className="field">Umgebungsvariablen <small className="muted">(NAME=wert pro Zeile, bleiben auf diesem Gerät)</small><textarea rows={2} value={toLines(e.env)} onChange={(x) => setEditing({ ...editing, s: { ...e, env: fromLines(x.target.value) } })} /></label>
+              <label className="field">{t("Befehl")}<input value={e.command} onChange={(x) => setEditing({ ...editing, s: { ...e, command: x.target.value } })} placeholder={t("z. B. npx")} /></label>
+              <label className="field">{t("Argumente")} <small className="muted">{t("(eins pro Zeile)")}</small><textarea rows={3} value={e.args.join("\n")} onChange={(x) => setEditing({ ...editing, s: { ...e, args: x.target.value.split("\n") } })} /></label>
+              <label className="field">{t("Umgebungsvariablen")} <small className="muted">{t("(NAME=wert pro Zeile, bleiben auf diesem Gerät)")}</small><textarea rows={2} value={toLines(e.env)} onChange={(x) => setEditing({ ...editing, s: { ...e, env: fromLines(x.target.value) } })} /></label>
             </>
           ) : (
             <>
-              <label className="field">Adresse<input value={e.url} onChange={(x) => setEditing({ ...editing, s: { ...e, url: x.target.value } })} placeholder="https://…" /></label>
-              <label className="field">Header <small className="muted">(Name: Wert pro Zeile, z. B. Authorization: Bearer …)</small>
+              <label className="field">{t("Adresse")}<input value={e.url} onChange={(x) => setEditing({ ...editing, s: { ...e, url: x.target.value } })} placeholder="https://…" /></label>
+              <label className="field">Header <small className="muted">{t("(Name: Wert pro Zeile, z. B. Authorization: Bearer …)")}</small>
                 <textarea rows={2} value={Object.entries(e.headers).map(([k, v]) => `${k}: ${v}`).join("\n")} onChange={(x) => setEditing({ ...editing, s: { ...e, headers: fromLines(x.target.value, ":") } })} />
               </label>
             </>
           )}
-          <div className="mcp-form-foot"><button className="primary-btn with-icon"><Check size={15} aria-hidden="true" />Speichern</button></div>
+          <div className="mcp-form-foot"><button className="primary-btn with-icon"><Check size={15} aria-hidden="true" />{t("Speichern")}</button></div>
         </form>
       )}
     </div>

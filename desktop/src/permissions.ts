@@ -1,22 +1,23 @@
 // Rechte pro Agent: was er ohne Rückfrage darf, wofür er fragen muss und was gesperrt ist.
 // Claude Code fragt die App vor jedem Werkzeug (control_request «can_use_tool»); hier fällt die Entscheidung.
 import { redact } from "./redact";
+import { t } from "./i18n";
 
 export type Level = "aus" | "fragen" | "frei";
 export type Area = "dateien" | "befehle" | "web" | "apps";
 export type Perms = Record<Area, Level>;
 
 export const AREAS: { id: Area; label: string; hint: string }[] = [
-  { id: "dateien", label: "Dateien ändern", hint: "Dateien im Projekt anlegen, bearbeiten, löschen. Lesen ist immer erlaubt." },
-  { id: "befehle", label: "Befehle ausführen", hint: "Terminal-Befehle wie npm install oder Tests." },
-  { id: "web", label: "Browser und Web", hint: "Webseiten abrufen und im Web suchen." },
-  { id: "apps", label: "Verbundene Apps", hint: "Kalender, Mail, GitHub und weitere Verbindungen." },
+  { id: "dateien", label: t("Dateien ändern"), hint: t("Dateien im Projekt anlegen, bearbeiten, löschen. Lesen ist immer erlaubt.") },
+  { id: "befehle", label: t("Befehle ausführen"), hint: t("Terminal-Befehle wie npm install oder Tests.") },
+  { id: "web", label: t("Browser und Web"), hint: t("Webseiten abrufen und im Web suchen.") },
+  { id: "apps", label: t("Verbundene Apps"), hint: t("Kalender, Mail, GitHub und weitere Verbindungen.") },
 ];
 
 export const LEVELS: { id: Level; label: string }[] = [
-  { id: "aus", label: "Nein" },
-  { id: "fragen", label: "Fragen" },
-  { id: "frei", label: "Ja" },
+  { id: "aus", label: t("Nein") },
+  { id: "fragen", label: t("Fragen") },
+  { id: "frei", label: t("Ja") },
 ];
 
 /** Dein eigener Chat ohne Agenten-Profil */

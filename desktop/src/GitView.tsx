@@ -8,6 +8,7 @@ import { GitHubWork } from "./GitHubWork";
 import { clearIssues, loadIssues, prDraft } from "./ghTasks";
 import { PrReviews } from "./PrReviews";
 import { PROTECTED_BRANCHES, branchSlug, cleanCommitMessage, commitPrompt, diffKind, type GitStatus } from "./git";
+import { t } from "./i18n";
 
 export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }: {
   root: string; visible: boolean;
@@ -49,13 +50,13 @@ export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }
     setBusy("");
   };
 
-  if (!st) return <div className="gitview"><p className="muted"><LoaderCircle size={14} className="spin" /> Lese Git…</p></div>;
+  if (!st) return <div className="gitview"><p className="muted"><LoaderCircle size={14} className="spin" /> {t("Lese Git…")}</p></div>;
   if (!st.isRepo) {
     return (
       <div className="gitview">
         <h2><GitBranch size={18} aria-hidden="true" /> Git</h2>
-        <p className="muted">Dieses Projekt ist noch kein Git-Repository. Mit Git ist jeder Stand gesichert und du kannst später auf GitHub pushen.</p>
-        <div><button className="primary-btn" disabled={!!busy} onClick={() => void act("init", async () => { await invoke("git_init", { dir: root }); return "Git ist eingerichtet (Branch main)."; })}>Git einrichten</button></div>
+        <p className="muted">{t("Dieses Projekt ist noch kein Git-Repository. Mit Git ist jeder Stand gesichert und du kannst später auf GitHub pushen.")}</p>
+        <div><button className="primary-btn" disabled={!!busy} onClick={() => void act("init", async () => { await invoke("git_init", { dir: root }); return t("Git ist eingerichtet (Branch main)."); })}>{t("Git einrichten")}</button></div>
         {error && <p className="error">{error}</p>}
       </div>
     );
@@ -68,32 +69,32 @@ export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }
     <div className="gitview">
       <div className="git-top">
         <h2><GitBranch size={18} aria-hidden="true" /> Git</h2>
-        <span className="git-branch-chip" title={st.upstream ? `verfolgt ${st.upstream}` : "noch nicht gepusht"}><GitBranch size={13} aria-hidden="true" />{st.branch || "(kein Branch)"}</span>
-        {st.ahead > 0 && <span className="chip">{st.ahead} zum Pushen</span>}
-        {st.behind > 0 && <span className="chip">{st.behind} neuer auf GitHub</span>}
+        <span className="git-branch-chip" title={st.upstream ? t("verfolgt {upstream}", { upstream: st.upstream }) : t("noch nicht gepusht")}><GitBranch size={13} aria-hidden="true" />{st.branch || t("(kein Branch)")}</span>
+        {st.ahead > 0 && <span className="chip">{t("{n} zum Pushen", { n: st.ahead })}</span>}
+        {st.behind > 0 && <span className="chip">{t("{n} neuer auf GitHub", { n: st.behind })}</span>}
         <span className="spacer" />
-        <button className="icon-btn" title="Neu laden" aria-label="Neu laden" onClick={() => void load()}><RefreshCw size={15} /></button>
+        <button className="icon-btn" title={t("Neu laden")} aria-label={t("Neu laden")} onClick={() => void load()}><RefreshCw size={15} /></button>
       </div>
-      {st.remote ? <p className="muted small">origin: {st.remote}</p> : <p className="muted small">Kein Remote eingetragen. Pushen geht erst, wenn das Repo mit GitHub verbunden ist.</p>}
+      {st.remote ? <p className="muted small">origin: {st.remote}</p> : <p className="muted small">{t("Kein Remote eingetragen. Pushen geht erst, wenn das Repo mit GitHub verbunden ist.")}</p>}
 
       <div className="git-branch-row">
-        <select value={st.branch} disabled={!!busy} onChange={(e) => void act("switch", () => invoke("git_switch", { dir: root, name: e.target.value, create: false }))} aria-label="Branch wechseln">
+        <select value={st.branch} disabled={!!busy} onChange={(e) => void act("switch", () => invoke("git_switch", { dir: root, name: e.target.value, create: false }))} aria-label={t("Branch wechseln")}>
           {[...new Set([st.branch, ...branches])].filter(Boolean).map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
-        <input value={newBranch} onChange={(e) => setNewBranch(e.target.value)} placeholder="Neuer Branch, z. B. «Login-Seite bauen»" />
+        <input value={newBranch} onChange={(e) => setNewBranch(e.target.value)} placeholder={t("Neuer Branch, z. B. «Login-Seite bauen»")} />
         <button className="with-icon" disabled={!newBranch.trim() || !!busy} onClick={() => void act("branch", async () => {
           const name = newBranch.includes("/") || /^[a-z0-9._-]+$/.test(newBranch) ? newBranch.trim() : branchSlug(newBranch);
           await invoke("git_switch", { dir: root, name, create: true });
           setNewBranch("");
-          return `Branch «${name}» angelegt. Deine Änderungen kommen mit.`;
-        })}><Plus size={14} aria-hidden="true" />Branch anlegen</button>
+          return t("Branch «{name}» angelegt. Deine Änderungen kommen mit.", { name });
+        })}><Plus size={14} aria-hidden="true" />{t("Branch anlegen")}</button>
       </div>
-      {onMain && <p className="git-warn">Du bist auf «{st.branch}». Committen geht, aber pushen nur von einem eigenen Branch. Leg oben einen an.</p>}
+      {onMain && <p className="git-warn">{t("Du bist auf «{branch}». Committen geht, aber pushen nur von einem eigenen Branch. Leg oben einen an.", { branch: st.branch })}</p>}
 
       <div className="git-grid">
         <section className="git-files">
-          <h3>Änderungen <small className="muted">{st.files.length}</small></h3>
-          {st.files.length === 0 && <p className="muted">Alles gespeichert, nichts Neues.</p>}
+          <h3>{t("Änderungen")} <small className="muted">{st.files.length}</small></h3>
+          {st.files.length === 0 && <p className="muted">{t("Alles gespeichert, nichts Neues.")}</p>}
           <ul>
             {st.files.map((f) => {
               const { icon: Icon, color } = fileIcon(f.path.split("/").pop() ?? f.path);
@@ -108,7 +109,7 @@ export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }
           </ul>
           {st.files.length > 0 && (
             <div className="git-commit">
-              <textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Was hast du geändert? (Commit-Nachricht)" />
+              <textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("Was hast du geändert? (Commit-Nachricht)")} />
               <div className="git-actions">
                 <button className="with-icon" disabled={!!busy} onClick={() => void act("ki", async () => {
                   const summary = await invoke<string>("git_diff_summary", { dir: root });
@@ -117,7 +118,7 @@ export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }
                 <button className="primary-btn with-icon" disabled={!message.trim() || !!busy} onClick={() => void act("commit", async () => {
                   await invoke("git_commit", { dir: root, message });
                   setMessage(""); setSelected(null);
-                  return "Committet.";
+                  return t("Committet.");
                 })}><GitCommitHorizontal size={14} aria-hidden="true" />Committen</button>
               </div>
             </div>
@@ -127,28 +128,28 @@ export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }
         <section className="git-diff">
           {selected ? (
             <pre>{diff.split("\n").map((l, i) => <span key={i} className={`d-${diffKind(l)}`}>{l || " "}{"\n"}</span>)}</pre>
-          ) : <p className="muted git-diff-empty">Datei links anklicken, um die Unterschiede zu sehen.</p>}
+          ) : <p className="muted git-diff-empty">{t("Datei links anklicken, um die Unterschiede zu sehen.")}</p>}
         </section>
       </div>
 
       <div className="git-actions git-bottom">
-        <button className="with-icon" disabled={onMain || !st.remote || !!busy} title={onMain ? "Nicht direkt auf main pushen" : ""} onClick={() => void act("push", async () => {
+        <button className="with-icon" disabled={onMain || !st.remote || !!busy} title={onMain ? t("Nicht direkt auf main pushen") : ""} onClick={() => void act("push", async () => {
           const b = await invoke<string>("git_push", { dir: root });
           setPushes((n) => n + 1);
-          return `«${b}» ist gepusht.`;
+          return t("«{branch}» ist gepusht.", { branch: b });
         })}>{busy === "push" ? <LoaderCircle size={14} className="spin" /> : <CloudUpload size={14} aria-hidden="true" />}Pushen</button>
         {isGithub && !onMain && (pr === null
-          ? <button className="with-icon" disabled={!!busy} onClick={() => setPr(prDraft(loadIssues(root, st.branch), message.split("\n")[0] || st.branch))}><GitPullRequest size={14} aria-hidden="true" />Pull Request öffnen</button>
+          ? <button className="with-icon" disabled={!!busy} onClick={() => setPr(prDraft(loadIssues(root, st.branch), message.split("\n")[0] || st.branch))}><GitPullRequest size={14} aria-hidden="true" />{t("Pull Request öffnen")}</button>
           : (
             <form className="git-pr" onSubmit={(e) => { e.preventDefault(); void act("pr", async () => {
               const url = await invoke<string>("gh_create_pr", { dir: root, title: pr.title, body: pr.body });
               setPr(null);
               clearIssues(root, st.branch);
               void invoke("browser_open", { url });
-              return `Pull Request geöffnet: ${url}`;
+              return t("Pull Request geöffnet: {url}", { url });
             }); }}>
               <input value={pr.title} onChange={(e) => setPr({ ...pr, title: e.target.value })} placeholder="Titel" />
-              <textarea rows={2} value={pr.body} onChange={(e) => setPr({ ...pr, body: e.target.value })} placeholder="Beschreibung (optional)" />
+              <textarea rows={2} value={pr.body} onChange={(e) => setPr({ ...pr, body: e.target.value })} placeholder={t("Beschreibung (optional)")} />
               <div className="git-actions">
                 <button type="button" onClick={() => setPr(null)}>Abbrechen</button>
                 <button className="primary-btn with-icon" disabled={!!busy}><Check size={14} aria-hidden="true" />Erstellen</button>
@@ -159,7 +160,7 @@ export function GitView({ root, visible, agents, agent, onTask, onOpenSettings }
       {note && <p className="ok-msg">{note}</p>}
       {isGithub && <GitHubWork root={root} branch={st.branch} head={`${st.branch}:${st.upstream}:${pushes}`} agents={agents} agent={agent} onTask={onTask} onBranch={load} onOpenSettings={onOpenSettings} />}
       {isGithub && <PrReviews root={root} />}
-      {error && <p className="error">{error}{/GitHub|Anmeldung|verbunden/.test(error) && onOpenSettings && <button className="link-btn" onClick={onOpenSettings}>GitHub verbinden</button>}</p>}
+      {error && <p className="error">{error}{/GitHub|Anmeldung|verbunden/.test(error) && onOpenSettings && <button className="link-btn" onClick={onOpenSettings}>{t("GitHub verbinden")}</button>}</p>}
     </div>
   );
 }

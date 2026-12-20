@@ -46,4 +46,10 @@ export function t(de: string, vars?: Record<string, string | number>): string {
 }
 
 /** Zahl im Format der Sprache */
-export const num = (n: number) => n.toLocaleString(lang === "de" ? "de-CH" : lang === "zh" ? "zh-CN" : "en-US");
+export const num = (n: number) => n.toLocaleString(locale());
+
+/** Locale für Datum und Zahl, passend zur Sprache */
+export const locale = () => (lang === "de" ? "de-CH" : lang === "zh" ? "zh-CN" : "en-US");
+
+/** Tastenkürzel in der Sprache: «Strg K» → «Ctrl K» */
+export const keyLabel = (k: string) => k.replace("Strg", t("Strg")).replace("Umschalt", t("Umschalt"));

@@ -12,6 +12,7 @@ import { ContactsView, localToday } from "./ContactsView";
 import { CONTACTS_DIR, STAGES, addNote, contactsFrom, newContact, notesOf, toContact } from "./contacts";
 import { PRIORITIES, STATUSES, milestonesFrom, newMilestone, newTicket, projectsIn, setField, splitFront, ticketsFrom, toTicket, withBody, type Milestone } from "./tickets";
 import { ask, askText } from "./Ask";
+import { t } from "./i18n";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
@@ -119,7 +120,7 @@ export function WissenView({ visible }: { visible: boolean }) {
   const projectNow = () => ticketProject || (current && current.includes("/") && !current.startsWith(`${CONTACTS_DIR}/`) ? current.split("/")[0] : "");
   const createMilestone = async (name: string, date: string) => {
     const m = newMilestone(name, projectNow(), date);
-    if (contentsRef.current[m.path] !== undefined) { setError(`«${name}» gibt es schon.`); return; }
+    if (contentsRef.current[m.path] !== undefined) { setError(t("«{name}» gibt es schon.", { name })); return; }
     try { await addFile(m.path, m.content); } catch (e) { setError(String(e)); }
   };
   // Meilenstein öffnen: hat er noch keine Seite (nur in Tickets genannt), wird sie angelegt
@@ -130,7 +131,7 @@ export function WissenView({ visible }: { visible: boolean }) {
   };
   const createContact = async (name: string, company: string, email: string) => {
     const c = newContact(name, company, email);
-    if (contentsRef.current[c.path] !== undefined) { setError(`«${name}» gibt es schon.`); return; }
+    if (contentsRef.current[c.path] !== undefined) { setError(t("«{name}» gibt es schon.", { name })); return; }
     try { await addFile(c.path, c.content); await open(c.path); } catch (e) { setError(String(e)); }
   };
   // Notiz in den Verlauf eines Kontakts: Text der Seite ändert sich, darum den Editor neu laden
@@ -153,7 +154,7 @@ export function WissenView({ visible }: { visible: boolean }) {
 
   const newPage = async (dir = current ? dirOf(current) : "") => { await open(freePage(dir, pages)); };
   const newFolder = async () => {
-    const name = (await askText("Name des Ordners", "z. B. ein Projekt wie «Lenzo»"))?.trim();
+    const name = (await askText(t("Name des Ordners"), t("z. B. ein Projekt wie «Lenzo»")))?.trim();
     if (!name) return;
     try {
       await invoke("wiki_mkdir", { path: name });
@@ -184,7 +185,7 @@ export function WissenView({ visible }: { visible: boolean }) {
     } catch (e) { setError(String(e)); setTitle(nameOf(current)); }
   };
   const remove = async () => {
-    if (!current || !(await ask(`«${titleOf(current)}» in den Papierkorb des Wissens legen?`, { danger: true, ok: "In den Papierkorb" }))) return;
+    if (!current || !(await ask(t("«{name}» in den Papierkorb des Wissens legen?", { name: titleOf(current) }), { danger: true, ok: t("In den Papierkorb") }))) return;
     try { await invoke("wiki_trash", { path: current }); setCurrent(null); await load(); } catch (e) { setError(String(e)); }
   };
 
@@ -241,8 +242,8 @@ export function WissenView({ visible }: { visible: boolean }) {
         <div className="wissen-side-head">
           <b>Wissen</b>
           <span className="spacer" />
-          <button className="icon-btn" title="Neuer Ordner (z. B. für ein Projekt)" aria-label="Neuer Ordner" onClick={() => void newFolder()}><FolderPlus size={15} /></button>
-          <button className="icon-btn" title="Neue Seite" aria-label="Neue Seite" onClick={() => void newPage()}><Plus size={16} /></button>
+          <button className="icon-btn" title={t("Neuer Ordner (z. B. für ein Projekt)")} aria-label={t("Neuer Ordner")} onClick={() => void newFolder()}><FolderPlus size={15} /></button>
+          <button className="icon-btn" title={t("Neue Seite")} aria-label={t("Neue Seite")} onClick={() => void newPage()}><Plus size={16} /></button>
         </div>
         <div className="segmented wissen-mode" role="tablist" aria-label="Bereich">
           <button role="tab" aria-selected={mode === "seiten"} className={mode === "seiten" ? "on" : ""} onClick={() => setMode("seiten")}>Seiten</button>
@@ -252,12 +253,12 @@ export function WissenView({ visible }: { visible: boolean }) {
         </div>
         <label className="wissen-search">
           <Search size={13} aria-hidden="true" />
-          <input value={query} placeholder="Suchen" aria-label="Im Wissen suchen" onChange={(e) => setQuery(e.target.value)} />
-          {query && <button className="icon-btn" aria-label="Suche leeren" onClick={() => setQuery("")}><X size={12} /></button>}
+          <input value={query} placeholder={t("Suchen")} aria-label={t("Im Wissen suchen")} onChange={(e) => setQuery(e.target.value)} />
+          {query && <button className="icon-btn" aria-label={t("Suche leeren")} onClick={() => setQuery("")}><X size={12} /></button>}
         </label>
         {hits ? (
           <ul className="wissen-hits">
-            {hits.length === 0 && <li className="muted">Nichts gefunden.</li>}
+            {hits.length === 0 && <li className="muted">{t("Nichts gefunden.")}</li>}
             {hits.slice(0, 60).map((h, i) => (
               <li key={i}><button onClick={() => void open(h.path)}><b>{titleOf(h.path)}</b><small className="muted">{h.text}</small></button></li>
             ))}
@@ -297,29 +298,29 @@ export function WissenView({ visible }: { visible: boolean }) {
         ) : current && contents[current] !== undefined ? (
           <>
             <div className="wissen-head">
-              <input className="wissen-title" value={title} aria-label="Titel der Seite" onChange={(e) => setTitle(e.target.value)}
+              <input className="wissen-title" value={title} aria-label={t("Titel der Seite")} onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => void rename()} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
               <small className="muted">{dirOf(current) || "Wissen"} · {status}</small>
-              <button className="icon-btn" title="In den Papierkorb" aria-label="Seite löschen" onClick={() => void remove()}><Trash2 size={15} /></button>
+              <button className="icon-btn" title={t("In den Papierkorb")} aria-label={t("Seite löschen")} onClick={() => void remove()}><Trash2 size={15} /></button>
             </div>
             {ticket && (
               <div className="ticket-props">
                 <button className="link" onClick={() => setMode("tickets")}><ArrowLeft size={13} aria-hidden="true" /> Board</button>
                 <span className="muted"><SquareCheck size={13} aria-hidden="true" /> {ticket.id}</span>
-                <label>Status <select value={ticket.status} onChange={(e) => void setProp(ticket.path, "status", e.target.value)}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-                <label>Priorität <select value={ticket.priority} onChange={(e) => void setProp(ticket.path, "prioritaet", e.target.value)}>{PRIORITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-                <label>Meilenstein <PropInput key={`m${ticket.path}`} value={ticket.milestone} list="wissen-milestones" placeholder="keiner" onSave={(v) => void setProp(ticket.path, "meilenstein", v)} /></label>
-                <label>Labels <PropInput key={`l${ticket.path}`} value={ticket.labels.join(", ")} placeholder="z. B. ui, bug" onSave={(v) => void setProp(ticket.path, "labels", v.split(",").map((x) => x.trim()).filter(Boolean))} /></label>
+                <label>{t("Status")} <select value={ticket.status} onChange={(e) => void setProp(ticket.path, "status", e.target.value)}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                <label>{t("Priorität")} <select value={ticket.priority} onChange={(e) => void setProp(ticket.path, "prioritaet", e.target.value)}>{PRIORITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                <label>{t("Meilenstein")} <PropInput key={`m${ticket.path}`} value={ticket.milestone} list="wissen-milestones" placeholder={t("keiner")} onSave={(v) => void setProp(ticket.path, "meilenstein", v)} /></label>
+                <label>Labels <PropInput key={`l${ticket.path}`} value={ticket.labels.join(", ")} placeholder={t("z. B. ui, bug")} onSave={(v) => void setProp(ticket.path, "labels", v.split(",").map((x) => x.trim()).filter(Boolean))} /></label>
                 <datalist id="wissen-milestones">{milestoneNames.map((m) => <option key={m} value={m} />)}</datalist>
               </div>
             )}
             {milestone && (
               <div className="ticket-props">
                 <button className="link" onClick={() => setMode("roadmap")}><ArrowLeft size={13} aria-hidden="true" /> Roadmap</button>
-                <span className="muted"><Flag size={13} aria-hidden="true" /> Meilenstein</span>
-                <label>Zieldatum <input type="date" value={milestone.date} onChange={(e) => void setProp(current, "ziel", e.target.value)} /></label>
-                <span>{milestone.tickets.length ? `${milestone.done} von ${milestone.tickets.length} Tickets erledigt` : "Noch keine Tickets"}</span>
-                {milestone.tickets.length > 0 && <button className="link" onClick={() => { setTicketProject(milestone.project); setMilestoneFilter(milestone.name); setMode("tickets"); }}>Tickets anzeigen</button>}
+                <span className="muted"><Flag size={13} aria-hidden="true" /> {t("Meilenstein")}</span>
+                <label>{t("Zieldatum")} <input type="date" value={milestone.date} onChange={(e) => void setProp(current, "ziel", e.target.value)} /></label>
+                <span>{milestone.tickets.length ? t("{done} von {total} Tickets erledigt", { done: milestone.done, total: milestone.tickets.length }) : t("Noch keine Tickets")}</span>
+                {milestone.tickets.length > 0 && <button className="link" onClick={() => { setTicketProject(milestone.project); setMilestoneFilter(milestone.name); setMode("tickets"); }}>{t("Tickets anzeigen")}</button>}
               </div>
             )}
             {contact && (
@@ -327,37 +328,37 @@ export function WissenView({ visible }: { visible: boolean }) {
                 <div className="ticket-props contact-props">
                   <button className="link" onClick={() => setMode("kontakte")}><ArrowLeft size={13} aria-hidden="true" /> Kontakte</button>
                   <span className="muted"><UserRound size={13} aria-hidden="true" /> Kontakt</span>
-                  <label>Status <select value={contact.stage} onChange={(e) => void setProp(contact.path, "status", e.target.value)}>{STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                  <label>{t("Status")} <select value={contact.stage} onChange={(e) => void setProp(contact.path, "status", e.target.value)}>{STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
                   <label>Firma <PropInput key={`f${contact.path}`} value={contact.company} placeholder="–" onSave={(v) => void setProp(contact.path, "firma", v)} /></label>
                   <label>Rolle <PropInput key={`r${contact.path}`} value={contact.role} placeholder="–" onSave={(v) => void setProp(contact.path, "rolle", v)} /></label>
                   <label>E-Mail <PropInput key={`e${contact.path}`} value={contact.email} placeholder="–" onSave={(v) => void setProp(contact.path, "email", v)} />
-                    {contact.email && <button className="icon-btn" title="E-Mail-Adresse kopieren" aria-label="E-Mail-Adresse kopieren" onClick={() => void navigator.clipboard.writeText(contact.email).then(() => setStatus("Kopiert"))}><Copy size={12} /></button>}
+                    {contact.email && <button className="icon-btn" title={t("E-Mail-Adresse kopieren")} aria-label={t("E-Mail-Adresse kopieren")} onClick={() => void navigator.clipboard.writeText(contact.email).then(() => setStatus(t("Kopiert")))}><Copy size={12} /></button>}
                   </label>
                   <label>Telefon <PropInput key={`t${contact.path}`} value={contact.phone} placeholder="–" onSave={(v) => void setProp(contact.path, "telefon", v)} /></label>
-                  <label>Nächster Kontakt <input type="date" value={contact.next} onChange={(e) => void setProp(contact.path, "naechster", e.target.value)} /></label>
-                  <label>Was <PropInput key={`s${contact.path}`} value={contact.nextNote} placeholder="z. B. Offerte nachfassen" onSave={(v) => void setProp(contact.path, "schritt", v)} /></label>
-                  <label>Projekte <PropInput key={`p${contact.path}`} value={contact.projects.join(", ")} list="wissen-projects" placeholder="z. B. Lenzo" onSave={(v) => void setProp(contact.path, "projekte", v.split(",").map((x) => x.trim()).filter(Boolean))} /></label>
+                  <label>{t("Nächster Kontakt")} <input type="date" value={contact.next} onChange={(e) => void setProp(contact.path, "naechster", e.target.value)} /></label>
+                  <label>{t("Was")} <PropInput key={`s${contact.path}`} value={contact.nextNote} placeholder={t("z. B. Offerte nachfassen")} onSave={(v) => void setProp(contact.path, "schritt", v)} /></label>
+                  <label>{t("Projekte")} <PropInput key={`p${contact.path}`} value={contact.projects.join(", ")} list="wissen-projects" placeholder={t("z. B. Lenzo")} onSave={(v) => void setProp(contact.path, "projekte", v.split(",").map((x) => x.trim()).filter(Boolean))} /></label>
                   <datalist id="wissen-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist>
                 </div>
                 <form className="contact-note" onSubmit={(e) => { e.preventDefault(); void saveNote(contact.path); }}>
-                  <input value={note} placeholder={`Was war mit ${contact.name}? (kommt in den Verlauf, mit dem heutigen Datum)`} aria-label="Notiz zum Kontakt" onChange={(e) => setNote(e.target.value)} />
+                  <input value={note} placeholder={t("Was war mit {name}? (kommt in den Verlauf, mit dem heutigen Datum)", { name: contact.name })} aria-label={t("Notiz zum Kontakt")} onChange={(e) => setNote(e.target.value)} />
                   <button className="primary-btn" type="submit" disabled={!note.trim()}>Notieren</button>
-                  {notesOf(contents[current]).length > 0 && <small className="muted">{notesOf(contents[current]).length} Einträge im Verlauf</small>}
+                  {notesOf(contents[current]).length > 0 && <small className="muted">{t("{n} Einträge im Verlauf", { n: notesOf(contents[current]).length })}</small>}
                 </form>
               </>
             )}
             <WikiEditor key={`${current}:${rev}`} ref={editor} path={current} markdown={splitFront(contents[current]).body} onChange={change} onOpenLink={(t) => void open(resolveLink(t, current, pages).path)} onError={setError} />
           </>
-        ) : <div className="empty muted">Wähle links eine Seite oder leg mit + eine neue an.</div>}
+        ) : <div className="empty muted">{t("Wähle links eine Seite oder leg mit + eine neue an.")}</div>}
       </main>
 
       {current && mode === "seiten" && (
         <aside className="wissen-links">
-          <h4><Link2 size={13} aria-hidden="true" /> Verlinkt von</h4>
-          {back.length === 0 ? <p className="muted">Noch keine Seite verlinkt hierher. Schreib irgendwo [[{titleOf(current)}]].</p>
+          <h4><Link2 size={13} aria-hidden="true" /> {t("Verlinkt von")}</h4>
+          {back.length === 0 ? <p className="muted">{t("Noch keine Seite verlinkt hierher. Schreib irgendwo {link}.", { link: `[[${titleOf(current)}]]` })}</p>
             : <ul>{back.map((p) => <li key={p}><button onClick={() => void open(p)}>{titleOf(p)}</button></li>)}</ul>}
-          <h4>Links auf</h4>
-          {out.length === 0 ? <p className="muted">Keine Links auf andere Seiten.</p>
+          <h4>{t("Links auf")}</h4>
+          {out.length === 0 ? <p className="muted">{t("Keine Links auf andere Seiten.")}</p>
             : <ul>{out.map((l) => <li key={l.t}><button className={l.exists ? "" : "missing"} title={l.exists ? l.path : "Gibt es noch nicht, Klick legt sie an"} onClick={() => void open(l.path)}>{l.t}</button></li>)}</ul>}
         </aside>
       )}

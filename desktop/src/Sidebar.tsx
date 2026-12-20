@@ -132,7 +132,7 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
                 <div className={`side-row${here && (shut || current.person === null) ? " on" : ""}`}
                   onContextMenu={(e) => { e.preventDefault(); onProjectMenu(e.clientX, e.clientY, p.id); }}
                   onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }} onAuxClick={(e) => { if (e.button === 1) onCloseProject(p.id); }}>
-                  <button className={`side-fold${shut ? "" : " open"}`} aria-expanded={!shut} aria-label={shut ? `Agenten von ${p.name} zeigen` : `Agenten von ${p.name} ausblenden`} onClick={() => fold(p.root)}><ChevronRight size={13} aria-hidden="true" /></button>
+                  <button className={`side-fold${shut ? "" : " open"}`} aria-expanded={!shut} aria-label={shut ? t("Agenten von {name} zeigen", { name: p.name }) : t("Agenten von {name} ausblenden", { name: p.name })} onClick={() => fold(p.root)}><ChevronRight size={13} aria-hidden="true" /></button>
                   <button className="side-item side-name" title={p.root} onClick={() => onProject(p.id)}>
                     <span className="side-label">{p.name}</span>
                     {p.draft && <span className="draft-badge small">{t("Entwurf")}</span>}
@@ -160,14 +160,14 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
                       {r.files > 0 && <span className="side-member-files">{r.files === 1 ? t("1 Datei") : t("{n} Dateien", { n: r.files })}{r.conflicts ? ` · ${t("{n} gleich", { n: r.conflicts })}` : ""}</span>}
                     </button>
                     {r.agents.map((a) => (
-                      <button key={a.id} className={`side-item ${p.remoteWin?.member === r.member && p.remoteWin.agent === a.id ? "on" : ""}`} title={`Chat von ${a.name} mitlesen`} onClick={() => onRemote(p.id, r.member, a.id)}>
+                      <button key={a.id} className={`side-item ${p.remoteWin?.member === r.member && p.remoteWin.agent === a.id ? "on" : ""}`} title={t("Chat von {name} mitlesen", { name: a.name })} onClick={() => onRemote(p.id, r.member, a.id)}>
                         <AgentAvatar name={a.name} avatar={a.avatar ? { icon: a.avatar.icon as AvatarIcon | undefined, color: a.avatar.color } : undefined} size={18} mood={moodOf(markOf(a.status))} />
-                        <span className="side-label side-two">{a.name}{a.workingFor ? <small>für {a.workingFor}</small> : null}</span>
+                        <span className="side-label side-two">{a.name}{a.workingFor ? <small>{t("für {name}", { name: a.workingFor })}</small> : null}</span>
                         <MarkText mark={markOf(a.status)} />
                       </button>
                     ))}
                     {r.sessions.map((s) => (
-                      <button key={s.doc} className="side-item" title={`${r.name} bearbeitet «${s.title}» gemeinsam. Klick zum Mitmachen.`} onClick={() => onJoinDoc(p.id, s.doc)}>
+                      <button key={s.doc} className="side-item" title={t("{name} bearbeitet «{title}» gemeinsam. Klick zum Mitmachen.", { name: r.name, title: s.title })} onClick={() => onJoinDoc(p.id, s.doc)}>
                         <Users size={15} aria-hidden="true" className="side-icon" /><span className="side-label side-two">{s.title}<small>{t("mitmachen")}</small></span>
                       </button>
                     ))}
@@ -198,7 +198,7 @@ export function Sidebar({ page, inbox, asks, onAsk, projects, current, recent, s
         <div className="side-account">
           <button ref={account.anchor} className="side-item" aria-haspopup="menu" aria-expanded={account.open} onClick={() => account.setOpen(!account.open)}>
             <CircleUserRound size={16} strokeWidth={1.8} aria-hidden="true" className="side-icon" /><span className="side-label">{name}</span>
-            {inbox > 0 && <span className="side-count" aria-label={`${inbox} Fragen und Freigaben offen`}>{inbox}</span>}
+            {inbox > 0 && <span className="side-count" aria-label={t("{n} Fragen und Freigaben offen", { n: inbox })}>{inbox}</span>}
           </button>
           <button className="icon-btn" title={t("Einstellungen (Strg ,)")} aria-label={t("Einstellungen")} onClick={() => onSettings()}><SettingsIcon size={16} strokeWidth={1.8} aria-hidden="true" /></button>
         </div>

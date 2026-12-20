@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Braces, Circle, Play, Square, Trash2, X } from "lucide-react";
 import { describeStep, fieldsOf, makeField, newRoutine, tidy, type Routine, type Step } from "./routine";
 import { ask as askUser } from "./Ask";
+import { t } from "./i18n";
 
 export function Routines({ browserOpen }: { browserOpen: boolean }) {
   const [list, setList] = useState<Routine[]>([]);
@@ -34,15 +35,15 @@ export function Routines({ browserOpen }: { browserOpen: boolean }) {
   });
   const save = () => run(async () => {
     if (!draft) return;
-    if (!draft.name.trim()) throw new Error("Gib der Routine einen Namen.");
+    if (!draft.name.trim()) throw new Error(t("Gib der Routine einen Namen."));
     if (list.some((r) => r.name.toLowerCase() === draft.name.trim().toLowerCase())) throw new Error("Diesen Namen gibt es schon.");
     await invoke("routines_save", { list: [...list, newRoutine(draft.name, draft.steps, draft.note)] });
     setDraft(null);
     await load();
-    setMsg(`Routine «${draft.name.trim()}» gespeichert. Agenten können sie jetzt auch abspielen.`);
+    setMsg(t("Routine «{name}» gespeichert. Agenten können sie jetzt auch abspielen.", { name: draft.name.trim() }));
   });
   const remove = (name: string) => run(async () => {
-    if (!(await askUser(`Routine «${name}» löschen?`, { danger: true, ok: "Löschen" }))) return;
+    if (!(await askUser(t("Routine «{name}» löschen?", { name }), { danger: true, ok: t("Löschen") }))) return;
     await invoke("routines_save", { list: list.filter((r) => r.name !== name) });
     await load();
   });
@@ -60,19 +61,19 @@ export function Routines({ browserOpen }: { browserOpen: boolean }) {
         <span className="spacer" />
         {recording
           ? <button className="danger with-icon" onClick={stop}><Square size={13} fill="currentColor" aria-hidden="true" />Aufnahme beenden ({count})</button>
-          : <button className="with-icon" disabled={!browserOpen || !!playing} title={browserOpen ? "Klick dich im Browser durch, Lenzo merkt sich die Schritte" : "Öffne zuerst die Seite, auf der die Routine beginnt"} onClick={start}>
+          : <button className="with-icon" disabled={!browserOpen || !!playing} title={browserOpen ? t("Klick dich im Browser durch, Lenzo merkt sich die Schritte") : t("Öffne zuerst die Seite, auf der die Routine beginnt")} onClick={start}>
               <Circle size={12} fill="#ff3b30" color="#ff3b30" aria-hidden="true" />Aufzeichnen
             </button>}
       </div>
-      {recording && <p className="muted routines-note">Lenzo zeichnet auf. Passwörter und Zahlungsdaten werden nie gespeichert, die gibst du beim Abspielen selbst ein.</p>}
+      {recording && <p className="muted routines-note">{t("Lenzo zeichnet auf. Passwörter und Zahlungsdaten werden nie gespeichert, die gibst du beim Abspielen selbst ein.")}</p>}
       {msg && <p className="ok-msg">{msg}</p>}
       {error && <p className="error">{error}</p>}
 
       {draft && (
         <div className="routine-draft">
           <div className="routine-draft-fields">
-            <input autoFocus value={draft.name} placeholder="Name, z. B. Monatsbericht holen" aria-label="Name der Routine" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-            <input value={draft.note} placeholder="Wofür? (optional, hilft den Agenten)" aria-label="Beschreibung" onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+            <input autoFocus value={draft.name} placeholder={t("Name, z. B. Monatsbericht holen")} aria-label={t("Name der Routine")} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <input value={draft.note} placeholder={t("Wofür? (optional, hilft den Agenten)")} aria-label={t("Beschreibung")} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
           </div>
           <ol className="routine-steps">
             {draft.steps.map((s, i) => (
@@ -80,13 +81,13 @@ export function Routines({ browserOpen }: { browserOpen: boolean }) {
                 <span>{describeStep(s)}</span>
                 {fieldAt?.index === i ? (
                   <form className="routine-field" onSubmit={(e) => { e.preventDefault(); setDraft({ ...draft, steps: makeField(draft.steps, i, fieldAt.name) }); setFieldAt(null); }}>
-                    <input autoFocus value={fieldAt.name} placeholder="Feldname, z. B. monat" aria-label="Feldname" onChange={(e) => setFieldAt({ index: i, name: e.target.value })} />
+                    <input autoFocus value={fieldAt.name} placeholder={t("Feldname, z. B. monat")} aria-label={t("Feldname")} onChange={(e) => setFieldAt({ index: i, name: e.target.value })} />
                     <button disabled={!fieldAt.name.trim()}>OK</button>
                   </form>
                 ) : ((s.a === "type" && !s.secret) || s.a === "select") && (
-                  <button className="icon-btn" title="Wert beim Abspielen jedes Mal abfragen (Feld)" aria-label="Als Feld" onClick={() => setFieldAt({ index: i, name: "" })}><Braces size={14} /></button>
+                  <button className="icon-btn" title={t("Wert beim Abspielen jedes Mal abfragen (Feld)")} aria-label={t("Als Feld")} onClick={() => setFieldAt({ index: i, name: "" })}><Braces size={14} /></button>
                 )}
-                <button className="icon-btn" title="Schritt entfernen" aria-label="Schritt entfernen" onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) })}><X size={14} /></button>
+                <button className="icon-btn" title={t("Schritt entfernen")} aria-label={t("Schritt entfernen")} onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) })}><X size={14} /></button>
               </li>
             ))}
           </ol>
@@ -98,7 +99,7 @@ export function Routines({ browserOpen }: { browserOpen: boolean }) {
         </div>
       )}
 
-      {list.length === 0 && !draft && !recording && <p className="muted">Noch keine Routinen. Öffne eine Seite und klick auf «Aufzeichnen».</p>}
+      {list.length === 0 && !draft && !recording && <p className="muted">{t("Noch keine Routinen. Öffne eine Seite und klick auf «Aufzeichnen».")}</p>}
       <ul className="routine-list">
         {list.map((r) => (
           <li key={r.name}>
@@ -106,7 +107,7 @@ export function Routines({ browserOpen }: { browserOpen: boolean }) {
             {playing === r.name
               ? <button className="danger with-icon" onClick={() => void invoke("browser_routine_stop")}><Square size={12} fill="currentColor" aria-hidden="true" />Stoppen</button>
               : <button className="primary-btn with-icon" disabled={!!playing || recording} onClick={() => (r.fields.length ? (setValues({}), setAsk(r)) : play(r, {}))}><Play size={13} aria-hidden="true" />Abspielen</button>}
-            <button className="icon-btn" title="Löschen" aria-label={`${r.name} löschen`} disabled={!!playing} onClick={() => remove(r.name)}><Trash2 size={14} /></button>
+            <button className="icon-btn" title={t("Löschen")} aria-label={t("{name} löschen", { name: r.name })} disabled={!!playing} onClick={() => remove(r.name)}><Trash2 size={14} /></button>
             {ask?.name === r.name && (
               <form className="routine-ask" onSubmit={(e) => { e.preventDefault(); play(r, values); }}>
                 {r.fields.map((f, i) => <label key={f} className="field">{f}<input autoFocus={i === 0} value={values[f] ?? ""} onChange={(e) => setValues({ ...values, [f]: e.target.value })} /></label>)}

@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { pickFolder } from "./pick";
 import { Check, FolderOpen, Link2, Unplug } from "lucide-react";
 import { loadOpenProjects } from "./projects";
+import { t } from "./i18n";
 
 interface Vault { name: string; path: string }
 
@@ -39,7 +40,7 @@ export function ObsidianCard() {
   const connect = async (root: string) => {
     let path: string | null = pick[root] ?? vaults[0]?.path ?? OTHER;
     if (path === OTHER) {
-      const chosen = await pickFolder("Obsidian-Vault wählen");
+      const chosen = await pickFolder(t("Obsidian-Vault wählen"));
       path = typeof chosen === "string" ? chosen : null;
     }
     if (path) await link(root, path);
@@ -48,9 +49,9 @@ export function ObsidianCard() {
   const linked = roots.filter((r) => links[r]).length;
   return (
     <div className={`conn-card wide obsidian-card ${linked ? "on" : ""}`}>
-      <div className="conn-head"><Gem /><b>Obsidian</b>{linked > 0 && <span className="conn-ok"><Check size={12} />{linked === 1 ? "1 Projekt" : `${linked} Projekte`}</span>}</div>
-      <small className="muted">Deine Notizen als Wissen für die Agenten, ein Vault pro Projekt. Suchen und Lesen ist frei, jede Änderung an einer Notiz fragt dich zuerst.</small>
-      {roots.length === 0 && <small className="muted">Öffne zuerst ein Projekt, dann kannst du hier seinen Vault anschliessen.</small>}
+      <div className="conn-head"><Gem /><b>Obsidian</b>{linked > 0 && <span className="conn-ok"><Check size={12} />{linked === 1 ? t("1 Projekt") : t("{n} Projekte", { n: linked })}</span>}</div>
+      <small className="muted">{t("Deine Notizen als Wissen für die Agenten, ein Vault pro Projekt. Suchen und Lesen ist frei, jede Änderung an einer Notiz fragt dich zuerst.")}</small>
+      {roots.length === 0 && <small className="muted">{t("Öffne zuerst ein Projekt, dann kannst du hier seinen Vault anschliessen.")}</small>}
       <div className="obsidian-rows">
         {roots.map((root) => {
           const v = links[root];
@@ -65,13 +66,13 @@ export function ObsidianCard() {
               ) : (
                 <>
                   {vaults.length > 0 && (
-                    <select aria-label={`Vault für ${nameOf(root)}`} value={pick[root] ?? vaults[0].path} onChange={(e) => setPick({ ...pick, [root]: e.target.value })}>
+                    <select aria-label={t("Vault für {name}", { name: nameOf(root) })} value={pick[root] ?? vaults[0].path} onChange={(e) => setPick({ ...pick, [root]: e.target.value })}>
                       {vaults.map((x) => <option key={x.path} value={x.path}>{x.name}</option>)}
-                      <option value={OTHER}>Anderer Ordner…</option>
+                      <option value={OTHER}>{t("Anderer Ordner…")}</option>
                     </select>
                   )}
                   <button className="primary-btn with-icon" onClick={() => void connect(root)}>
-                    {vaults.length ? <><Link2 size={14} aria-hidden="true" />Anschliessen</> : <><FolderOpen size={14} aria-hidden="true" />Vault-Ordner wählen</>}
+                    {vaults.length ? <><Link2 size={14} aria-hidden="true" />{t("Anschliessen")}</> : <><FolderOpen size={14} aria-hidden="true" />{t("Vault-Ordner wählen")}</>}
                   </button>
                 </>
               )}
@@ -79,7 +80,7 @@ export function ObsidianCard() {
           );
         })}
       </div>
-      {roots.length > 0 && vaults.length === 0 && <small className="muted">Obsidian hat auf diesem Rechner noch keine Vaults gemeldet. Wähl einfach den Ordner, in dem deine Notizen liegen.</small>}
+      {roots.length > 0 && vaults.length === 0 && <small className="muted">{t("Obsidian hat auf diesem Rechner noch keine Vaults gemeldet. Wähl einfach den Ordner, in dem deine Notizen liegen.")}</small>}
       {error && <small className="conn-warn">{error}</small>}
     </div>
   );

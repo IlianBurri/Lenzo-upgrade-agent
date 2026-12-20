@@ -12,6 +12,7 @@ import {
   CHOICES, OPTIONAL, REQUIRED, emptyBauplan, isChosen, isComplete, mergeSuggestion, parseSuggestion, suggestionPrompt, toggleChoice,
   type Bauplan, type FieldKey,
 } from "./bauplan";
+import { t } from "./i18n";
 
 type Field = { key: FieldKey; label: string; hint: string };
 
@@ -54,7 +55,7 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
       const next = mergeSuggestion(bp, parseSuggestion(answer));
       const filled = [...REQUIRED, ...OPTIONAL].filter((f) => !before[f.key].trim() && next[f.key].trim()).length;
       setBp(next);
-      setNote(filled ? `Die KI hat ${filled} Feld(er) vorgeschlagen. Prüf sie, bevor du speicherst.` : "Alle Felder waren schon ausgefüllt.");
+      setNote(filled ? t("Die KI hat {n} Feld(er) vorgeschlagen. Prüf sie, bevor du speicherst.", { n: filled }) : t("Alle Felder waren schon ausgefüllt."));
     } catch (err) { setError(String(err)); }
     finally { setThinking(false); }
   };
@@ -65,7 +66,7 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
     const q = search[f.key] ?? "";
     return (
       <div key={f.key} className="plan-field">
-        <span>{f.label} {required && <em>(Pflicht)</em>}{choice.multi && <small className="muted"> · mehrere möglich</small>}</span>
+        <span>{f.label} {required && <em>{t("(Pflicht)")}</em>}{choice.multi && <small className="muted"> · {t("mehrere möglich")}</small>}</span>
         <small className="muted">{f.hint}</small>
         {reasons[f.key] && <p className="plan-reason"><Sparkles size={12} aria-hidden="true" />{reasons[f.key]}</p>}
         <div className="choice-row">
@@ -78,7 +79,7 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
         </div>
         {groups && (
           <div className="catalog">
-            <label className="catalog-search"><Search size={13} aria-hidden="true" /><input value={q} onChange={(e) => setSearch({ ...search, [f.key]: e.target.value })} placeholder={`Alle ${groups.reduce((n, g) => n + g.options.length, 0)} Möglichkeiten durchsuchen`} /></label>
+            <label className="catalog-search"><Search size={13} aria-hidden="true" /><input value={q} onChange={(e) => setSearch({ ...search, [f.key]: e.target.value })} placeholder={t("Alle {n} Möglichkeiten durchsuchen", { n: groups.reduce((n, g) => n + g.options.length, 0) })} /></label>
             {filterGroups(groups, q).map((g) => {
               const key = `${f.key}:${g.id}`;
               const chosen = g.options.filter((o) => isChosen(bp[f.key], o, true)).length;
@@ -101,7 +102,7 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
             })}
           </div>
         )}
-        <textarea rows={2} value={bp[f.key]} placeholder="Oder eigene Antwort schreiben" onChange={(e) => set(f.key, e.target.value)} aria-label={f.label} />
+        <textarea rows={2} value={bp[f.key]} placeholder={t("Oder eigene Antwort schreiben")} onChange={(e) => set(f.key, e.target.value)} aria-label={f.label} />
       </div>
     );
   };
@@ -110,27 +111,27 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
     <div className="plan">
       <div className="plan-top">
         <div>
-          <h2>Plane dein Projekt</h2>
-          <p className="muted">Klick an, was passt, oder schreib es selbst. Der Agent liest diesen Plan bei jedem Auftrag.</p>
+          <h2>{t("Plane dein Projekt")}</h2>
+          <p className="muted">{t("Klick an, was passt, oder schreib es selbst. Der Agent liest diesen Plan bei jedem Auftrag.")}</p>
         </div>
         <div className="plan-ai-btns">
-        <PixelButton onClick={() => setInterview(true)} title="Die KI stellt Rückfragen und schreibt den ganzen Plan">
-          {planned ? <Check size={15} aria-hidden="true" /> : <MessagesSquare size={15} aria-hidden="true" />}Mit KI planen
+        <PixelButton onClick={() => setInterview(true)} title={t("Die KI stellt Rückfragen und schreibt den ganzen Plan")}>
+          {planned ? <Check size={15} aria-hidden="true" /> : <MessagesSquare size={15} aria-hidden="true" />}{t("Mit KI planen")}
         </PixelButton>
-        <button type="button" className="ai-btn" onClick={() => void suggest()} disabled={thinking || !bp.idee.trim()} title={bp.idee.trim() ? "Die KI schlägt die leeren Felder vor" : "Erst die Idee angeben"}>
-          <Sparkles size={15} /> {thinking ? "Denkt nach…" : "Leere Felder vorschlagen"}
+        <button type="button" className="ai-btn" onClick={() => void suggest()} disabled={thinking || !bp.idee.trim()} title={bp.idee.trim() ? t("Die KI schlägt die leeren Felder vor") : t("Erst die Idee angeben")}>
+          <Sparkles size={15} /> {thinking ? t("Denkt nach…") : t("Leere Felder vorschlagen")}
         </button>
         </div>
       </div>
       {note && <p className="ok-msg">{note}</p>}
       {REQUIRED.map((f) => renderField(f, true))}
       <details>
-        <summary>Weitere Angaben (können offen bleiben)</summary>
+        <summary>{t("Weitere Angaben (können offen bleiben)")}</summary>
         {OPTIONAL.map((f) => renderField(f, false))}
       </details>
       <div className="plan-actions">
-        <button className="primary-btn with-icon" onClick={() => void save()} disabled={!ready || saving}><Check size={15} aria-hidden="true" />{saving ? "Speichere…" : "Plan speichern und starten"}</button>
-        {!ready && <span className="muted">Idee, Kunden, Plattform und Stack ausfüllen.</span>}
+        <button className="primary-btn with-icon" onClick={() => void save()} disabled={!ready || saving}><Check size={15} aria-hidden="true" />{saving ? t("Speichere…") : t("Plan speichern und starten")}</button>
+        {!ready && <span className="muted">{t("Idee, Kunden, Plattform und Stack ausfüllen.")}</span>}
       </div>
       {error && <p className="error">{error}</p>}
       {interview && (
@@ -139,7 +140,7 @@ export function BauplanForm({ initial, onSave }: { initial: Bauplan; onSave: (bp
           setReasons(why);
           setInterview(false);
           setPlanned(true);
-          setNote("Die KI hat den Plan geschrieben. Prüf ihn, ändere, was nicht passt, und speichere dann.");
+          setNote(t("Die KI hat den Plan geschrieben. Prüf ihn, ändere, was nicht passt, und speichere dann."));
         }} />
       )}
     </div>

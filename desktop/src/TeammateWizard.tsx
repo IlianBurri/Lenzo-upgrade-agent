@@ -11,11 +11,12 @@ import { ModelPicker } from "./ModelPicker";
 import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, permsOf, type Perms } from "./permissions";
 import { AUTONOMY, DEFAULT_PREFS, LANGUAGES, LENGTHS, TONES, loadUser, permsForAutonomy, saveUser, suggestNames, type UserProfile } from "./teammate";
+import { t } from "./i18n";
 
 // Wie bei Apple: nur wenige grosse Schritte. Persönlichkeit, Agent, Modell, Rechte und Budget liegen unter «Erweitert»
 // und haben gute Standards aus der Rolle.
 type Step = "du" | "rolle" | "name" | "erweitert";
-const STEP_LABEL: Record<Step, string> = { du: "Du", rolle: "Rolle", name: "Name und Bild", erweitert: "Erweitert" };
+const STEP_LABEL: Record<Step, string> = { du: t("Du"), rolle: t("Rolle"), name: t("Name und Bild"), erweitert: t("Erweitert") };
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 /** Bild verkleinern (128 px, quadratisch zugeschnitten), damit es klein im Speicher der App liegt */
@@ -30,14 +31,14 @@ function shrinkImage(file: File): Promise<string> {
       URL.revokeObjectURL(img.src);
       resolve(c.toDataURL("image/jpeg", 0.86));
     };
-    img.onerror = () => reject(new Error("Das Bild konnte nicht gelesen werden."));
+    img.onerror = () => reject(new Error(t("Das Bild konnte nicht gelesen werden.")));
     img.src = URL.createObjectURL(file);
   });
 }
 
 /** Rolle von «Dein Buddy»: persönlicher Manager und erste Ansprechperson, verteilt an Spezialisten */
 export const ASSISTANT = {
-  id: "assistent", name: "AI Buddy", summary: "Dein persönlicher Manager. Plant mit dir, behält den Überblick, verteilt ans Team.",
+  id: "assistent", name: "AI Buddy", summary: t("Dein persönlicher Manager. Plant mit dir, behält den Überblick, verteilt ans Team."),
   role: "Du bist mein AI Buddy: mein persönlicher Manager und meine erste Ansprechperson. Du hilfst bei allem rund um meine Projekte, planst mit mir, behältst den Überblick und sagst mir, welcher Spezialist im Team eine Aufgabe am besten übernimmt.",
   perms: { dateien: "fragen", befehle: "fragen", web: "fragen", apps: "fragen" } as Perms,
 };
@@ -90,10 +91,10 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
 
   const i = steps.indexOf(step);
   const problem = (s: Step): string => {
-    if (s === "rolle" && !presetId) return "Wähl eine Rolle oder «Eigene Rolle».";
-    if (s === "rolle" && presetId === "eigene" && !role.trim()) return "Beschreib kurz, was dein Teamkollege macht.";
+    if (s === "rolle" && !presetId) return t("Wähl eine Rolle oder «Eigene Rolle».");
+    if (s === "rolle" && presetId === "eigene" && !role.trim()) return t("Beschreib kurz, was dein Teamkollege macht.");
     if (s === "name" && !name.trim()) return "Gib deinem Teamkollegen einen Namen.";
-    if (s === "name" && taken.includes(name.trim())) return "Diesen Namen gibt es im Team schon.";
+    if (s === "name" && taken.includes(name.trim())) return t("Diesen Namen gibt es im Team schon.");
     return "";
   };
   const next = () => {
@@ -140,7 +141,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
             <b>{edit ? `${edit.name} bearbeiten` : step === "du" ? "Willkommen bei Lenzo" : isPersonal ? "Dein AI Buddy" : `${displayName} ins Team holen`}</b>
             <small className="muted">{title || "Neuer Teamkollege"}{prefs ? ` · ${TONES.find(([t]) => t === prefs.tone)?.[1]}` : ""}</small>
           </div>
-          <button className="icon-btn" title="Schliessen (Esc)" aria-label="Schliessen" onClick={onClose}><X size={16} /></button>
+          <button className="icon-btn" title={t("Schliessen (Esc)")} aria-label={t("Schliessen")} onClick={onClose}><X size={16} /></button>
         </header>
 
         <nav className="wizard-steps" aria-label="Schritte">
@@ -154,18 +155,18 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
         <div className="wizard-body" key={step}>
           {step === "du" && (
             <>
-              <h3><UserRound size={18} aria-hidden="true" /> Wer bist du?</h3>
-              <p className="muted">Deine Teamkollegen sprechen dich mit deinem Namen an. Beides bleibt auf diesem Gerät.</p>
-              <label className="field">Dein Name<input autoFocus value={user.name} placeholder="z. B. Ilian" onChange={(e) => setUser({ ...user, name: e.target.value })} /></label>
-              <label className="field">Was machst du? <small className="muted">(optional)</small>
-                <textarea rows={3} value={user.about} placeholder="z. B. Ich baue eine App für Cafés und lerne gerade programmieren." onChange={(e) => setUser({ ...user, about: e.target.value })} />
+              <h3><UserRound size={18} aria-hidden="true" /> {t("Wer bist du?")}</h3>
+              <p className="muted">{t("Deine Teamkollegen sprechen dich mit deinem Namen an. Beides bleibt auf diesem Gerät.")}</p>
+              <label className="field">{t("Dein Name")}<input autoFocus value={user.name} placeholder={t("z. B. Ilian")} onChange={(e) => setUser({ ...user, name: e.target.value })} /></label>
+              <label className="field">{t("Was machst du?")} <small className="muted">{t("(optional)")}</small>
+                <textarea rows={3} value={user.about} placeholder={t("z. B. Ich baue eine App für Cafés und lerne gerade programmieren.")} onChange={(e) => setUser({ ...user, about: e.target.value })} />
               </label>
             </>
           )}
 
           {step === "rolle" && (
             <>
-              <h3>{isPersonal ? "Was soll dein Buddy für dich machen?" : "Was soll dein Teamkollege machen?"}</h3>
+              <h3>{isPersonal ? t("Was soll dein Buddy für dich machen?") : t("Was soll dein Teamkollege machen?")}</h3>
               <div className="role-grid">
                 {isPersonal && (
                   <button className={`role-card ${presetId === ASSISTANT.id ? "on" : ""}`} onClick={() => choosePreset("assistent")}>
@@ -181,14 +182,14 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
                   );
                 })}
                 <button className={`role-card ${presetId === "eigene" ? "on" : ""}`} onClick={() => choosePreset("eigene")}>
-                  <AVATAR_ICON_COMPONENTS.sparkles size={20} aria-hidden="true" /><b>Eigene Rolle</b><small className="muted">Du beschreibst selbst, was er macht.</small>
+                  <AVATAR_ICON_COMPONENTS.sparkles size={20} aria-hidden="true" /><b>{t("Eigene Rolle")}</b><small className="muted">{t("Du beschreibst selbst, was er macht.")}</small>
                 </button>
               </div>
               {presetId && (
                 <>
-                  <label className="field">Rolle im Team<input value={title} placeholder="z. B. Datenbank-Expertin" onChange={(e) => setTitle(e.target.value)} /></label>
+                  <label className="field">{t("Rolle im Team")}<input value={title} placeholder={t("z. B. Datenbank-Expertin")} onChange={(e) => setTitle(e.target.value)} /></label>
                   <label className="field">Aufgaben und worauf er achtet
-                    <textarea rows={3} value={role} placeholder="z. B. Du kümmerst dich um die Datenbank und achtest auf saubere Migrationen." onChange={(e) => setRole(e.target.value)} />
+                    <textarea rows={3} value={role} placeholder={t("z. B. Du kümmerst dich um die Datenbank und achtest auf saubere Migrationen.")} onChange={(e) => setRole(e.target.value)} />
                   </label>
                 </>
               )}
@@ -197,14 +198,14 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
 
           {step === "name" && (
             <>
-              <h3>Name und Profilbild</h3>
+              <h3>{t("Name und Profilbild")}</h3>
               <div className="name-row">
                 <AgentAvatar name={displayName} avatar={avatar} size={88} />
                 <div className="name-fields">
-                  <label className="field">Name<input autoFocus value={name} placeholder="z. B. Mila" onChange={(e) => setName(e.target.value)} /></label>
+                  <label className="field">{t("Name")}<input autoFocus value={name} placeholder={t("z. B. Mila")} onChange={(e) => setName(e.target.value)} /></label>
                   <div className="name-suggest">
                     {names.map((n) => <button key={n} className="chip" onClick={() => setName(n)}>{n}</button>)}
-                    <button className="icon-btn" title="Andere Vorschläge" aria-label="Andere Vorschläge" onClick={() => setSeed((s) => s + 4)}><Dices size={15} /></button>
+                    <button className="icon-btn" title={t("Andere Vorschläge")} aria-label={t("Andere Vorschläge")} onClick={() => setSeed((s) => s + 4)}><Dices size={15} /></button>
                   </div>
                 </div>
               </div>
@@ -222,8 +223,8 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
                 })}
               </div>
               <div className="upload-row">
-                <button className="with-icon" onClick={() => fileRef.current?.click()}><Upload size={15} aria-hidden="true" />Eigenes Bild</button>
-                {avatar.image && <button className="with-icon" onClick={() => setAvatar({ ...avatar, image: undefined })}><X size={15} aria-hidden="true" />Bild entfernen</button>}
+                <button className="with-icon" onClick={() => fileRef.current?.click()}><Upload size={15} aria-hidden="true" />{t("Eigenes Bild")}</button>
+                {avatar.image && <button className="with-icon" onClick={() => setAvatar({ ...avatar, image: undefined })}><X size={15} aria-hidden="true" />{t("Bild entfernen")}</button>}
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void upload(e.target.files?.[0])} />
               </div>
             </>
@@ -231,37 +232,37 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
 
           {step === "erweitert" && (
             <>
-              <h3>Wie arbeitet {displayName} mit dir?</h3>
+              <h3>{t("Wie arbeitet {name} mit dir?", { name: displayName })}</h3>
               <div className="pref-row"><span>Ton</span><Seg value={prefs.tone} options={TONES} onChange={(tone) => setPrefs({ ...prefs, tone })} /></div>
-              <div className="pref-row"><span>Antworten</span><Seg value={prefs.length} options={LENGTHS} onChange={(length) => setPrefs({ ...prefs, length })} /></div>
-              <div className="pref-row"><span>Sprache</span><Seg value={prefs.language} options={LANGUAGES} onChange={(language) => setPrefs({ ...prefs, language })} /></div>
-              <span className="field-label">Arbeitsweise</span>
+              <div className="pref-row"><span>{t("Antworten")}</span><Seg value={prefs.length} options={LENGTHS} onChange={(length) => setPrefs({ ...prefs, length })} /></div>
+              <div className="pref-row"><span>{t("Sprache")}</span><Seg value={prefs.language} options={LANGUAGES} onChange={(language) => setPrefs({ ...prefs, language })} /></div>
+              <span className="field-label">{t("Arbeitsweise")}</span>
               <div className="autonomy">
                 {AUTONOMY.map(([id, label, hint]) => (
                   <button key={id} className={`role-card ${prefs.autonomy === id ? "on" : ""}`} onClick={() => setAutonomy(id)}><b>{label}</b><small className="muted">{hint}</small></button>
                 ))}
               </div>
-              <label className="field">Was soll {displayName} über dich oder das Projekt wissen?
-                <textarea rows={3} value={prefs.about} placeholder="z. B. Erklär mir Fachbegriffe kurz. Wir nutzen React und Supabase." onChange={(e) => setPrefs({ ...prefs, about: e.target.value })} />
+              <label className="field">{t("Was soll {name} über dich oder das Projekt wissen?", { name: displayName })}
+                <textarea rows={3} value={prefs.about} placeholder={t("z. B. Erklär mir Fachbegriffe kurz. Wir nutzen React und Supabase.")} onChange={(e) => setPrefs({ ...prefs, about: e.target.value })} />
               </label>
             </>
           )}
 
           {step === "erweitert" && (
             <>
-              <h3 className="wizard-sub">Was darf {displayName}?</h3>
+              <h3 className="wizard-sub">{t("Was darf {name}?", { name: displayName })}</h3>
               <div className="pref-row">
-                <span>Agent</span>
-                <select value={agentKind} aria-label="Agent" onChange={(e) => { const a = e.target.value as AgentKind; setProvider(providerOf(a)); setModel(a === "claude" ? "sonnet" : defaultModel(a)); }}>
+                <span>{t("Agent")}</span>
+                <select value={agentKind} aria-label={t("Agent")} onChange={(e) => { const a = e.target.value as AgentKind; setProvider(providerOf(a)); setModel(a === "claude" ? "sonnet" : defaultModel(a)); }}>
                   {AGENT_KINDS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
                 </select>
               </div>
-              <div className="pref-row"><span>Modell</span><ModelPicker agent={agentKind} value={model} onChange={setModel} /></div>
+              <div className="pref-row"><span>{t("Modell")}</span><ModelPicker agent={agentKind} value={model} onChange={setModel} /></div>
               <PermsEditor value={perms} onChange={setPerms} codex={provider === "codex-cli"} />
               <div className="pref-row">
-                <span>Tagesbudget</span>
-                <label className="budget-input">$<input type="number" min={0} step={0.5} value={budget} placeholder="ohne Grenze" onChange={(e) => setBudget(e.target.value)} aria-label="Tagesbudget in Dollar" /></label>
-                <small className="muted">Kosten laut Claude Code, über alle Projekte. Ist es erreicht, wartet {displayName} auf dein OK.</small>
+                <span>{t("Tagesbudget")}</span>
+                <label className="budget-input">$<input type="number" min={0} step={0.5} value={budget} placeholder={t("ohne Grenze")} onChange={(e) => setBudget(e.target.value)} aria-label={t("Tagesbudget in Dollar")} /></label>
+                <small className="muted">{t("Kosten laut Claude Code, über alle Projekte. Ist es erreicht, wartet {name} auf dein OK.", { name: displayName })}</small>
               </div>
             </>
           )}
@@ -272,12 +273,12 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
           {welcome && step === "du" && <button className="link-btn" onClick={onClose}>Später</button>}
           {!edit && (i > 0 || step === "erweitert") && <button className="with-icon" onClick={() => { setError(""); setStep(step === "erweitert" ? "name" : steps[i - 1]); }}><ArrowLeft size={15} aria-hidden="true" />Zurück</button>}
           <span className="spacer" />
-          {!edit && step === "name" && <button className="link-btn" onClick={() => { const p = problem("name"); if (p) setError(p); else { setError(""); setStep("erweitert"); } }}>Erweitert…</button>}
+          {!edit && step === "name" && <button className="link-btn" onClick={() => { const p = problem("name"); if (p) setError(p); else { setError(""); setStep("erweitert"); } }}>{t("Erweitert…")}</button>}
           {edit
             ? <button className="primary-btn with-icon" onClick={finish}><Check size={15} aria-hidden="true" />Speichern</button>
             : i >= 0 && i < steps.length - 1
               ? <button className="primary-btn with-icon" onClick={next}>Weiter<ArrowRight size={15} aria-hidden="true" /></button>
-              : <button className="primary-btn with-icon" onClick={finish}><PartyPopper size={15} aria-hidden="true" />{displayName} ins Team holen</button>}
+              : <button className="primary-btn with-icon" onClick={finish}><PartyPopper size={15} aria-hidden="true" />{t("{name} ins Team holen", { name: displayName })}</button>}
         </footer>
       </section>
     </div>

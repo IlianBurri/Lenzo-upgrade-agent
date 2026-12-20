@@ -1,5 +1,6 @@
 // Verbrauch des Claude-Abos: Claude Code meldet nach jeder Antwort ein «rate_limit_event» mit dem Anteil am
 // 5-Stunden-Fenster und am Wochenlimit. Lenzo merkt sich den letzten Stand und zeigt ihn an (Einstellungen → Abo).
+import { locale, t } from "./i18n";
 
 export interface Window { used: number; resetsAt: number }
 export interface Limits { fiveHour?: Window; week?: Window; status: string; seenAt: number }
@@ -36,8 +37,8 @@ export const usedNow = (w: Window | undefined, now = Date.now()) => (!w ? undefi
 /** «in 2 Std. 10 Min.» oder «Mo 14:00» */
 export function resetText(at: number, now = Date.now()): string {
   const min = Math.round((at - now) / 60_000);
-  if (min <= 0) return "jetzt";
-  if (min < 60) return `in ${min} Min.`;
-  if (min < 24 * 60) return `in ${Math.floor(min / 60)} Std. ${min % 60} Min.`;
-  return new Date(at).toLocaleString("de-CH", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  if (min <= 0) return t("jetzt");
+  if (min < 60) return t("in {m} Min.", { m: min });
+  if (min < 24 * 60) return t("in {h} Std. {m} Min.", { h: Math.floor(min / 60), m: min % 60 });
+  return new Date(at).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }

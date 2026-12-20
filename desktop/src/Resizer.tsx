@@ -1,6 +1,7 @@
 // Griff zum Ziehen zwischen zwei Flächen (Seitenleiste, rechte Seite im Projekt, Wissen daneben, Dateibaum).
 // Die Breite wird pro Rechner gemerkt, ein Doppelklick setzt sie zurück.
 import { useState, type CSSProperties } from "react";
+import { t } from "./i18n";
 
 /** Gemerkte Breite in Pixeln, `null` = Standard aus dem Design */
 export function useWidth(key: string): [number | null, (v: number | null) => void] {
@@ -24,6 +25,6 @@ export function Resizer({ label, get, set, min, max, invert, onReset, style }: {
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
   };
-  return <div className="resizer" role="separator" aria-orientation="vertical" aria-label={label} title={`${label} (Doppelklick: zurücksetzen)`}
+  return <div className="resizer" role="separator" aria-orientation="vertical" aria-label={label} title={`${label} ${t("(Doppelklick: zurücksetzen)")}`}
     style={style} onPointerDown={down} onDoubleClick={onReset} />;
 }

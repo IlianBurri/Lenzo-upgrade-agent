@@ -2,6 +2,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { diffRows, sameLine, type DiffRow, type LineNote } from "./diffNotes";
+import { t } from "./i18n";
 
 export function DiffLines({ path, diff, notes, onNote, onRemove }: { path: string; diff: string; notes: LineNote[]; onNote: (n: LineNote) => void; onRemove: (n: LineNote) => void }) {
   const rows = useMemo(() => diffRows(diff), [diff]);
@@ -24,7 +25,7 @@ export function DiffLines({ path, diff, notes, onNote, onRemove }: { path: strin
               </div>
               {at === i ? (
                 <form className="diff-note" onSubmit={(e) => { e.preventDefault(); save(r); }}>
-                  <textarea autoFocus rows={2} value={text} placeholder="Was soll hier anders sein?" aria-label={`Kommentar zu Zeile ${r.line}`} onChange={(e) => setText(e.target.value)}
+                  <textarea autoFocus rows={2} value={text} placeholder={t("Was soll hier anders sein?")} aria-label={t("Kommentar zu Zeile {n}", { n: r.line })} onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save(r); }
                       if (e.key === "Escape") { e.stopPropagation(); setAt(null); }
@@ -34,7 +35,7 @@ export function DiffLines({ path, diff, notes, onNote, onRemove }: { path: strin
               ) : note && (
                 <div className="diff-note saved">
                   <button type="button" className="diff-note-text" title="Bearbeiten" onClick={() => open(i)}>{note.text}</button>
-                  <button type="button" className="icon-btn" aria-label={`Kommentar zu Zeile ${r.line} entfernen`} onClick={() => onRemove(note)}><X size={13} aria-hidden="true" /></button>
+                  <button type="button" className="icon-btn" aria-label={t("Kommentar zu Zeile {n} entfernen", { n: r.line })} onClick={() => onRemove(note)}><X size={13} aria-hidden="true" /></button>
                 </div>
               )}
             </Fragment>

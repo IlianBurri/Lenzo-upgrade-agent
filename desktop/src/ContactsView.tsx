@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CalendarClock, Plus, Search, X } from "lucide-react";
 import { STAGES, followUp, initials, type Contact, type Stage } from "./contacts";
+import { t } from "./i18n";
 
 const DAY = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short" });
 const fmt = (d: string) => (d ? DAY.format(new Date(`${d}T12:00:00`)) : "");
@@ -35,8 +36,8 @@ export function ContactsView({ contacts, onOpen, onCreate }: {
         <h2>Kontakte</h2>
         <label className="wissen-search tickets-search">
           <Search size={13} aria-hidden="true" />
-          <input value={query} placeholder="Name, Firma, E-Mail" aria-label="Kontakte suchen" onChange={(e) => setQuery(e.target.value)} />
-          {query && <button className="icon-btn" aria-label="Suche leeren" onClick={() => setQuery("")}><X size={12} /></button>}
+          <input value={query} placeholder={t("Name, Firma, E-Mail")} aria-label={t("Kontakte suchen")} onChange={(e) => setQuery(e.target.value)} />
+          {query && <button className="icon-btn" aria-label={t("Suche leeren")} onClick={() => setQuery("")}><X size={12} /></button>}
         </label>
         <span className="spacer" />
         <button className="primary-btn with-icon" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" /> Kontakt</button>
@@ -44,17 +45,17 @@ export function ContactsView({ contacts, onOpen, onCreate }: {
 
       {adding && (
         <form className="roadmap-new" onSubmit={(e) => { e.preventDefault(); submit(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <input autoFocus value={form.name} placeholder="Name" aria-label="Name" onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input value={form.company} placeholder="Firma (optional)" aria-label="Firma" onChange={(e) => setForm({ ...form, company: e.target.value })} />
-          <input type="email" value={form.email} placeholder="E-Mail (optional)" aria-label="E-Mail" onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <button className="primary-btn" type="submit" disabled={!form.name.trim()}>Anlegen</button>
+          <input autoFocus value={form.name} placeholder={t("Name")} aria-label={t("Name")} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input value={form.company} placeholder={t("Firma (optional)")} aria-label={t("Firma")} onChange={(e) => setForm({ ...form, company: e.target.value })} />
+          <input type="email" value={form.email} placeholder={t("E-Mail (optional)")} aria-label={t("E-Mail")} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <button className="primary-btn" type="submit" disabled={!form.name.trim()}>{t("Anlegen")}</button>
           <button type="button" onClick={() => setAdding(false)}>Abbrechen</button>
         </form>
       )}
 
       {due.length > 0 && (
         <section className="due">
-          <h4><CalendarClock size={14} aria-hidden="true" /> Als Nächstes</h4>
+          <h4><CalendarClock size={14} aria-hidden="true" /> {t("Als Nächstes")}</h4>
           <ul>
             {due.map((c) => {
               const f = followUp(c, today);
@@ -73,7 +74,7 @@ export function ContactsView({ contacts, onOpen, onCreate }: {
       )}
 
       <div className="segmented contact-stages" role="tablist" aria-label="Status">
-        <button className={stage === "" ? "on" : ""} onClick={() => setStage("")}>Alle <small>{contacts.length}</small></button>
+        <button className={stage === "" ? "on" : ""} onClick={() => setStage("")}>{t("Alle")} <small>{contacts.length}</small></button>
         {STAGES.map((s) => {
           const n = contacts.filter((c) => c.stage === s.id).length;
           return n > 0 || stage === s.id ? <button key={s.id} className={stage === s.id ? "on" : ""} onClick={() => setStage(s.id)}>{s.label} <small>{n}</small></button> : null;
@@ -81,10 +82,10 @@ export function ContactsView({ contacts, onOpen, onCreate }: {
       </div>
 
       {contacts.length === 0 ? (
-        <div className="empty muted">Noch keine Kontakte. Leg mit «+ Kontakt» den ersten an. In Seiten und Tickets verlinkst du ihn mit [[Name]].</div>
+        <div className="empty muted">{t("Noch keine Kontakte. Leg mit «+ Kontakt» den ersten an. In Seiten und Tickets verlinkst du ihn mit [[Name]].")}</div>
       ) : (
         <ul className="contact-list">
-          {shown.length === 0 && <li className="muted contact-none">Niemand passt zum Filter.</li>}
+          {shown.length === 0 && <li className="muted contact-none">{t("Niemand passt zum Filter.")}</li>}
           {shown.map((c) => {
             const f = followUp(c, today);
             return (

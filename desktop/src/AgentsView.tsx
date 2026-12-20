@@ -7,6 +7,7 @@ import { PRESETS, toProfile } from "./agentPresets";
 import { AgentAvatar } from "./AgentAvatar";
 import { skillById } from "./skills";
 import { Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { t } from "./i18n";
 
 const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "", perms: DEFAULT_PERMS as Perms };
 const STRENGTH_LABEL = { stark: "Starkes Modell", ausgewogen: "Ausgewogenes Modell", schnell: "Schnelles Modell" };
@@ -63,7 +64,7 @@ export function AgentsView({ editRequest, onChange, onNew, onEdit, version = 0 }
     const problem = validate(form);
     if (problem) { setError(problem); return; }
     const name = form.name.trim();
-    if (list.some((p) => p.name === name && p.id !== editingId)) { setError("Einen Agenten mit diesem Namen gibt es schon."); return; }
+    if (list.some((p) => p.name === name && p.id !== editingId)) { setError(t("Einen Agenten mit diesem Namen gibt es schon.")); return; }
     const values = { ...form, name, model: form.model.trim(), role: form.role.trim() };
     store(editingId ? list.map((p) => (p.id === editingId ? { ...p, ...values } : p)) : [...list, { id: newId(), ...values }]);
     closeForm();
@@ -72,12 +73,12 @@ export function AgentsView({ editRequest, onChange, onNew, onEdit, version = 0 }
   return (
     <div className="agents">
       <h2>Agenten</h2>
-      <p className="muted">Wähl fertige Agenten aus oder leg einen eigenen an. Die Modelle sind Vorschläge: Planung und Sicherheit bekommen ein starkes Modell, Routinearbeit ein günstigeres.</p>
+      <p className="muted">{t("Wähl fertige Agenten aus oder leg einen eigenen an. Die Modelle sind Vorschläge: Planung und Sicherheit bekommen ein starkes Modell, Routinearbeit ein günstigeres.")}</p>
 
       <section>
         <div className="agents-bar">
           <h3>Vorlagen</h3>
-          <button className="with-icon" disabled={picked.size === 0} onClick={addPicked}><Plus size={15} aria-hidden="true" />{picked.size > 0 ? `${picked.size} hinzufügen` : "Auswählen und hinzufügen"}</button>
+          <button className="with-icon" disabled={picked.size === 0} onClick={addPicked}><Plus size={15} aria-hidden="true" />{picked.size > 0 ? t("{n} hinzufügen", { n: picked.size }) : t("Auswählen und hinzufügen")}</button>
         </div>
         <div className="preset-grid">
           {PRESETS.map((p) => {
@@ -104,32 +105,32 @@ export function AgentsView({ editRequest, onChange, onNew, onEdit, version = 0 }
 
       <section>
         <div className="agents-bar">
-          <h3>Deine Agenten</h3>
+          <h3>{t("Deine Agenten")}</h3>
           {onNew
-            ? <button className="primary-btn with-icon" onClick={onNew}><UserPlus size={15} aria-hidden="true" />Teamkollegen einrichten</button>
-            : <button className="with-icon" onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? <X size={15} aria-hidden="true" /> : <UserPlus size={15} aria-hidden="true" />}{showForm ? "Abbrechen" : "Eigenen Agenten erstellen"}</button>}
+            ? <button className="primary-btn with-icon" onClick={onNew}><UserPlus size={15} aria-hidden="true" />{t("Teamkollegen einrichten")}</button>
+            : <button className="with-icon" onClick={() => (showForm ? closeForm() : setShowForm(true))}>{showForm ? <X size={15} aria-hidden="true" /> : <UserPlus size={15} aria-hidden="true" />}{showForm ? t("Abbrechen") : t("Eigenen Agenten erstellen")}</button>}
         </div>
 
         {showForm && (
           <form ref={formRef} className="agent-form" onSubmit={(e) => { e.preventDefault(); saveForm(); }}>
-            {editingId && <p className="muted">Du bearbeitest «{list.find((p) => p.id === editingId)?.name}».</p>}
-            <input placeholder="Name, z. B. Datenbank-Experte" value={form.name} onChange={(e) => set("name", e.target.value)} />
+            {editingId && <p className="muted">{t("Du bearbeitest «{name}».", { name: list.find((p) => p.id === editingId)?.name ?? "" })}</p>}
+            <input placeholder={t("Name, z. B. Datenbank-Experte")} value={form.name} onChange={(e) => set("name", e.target.value)} />
             <select value={form.provider} onChange={(e) => set("provider", e.target.value as Provider)} aria-label="Anbieter">
               {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
-            <input placeholder="Modell, z. B. sonnet" value={form.model} onChange={(e) => set("model", e.target.value)} />
+            <input placeholder={t("Modell, z. B. sonnet")} value={form.model} onChange={(e) => set("model", e.target.value)} />
             <label className={showTemp ? "" : "muted"}>
               Temperatur {form.temperature.toFixed(1)} {showTemp ? "" : "(wirkt nur bei API-Anbietern)"}
               <input type="range" min={0} max={1} step={0.1} value={form.temperature} onChange={(e) => set("temperature", Number(e.target.value))} disabled={!showTemp} />
             </label>
-            <textarea rows={3} placeholder="Rolle: Was macht dieser Agent, und worauf achtet er?" value={form.role} onChange={(e) => set("role", e.target.value)} />
+            <textarea rows={3} placeholder={t("Rolle: Was macht dieser Agent, und worauf achtet er?")} value={form.role} onChange={(e) => set("role", e.target.value)} />
             <PermsEditor value={form.perms} onChange={(v) => set("perms", v)} codex={form.provider === "codex-cli"} />
-            <button>{editingId ? "Änderungen speichern" : "Agent anlegen"}</button>
+            <button>{editingId ? t("Änderungen speichern") : t("Agent anlegen")}</button>
             {error && <p className="error">{error}</p>}
           </form>
         )}
 
-        {list.length === 0 && <p className="muted">Noch keine Agenten. Wähl oben Vorlagen aus oder erstelle einen eigenen.</p>}
+        {list.length === 0 && <p className="muted">{t("Noch keine Agenten. Wähl oben Vorlagen aus oder erstelle einen eigenen.")}</p>}
         <ul className="agent-list">
           {list.map((p) => (
             <li key={p.id} className="agent-card">

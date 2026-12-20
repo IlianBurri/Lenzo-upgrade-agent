@@ -2,14 +2,15 @@
 // Über dem Griff schwebt eine Vorschau mit Stufe und kurzem Hinweis; sie bleibt beim Ziehen und mit der Tastatur sichtbar.
 // "" heisst: das CLI entscheidet selbst (die Markierung steht dann auf «Mittel», gestrichelt).
 import { useState } from "react";
+import { t } from "./i18n";
 
 export interface EffortLevel { id: string; label: string; note: string }
 export const EFFORT_LEVELS: EffortLevel[] = [
-  { id: "low", label: "Niedrig", note: "Schnell und günstig, für kleine Aufgaben" },
-  { id: "medium", label: "Mittel", note: "Ausgewogen für den Alltag" },
-  { id: "high", label: "Hoch", note: "Gründlicher, dauert etwas länger" },
-  { id: "xhigh", label: "Sehr hoch", note: "Für knifflige Fehler und Architektur" },
-  { id: "max", label: "Maximal", note: "Am gründlichsten, langsam und teuer" },
+  { id: "low", label: t("Niedrig"), note: t("Schnell und günstig, für kleine Aufgaben") },
+  { id: "medium", label: t("Mittel"), note: t("Ausgewogen für den Alltag") },
+  { id: "high", label: t("Hoch"), note: t("Gründlicher, dauert etwas länger") },
+  { id: "xhigh", label: t("Sehr hoch"), note: t("Für knifflige Fehler und Architektur") },
+  { id: "max", label: t("Maximal"), note: t("Am gründlichsten, langsam und teuer") },
 ];
 
 /** Gespeicherte Stärke pro Chat (Agent oder Anbieter), "" = Standard des CLI */
@@ -22,13 +23,13 @@ export function EffortSlider({ value, onChange, codex = false }: { value: string
   const level = value ? EFFORT_LEVELS[index] : null;
   const shown = level ?? EFFORT_LEVELS[1];
   const pct = (index / (EFFORT_LEVELS.length - 1)) * 100;
-  const note = codex && index > 2 ? `${shown.note} (Codex nutzt hier «Hoch»)` : shown.note;
+  const note = codex && index > 2 ? `${shown.note} ${t("(Codex nutzt hier «Hoch»)")}` : shown.note;
   return (
     <div className={`effort${value ? "" : " auto"}${active ? " active" : ""}`}>
       <div className="effort-head">
         <span>Denkstärke</span>
         {value
-          ? <button type="button" className="effort-reset" onClick={() => onChange("")} title="Das CLI entscheidet selbst">Standard</button>
+          ? <button type="button" className="effort-reset" onClick={() => onChange("")} title={t("Das CLI entscheidet selbst")}>{t("Standard")}</button>
           : <span className="muted">Standard</span>}
       </div>
       <div className="effort-track" style={{ "--effort-pct": `${pct}%` } as React.CSSProperties}>
@@ -40,7 +41,7 @@ export function EffortSlider({ value, onChange, codex = false }: { value: string
           onPointerDown={() => setActive(true)} onPointerUp={() => setActive(false)} onFocus={() => setActive(true)} onBlur={() => setActive(false)} />
       </div>
       <div className="effort-scale" aria-hidden="true"><span>Schnell</span><span>Gründlich</span></div>
-      <p key={shown.id + String(!!value)} className="effort-note">{value ? note : "Ohne Wahl entscheidet das CLI selbst, meist «Mittel»."}</p>
+      <p key={shown.id + String(!!value)} className="effort-note">{value ? note : t("Ohne Wahl entscheidet das CLI selbst, meist «Mittel».")}</p>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { loadProfiles, saveProfiles, type AgentProfile } from "./agentProfiles";
 import { SKILLS, SKILL_CATEGORIES, categoryOf, loadCustomSkills, saveCustomSkills, skillId, type Skill, type SkillCategory } from "./skills";
 import { ask } from "./Ask";
+import { t } from "./i18n";
 
 interface ClaudeSkill { name: string; description: string; origin: string; path: string }
 
@@ -55,7 +56,7 @@ export function SkillsSettings() {
   const addCustom = () => {
     if (!form) return;
     const steps = form.steps.split("\n").map((s) => s.trim()).filter(Boolean);
-    if (!form.title.trim() || !form.description.trim() || steps.length === 0) { setError("Titel, wann er gilt und mindestens ein Schritt sind nötig."); return; }
+    if (!form.title.trim() || !form.description.trim() || steps.length === 0) { setError(t("Titel, wann er gilt und mindestens ein Schritt sind nötig.")); return; }
     let id = skillId(form.title), n = 2;
     while ([...SKILLS, ...custom].some((s) => s.id === id)) id = `${skillId(form.title)}-${n++}`;
     const next = [...custom, { id, title: form.title.trim(), description: form.description.trim(), steps, inspiredBy: { repo: "", url: "", license: "" }, custom: true, ...(form.category ? { category: form.category } : {}) }];
@@ -65,7 +66,7 @@ export function SkillsSettings() {
     setError("");
   };
   const removeCustom = async (id: string) => {
-    if (!(await ask("Diesen Skill entfernen? Er wird auch bei allen Agenten abgewählt.", { danger: true, ok: "Entfernen" }))) return;
+    if (!(await ask(t("Diesen Skill entfernen? Er wird auch bei allen Agenten abgewählt."), { danger: true, ok: t("Entfernen") }))) return;
     const next = custom.filter((s) => s.id !== id);
     saveCustomSkills(next);
     setCustom(next);
@@ -86,16 +87,16 @@ export function SkillsSettings() {
           {s.source
             ? <p className="muted small">Aus Claude importiert ({s.origin}). Beim Zuweisen kommt der ganze Ordner mit: <code>{s.source}</code></p>
             : <ol>{s.steps.map((x) => <li key={x}>{x}</li>)}</ol>}
-          {!s.custom && s.inspiredBy.repo && <p className="muted small">Angelehnt an <a href={s.inspiredBy.url} target="_blank" rel="noreferrer">{s.inspiredBy.repo}</a> ({s.inspiredBy.license})</p>}
+          {!s.custom && s.inspiredBy.repo && <p className="muted small">{t("Angelehnt an")} <a href={s.inspiredBy.url} target="_blank" rel="noreferrer">{s.inspiredBy.repo}</a> ({s.inspiredBy.license})</p>}
           <div className="mcp-agents">
             <span className="muted">Agenten:</span>
-            {agents.length === 0 && <span className="muted">Noch keine Agenten.</span>}
+            {agents.length === 0 && <span className="muted">{t("Noch keine Agenten.")}</span>}
             {agents.map((a) => (
               <button key={a.id} className={`chip agent-chip-sm ${a.skills?.includes(s.id) ? "on" : ""}`} onClick={() => toggle(a.id, s.id)}>
                 <AgentAvatar name={a.name} size={16} />{a.name}
               </button>
             ))}
-            {s.custom && <button className="icon-btn danger" aria-label="Skill entfernen" onClick={() => removeCustom(s.id)}><Trash2 size={14} /></button>}
+            {s.custom && <button className="icon-btn danger" aria-label={t("Skill entfernen")} onClick={() => removeCustom(s.id)}><Trash2 size={14} /></button>}
           </div>
         </div>
       )}
@@ -104,18 +105,18 @@ export function SkillsSettings() {
 
   return (
     <div className="settings-stack">
-      <p className="muted">Skills sind kurze Anleitungen, an die sich ein Agent hält. Klick einen Skill an, um ihn Agenten zu geben. Beim Öffnen des Agenten legt Lenzo sie ins Projekt (.claude/skills).</p>
+      <p className="muted">{t("Skills sind kurze Anleitungen, an die sich ein Agent hält. Klick einen Skill an, um ihn Agenten zu geben. Beim Öffnen des Agenten legt Lenzo sie ins Projekt (.claude/skills).")}</p>
       <div className="settings-row-end">
-        {found === null && <button className="with-icon" onClick={startImport}><Download size={15} aria-hidden="true" />Aus Claude importieren</button>}
-        {form === null && <button className="primary-btn with-icon" onClick={() => setForm({ title: "", description: "", steps: "", category: "" })}><Plus size={15} aria-hidden="true" />Eigener Skill</button>}
+        {found === null && <button className="with-icon" onClick={startImport}><Download size={15} aria-hidden="true" />{t("Aus Claude importieren")}</button>}
+        {form === null && <button className="primary-btn with-icon" onClick={() => setForm({ title: "", description: "", steps: "", category: "" })}><Plus size={15} aria-hidden="true" />{t("Eigener Skill")}</button>}
       </div>
       {found && (
         <div className="mcp-form import-box">
           <div className="mcp-form-head"><b>Skills aus Claude ({found.length})</b><button type="button" className="icon-btn" aria-label="Schliessen" onClick={() => { setFound(null); setPicked(new Set()); }}><X size={15} /></button></div>
-          <p className="muted small">Gefunden in ~/.claude/skills und in deinen Plugins. Skills aus ~/.claude/skills kennt Claude Code ohnehin in jedem Projekt; importiert kannst du sie gezielt einzelnen Agenten geben.</p>
-          <label className="browser-url"><Search size={14} aria-hidden="true" /><input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Suchen, z. B. design, test, seo" /></label>
+          <p className="muted small">{t("Gefunden in ~/.claude/skills und in deinen Plugins. Skills aus ~/.claude/skills kennt Claude Code ohnehin in jedem Projekt; importiert kannst du sie gezielt einzelnen Agenten geben.")}</p>
+          <label className="browser-url"><Search size={14} aria-hidden="true" /><input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen, z. B. design, test, seo")} /></label>
           <div className="import-list">
-            {shown.length === 0 && <p className="muted">Keine Treffer.</p>}
+            {shown.length === 0 && <p className="muted">{t("Keine Treffer.")}</p>}
             {groups.map((g) => (
               <div key={g}>
                 <h5 className="import-group-head">{g}
@@ -138,7 +139,7 @@ export function SkillsSettings() {
               <label className="import-all">
                 <input type="checkbox" checked={allPicked} ref={(el) => { if (el) el.indeterminate = !allPicked && selectable.some((p) => picked.has(p)); }}
                   onChange={() => togglePick(selectable, !allPicked)} />
-                {allPicked ? "Auswahl aufheben" : `Alle auswählen (${selectable.length})`}
+                {allPicked ? t("Auswahl aufheben") : t("Alle auswählen ({n})", { n: selectable.length })}
               </label>
             )}
             <button className="primary-btn with-icon" disabled={picked.size === 0} onClick={doImport}><Download size={15} aria-hidden="true" />{picked.size} importieren</button>
@@ -147,12 +148,12 @@ export function SkillsSettings() {
       )}
       {form && (
         <form className="mcp-form" onSubmit={(e) => { e.preventDefault(); addCustom(); }}>
-          <div className="mcp-form-head"><b>Neuer Skill</b><button type="button" className="icon-btn" aria-label="Abbrechen" onClick={() => setForm(null)}><X size={15} /></button></div>
-          <label className="field">Titel<input autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="z. B. Barrierefreiheit prüfen" /></label>
-          <label className="field">Wann gilt er?<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="z. B. Bei jeder Änderung an der Oberfläche." /></label>
+          <div className="mcp-form-head"><b>{t("Neuer Skill")}</b><button type="button" className="icon-btn" aria-label={t("Abbrechen")} onClick={() => setForm(null)}><X size={15} /></button></div>
+          <label className="field">{t("Titel")}<input autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={t("z. B. Barrierefreiheit prüfen")} /></label>
+          <label className="field">{t("Wann gilt er?")}<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t("z. B. Bei jeder Änderung an der Oberfläche.")} /></label>
           <label className="field">Kategorie
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as SkillCategory | "" })}>
-              <option value="">Automatisch (aus Titel und Beschreibung)</option>
+              <option value="">{t("Automatisch (aus Titel und Beschreibung)")}</option>
               {SKILL_CATEGORIES.map(([c, label]) => <option key={c} value={c}>{label}</option>)}
             </select>
           </label>
@@ -163,7 +164,7 @@ export function SkillsSettings() {
       )}
       {/* Nach Kategorien: oben zum Filtern, darunter je Kategorie eine Liste (eigene Skills mit Schraubenschlüssel) */}
       <div className="skill-cats" role="tablist" aria-label="Kategorien">
-        <button className={`chip${cat === "" ? " on" : ""}`} onClick={() => setCat("")}>Alle <small>{all.length}</small></button>
+        <button className={`chip${cat === "" ? " on" : ""}`} onClick={() => setCat("")}>{t("Alle")} <small>{all.length}</small></button>
         {SKILL_CATEGORIES.map(([c, label]) => {
           const n = all.filter((s) => categoryOf(s) === c).length;
           return n > 0 ? <button key={c} className={`chip${cat === c ? " on" : ""}`} onClick={() => setCat(c)}>{label} <small>{n}</small></button> : null;

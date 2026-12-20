@@ -5,10 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, GitMerge, LoaderCircle, MessageSquare, TriangleAlert } from "lucide-react";
 import { DiffLines } from "./DiffLines";
 import { notesLabel, notesPrompt, notesShown, sameLine, type LineNote } from "./diffNotes";
-import { catchUpCopy, copyDiff, discardCopy, filesLabel, takeCopy, type CopyChanges } from "./workCopy";
+import { catchUpCopy, copyDiff, discardCopy, takeCopy, type CopyChanges } from "./workCopy";
 import { ProofRows } from "./ProofRows";
 import type { ProofHandle } from "./useProof";
 import { ask } from "./Ask";
+import { t } from "./i18n";
+
+const filesLabel = (n: number) => (n === 1 ? t("1 Datei") : t("{n} Dateien", { n }));
 
 const SHOWN = 6;
 const kept = new Map<string, { tree: string; notes: LineNote[] }>();
@@ -57,15 +60,15 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
     if (!c.length) onTaken(changes.files.length);
   });
   const discard = async () => {
-    if (!(await ask(`Die Änderungen von ${name} an ${filesLabel(changes.files.length)} verwerfen? Dein Projekt bleibt, wie es ist.`, { danger: true, ok: "Verwerfen" }))) return;
+    if (!(await ask(t("Die Änderungen von {name} an {files} verwerfen? Dein Projekt bleibt, wie es ist.", { name, files: filesLabel(changes.files.length) }), { danger: true, ok: t("Verwerfen") }))) return;
     void act("discard", async () => { await discardCopy(root, agent); onDiscarded(); });
   };
   const red = proof.kept.proof?.tree === changes.tree && proof.kept.proof.state === "rot";
   const review = proof.kept.review?.tree === changes.tree ? proof.kept.review.state : null;
   const files = all ? changes.files : changes.files.slice(0, SHOWN);
   return (
-    <section ref={box} className={`copy-card${conflicts.length ? " conflict" : ""}`} aria-label={`Änderungen von ${name}`}>
-      <header><GitMerge size={15} aria-hidden="true" /><b>{filesLabel(changes.files.length)} geändert</b><span className="muted">noch nicht im Projekt</span></header>
+    <section ref={box} className={`copy-card${conflicts.length ? " conflict" : ""}`} aria-label={t("Änderungen von {name}", { name })}>
+      <header><GitMerge size={15} aria-hidden="true" /><b>{t("{files} geändert", { files: filesLabel(changes.files.length) })}</b><span className="muted">{t("noch nicht im Projekt")}</span></header>
       <ul>
         {files.map((f) => (
           <li key={f.path}>
@@ -75,7 +78,7 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
               {f.status !== "geändert" && <small className="muted">{f.status}</small>}
               {f.added !== null && <small className="plus">+{f.added}</small>}{f.removed !== null && <small className="minus">−{f.removed}</small>}
             </button>
-            {open === f.path && <DiffLines path={f.path} diff={diff || "Lädt…"} notes={notes} onNote={(n) => setNotes([...notes.filter((x) => !sameLine(x, n)), n])} onRemove={(n) => setNotes(notes.filter((x) => !sameLine(x, n)))} />}
+            {open === f.path && <DiffLines path={f.path} diff={diff || t("Lädt…")} notes={notes} onNote={(n) => setNotes([...notes.filter((x) => !sameLine(x, n)), n])} onRemove={(n) => setNotes(notes.filter((x) => !sameLine(x, n)))} />}
           </li>
         ))}
       </ul>
@@ -84,18 +87,18 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
       {error && <p className="copy-error" role="alert">{error}</p>}
       {conflicts.length > 0 ? (
         <div className="copy-conflict" role="status">
-          <p><TriangleAlert size={14} aria-hidden="true" /><span>Dieselben Stellen sind im Projekt inzwischen anders: <b>{conflicts.join(", ")}</b>. Es wurde nichts übernommen.</span></p>
+          <p><TriangleAlert size={14} aria-hidden="true" /><span>{t("Dieselben Stellen sind im Projekt inzwischen anders:")} <b>{conflicts.join(", ")}</b>. {t("Es wurde nichts übernommen.")}</span></p>
           <div className="copy-actions">
-            <button type="button" className="primary-btn" disabled={!!busy} onClick={() => void act("catch", async () => onCaughtUp(await catchUpCopy(root, agent)))}>{busy === "catch" && <LoaderCircle size={14} className="spin" aria-hidden="true" />}{name} anpassen lassen</button>
-            <button type="button" disabled={!!busy} title="Wenn du die Stelle im Projekt selbst angepasst hast" onClick={() => void take()}>Nochmals versuchen</button>
+            <button type="button" className="primary-btn" disabled={!!busy} onClick={() => void act("catch", async () => onCaughtUp(await catchUpCopy(root, agent)))}>{busy === "catch" && <LoaderCircle size={14} className="spin" aria-hidden="true" />}{t("{name} anpassen lassen", { name })}</button>
+            <button type="button" disabled={!!busy} title={t("Wenn du die Stelle im Projekt selbst angepasst hast")} onClick={() => void take()}>{t("Nochmals versuchen")}</button>
             <button type="button" disabled={!!busy} onClick={discard}>Verwerfen</button>
           </div>
         </div>
       ) : (
         <div className="copy-actions">
           {notes.length > 0 && <button type="button" className="primary-btn with-icon" disabled={!!busy || working} onClick={() => { if (onNotes(notesPrompt(notes), notesShown(notes))) setNotes([]); }}><MessageSquare size={14} aria-hidden="true" />{notesLabel(notes.length)} an {name} schicken</button>}
-          <button type="button" className={`${red || notes.length ? "" : "primary-btn "}with-icon`} disabled={!!busy} onClick={() => void take()}>{busy === "take" ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}{red ? "Trotzdem übernehmen" : "Übernehmen"}</button>
-          {review !== "fertig" && <button type="button" disabled={!!busy || review === "laeuft"} title="Ein anderer Agent liest die Änderungen und ändert nichts. Das verbraucht etwas vom Abo." onClick={() => void proof.review(changes)}>Gegenlesen lassen</button>}
+          <button type="button" className={`${red || notes.length ? "" : "primary-btn "}with-icon`} disabled={!!busy} onClick={() => void take()}>{busy === "take" ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}{red ? t("Trotzdem übernehmen") : t("Übernehmen")}</button>
+          {review !== "fertig" && <button type="button" disabled={!!busy || review === "laeuft"} title={t("Ein anderer Agent liest die Änderungen und ändert nichts. Das verbraucht etwas vom Abo.")} onClick={() => void proof.review(changes)}>{t("Gegenlesen lassen")}</button>}
           <button type="button" disabled={!!busy} onClick={discard}>Verwerfen</button>
         </div>
       )}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { ArrowDownCircle, LoaderCircle } from "lucide-react";
+import { t } from "./i18n";
 
 const EVERY = 6 * 3600 * 1000;
 
@@ -40,18 +41,18 @@ export function UpdateButton({ compact }: { compact?: boolean }) {
   if (!version) return null;
   if (compact) return (
     <button className={`sb-item sb-update${state === "error" ? " sb-alert" : ""}`} disabled={state === "loading"} onClick={() => void install()}
-      title={state === "error" ? `Update hat nicht geklappt. ${error}` : `Lenzo ${version} installieren und neu starten`}>
+      title={state === "error" ? `${t("Update hat nicht geklappt.")} ${error}` : t("Lenzo {version} installieren und neu starten", { version })}>
       {state === "loading" ? <LoaderCircle size={13} className="spin" aria-hidden="true" /> : <ArrowDownCircle size={13} aria-hidden="true" />}
-      {state === "loading" ? "Update läuft …" : state === "error" ? "Update fehlgeschlagen" : `Update ${version}`}
+      {state === "loading" ? t("Update läuft …") : state === "error" ? t("Update fehlgeschlagen") : `Update ${version}`}
     </button>
   );
   return (
     <div className="update-box">
-      <button className="update-btn" disabled={state === "loading"} onClick={() => void install()} title={error || `Lenzo ${version} installieren und neu starten`}>
+      <button className="update-btn" disabled={state === "loading"} onClick={() => void install()} title={error || t("Lenzo {version} installieren und neu starten", { version })}>
         {state === "loading" ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <ArrowDownCircle size={15} aria-hidden="true" />}
-        <span>{state === "loading" ? "Update läuft …" : `Update auf ${version}`}</span>
+        <span>{state === "loading" ? t("Update läuft …") : t("Update auf {version}", { version })}</span>
       </button>
-      {state === "error" && <small className="error" role="alert">Update hat nicht geklappt. {error}</small>}
+      {state === "error" && <small className="error" role="alert">{t("Update hat nicht geklappt.")} {error}</small>}
     </div>
   );
 }
