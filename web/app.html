@@ -28,19 +28,21 @@
       :root[data-theme="dark"] .boot { background: #161618; color: #a1a1aa; }
       :root[data-theme="dark"] .boot--inline { background: transparent; }
       .boot__mark { width: 56px; height: 56px; }
-      .boot__line { stroke: #111318; }
-      .boot__sq { animation: boot-sq 1.6s ease-in-out infinite; }
-      .boot__ci { animation: boot-ci 1.6s ease-in-out infinite; }
-      :root[data-theme="dark"] .boot__line { stroke: #fff; }
+      .boot__mark { fill: #111318; }
+      .boot__fly { fill: #2f68cc; }
+      :root[data-theme="dark"] .boot__mark { fill: #fff; }
+      :root[data-theme="dark"] .boot__fly { fill: #5b92ea; }
+      .boot__blk { animation: boot-blk 1.8s ease-in-out infinite; }
+      .boot__fly { animation: boot-fly 1.8s cubic-bezier(.65, 0, .35, 1) infinite; }
       .boot__text { opacity: 0; animation: boot-in .4s .3s ease forwards; }
-      @keyframes boot-sq { 50% { transform: translate(-5px, 5px); } }
-      @keyframes boot-ci { 50% { transform: translate(5px, -5px); } }
+      @keyframes boot-blk { 0%, 10% { opacity: .15; } 30%, 80% { opacity: 1; } 100% { opacity: .15; } }
+      @keyframes boot-fly { 0%, 40% { transform: translate(-8px, 18px); opacity: 0; } 60%, 85% { transform: none; opacity: 1; } 100% { transform: translate(4px, -4px); opacity: 0; } }
       @keyframes boot-in { to { opacity: 1; } }
-      @media (prefers-reduced-motion: reduce) { .boot__sq, .boot__ci { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { .boot__blk, .boot__fly { animation: none; } }
     </style>
   </head>
   <body>
-    <div id="root"><div class="boot" role="status"><svg class="boot__mark" viewBox="6 6 52 52" aria-hidden="true"><path class="boot__line boot__sq" d="M7.5 26.5h30v30h-30z" fill="none" stroke-width="4.5" stroke-linejoin="round"/><circle class="boot__line boot__ci" cx="37.5" cy="26.5" r="19" fill="none" stroke-width="4.5"/></svg><span class="boot__text">Lenzo lädt …</span></div></div>
+    <div id="root"><div class="boot" role="status"><svg class="boot__mark" viewBox="7 5 50 50" aria-hidden="true"><path d="M30.5 47H21C9.5 47 8.5 31 17.5 29 15.5 17.5 29.5 12.5 30.5 21.5Z"/><rect class="boot__blk" style="animation-delay:0.0s" x="34" y="22" width="7" height="7" rx="1.54"/><rect class="boot__blk" style="animation-delay:0.1s" x="42" y="22" width="7" height="7" rx="1.54"/><rect class="boot__blk" style="animation-delay:0.2s" x="34" y="31" width="7" height="7" rx="1.54"/><rect class="boot__blk" style="animation-delay:0.3s" x="42" y="31" width="7" height="7" rx="1.54"/><rect class="boot__blk" style="animation-delay:0.4s" x="50" y="32" width="5.5" height="5.5" rx="1.21"/><rect class="boot__blk" style="animation-delay:0.5s" x="34" y="40" width="7" height="7" rx="1.54"/><rect class="boot__blk" style="animation-delay:0.6s" x="42" y="40" width="6" height="6" rx="1.32"/><g class="boot__fly"><rect x="50" y="14" width="6" height="6" rx="1.32" transform="rotate(14 53.0 17.0)"/></g></svg><span class="boot__text">Lenzo lädt …</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

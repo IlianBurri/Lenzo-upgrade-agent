@@ -1,5 +1,5 @@
 // Inline-Status eines Agenten wie «ai-status» aus Rare UI (https://rareui.com): schimmerndes Wort, Symbol je Zustand,
-// Detail (der letzte Schritt) und Zeit. Beim Nachdenken dreht sich das Lenzo-Zeichen. Für Lenzo ohne motion umgesetzt.
+// Detail (der letzte Schritt) und Zeit. Beim Nachdenken baut sich das Lenzo-Zeichen auf. Für Lenzo ohne motion umgesetzt.
 // Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (Lizenz: https://github.com/swamimalode07/rare-ui).
 import { useEffect, useState } from "react";
 import { t as tr } from "../i18n";
@@ -30,9 +30,16 @@ export const formatElapsed = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s
 function StateIcon({ state }: { state: AiState }) {
   switch (state) {
     case "thinking": return (
-      <svg className="ais-icon ais-think" viewBox="6 6 52 52" aria-hidden="true">
-        <path className="ais-sq" d="M7.5 26.5h30v30h-30z" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinejoin="round" />
-        <circle className="ais-ci" cx="37.5" cy="26.5" r="19" fill="none" stroke="currentColor" strokeWidth="4.5" />
+      <svg className="ais-icon ais-think" viewBox="7 5 50 50" aria-hidden="true">
+        <path d="M30.5 47H21C9.5 47 8.5 31 17.5 29 15.5 17.5 29.5 12.5 30.5 21.5Z" fill="currentColor" />
+        <rect className="ais-blk" style={{ animationDelay: "0.0s" }} x="34" y="22" width="7" height="7" rx="1.54" fill="currentColor" />
+        <rect className="ais-blk" style={{ animationDelay: "0.1s" }} x="42" y="22" width="7" height="7" rx="1.54" fill="currentColor" />
+        <rect className="ais-blk" style={{ animationDelay: "0.2s" }} x="34" y="31" width="7" height="7" rx="1.54" fill="currentColor" />
+        <rect className="ais-blk" style={{ animationDelay: "0.3s" }} x="42" y="31" width="7" height="7" rx="1.54" fill="currentColor" />
+        <rect className="ais-blk" style={{ animationDelay: "0.4s" }} x="50" y="32" width="5.5" height="5.5" rx="1.21" fill="currentColor" />
+        <rect className="ais-blk" style={{ animationDelay: "0.5s" }} x="34" y="40" width="7" height="7" rx="1.54" fill="currentColor" />
+        <rect className="ais-blk" style={{ animationDelay: "0.6s" }} x="42" y="40" width="6" height="6" rx="1.32" fill="currentColor" />
+        <g className="ais-fly"><rect x="50" y="14" width="6" height="6" rx="1.32" transform="rotate(14 53.0 17.0)" fill="currentColor" /></g>
       </svg>
     );
     case "researching": return (
