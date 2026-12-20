@@ -30,9 +30,9 @@ export const formatElapsed = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s
 function StateIcon({ state }: { state: AiState }) {
   switch (state) {
     case "thinking": return (
-      <svg className="ais-icon ais-think" viewBox="12 11 40 40" aria-hidden="true">
-        <path className="ais-loop" d="M40.4 42A12 12 0 1 1 40.4 30V14M34.4 20l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
-        <path className="ais-spark" d="M30 30.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z" fill="var(--accent)" />
+      <svg className="ais-icon ais-think" viewBox="6 6 52 52" aria-hidden="true">
+        <path className="ais-sq" d="M7.5 26.5h30v30h-30z" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinejoin="round" />
+        <circle className="ais-ci" cx="37.5" cy="26.5" r="19" fill="none" stroke="currentColor" strokeWidth="4.5" />
       </svg>
     );
     case "researching": return (

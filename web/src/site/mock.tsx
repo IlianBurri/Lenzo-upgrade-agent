@@ -1,11 +1,11 @@
 // Bausteine der Startseite: Logo und Linien-Symbole.
 
-/** Lenzo-Zeichen, flach in Textfarbe mit blauem Funken */
+/** Lenzo-Zeichen: Quadrat und Kreis in Textfarbe, die gemeinsame Fläche blau */
 export function Mark({ size = 22 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="12 11 40 40" aria-hidden="true" className="lz-mark">
-      <path d="M40.4 42A12 12 0 1 1 40.4 30V14M34.4 20l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M30 30.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z" fill="var(--lz-spark)" />
+    <svg className="lz-mark" width={size} height={size} viewBox="6 6 52 52" aria-hidden="true">
+      <path d="M7.5 26.5h30v30h-30zM56.5 26.5a19 19 0 1 1-38 0 19 19 0 1 1 38 0z" fillRule="evenodd" fill="currentColor" />
+      <path d="M37.5 26.5H18.5A19 19 0 0 0 37.5 45.5z" fill="var(--lz-spark)" />
     </svg>
   );
 }

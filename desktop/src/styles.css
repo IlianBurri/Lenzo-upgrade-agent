@@ -1526,10 +1526,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 @keyframes ais-shimmer { to { background-position: 0 0; } }
 @keyframes ais-pop { from { opacity: 0; transform: scale(.5) rotate(-30deg); filter: blur(3px); } }
 /* Denkt nach: das Lenzo-Zeichen zieht seinen Kreis, der Funke pulsiert */
-.ais-think .ais-loop { stroke-dasharray: 1; animation: ais-draw 2.4s cubic-bezier(.65, 0, .35, 1) infinite; }
-.ais-think .ais-spark { transform-box: fill-box; transform-origin: center; animation: ais-spark 1.2s ease-in-out infinite; }
+.ais-think .ais-sq { animation: ais-sq 2.4s cubic-bezier(.65, 0, .35, 1) infinite; }
+.ais-think .ais-ci { animation: ais-ci 2.4s cubic-bezier(.65, 0, .35, 1) infinite; }
 @keyframes ais-draw { 0% { stroke-dashoffset: 1; } 60%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
-@keyframes ais-spark { 50% { transform: scale(.6) rotate(45deg); opacity: .5; } }
+@keyframes ais-sq { 50% { transform: translate(-5px, 5px); } }
+@keyframes ais-ci { 50% { transform: translate(5px, -5px); } }
 .ais-search g { animation: ais-orbit 2s linear infinite; }
 @keyframes ais-orbit { 0%, 100% { transform: translate(0, -2px); } 25% { transform: translate(2px, 0); } 50% { transform: translate(0, 2px); } 75% { transform: translate(-2px, 0); } }
 .ais-bars rect { transform-box: fill-box; transform-origin: bottom; animation: ais-bar .9s ease-in-out infinite; }
