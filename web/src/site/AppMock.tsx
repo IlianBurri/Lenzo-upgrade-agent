@@ -23,10 +23,15 @@ export function Window({ title, children, label }: { title: string; children: Re
   );
 }
 
+/** Zustand als Punkt mit Wort, wie in der App: gelb braucht dich, blau arbeitet, grün fertig */
+type MarkKind = "frage" | "arbeitet" | "fertig";
+const Mark = ({ kind, text }: { kind?: MarkKind; text?: string }) =>
+  kind && text ? <em className={`mk-mark mk-mark--${kind}`}><i />{text}</em> : null;
+
 /** Zeile in der Seitenleiste: Agent mit Rolle oder Zustand */
-const Person = ({ name, note, mark, on }: { name: string; note?: string; mark?: string; on?: boolean }) => (
+const Person = ({ name, note, mark, kind, on }: { name: string; note?: string; mark?: string; kind?: MarkKind; on?: boolean }) => (
   <div className={`mk-side__row mk-side__person${on ? " is-on" : ""}`}>
-    <Avatar name={name} /><span>{name}{note && <small>{note}</small>}</span>{mark && <em>{mark}</em>}
+    <Avatar name={name} /><span>{name}{note && <small>{note}</small>}</span><Mark kind={kind} text={mark} />
   </div>
 );
 
@@ -58,7 +63,7 @@ function ChangeCard({ ui, diff = false, step = 2 }: { ui: Ui; diff?: boolean; st
   );
 }
 
-/** Das ganze App-Fenster für den Titel: Seitenleiste, Chat mit Mila, Karte mit Änderungen, Eingabe */
+/** Das ganze App-Fenster für den Titel: Seitenleiste mit «Braucht dich», Projektleiste, Chat mit Mila, Eingabe */
 export function AppWindow({ ui, label }: { ui: Ui; label: string }) {
   return (
     <Window title="Lenzo" label={label}>
@@ -67,18 +72,33 @@ export function AppWindow({ ui, label }: { ui: Ui; label: string }) {
           <span className="mk-side__new"><Icon name="edit" size={14} />{ui.newSession}</span>
           <div className="mk-side__row"><Icon name="spark" size={14} />{ui.skills}</div>
           <div className="mk-side__row"><Icon name="clock" size={14} />{ui.automations}</div>
-          <p className="mk-side__title">{ui.projects}</p>
-          <div className="mk-side__row mk-side__project"><Icon name="chevron" size={11} />app</div>
-          <Person name="Rita" mark={ui.needsYou} />
+          <p className="mk-side__title">{ui.inboxTitle}<span className="mk-count">1</span></p>
+          <div className="mk-need">
+            <span className="mk-need__who"><i /><b>Rita</b><span>app</span><small>{ui.question}</small></span>
+            <span className="mk-need__text">{ui.q1}</span>
+          </div>
+          <p className="mk-side__title">{ui.projects}<Icon name="plus" size={13} /></p>
+          <div className="mk-side__row mk-side__project is-closed"><Icon name="chevron" size={11} />app</div>
           <div className="mk-side__row mk-side__project"><Icon name="chevron" size={11} />shop</div>
           <div className="mk-side__row mk-side__person"><Icon name="chat" size={14} /><span>{ui.general}</span></div>
           <Person name="Noah" note={ui.manager} />
-          <Person name="Mila" on />
-          <Person name="Tom" mark={ui.working} />
-          <div className="mk-side__foot"><Icon name="user" size={14} />{ui.you}</div>
+          <Person name="Mila" kind="fertig" mark={ui.done} on />
+          <Person name="Tom" kind="arbeitet" mark={ui.working} />
+          <div className="mk-side__foot">
+            <div className="mk-side__row"><Icon name="search" size={14} /><span>{ui.search}</span><kbd>{ui.searchKey}</kbd></div>
+            <div className="mk-side__row"><Icon name="user" size={14} /><span>{ui.you}</span><Icon name="gear" size={14} /></div>
+          </div>
         </aside>
         <div className="mk-chat">
-          <div className="mk-chat__head"><Avatar name="Mila" size={22} /><div><b>Mila</b><small>{ui.status}</small></div><span className="mk-chat__panel"><Icon name="panel" size={15} /></span></div>
+          <div className="mk-pbar">
+            <span className="mk-pbar__project"><i className="mk-pbar__dot mk-mark--arbeitet" /><b>shop</b><Icon name="down" size={13} /></span>
+            <span className="mk-pbar__branch"><Icon name="branch" size={12} />{ui.branch}<small>3</small></span>
+            <span className="mk-pbar__sep" />
+            <span className="mk-pbar__agent mk-pbar__agent--calm"><Avatar name="Noah" size={16} />Noah</span>
+            <span className="mk-pbar__agent is-on"><Avatar name="Mila" size={16} />Mila<Mark kind="fertig" text={ui.done} /></span>
+            <span className="mk-pbar__agent"><Avatar name="Tom" size={16} />Tom<Mark kind="arbeitet" text={ui.working} /></span>
+          </div>
+          <div className="mk-chat__head"><Avatar name="Mila" size={22} /><div><b>Mila</b><small className="mk-mark mk-mark--fertig"><i />{ui.statusDone}</small></div><span className="mk-chat__panel"><Icon name="panel" size={15} /></span></div>
           <div className="mk-chat__log">
             <div className="mk-msg mk-msg--you"><small>{ui.taskFrom}</small><p>{ui.task}</p></div>
             <div className="mk-msg">
@@ -87,7 +107,7 @@ export function AppWindow({ ui, label }: { ui: Ui; label: string }) {
               <ChangeCard ui={ui} />
             </div>
           </div>
-          <div className="mk-composer"><p>{ui.composer}</p><div><Icon name="plus" size={16} /><span className="mk-pill">Opus</span><span className="mk-send"><Icon name="up" size={14} /></span></div></div>
+          <div className="mk-composer"><p>{ui.composer}</p><div><Icon name="plus" size={16} /><span className="mk-learn"><Icon name="cap" size={13} />{ui.learn}</span><span className="mk-send"><Icon name="up" size={14} /></span></div></div>
         </div>
       </div>
     </Window>
@@ -170,7 +190,7 @@ function Inbox({ ui }: { ui: Ui }) {
       <p className="mk-inbox__title"><Icon name="inbox" size={14} />{ui.inboxTitle}<span key={open} className="mk-count">{open}</span></p>
       {([["Rita", "app", ui.q1, 1], ["Tom", "shop", ui.q2, 2]] as const).map(([who, project, q, at]) => (
         <div key={who} className={`mk-inbox mk-step${show(step >= at && !(who === "Rita" && step >= 5))}`}>
-          <span className="mk-who"><Avatar name={who} />{who}<small>{project}</small></span>
+          <span className="mk-who"><Avatar name={who} />{who}<small>{project}</small><em className="mk-inbox__kind">{ui.question}</em></span>
           <p>{q}</p>
           <div className="mk-inbox__answer">
             {who === "Rita" && step >= 3
