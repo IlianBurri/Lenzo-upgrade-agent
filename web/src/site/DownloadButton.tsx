@@ -68,8 +68,8 @@ export function DownloadButton({ c, label, releases, className = "" }: Props) {
 
   return (
     <>
-      <span className="lz-dl" ref={box}>
-        <a className={`lz-btn lz-btn--primary ${className}`} href={releases} onClick={main} aria-busy={busy}>{text}</a>
+      <span className={`lz-dl ${className}`} ref={box}>
+        <a className="lz-btn lz-btn--primary" href={releases} onClick={main} aria-busy={busy}>{text}</a>
         {os !== undefined && (
           <button type="button" className="lz-btn lz-btn--primary lz-dl__more" aria-label={c.dl.pick} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             <Icon name="chevron" size={14} />
