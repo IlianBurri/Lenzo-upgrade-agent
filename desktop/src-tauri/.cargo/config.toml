@@ -1,5 +1,6 @@
-# Diktieren (whisper-rs): mitgelieferte Bindings statt bindgen, damit kein libclang nötig ist.
 # GGML_NATIVE aus: Die App soll auf jedem x86-Rechner mit AVX2 laufen, nicht nur auf dem, der sie gebaut hat.
+# Diktieren (whisper-rs) erzeugt seine Schnittstelle zu C mit bindgen, dafür braucht es libclang (LLVM).
+# Ohne libclang unter Linux oder macOS: WHISPER_DONT_GENERATE_BINDINGS=1 setzen, dann gilt die mitgelieferte.
+# Unter Windows passt die mitgelieferte nicht (andere Grösse von long), dort LLVM installieren.
 [env]
-WHISPER_DONT_GENERATE_BINDINGS = "1"
 GGML_NATIVE = "OFF"
