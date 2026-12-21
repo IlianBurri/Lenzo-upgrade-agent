@@ -41,8 +41,8 @@ export function BrowserLive({ compact = false }: { compact?: boolean }) {
       <ol className="browser-live-steps">
         {shown.map((s, i) => (
           <li key={s.at + i} className={i === 0 ? "now" : ""}>
-            <span className="browser-live-action">{s.action}</span>
-            {s.detail && <span className="browser-live-detail">{s.detail}</span>}
+            <span className="browser-live-action">{t(s.action)}</span>
+            {s.detail && <span className="browser-live-detail">{t(s.detail)}</span>}
             <span className="muted">{new Date(s.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
           </li>
         ))}

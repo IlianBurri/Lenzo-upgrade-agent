@@ -100,7 +100,7 @@ fn start_polling(app: &AppHandle, bot: &Bot) {
                 if let Some(c) = new_chat {
                     if keys::entry(CHAT_KEY).and_then(|e| e.set_password(&c.to_string()).map_err(|e| e.to_string())).is_ok() {
                         *bot.pairing.lock().unwrap() = None;
-                        let _ = call(&tok, "sendMessage", json!({ "chat_id": c, "text": "Verbunden mit Lenzo. Ich schicke dir hier Freigaben und Ergebnisse. Schreib mir einen Auftrag, und dein Buddy übernimmt. /status zeigt, wer gerade arbeitet." }), 15);
+                        let _ = call(&tok, "sendMessage", json!({ "chat_id": c, "text": crate::lang::welcome() }), 15);
                     }
                 }
                 if let Some(e) = event { let _ = app.emit("telegram", e); }

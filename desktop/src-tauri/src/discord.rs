@@ -124,7 +124,7 @@ fn session(app: &AppHandle, tok: &str, generation: &AtomicU64, gen: u64) -> Resu
                         .and_then(|_| keys::entry(CHANNEL_KEY).and_then(|e| e.set_password(&chan).map_err(|e| e.to_string())));
                     if saved.is_ok() {
                         *bot.pairing.lock().unwrap() = None;
-                        let _ = rest(tok, reqwest::Method::POST, &format!("/channels/{chan}/messages"), Some(json!({ "content": "Verbunden mit Lenzo. Ich schicke dir hier Freigaben und Ergebnisse. Schreib mir einen Auftrag, und dein Buddy übernimmt. /status zeigt, wer gerade arbeitet." })));
+                        let _ = rest(tok, reqwest::Method::POST, &format!("/channels/{chan}/messages"), Some(json!({ "content": crate::lang::welcome() })));
                     }
                 }
                 if let Some(e) = event { let _ = app.emit("discord", e); }
