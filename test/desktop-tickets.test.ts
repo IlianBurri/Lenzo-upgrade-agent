@@ -28,7 +28,7 @@ test("Felder setzen, entfernen, Text ersetzen", () => {
 
 test("Ticket aus einer Seite", () => {
   const t = toTicket("Lenzo/Tickets/LEN-3 Login reparieren.md", T);
-  assert.deepEqual(t, { path: "Lenzo/Tickets/LEN-3 Login reparieren.md", id: "LEN-3", title: "Login reparieren", status: "in-arbeit", priority: "hoch", project: "Lenzo", milestone: "Beta 1", labels: ["ui", "bug: klein"], created: "" });
+  assert.deepEqual(t, { path: "Lenzo/Tickets/LEN-3 Login reparieren.md", id: "LEN-3", title: "Login reparieren", status: "in-arbeit", priority: "hoch", project: "Lenzo", milestone: "Beta 1", labels: ["ui", "bug: klein"], created: "", who: "", kind: "ticket", decision: "" });
   assert.equal(toTicket("Start.md", "# Start"), null);
   assert.equal(toTicket("x.md", "---\ntyp: ticket\nstatus: quatsch\n---\n")?.status, "offen");
 });
@@ -50,7 +50,7 @@ test("Nummern und neue Tickets", () => {
 });
 
 test("Sortierung: Priorität, dann Nummer", () => {
-  const mk = (id: string, priority: "hoch" | "mittel" | "niedrig") => ({ path: id, id, title: id, status: "offen" as const, priority, project: "", milestone: "", labels: [], created: "" });
+  const mk = (id: string, priority: "hoch" | "mittel" | "niedrig") => ({ path: id, id, title: id, status: "offen" as const, priority, project: "", milestone: "", labels: [], created: "", who: "", kind: "ticket" as const, decision: "" });
   assert.deepEqual([mk("A-2", "mittel"), mk("A-10", "hoch"), mk("A-1", "mittel")].sort(byPriority).map((t) => t.id), ["A-10", "A-1", "A-2"]);
 });
 

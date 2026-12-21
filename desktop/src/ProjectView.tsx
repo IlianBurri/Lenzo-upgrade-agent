@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
 import { invoke } from "./invoke";
 import { pickSave } from "./pick";
-import { Brain, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
+import { Brain, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, SquareKanban, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
 import { MemoryView } from "./MemoryView";
@@ -26,6 +26,8 @@ import { resultMessage, taskMessage } from "./delegation";
 import { fileIcon } from "./fileIcons";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
+import { ProjectBoard } from "./ProjectBoard";
+import { acceptLive, type BoardMsg, type Files } from "./board";
 import { AGENDA_TOKEN, agenda } from "./calendar";
 import { JOBS_PATH, PLAN_FROM, finishJob, isDue, newJob, nextPlanJob, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
 import { areas, type Area, type Usage } from "./usage";
@@ -50,10 +52,10 @@ import { t, locale } from "./i18n";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 /** Was rechts neben dem Gespräch offen ist. «chat» = nichts, das Gespräch hat die ganze Breite. */
-export type ProjectTab = "chat" | "plan" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
+export type ProjectTab = "chat" | "plan" | "board" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
 // Drei Bereiche immer sichtbar, der Rest im Menü «…». Welche drei, hängt von der Nutzungsart ab (usage.ts).
 const AREA_META: Record<Area, [string, LucideIcon]> = {
-  chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks], managen: ["Managen", PackageCheck],
+  chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], board: ["Board", SquareKanban], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks], managen: ["Managen", PackageCheck],
   git: ["Git", GitBranch], terminal: ["Terminal", SquareTerminal], protokoll: ["Protokoll", ScrollText], gedaechtnis: ["Gedächtnis", Brain],
 };
 const withMeta = (list: Area[]) => list.map((a) => [a, ...AREA_META[a]] as [Area, string, LucideIcon]);
@@ -235,6 +237,15 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     if ((msg as { k: string }).k === "hello") { void liveRef.current.post(agentsRef.current()); return; }
     if (m.k === "chat-req" && m.to === me) {
       if (sharing()) void liveRef.current.post(chatLog(me, m.from, m.agent, itemsRef.current[m.agent] ?? []));
+      return;
+    }
+    // Board: ein Ticket hat sich bei jemand anderem geändert. Nur übernehmen, wenn es neuer ist als hier.
+    if ((msg as { k: string }).k === "board") {
+      const b = msg as unknown as BoardMsg;
+      if (b.from === me) return;
+      void invoke<Files>("board_read", { dir: root })
+        .then((local) => (acceptLive(local[b.name], b) ? invoke("board_write", { dir: root, name: b.name, content: b.content }).then(() => setBoardVersion((v) => v + 1)) : undefined))
+        .catch(() => {});
       return;
     }
     // Teil 4: gemeinsam bearbeiten (Einladungen merken, Updates ans offene Dokument)
@@ -597,6 +608,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const startPlan = () => { planRunningRef.current = true; setPlanRunning(true); void runPlanNext().catch((e) => { stopPlan(); fail(e); }); };
   // Routinen: alle 30 Sekunden prüfen, ob eine fällig ist (auch nachholen, was bei geschlossener App verpasst wurde)
   const [jobsVersion, setJobsVersion] = useState(0);
+  const [boardVersion, setBoardVersion] = useState(0);
   const runJobRef = useRef(runJob);
   runJobRef.current = runJob;
   useEffect(() => {
@@ -802,6 +814,16 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
                   setPlanFresh(first);
                   setPlanView("doc");
                 }} />}
+          </div>
+        )}
+
+        {projectTab === "board" && (
+          <div className="project-body">
+            <ProjectBoard root={root} project={folderName(root)} me={loadUser().name.trim()} version={boardVersion} onError={onError}
+              members={live.team && member ? live.team.state.members.filter((m) => m.id !== meId).map((m) => m.name) : []}
+              agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => p.name)}
+              live={!!live.team && member && live.status === "verbunden"}
+              onChange={(name, content) => { if (live.team && member) void live.post({ k: "board", from: meId, name, content } satisfies BoardMsg); }} />
           </div>
         )}
 

@@ -39,14 +39,27 @@ pub fn b64(input: &[u8]) -> String {
 }
 
 /// git-Befehl im Ordner. Mit `token` darf git für github.com den Schlüssel benutzen (nur dieser Aufruf).
-pub fn git(dir: &Path, args: &[&str], token: Option<&str>) -> Result<String, String> {
+pub fn git(dir: &Path, args: &[&str], token: Option<&str>) -> Result<String, String> { git_with(dir, args, token, None, &[]) }
+
+/// Wie `git`, mit Eingabe auf stdin und zusätzlichen Umgebungsvariablen (für das Board: hash-object, mktree, commit-tree)
+pub fn git_with(dir: &Path, args: &[&str], token: Option<&str>, input: Option<&[u8]>, env: &[(&str, &str)]) -> Result<String, String> {
+    use std::{io::Write, process::Stdio};
     let mut cmd = Command::new("git");
     cmd.args(args).current_dir(dir).env("GIT_TERMINAL_PROMPT", "0").no_window();
+    for (k, v) in env { cmd.env(k, v); }
     if let Some(t) = token {
         let header = format!("AUTHORIZATION: basic {}", b64(format!("x-access-token:{t}").as_bytes()));
         cmd.env("GIT_CONFIG_COUNT", "1").env("GIT_CONFIG_KEY_0", "http.https://github.com/.extraheader").env("GIT_CONFIG_VALUE_0", header);
     }
-    let out = cmd.output().map_err(|e| format!("git konnte nicht gestartet werden: {e}. Ist Git installiert?"))?;
+    let start = |e: std::io::Error| format!("git konnte nicht gestartet werden: {e}. Ist Git installiert?");
+    let out = match input {
+        None => cmd.output().map_err(start)?,
+        Some(bytes) => {
+            let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(start)?;
+            child.stdin.take().ok_or("git: keine Eingabe möglich")?.write_all(bytes).map_err(|e| e.to_string())?;
+            child.wait_with_output().map_err(|e| e.to_string())?
+        }
+    };
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
@@ -88,7 +101,7 @@ pub fn parse_status(text: &str) -> GitStatus {
 }
 
 fn github_token() -> Option<String> { crate::keys::get("github").ok().flatten() }
-fn token_for(dir: &Path) -> Option<String> {
+pub fn token_for(dir: &Path) -> Option<String> {
     let remote = git(dir, &["remote", "get-url", "origin"], None).unwrap_or_default();
     if remote.contains("github.com") { github_token() } else { None }
 }
