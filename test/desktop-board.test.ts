@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acceptLive, boardProject, boardTickets, changedAt, merge, newBoardTicket, pending, touch, uidOf, validName } from "../desktop/src/board.ts";
+import { acceptLive, boardProject, boardTickets, canFinish, changedAt, merge, newAssumption, newBoardTicket, pending, readParts, touch, uidOf, validName, writeParts } from "../desktop/src/board.ts";
 
 const at = (iso: string) => new Date(iso);
 
@@ -80,4 +80,31 @@ test("Kürzel: das häufigste im Board, sonst aus dem Ordner", () => {
   assert.equal(boardProject([mk("MEN-1"), mk("MEN-2"), mk("KOP-3")], "kopie"), "MEN");
   const next = newBoardTicket("X", boardProject([mk("MEN-1"), mk("MEN-2")], "kopie"), "offen", [mk("MEN-1"), mk("MEN-2")]);
   assert.equal(next.name, "MEN-3.md");
+});
+
+test("Annahme: Art im Kopf, Abschnitte im Text, Erledigt nur mit Entscheid", () => {
+  const a = newAssumption("Schüler zahlen 2.–", "mensa", "offen", [], at("2027-02-10T09:00:00Z"), "u1");
+  assert.equal(a.name, "MEN-1.md");
+  const [t] = boardTickets({ [a.name]: a.content });
+  assert.equal(t.kind, "annahme");
+  assert.equal(t.title, "Schüler zahlen 2.–");
+  assert.equal(canFinish(a.content), false);
+  assert.equal(canFinish(touch(a.content, "entscheid", "weiter")), true);
+  assert.equal(canFinish(touch(a.content, "entscheid", "vielleicht")), false);
+  // Aufgaben dürfen immer nach Erledigt
+  assert.equal(canFinish(newBoardTicket("X", "mensa", "offen", []).content), true);
+  assert.equal(boardTickets({ "MEN-9.md": newBoardTicket("X", "mensa", "offen", []).content })[0].kind, "ticket");
+});
+
+test("Annahme: Abschnitte lesen und schreiben, fremder Text bleibt", () => {
+  const parts = { glaube: "Schüler zahlen 2.– pro Bestellung.", test: "Umfrage in 3 Klassen", kriterium: "", ergebnis: "12 von 20 sagen ja" };
+  const body = writeParts(parts, "Notiz vom Coach");
+  assert.match(body, /## Wir glauben\n\nSchüler zahlen/);
+  assert.doesNotMatch(body, /Bestätigt, wenn/);
+  const back = readParts(body);
+  assert.deepEqual(back.parts, parts);
+  assert.equal(back.rest, "Notiz vom Coach");
+  // Von Hand geschrieben, mit Doppelpunkt und anderer Gross-/Kleinschreibung
+  assert.equal(readParts("## so prüfen wir:\nInterviews\n").parts.test, "Interviews");
+  assert.equal(writeParts({ glaube: "", test: "", kriterium: "", ergebnis: "" }), "\n");
 });

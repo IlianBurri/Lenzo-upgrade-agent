@@ -6,6 +6,8 @@ import { t } from "./i18n";
 
 export type Status = "backlog" | "offen" | "in-arbeit" | "erledigt";
 export type Priority = "hoch" | "mittel" | "niedrig";
+/** Im Board des Projekts: eine Aufgabe oder eine Annahme (Lean Startup, Feld «art») */
+export type Kind = "ticket" | "annahme";
 
 export const STATUSES: { id: Status; label: string }[] = [
   { id: "backlog", label: t("Später") },
@@ -31,6 +33,10 @@ export interface Ticket {
   created: string;
   /** Wer daran arbeitet (Feld «wer», im Board des Projekts) */
   who: string;
+  /** Aufgabe oder Annahme (Feld «art») */
+  kind: Kind;
+  /** Bei Annahmen: was das Team gelernt und entschieden hat (Feld «entscheid»: weiter, aendern, verwerfen) */
+  decision: string;
 }
 
 export type Value = string | string[];
@@ -98,7 +104,7 @@ export function toTicket(path: string, md: string): Ticket | null {
   // Datei heisst «LEN-3 Titel.md»: im Board ohne die Nummer vorne
   // Im Board des Projekts heisst die Datei nur nach der Nummer, der Titel steht im Feld «titel»
   const title = str(f.titel) || (id && name.startsWith(`${id} `) ? name.slice(id.length + 1) : name);
-  return { path, id, title, status, priority, project: projectOf(path, str(f.projekt)), milestone: str(f.meilenstein), labels, created: str(f.erstellt), who: str(f.wer) };
+  return { path, id, title, status, priority, project: projectOf(path, str(f.projekt)), milestone: str(f.meilenstein), labels, created: str(f.erstellt), who: str(f.wer), kind: str(f.art).toLowerCase() === "annahme" ? "annahme" : "ticket", decision: str(f.entscheid) };
 }
 
 export function ticketsFrom(contents: Record<string, string>): Ticket[] {

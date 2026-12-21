@@ -3,9 +3,9 @@
 // auf GitHub, «Holen» die der anderen. Beim Öffnen holt das Board einmal leise.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "./invoke";
-import { Download, LoaderCircle, Upload } from "lucide-react";
-import { TicketsBoard } from "./TicketsBoard";
-import { boardProject, boardTickets, merge, newBoardTicket, pending, touch, type BoardRemote, type Files } from "./board";
+import { Download, Lightbulb, LoaderCircle, Upload } from "lucide-react";
+import { DECISIONS, TicketsBoard } from "./TicketsBoard";
+import { PARTS, boardProject, boardTickets, canFinish, isDecision, merge, newAssumption, newBoardTicket, pending, readParts, touch, writeParts, type BoardRemote, type Files, type Parts } from "./board";
 import { PRIORITIES, STATUSES, splitFront, str, withBody, type Status } from "./tickets";
 import { t } from "./i18n";
 
@@ -32,7 +32,9 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
   const [files, setFiles] = useState<Files>({});
   const [remote, setRemote] = useState<BoardRemote | null>(null);
   const [busy, setBusy] = useState<"" | "holen" | "teilen">("");
+  // Offene Karte; «finish»: sie wurde nach Erledigt gezogen, es fehlt aber noch der Entscheid
   const [open, setOpen] = useState<string | null>(null);
+  const [finish, setFinish] = useState(false);
   const filesRef = useRef(files);
   filesRef.current = files;
 
@@ -113,11 +115,21 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
       {!me && <p className="muted board-name-hint">{t("Trag unter Einstellungen deinen Namen ein, damit dein Team sieht, wer woran arbeitet.")}</p>}
       <TicketsBoard tickets={tickets} projects={[]} project="" onProject={() => {}} milestone="" onMilestone={() => {}}
         heading={t("Board")} showProject={false} people={people} me={me} extra={extra}
-        onOpen={setOpen}
-        onCreate={(title, status) => { const n = newBoardTicket(title, prefix, status, tickets); void save(n.name, n.content).catch((e) => onError(String(e))); }}
-        onSet={(name, key, value) => { const md = filesRef.current[name]; if (md !== undefined) void save(name, touch(md, key, value)).catch((e) => onError(String(e))); }} />
+        assumptions
+        onOpen={(name) => { setFinish(false); setOpen(name); }}
+        onCreate={(title, status, kind) => {
+          const n = kind === "annahme" ? newAssumption(title, prefix, status === "erledigt" ? "offen" : status, tickets) : newBoardTicket(title, prefix, status, tickets);
+          void save(n.name, n.content).catch((e) => onError(String(e)));
+        }}
+        onSet={(name, key, value) => {
+          const md = filesRef.current[name];
+          if (md === undefined) return;
+          // Eine Annahme ist erst erledigt, wenn ihr entschieden habt, wie es weitergeht
+          if (key === "status" && value === "erledigt" && !canFinish(md)) { setFinish(true); setOpen(name); return; }
+          void save(name, touch(md, key, value)).catch((e) => onError(String(e)));
+        }} />
       {open && files[open] !== undefined && (
-        <TicketDetail key={open} md={files[open]} people={people.map((p) => p.name)}
+        <TicketDetail key={open} md={files[open]} people={people.map((p) => p.name)} finish={finish}
           onClose={() => setOpen(null)}
           onSave={(md) => { setOpen(null); if (md !== files[open]) void save(open, md).catch((e) => onError(String(e))); }} />
       )}
@@ -125,34 +137,57 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
   );
 }
 
-/** Ein Ticket bearbeiten: Titel, Status, Priorität, Wer und Beschreibung */
-function TicketDetail({ md, people, onClose, onSave }: { md: string; people: string[]; onClose: () => void; onSave: (md: string) => void }) {
+/** Eine Karte bearbeiten. Aufgaben: Titel, Status, Priorität, Wer und Beschreibung.
+ *  Annahmen: statt der Beschreibung die vier Abschnitte und der Entscheid. */
+function TicketDetail({ md, people, finish, onClose, onSave }: { md: string; people: string[]; finish: boolean; onClose: () => void; onSave: (md: string) => void }) {
   const f = Object.fromEntries(splitFront(md).fields);
+  const firstBody = splitFront(md).body.replace(/^\n/, "");
+  const firstParts = readParts(firstBody);
+  const [kind, setKind] = useState(str(f.art).toLowerCase() === "annahme" ? "annahme" : "ticket");
   const [title, setTitle] = useState(str(f.titel));
-  const [status, setStatus] = useState(str(f.status) || "offen");
+  const [status, setStatus] = useState(finish ? "erledigt" : str(f.status) || "offen");
   const [prio, setPrio] = useState(str(f.prioritaet) || "mittel");
   const [who, setWho] = useState(str(f.wer));
-  const [body, setBody] = useState(splitFront(md).body.replace(/^\n/, ""));
+  const [body, setBody] = useState(firstBody);
+  const [parts, setParts] = useState<Parts>(firstParts.parts);
+  const [rest, setRest] = useState(firstParts.rest);
+  const [decision, setDecision] = useState(isDecision(str(f.entscheid)) ? str(f.entscheid) : "");
+  const [missing, setMissing] = useState(finish);
+  const assumption = kind === "annahme";
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
     addEventListener("keydown", onKey, true);
     return () => removeEventListener("keydown", onKey, true);
   }, []);
   const done = () => {
+    if (assumption && status === "erledigt" && !decision) { setMissing(true); return; }
     let next = md;
     const now = new Date();
     const set = (key: string, before: string, after: string) => { if (before !== after) next = touch(next, key, after, now); };
+    set("art", str(f.art), assumption ? "annahme" : "");
     set("titel", str(f.titel), title.trim() || str(f.titel));
     set("status", str(f.status) || "offen", status);
     set("prioritaet", str(f.prioritaet) || "mittel", prio);
     set("wer", str(f.wer), who);
-    if (body !== splitFront(md).body.replace(/^\n/, "")) next = touch(withBody(next, `\n${body}`), "geaendert", now.toISOString(), now);
+    set("entscheid", str(f.entscheid), assumption ? decision : str(f.entscheid));
+    // Text: bei Annahmen aus den Abschnitten, sonst die Beschreibung
+    const text = assumption ? writeParts(parts, rest) : `\n${body}`;
+    const changed = assumption ? text !== writeParts(firstParts.parts, firstParts.rest) || str(f.art).toLowerCase() !== "annahme" : body !== firstBody;
+    if (changed) next = touch(withBody(next, text), "geaendert", now.toISOString(), now);
     onSave(next);
   };
+  const partLabel: Record<string, string> = { glaube: t("Wir glauben"), test: t("So prüfen wir"), kriterium: t("Bestätigt, wenn"), ergebnis: t("Ergebnis") };
+  const partHint: Record<string, string> = { glaube: t("Was nehmt ihr an? Zum Beispiel: Schüler zahlen 2 Franken für eine Vorbestellung."), test: t("Wie findet ihr es heraus? Umfrage, Interview, Prototyp …"), kriterium: t("Ab wann gilt es als bestätigt? Zum Beispiel: mindestens 40 % sagen ja."), ergebnis: t("Was ist herausgekommen?") };
   return (
     <div className="ask-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) done(); }}>
       <form className="ask board-detail" role="dialog" aria-modal="true" aria-label={str(f.id)} onSubmit={(e) => { e.preventDefault(); done(); }}>
-        <small className="muted">{str(f.id)}</small>
+        <div className="board-detail-top">
+          <small className="muted">{str(f.id)}</small>
+          <div className="segmented kind-pick" role="group" aria-label={t("Art der Karte")}>
+            <button type="button" className={!assumption ? "on" : ""} aria-pressed={!assumption} onClick={() => setKind("ticket")}>{t("Ticket")}</button>
+            <button type="button" className={assumption ? "on" : ""} aria-pressed={assumption} onClick={() => { if (!assumption && body.trim() && !rest) setRest(body.trim()); setKind("annahme"); }}><Lightbulb size={12} aria-hidden="true" /> {t("Annahme")}</button>
+          </div>
+        </div>
         <label>{t("Titel")}<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="row">
           <label>{t("Status")}<select value={status} onChange={(e) => setStatus(e.target.value as Status)}>{STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
@@ -162,7 +197,28 @@ function TicketDetail({ md, people, onClose, onSave }: { md: string; people: str
             {[...new Set([...people, ...(who ? [who] : [])])].map((n) => <option key={n} value={n}>{n}</option>)}
           </select></label>
         </div>
-        <label>{t("Beschreibung")}<textarea value={body} placeholder={t("Ziel, Akzeptanzkriterien, Notizen …")} onChange={(e) => setBody(e.target.value)} /></label>
+        {assumption ? (
+          <>
+            {PARTS.map((p) => (
+              <label key={p.id} className="part">{partLabel[p.id]}
+                <textarea rows={2} value={parts[p.id]} placeholder={partHint[p.id]} onChange={(e) => setParts({ ...parts, [p.id]: e.target.value })} />
+              </label>
+            ))}
+            {rest && <label className="part">{t("Notizen")}<textarea rows={2} value={rest} onChange={(e) => setRest(e.target.value)} /></label>}
+            <fieldset className={`decision${missing && !decision ? " missing" : ""}`}>
+              <legend>{t("Entscheid")}</legend>
+              <div className="segmented" role="radiogroup" aria-label={t("Entscheid")}>
+                {DECISIONS.map((d) => (
+                  <button key={d.id} type="button" role="radio" aria-checked={decision === d.id} className={decision === d.id ? `on ${d.id}` : ""}
+                    onClick={() => setDecision(decision === d.id ? "" : d.id)}>{d.label}</button>
+                ))}
+              </div>
+              {missing && !decision && <small className="decision-hint">{t("Wählt zuerst einen Entscheid, dann kommt die Annahme nach «Erledigt».")}</small>}
+            </fieldset>
+          </>
+        ) : (
+          <label>{t("Beschreibung")}<textarea value={body} placeholder={t("Ziel, Akzeptanzkriterien, Notizen …")} onChange={(e) => setBody(e.target.value)} /></label>
+        )}
         <div className="ask-actions">
           <button type="button" onClick={onClose}>{t("Abbrechen")}</button>
           <button type="submit" className="primary-btn">{t("Fertig")}</button>

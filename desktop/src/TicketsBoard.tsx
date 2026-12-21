@@ -1,8 +1,8 @@
 // Board der Tickets im «Wissen»: Spalten nach Status, Karten mit der Maus verschieben, oder als Liste.
 // Gezogen wird mit Pointer-Ereignissen statt HTML-Drag-and-drop: das fängt Tauri für Dateien vom Rechner ab.
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { LayoutGrid, List, Plus, Search, X } from "lucide-react";
-import { PRIORITIES, STATUSES, byPriority, type Priority, type Status, type Ticket } from "./tickets";
+import { Lightbulb, LayoutGrid, List, Plus, Search, X } from "lucide-react";
+import { PRIORITIES, STATUSES, byPriority, type Kind, type Priority, type Status, type Ticket } from "./tickets";
 import { t } from "./i18n";
 import { colorFor } from "./coDoc";
 
@@ -17,7 +17,7 @@ interface Props {
   milestone: string;
   onMilestone: (m: string) => void;
   onOpen: (path: string) => void;
-  onCreate: (title: string, status: Status) => void;
+  onCreate: (title: string, status: Status, kind: Kind) => void;
   onSet: (path: string, key: "status" | "prioritaet" | "wer", value: string) => void;
   /** Überschrift (Standard «Tickets») */
   heading?: string;
@@ -29,7 +29,16 @@ interface Props {
   me?: string;
   /** Rechts im Kopf, vor der Ansicht (z. B. Teilen) */
   extra?: ReactNode;
+  /** Annahmen (Lean Startup) erlauben: Wahl beim Anlegen, Abzeichen auf der Karte, Filter «Annahmen» */
+  assumptions?: boolean;
 }
+
+/** Entscheid am Ende einer Annahme */
+export const DECISIONS: { id: string; label: string }[] = [
+  { id: "weiter", label: t("Weitermachen") },
+  { id: "aendern", label: t("Ändern") },
+  { id: "verwerfen", label: t("Verwerfen") },
+];
 
 /** Wer an einem Ticket arbeitet: Punkt mit Anfangsbuchstabe und Name */
 export function WhoChip({ name }: { name: string }) {
@@ -39,15 +48,16 @@ export function WhoChip({ name }: { name: string }) {
 
 const prioLabel = (p: Priority) => PRIORITIES.find((x) => x.id === p)?.label ?? p;
 
-export function TicketsBoard({ tickets, projects, project, onProject, milestone, onMilestone, onOpen, onCreate, onSet, heading, showProject = true, people, me = "", extra }: Props) {
+export function TicketsBoard({ tickets, projects, project, onProject, milestone, onMilestone, onOpen, onCreate, onSet, heading, showProject = true, people, me = "", extra, assumptions = false }: Props) {
   const [view, setView] = useState<"board" | "liste">(() => { try { return localStorage.getItem("lenzo.ticketView") === "liste" ? "liste" : "board"; } catch { return "board"; } });
   const [query, setQuery] = useState("");
-  // Filter nach Person: "" alle, "\u0000ich", "\u0000agenten" oder ein Name
+  // Filter: "" alle, "\u0000ich", "\u0000agenten", "\u0000annahmen" oder ein Name
   const [who, setWho] = useState("");
   const agentNames = useMemo(() => new Set((people ?? []).filter((p) => p.agent).map((p) => p.name)), [people]);
   const others = useMemo(() => (people ?? []).filter((p) => !p.agent && p.name !== me).map((p) => p.name), [people, me]);
   const [adding, setAdding] = useState<Status | null>(null);
   const [draft, setDraft] = useState("");
+  const [kind, setKind] = useState<Kind>("ticket");
   const [drag, setDrag] = useState<{ path: string; x0: number; y0: number; dx: number; dy: number; moved: boolean; over: Status | null } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
@@ -57,14 +67,14 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
     return tickets
       .filter((t) => !project || t.project === project)
       .filter((t) => !milestone || t.milestone.toLowerCase() === milestone.toLowerCase())
-      .filter((t) => !who || (who === "\u0000ich" ? t.who === me : who === "\u0000agenten" ? agentNames.has(t.who) : t.who === who))
+      .filter((t) => !who || (who === "\u0000ich" ? t.who === me : who === "\u0000agenten" ? agentNames.has(t.who) : who === "\u0000annahmen" ? t.kind === "annahme" : t.who === who))
       .filter((t) => !q || [t.id, t.title, t.milestone, t.who, ...t.labels].some((s) => s.toLowerCase().includes(q)))
       .sort(byPriority);
   }, [tickets, project, milestone, query, who, me, agentNames]);
 
   const switchView = (v: "board" | "liste") => { setView(v); try { localStorage.setItem("lenzo.ticketView", v); } catch { /* egal */ } };
   const submit = (status: Status) => {
-    if (draft.trim()) onCreate(draft.trim(), status);
+    if (draft.trim()) onCreate(draft.trim(), status, assumptions ? kind : "ticket");
     setDraft("");
     setAdding(null);
   };
@@ -98,13 +108,14 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
         <button className={`ticket-card${dragging ? " dragging" : ""}`} style={dragging ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
           onPointerDown={(e) => down(e, t.path)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}
           onKeyDown={(e) => { if (e.key === "Enter") onOpen(t.path); }}>
-          <span className="ticket-top"><small className="muted">{t.id}</small>{t.priority !== "mittel" && <span className={`prio prio-${t.priority}`}>{prioLabel(t.priority)}</span>}</span>
+          <span className="ticket-top">{t.kind === "annahme" && <span className="kind-badge"><Lightbulb size={11} aria-hidden="true" />{tr("Annahme")}</span>}<small className="muted">{t.id}</small>{t.priority !== "mittel" && <span className={`prio prio-${t.priority}`}>{prioLabel(t.priority)}</span>}</span>
           <span className="ticket-title">{t.title}</span>
-          {(t.milestone || t.labels.length > 0 || (showProject && !project && t.project) || people) && (
+          {(t.milestone || t.labels.length > 0 || (showProject && !project && t.project) || people || (t.kind === "annahme" && t.decision)) && (
             <span className="ticket-meta">
               {showProject && !project && t.project && <span className="tag">{t.project}</span>}
               {t.milestone && <span className="tag milestone">{t.milestone}</span>}
               {t.labels.map((l) => <span key={l} className="tag">{l}</span>)}
+              {t.kind === "annahme" && t.decision && <span className={`decision-chip ${t.decision}`}>{DECISIONS.find((d) => d.id === t.decision)?.label ?? t.decision}</span>}
               {people && <WhoChip name={t.who} />}
             </span>
           )}
@@ -125,7 +136,7 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
         )}
         {people && (
           <div className="segmented who-filter" role="group" aria-label={t("Nach Person filtern")}>
-            {([["", t("Alle")], ...(me ? [["\u0000ich", t("Ich")]] : []), ...others.map((n) => [n, n]), ...(agentNames.size ? [["\u0000agenten", t("Agenten")]] : [])] as [string, string][]).map(([id, label]) => (
+            {([["", t("Alle")], ...(me ? [["\u0000ich", t("Ich")]] : []), ...others.map((n) => [n, n]), ...(agentNames.size ? [["\u0000agenten", t("Agenten")]] : []), ...(assumptions ? [["\u0000annahmen", t("Annahmen")]] : [])] as [string, string][]).map(([id, label]) => (
               <button key={id || "alle"} className={who === id ? "on" : ""} aria-pressed={who === id} onClick={() => setWho(id)}>{label}</button>
             ))}
           </div>
@@ -153,12 +164,19 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
                 <header>
                   <b>{s.label}</b><small className="muted">{col.length}</small>
                   <span className="spacer" />
-                  <button className="icon-btn" aria-label={t("Ticket in «{column}» anlegen", { column: s.label })} title={t("Neues Ticket")} onClick={() => { setAdding(s.id); setDraft(""); }}><Plus size={14} /></button>
+                  <button className="icon-btn" aria-label={t("Ticket in «{column}» anlegen", { column: s.label })} title={t("Neues Ticket")} onClick={() => { setAdding(s.id); setDraft(""); setKind(who === "\u0000annahmen" ? "annahme" : "ticket"); }}><Plus size={14} /></button>
                 </header>
                 <ul>
                   {adding === s.id && (
-                    <li>
-                      <input className="ticket-new" autoFocus value={draft} placeholder={`${t("Was ist zu tun?")}${showProject && project ? ` (${project})` : ""}`}
+                    <li className="ticket-adding">
+                      {assumptions && (
+                        // mousedown verhindern: sonst verliert das Feld den Fokus und legt die Karte schon an
+                        <div className="segmented kind-pick" role="group" aria-label={t("Art der Karte")} onMouseDown={(e) => e.preventDefault()}>
+                          <button className={kind === "ticket" ? "on" : ""} aria-pressed={kind === "ticket"} onClick={() => setKind("ticket")}>{t("Ticket")}</button>
+                          <button className={kind === "annahme" ? "on" : ""} aria-pressed={kind === "annahme"} onClick={() => setKind("annahme")}><Lightbulb size={12} aria-hidden="true" /> {t("Annahme")}</button>
+                        </div>
+                      )}
+                      <input className="ticket-new" autoFocus value={draft} placeholder={kind === "annahme" && assumptions ? t("Was glaubt ihr?") : `${t("Was ist zu tun?")}${showProject && project ? ` (${project})` : ""}`}
                         onChange={(e) => setDraft(e.target.value)} onBlur={() => submit(s.id)}
                         onKeyDown={(e) => { if (e.key === "Enter") submit(s.id); if (e.key === "Escape") { setDraft(""); setAdding(null); } }} />
                     </li>

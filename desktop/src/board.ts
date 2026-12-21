@@ -4,6 +4,9 @@
 //   wer       wer daran arbeitet: ein Name aus dem Team oder ein Agent
 //   uid       zufällige Kennung: legen zwei Leute gleichzeitig MEN-5 an, sind es zwei verschiedene Tickets
 //   geaendert Zeitpunkt der letzten Änderung (ISO). Beim Zusammenführen gewinnt pro Ticket die neuere Fassung.
+//   art       «annahme» für Annahmen nach Lean Startup (Bauen → Messen → Lernen), sonst eine Aufgabe
+//   entscheid bei Annahmen: weiter, aendern oder verwerfen. Ohne Entscheid kommt eine Annahme nicht nach «Erledigt».
+// Bei Annahmen steht der Text in festen Abschnitten («## Wir glauben» …), damit Agenten und Obsidian ihn lesen können.
 // Geteilt wird über die Referenz «refs/lenzo/board» auf origin (Git) und, wenn ihr im Live-Team verbunden seid, sofort.
 import { joinFront, nextId, setField, splitFront, str, toTicket, type Status, type Ticket, type Value } from "./tickets";
 import { localDay } from "./log";
@@ -40,6 +43,55 @@ export function newBoardTicket(title: string, project: string, status: Status, e
   if (who.trim()) fields.push(["wer", who.trim()]);
   fields.push(["erstellt", localDay(now)], ["uid", uid], ["geaendert", now.toISOString()]);
   return { name: `${id}.md`, content: joinFront(fields, "\n") };
+}
+
+/** Neue Annahme: wie ein Ticket, aber mit «art: annahme» */
+export function newAssumption(title: string, project: string, status: Status, existing: Ticket[], now = new Date(), uid = randomUid()): { name: string; content: string } {
+  const n = newBoardTicket(title.trim() || "Neue Annahme", project, status, existing, "", now, uid);
+  const { fields, body } = splitFront(n.content);
+  fields.splice(1, 0, ["art", "annahme"]);
+  return { name: n.name, content: joinFront(fields, body) };
+}
+
+export type Decision = "weiter" | "aendern" | "verwerfen";
+export const DECISION_IDS: Decision[] = ["weiter", "aendern", "verwerfen"];
+export const isDecision = (s: string): s is Decision => (DECISION_IDS as string[]).includes(s);
+
+/** Die vier Abschnitte einer Annahme und ihre Überschrift in der Datei */
+export type Part = "glaube" | "test" | "kriterium" | "ergebnis";
+export const PARTS: { id: Part; heading: string }[] = [
+  { id: "glaube", heading: "Wir glauben" },
+  { id: "test", heading: "So prüfen wir" },
+  { id: "kriterium", heading: "Bestätigt, wenn" },
+  { id: "ergebnis", heading: "Ergebnis" },
+];
+export type Parts = Record<Part, string>;
+
+/** Text einer Annahme in ihre Abschnitte zerlegen. Was vor dem ersten Abschnitt steht, bleibt als «rest». */
+export function readParts(body: string): { parts: Parts; rest: string } {
+  const parts: Parts = { glaube: "", test: "", kriterium: "", ergebnis: "" };
+  const out: Record<string, string[]> = { rest: [] };
+  let current = "rest";
+  for (const line of body.split(/\r?\n/)) {
+    const h = /^##\s+(.+?)\s*$/.exec(line);
+    const part = h && PARTS.find((p) => p.heading.toLowerCase() === h[1].replace(/:$/, "").toLowerCase());
+    if (part) { current = part.id; out[current] ??= []; continue; }
+    (out[current] ??= []).push(line);
+  }
+  for (const p of PARTS) parts[p.id] = (out[p.id] ?? []).join("\n").trim();
+  return { parts, rest: out.rest.join("\n").trim() };
+}
+
+/** Abschnitte wieder zu Text machen (leere fallen weg) */
+export function writeParts(parts: Parts, rest = ""): string {
+  const blocks = [rest.trim(), ...PARTS.filter((p) => parts[p.id].trim()).map((p) => `## ${p.heading}\n\n${parts[p.id].trim()}`)].filter(Boolean);
+  return blocks.length ? `\n${blocks.join("\n\n")}\n` : "\n";
+}
+
+/** Darf die Karte nach «Erledigt»? Aufgaben immer, Annahmen nur mit Entscheid. */
+export function canFinish(md: string): boolean {
+  const f = Object.fromEntries(splitFront(md).fields);
+  return str(f.art).toLowerCase() !== "annahme" || isDecision(str(f.entscheid));
 }
 
 /** Feld ändern und den Zeitpunkt der Änderung setzen */
