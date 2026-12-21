@@ -15,8 +15,12 @@ Lege ihn unter GitHub → Settings → Secrets and variables → Actions an:
 - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: das Passwort, falls er eins hat
 
 Ohne diese Secrets klappt es trotzdem, die Version bekommt dann nur Installer zum Herunterladen und keine Dateien für die
-automatische Aktualisierung (`latest.json`). Wird der Schlüssel getauscht, muss auch der öffentliche in
+automatische Aktualisierung (`latest.json`). Fehlen sie bei einer Version, lässt sich das nicht nachholen: Der Ablauf
+ergänzt nur Entwürfe, also braucht es dann eine neue Versionsnummer. Wird der Schlüssel getauscht, muss auch der öffentliche in
 `tauri.conf.json` getauscht werden, sonst nehmen alte Apps keine Updates mehr an.
+
+Versionen bis 0.2.7 fragen noch `https://lenzo.fun/api/desktop/update` nach Updates. `vercel.json` leitet diese Adresse auf
+das `latest.json` der neuesten Version auf GitHub weiter, darum finden auch sie neue Versionen.
 
 ## Jedes Mal
 
