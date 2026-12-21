@@ -2194,3 +2194,22 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .project-body .board-col ul { padding: 4px 6px 8px; }
 .project-body .ticket-card { padding: 8px 9px; }
 .who-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Board mit Agenten: Stand auf der Karte, «An Agent geben», Vorschläge im Chat */
+.board-stand { display: inline-flex; align-items: flex-start; gap: 5px; justify-self: start; max-width: 100%; box-sizing: border-box; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; line-height: 16px; white-space: normal; overflow-wrap: anywhere; }
+.board-stand svg { margin-top: 2px; }
+.board-stand svg { flex: none; }
+.board-stand.arbeitet { background: color-mix(in srgb, var(--busy) 14%, transparent); color: var(--busy); }
+.board-stand.wartet { background: var(--ok-soft); color: var(--ok); }
+.board-stand.wartet.rot { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.board-stand.frage { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn-text); }
+.board-give { margin-top: 4px; padding: 2px 8px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.board-give:hover { color: var(--text); }
+.board-give-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.board-give-list > button:not(.icon-btn) { padding: 0; border: 0; background: none; border-radius: 999px; }
+.board-give-list > button:not(.icon-btn):disabled { opacity: .45; }
+.board-give-list .who-chip { margin-left: 0; cursor: pointer; }
+.board-give-list > button:not(:disabled):hover .who-chip { border-color: var(--line-strong, var(--line)); }
+.board-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.board-offer input { width: 100%; box-sizing: border-box; }
+.board-offer-text { margin: 0; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }

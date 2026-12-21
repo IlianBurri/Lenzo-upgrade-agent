@@ -47,6 +47,8 @@ import type { ChatStatus } from "./chatStatus";
 import { CopyCard } from "./CopyCard";
 import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, takenCopy, undoCopy, undoNote, type CopyChanges, type CopyPlace } from "./workCopy";
 import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
+import { BOARD_FROM, parseOffers, type CardOffer } from "./boardAgent";
+import { BoardOfferCard } from "./BoardOfferCard";
 import { MEMORY_PATH, addMemory, knownOf, lessonReminder, memoryBrief, memoryNews, parseLessons, parseMemory, parseRemember, serializeMemory, type Known, type Lesson, type Memory } from "./memory";
 import { LessonCard } from "./LessonCard";
 import { LOG_PATH, addSpend, entry, formatUsd, overBudget, spentToday, type LogKind } from "./log";
@@ -69,7 +71,7 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number; /** Rohtext einer offenen Antwort (nur zum Schwärzen, nicht angezeigt) */ raw?: string };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Vorschläge für neue Karten auf dem Board */ offers?: CardOffer[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number; /** Rohtext einer offenen Antwort (nur zum Schwärzen, nicht angezeigt) */ raw?: string };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 /** Die neueste Übung im Gespräch, -1 ohne */
 const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
@@ -97,7 +99,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu }: { /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu, onCard, onTaken }: { /** Vorgeschlagene Karte aufs Board (du hast zugestimmt) */ onCard?: (o: CardOffer) => Promise<void>; /** Arbeit aus der Kopie übernommen */ onTaken?: () => void; /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -208,6 +210,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Token dieser Sitzung (tokens.ts): neu gezählt, aus dem Cache, Antwort
   const [tokens, setTokens] = useState<Tokens>(NO_TOKENS);
   const onTaskDoneRef = useRef(onTaskDone);
+  const onCardRef = useRef(onCard);
+  onCardRef.current = onCard;
+  const onTakenRef = useRef(onTaken);
+  onTakenRef.current = onTaken;
   onTaskDoneRef.current = onTaskDone;
   const turnError = useRef(false);
   // Der erste Auftrag einer Sitzung verweist auf den Plan, danach nicht mehr
@@ -391,6 +397,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (!await remember([{ text, scope }], true)) return;
     setItems((list) => list.map((x, i) => (i === at ? { ...x, lessons: x.lessons?.map((l, j) => (j === k ? { text: text.trim(), scope, kept: true } : l)) } : x)));
   };
+  const setOffer = (at: number, k: number, o: CardOffer) => setItems((list) => list.map((x, i) => (i === at ? { ...x, offers: x.offers?.map((y, j) => (j === k ? o : y)) } : x)));
+  const takeOffer = async (at: number, k: number, o: CardOffer) => {
+    try { await onCardRef.current?.(o); setOffer(at, k, { ...o, state: "angenommen" }); } catch (e) { push({ kind: "error", text: String(e) }); }
+  };
   const dropLesson = (at: number, k: number) => setItems((list) => list.map((x, i) => (i === at ? { ...x, lessons: x.lessons?.filter((_, j) => j !== k) } : x)));
 
   const finishTurn = (ok: boolean, cost = 0) => {
@@ -474,6 +484,18 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         log("frage", text);
       }
     }
+    // Vorschläge für neue Karten auf dem Board: aufs Board kommen sie erst mit deinem Ja
+    if (answer.includes("lenzo-karte") && onCardRef.current) {
+      const r = parseOffers(answer);
+      answer = r.text;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: r.text || next[i].text, ...(r.offers.length ? { offers: r.offers } : {}) };
+        return next;
+      });
+    }
     // Protokoll und Nachrichten zeigen nur den Text, die Blöcke für Team und Aufträge werden unten zu Karten
     const plain = withoutBlocks(answer);
     log(ok ? "fertig" : "fehler", plain || (ok ? "Antwort ohne Text" : "Fehler"), cost);
@@ -481,7 +503,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (cost > 0) addSpend(agentKey() || "own", cost);
     // Was hat der Agent in seiner Kopie geändert? Der Auftraggeber erfährt, dass es noch nicht im Projekt ist.
     const task = currentTask.current, result = answer;
-    currentTask.current = null;
+    // Karte vom Board mit Rückfrage: der Auftrag läuft weiter, bis der Agent nach deiner Antwort fertig ist
+    if (!(asked && task?.from.startsWith(BOARD_FROM))) currentTask.current = null;
     void afterTurn.current({ task, result, ok, asked, open: left });
     if (!isManager()) return;
     // Team-Vorschlag: wer für den Auftrag dazukommen soll (du bestätigst)
@@ -531,7 +554,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       setQueued((q) => [...q, { text: repairPrompt(p), shown: repairShown(p), n: 0, fromName: "Lenzo", from: task?.from, task: task?.task }]);
       return;
     }
-    if (task) onTaskDoneRef.current?.({ ...task, result: result + pendingNote(profileRef.current?.name ?? "Der Agent", c) + proofNote(p), ok: ok && p?.state !== "rot" });
+    if (task) onTaskDoneRef.current?.({ ...task, result: result + pendingNote(profileRef.current?.name ?? "Der Agent", c) + proofNote(p), ok: ok && p?.state !== "rot", asked, proof: p?.state });
   };
   const decideTeam = (itemIndex: number, take: boolean) => {
     const card = items[itemIndex]?.team;
@@ -938,6 +961,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
               ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.open ? hideDraft(it.text) : it.text} />
               : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? t("Geht, sobald der Agent fertig ist") : t("Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt.")} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
             {it.exercise && i !== openExercise && exerciseCard(i)}
+            {it.offers?.map((o, k) => <BoardOfferCard key={`${o.titel}:${k}`} offer={o} name={profile?.name ?? ""} onTake={(next) => takeOffer(i, k, next)} onDrop={() => setOffer(i, k, { ...o, state: "verworfen" })} />)}
             {it.lessons?.map((l, k) => <LessonCard key={`${l.text}:${k}`} lesson={l} name={profile?.name ?? ""} onKeep={(text, scope) => keepLesson(i, k, text, scope)} onDrop={() => dropLesson(i, k)} />)}
             {it.team && (
               <div className={`proposal team-proposal ${it.team.state === "uebernommen" ? "gesendet" : it.team.state}`}>
@@ -1236,7 +1260,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {items.length === 0 && !busy && (profile
           ? <div className="chat-hello"><FluidOrb size={72} color={orbColor} title={profile.name} /><p>{greeting(profile, loadUser())}</p></div>
           : <div className="chat-empty muted">{t("Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.")}</div>)}
-        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.lessons?.length || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
+        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.lessons?.length || !!it.offers?.length || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
           if (seg.type === "item") return renderItem(items[seg.index], seg.index);
           // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge.
           // Die Zeile ist ein Inline-Status (rare/AiStatus.tsx): was der Agent gerade tut, der letzte Schritt und die Zeit.
@@ -1266,7 +1290,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
           onNotes={(text, shown) => send(`${text}\n\n${lessonReminder}`, { text: "", n: 0, shown })}
-          onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: t("{files} ins Projekt übernommen. Committen kannst du unter Git.", { files: filesLabel(n) }), ...(id ? { taken: id } : {}) })); log("erlaubt", t("{files} aus der Arbeitskopie übernommen", { files: filesLabel(n) })); onDoneRef.current(); }}
+          onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: t("{files} ins Projekt übernommen. Committen kannst du unter Git.", { files: filesLabel(n) }), ...(id ? { taken: id } : {}) })); log("erlaubt", t("{files} aus der Arbeitskopie übernommen", { files: filesLabel(n) })); onDoneRef.current(); onTakenRef.current?.(); }}
           onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: t("Änderungen verworfen. Dein Projekt ist unverändert.") }); log("abgelehnt", t("Änderungen in der Arbeitskopie verworfen")); }}
           onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}
         {queued.length > 0 && <div className="msg muted waiting">{t("{n} Auftrag/Aufträge warten, bis {name} frei ist.", { n: queued.length, name: profile?.name ?? agentLabel })}</div>}
