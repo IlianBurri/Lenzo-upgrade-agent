@@ -33,9 +33,9 @@ export function parseMemory(text: string): Memory[] {
   if (!text.trim()) return [];
   try {
     const data = JSON.parse(text);
-    const list = Array.isArray(data?.eintraege) ? data.eintraege : [];
-    return list.filter((m: any) => typeof m?.id === "string" && typeof m?.scope === "string" && typeof m?.text === "string")
-      .map((m: any) => ({ id: m.id, scope: m.scope, text: m.text.slice(0, MAX_TEXT), by: typeof m.by === "string" ? m.by : "", at: typeof m.at === "string" ? m.at : "", ...(m.fix === true ? { fix: true } : {}) }));
+    const list: Partial<Record<keyof Memory, unknown>>[] = Array.isArray(data?.eintraege) ? data.eintraege : [];
+    return list.filter((m): m is Partial<Record<keyof Memory, unknown>> & Pick<Memory, "id" | "scope" | "text"> => typeof m?.id === "string" && typeof m?.scope === "string" && typeof m?.text === "string")
+      .map((m) => ({ id: m.id, scope: m.scope, text: m.text.slice(0, MAX_TEXT), by: typeof m.by === "string" ? m.by : "", at: typeof m.at === "string" ? m.at : "", ...(m.fix === true ? { fix: true } : {}) }));
   } catch { return []; }
 }
 

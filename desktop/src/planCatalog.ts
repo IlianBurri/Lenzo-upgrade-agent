@@ -97,7 +97,7 @@ export function parseInterview(text: string): InterviewResult {
     return { kind: "plan", plan, reasons };
   }
   const raw = Array.isArray(data.fragen) ? data.fragen : [];
-  const questions = raw.slice(0, 3).flatMap((q: any) => {
+  const questions = raw.slice(0, 3).flatMap((q: { frage?: unknown; optionen?: unknown; mehrfach?: unknown } | null) => {
     const question = typeof q?.frage === "string" ? q.frage.trim().slice(0, 300) : "";
     const options = Array.isArray(q?.optionen) ? q.optionen.filter((o: unknown) => typeof o === "string" && o.trim()).map((o: string) => o.trim().slice(0, 120)).slice(0, 6) : [];
     return question ? [{ question, options, multi: q?.mehrfach === true }] : [];

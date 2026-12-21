@@ -26,7 +26,7 @@ export async function registryInfo(pkg: string, short = false): Promise<Registry
     headers: short ? { Accept: "application/vnd.npm.install-v1+json" } : {},
   });
   if (!res.ok) throw new Error(`npm-Registry: ${pkg} nicht gefunden (${res.status})`);
-  const data: any = await res.json();
+  const data = (await res.json()) as { "dist-tags": { latest: string }; versions?: object; time?: Record<string, string>; repository?: unknown };
   return {
     latest: data["dist-tags"]?.latest,
     versions: Object.keys(data.versions ?? {}),
@@ -40,7 +40,7 @@ export async function registryInfo(pkg: string, short = false): Promise<Registry
  * Auch die Kurzform "github:owner/name" bzw. "owner/name" (als String) geht.
  */
 function parseGithubRepo(repository: unknown): { owner: string; name: string } | undefined {
-  const url = typeof repository === "string" ? repository : String((repository as any)?.url ?? "");
+  const url = typeof repository === "string" ? repository : String((repository as { url?: unknown } | undefined)?.url ?? "");
   const m =
     url.match(/github\.com[/:]([^/]+)\/([^/#?]+?)(?:\.git)?(?:[/#?]|$)/) ??
     url.match(/^(?:github:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
@@ -96,13 +96,13 @@ export async function fetchChangelog(
       notes.push(`(GitHub-API antwortete mit ${res.status} – Release Notes sind evtl. unvollständig. Tipp: mit GitHub anmelden oder GITHUB_TOKEN setzen.)`);
       break;
     }
-    const releases: any[] = await res.json();
+    const releases = (await res.json()) as { published_at?: string; created_at: string; body?: string; name?: string; tag_name: string }[];
     if (releases.length === 0) break;
     for (const r of releases) {
       const t = Date.parse(r.published_at ?? r.created_at);
       if (t > since && t <= until && r.body) notes.push(`## ${r.name || r.tag_name}\n${r.body}`);
     }
-    const oldest = Date.parse(releases.at(-1).published_at ?? releases.at(-1).created_at);
+    const oldest = Date.parse(releases.at(-1)!.published_at ?? releases.at(-1)!.created_at);
     if (oldest < since) break;
   }
 
