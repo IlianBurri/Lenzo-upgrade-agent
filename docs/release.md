@@ -20,7 +20,9 @@ ergänzt nur Entwürfe, also braucht es dann eine neue Versionsnummer. Wird der 
 `tauri.conf.json` getauscht werden, sonst nehmen alte Apps keine Updates mehr an.
 
 Versionen bis 0.2.7 fragen noch `https://lenzo.fun/api/desktop/update` nach Updates. `vercel.json` leitet diese Adresse auf
-das `latest.json` der neuesten Version auf GitHub weiter, darum finden auch sie neue Versionen.
+das `latest.json` der neuesten Version auf GitHub weiter. Seit 0.3.1 gilt aber ein neuer Schlüssel (der alte
+`8933402F0E691468` ging verloren): Versionen bis 0.3.0 lehnen darum neue Updates ab und müssen einmal von Hand auf
+0.3.1 oder neuer gebracht werden. Ab da laufen Updates wieder von selbst.
 
 ## Jedes Mal
 
