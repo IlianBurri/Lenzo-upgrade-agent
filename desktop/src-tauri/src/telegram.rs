@@ -25,10 +25,13 @@ pub struct Bot {
 
 fn api_url(token: &str, method: &str) -> String { format!("https://api.telegram.org/bot{token}/{method}") }
 
-fn call(token: &str, method: &str, body: Value, timeout: u64) -> Result<Value, String> {
+fn call(token: &str, method: &str, body: Value, timeout: u64) -> Result<Value, String> { post(&api_url(token, method), body, timeout) }
+
+/// Fehler ohne Adresse melden: in ihr steckt der Bot-Schlüssel
+fn post(url: &str, body: Value, timeout: u64) -> Result<Value, String> {
     let v: Value = reqwest::blocking::Client::builder().timeout(Duration::from_secs(timeout)).build().map_err(|e| e.to_string())?
-        .post(api_url(token, method)).json(&body).send().map_err(|e| format!("Telegram nicht erreichbar: {e}"))?
-        .json().map_err(|e| e.to_string())?;
+        .post(url).json(&body).send().map_err(|e| format!("Telegram nicht erreichbar: {}", e.without_url()))?
+        .json().map_err(|e| e.without_url().to_string())?;
     if v["ok"].as_bool() == Some(true) { Ok(v["result"].clone()) } else {
         Err(format!("Telegram: {}", v["description"].as_str().unwrap_or("unbekannter Fehler")))
     }
@@ -190,6 +193,12 @@ mod tests {
         assert!(token_ok("123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));
         assert!(!token_ok("abc:def"));
         assert!(!token_ok("123:kurz"));
+    }
+
+    #[test]
+    fn errors_do_not_show_the_token() {
+        let e = post("http://127.0.0.1:1/bot123456789:GEHEIM/getMe", json!({}), 5).unwrap_err();
+        assert!(e.starts_with("Telegram nicht erreichbar") && !e.contains("GEHEIM"), "{e}");
     }
 
     #[test]

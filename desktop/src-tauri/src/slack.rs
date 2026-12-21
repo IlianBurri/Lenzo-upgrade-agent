@@ -206,7 +206,7 @@ pub async fn sl_answer(callback_id: String, text: String) -> Result<(), String> 
     if !callback_id.starts_with("https://hooks.slack.com/") { return Err("Ungültige Rückmeldung.".into()); }
     tauri::async_runtime::spawn_blocking(move || {
         reqwest::blocking::Client::new().post(&callback_id).timeout(Duration::from_secs(15))
-            .json(&json!({ "response_type": "ephemeral", "replace_original": false, "text": text })).send().map(|_| ()).map_err(|e| e.to_string())
+            .json(&json!({ "response_type": "ephemeral", "replace_original": false, "text": text })).send().map(|_| ()).map_err(|e| e.without_url().to_string())
     }).await.map_err(|e| e.to_string())?
 }
 

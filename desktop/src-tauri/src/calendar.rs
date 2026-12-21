@@ -14,9 +14,10 @@ pub fn normalize(url: &str) -> Result<String, String> {
     Ok(u)
 }
 
+/// Fehler ohne Adresse melden: der Link ist wie ein Passwort
 fn fetch(url: &str) -> Result<String, String> {
     let r = reqwest::blocking::Client::builder().timeout(Duration::from_secs(20)).user_agent("Lenzo-Desktop").build().map_err(|e| e.to_string())?
-        .get(url).send().map_err(|e| format!("Kalender nicht erreichbar: {e}"))?;
+        .get(url).send().map_err(|e| format!("Kalender nicht erreichbar: {}", e.without_url()))?;
     if !r.status().is_success() { return Err(format!("Der Kalender antwortet mit {}.", r.status())); }
     let mut body = String::new();
     r.take(MAX).read_to_string(&mut body).map_err(|e| e.to_string())?;
@@ -54,7 +55,13 @@ pub async fn calendar_fetch() -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize;
+    use super::{fetch, normalize};
+
+    #[test]
+    fn errors_do_not_show_the_link() {
+        let e = fetch("http://127.0.0.1:1/ical/GEHEIM/basic.ics").unwrap_err();
+        assert!(e.starts_with("Kalender nicht erreichbar") && !e.contains("GEHEIM"), "{e}");
+    }
 
     #[test]
     fn links() {

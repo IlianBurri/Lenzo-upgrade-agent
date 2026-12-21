@@ -37,7 +37,7 @@ fn rest(token: &str, method: reqwest::Method, path: &str, body: Option<Value>) -
     let mut req = reqwest::blocking::Client::builder().timeout(Duration::from_secs(15)).build().map_err(|e| e.to_string())?
         .request(method, format!("{API}{path}")).header("Authorization", format!("Bot {token}")).header("User-Agent", "Lenzo (https://lenzo.fun, 1)");
     if let Some(b) = body { req = req.json(&b); }
-    let res = req.send().map_err(|e| format!("Discord nicht erreichbar: {e}"))?;
+    let res = req.send().map_err(|e| format!("Discord nicht erreichbar: {}", e.without_url()))?;
     let status = res.status();
     let v: Value = if status == reqwest::StatusCode::NO_CONTENT { Value::Null } else { res.json().unwrap_or(Value::Null) };
     if status.is_success() { Ok(v) } else { Err(format!("Discord: {}", v["message"].as_str().unwrap_or(status.as_str()))) }
