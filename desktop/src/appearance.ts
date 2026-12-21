@@ -10,7 +10,7 @@ export type FontSize = "klein" | "normal" | "gross";
 export type Palette = "ruhig" | "lenzo" | "apple" | "nord" | "mitternacht" | "graphit" | "wald" | "papier";
 export type Font = "geist" | "apple" | "system" | "serif" | "mono";
 export type Radius = "eckig" | "normal" | "rund";
-export type Density = "kompakt" | "normal" | "luftig";
+type Density = "kompakt" | "normal" | "luftig";
 export type SidebarWidth = "schmal" | "normal" | "breit";
 export type Motion = "an" | "reduziert";
 
@@ -121,7 +121,7 @@ export function normalize(raw: unknown): Appearance {
 
 // Bis Dezember 2026 war Messing die Grundfarbe. Wer es nie selbst gewählt hat (gespeichert vor Version 2), bekommt Schwarz-Weiss.
 const VERSION = 2;
-export function migrate(raw: unknown): unknown {
+function migrate(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || (raw as { v?: unknown }).v === VERSION) return raw;
   const r = { ...(raw as Record<string, unknown>) };
   if (r.accent === "messing") r.accent = "neutral";
@@ -149,14 +149,14 @@ function darken(hex: string, f = 0.55): string {
 }
 
 /** Weiss oder fast schwarz, je nach Helligkeit der Farbe (relative Luminanz nach WCAG) */
-export function inkFor(hex: string): string {
+function inkFor(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const l = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
   return l > 0.36 ? "#0f1013" : "#ffffff";
 }
 
-export function accentColor(a: Appearance, resolved: "dark" | "light"): string {
+function accentColor(a: Appearance, resolved: "dark" | "light"): string {
   if (a.accent === "eigene") return resolved === "light" ? darken(a.customAccent) : a.customAccent;
   return ACCENTS[a.accent][resolved];
 }

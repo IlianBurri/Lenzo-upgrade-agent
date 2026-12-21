@@ -12,7 +12,7 @@ export const LANGS: { id: Lang; label: string; href: string }[] = [
   { id: "zh", label: "中文", href: "/zh" },
 ];
 
-export interface Faq { q: string; a: string }
+interface Faq { q: string; a: string }
 
 export type MockKind = "handover" | "approval" | "copy" | "inbox";
 export interface Feature { title: string; text: string; ui: MockKind }

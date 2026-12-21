@@ -5,7 +5,7 @@ import { useRef } from "react";
 
 export interface ThemePalette { sidebar: string; panel: string; border: string; strong: string; muted: string; tile: string; accent?: string }
 /** `split`: zwei Paletten, schräg geteilt (z. B. «Wie das System») */
-export interface ThemeOption { value: string; label: string; colors: ThemePalette; split?: ThemePalette }
+interface ThemeOption { value: string; label: string; colors: ThemePalette; split?: ThemePalette }
 
 function Preview({ colors }: { colors: ThemePalette }) {
   const vars = {

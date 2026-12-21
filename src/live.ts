@@ -10,10 +10,10 @@ import { waitFor } from "./proof.js";
 const PORT = 4174;
 const CLOUDFLARED = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64";
 
-export interface Live { url: string; stop(): void }
+interface Live { url: string; stop(): void }
 
 /** Bereit für Live? Die Vorlage markiert das in next.config.mjs. */
-export const liveReady = (root: string) => {
+const liveReady = (root: string) => {
   const config = path.join(root, "next.config.mjs");
   return existsSync(config) && readFileSync(config, "utf8").includes("LENZO_LIVE");
 };

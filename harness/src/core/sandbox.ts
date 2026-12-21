@@ -52,13 +52,13 @@ export function imageExists(sb: Pick<Sandbox, "runtime" | "image">): boolean {
 }
 
 /** Git-Verzeichnis, das zu einem Ordner gehört (bei einer Arbeitskopie das gemeinsame des Projekts), oder null ohne Git */
-export function commonGitDir(dir: string): string | null {
+function commonGitDir(dir: string): string | null {
   const r = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: dir, encoding: "utf8" });
   if (r.status !== 0) return null;
   try { return realpathSync(path.resolve(dir, r.stdout.trim())); } catch { return null; }
 }
 
-export interface RunOptions {
+interface RunOptions {
   /** Ordner, der in den Container kommt (lesen und schreiben) */
   mount: string;
   /** Arbeitsordner im Container, innerhalb von `mount` */

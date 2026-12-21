@@ -10,7 +10,7 @@ interface ProviderModels { available: boolean; auth: string; models: ModelOption
 type ModelsResponse = Record<Provider, ProviderModels>;
 
 let cache: Promise<ModelsResponse> | null = null;
-export function useModels() {
+function useModels() {
   const [data, setData] = useState<ModelsResponse | null>(null);
   useEffect(() => {
     cache ??= api.get<ModelsResponse>("/api/models").catch((err) => { cache = null; throw err; });

@@ -117,7 +117,7 @@ export function skillId(title: string): string {
   return title.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "skill";
 }
 
-export const allSkills = () => [...SKILLS, ...loadCustomSkills()];
+const allSkills = () => [...SKILLS, ...loadCustomSkills()];
 export const skillById = (id: string) => allSkills().find((s) => s.id === id);
 
 /** Inhalt der SKILL.md: Kopf mit name und description, darunter die Anleitung und die Quelle. */

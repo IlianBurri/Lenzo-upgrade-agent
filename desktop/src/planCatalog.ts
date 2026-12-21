@@ -2,7 +2,7 @@
 // das mit Rückfragen und deinen Vorlieben einen ganzen Plan schreibt.
 import { OPTIONAL, REQUIRED, type Bauplan, type FieldKey } from "./bauplan";
 
-export interface TechGroup { id: string; label: string; options: string[] }
+interface TechGroup { id: string; label: string; options: string[] }
 
 /** Stack zum Anklicken, nach Gruppen. Mehrere Einträge pro Gruppe möglich. */
 export const STACK_GROUPS: TechGroup[] = [
@@ -20,7 +20,7 @@ export const STACK_GROUPS: TechGroup[] = [
 ];
 
 /** Hosting nach Art */
-export const HOSTING_GROUPS: TechGroup[] = [
+const HOSTING_GROUPS: TechGroup[] = [
   { id: "web", label: "Web", options: ["Vercel", "Netlify", "Cloudflare", "GitHub Pages"] },
   { id: "server", label: "Server", options: ["Fly.io", "Railway", "Render", "Hetzner", "DigitalOcean", "Eigener Server", "Docker"] },
   { id: "cloud", label: "Grosse Clouds", options: ["AWS", "Google Cloud", "Azure"] },
@@ -50,7 +50,7 @@ export const PRIORITY: [Preferences["priority"], string][] = [["schnell", "Schne
 
 export interface InterviewQuestion { question: string; options: string[]; multi: boolean }
 export type InterviewTurn = { question: string; answer: string };
-export type InterviewResult =
+type InterviewResult =
   | { kind: "fragen"; questions: InterviewQuestion[] }
   | { kind: "plan"; plan: Partial<Bauplan>; reasons: Partial<Record<FieldKey, string>> };
 

@@ -21,7 +21,7 @@ export const outcomes = (): Series[] => [
 export const outcomeOf = (r: Run): Outcome | null =>
   r.status === "green" ? "green" : r.status === "red" ? "red" : r.status === "error" || r.status === "cancelled" ? "other" : null;
 
-export interface DayBucket { date: Date; runs: Run[]; counts: Record<Outcome, number>; cost: number; durations: number[] }
+interface DayBucket { date: Date; runs: Run[]; counts: Record<Outcome, number>; cost: number; durations: number[] }
 
 /** Die letzten `days` Kalendertage, ältester zuerst */
 export function lastDays(days: number): Date[] {
@@ -75,7 +75,7 @@ export function Legend({ series }: { series: Series[] }) {
 // ------------------------------------------------------------ Gestapelte Tagesbalken
 
 export interface Series { key: string; label: string; color: string }
-export interface StackedDay { date: Date; values: Record<string, number> }
+interface StackedDay { date: Date; values: Record<string, number> }
 
 /** Gestapelte Balken pro Tag mit Tooltip; `format` für Achse und Tooltip */
 export function StackedDays({ days, series, format = String, label }: {

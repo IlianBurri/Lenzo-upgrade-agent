@@ -2,7 +2,7 @@
 // Block zusammengefasst. Sichtbar bleiben deine Nachrichten, die Antwort am Ende, Fehler und Karten mit Knöpfen.
 
 export interface GroupItem { kind: string; open?: boolean; hasCard?: boolean }
-export type Segment = { type: "item"; index: number } | { type: "work"; key: number; indices: number[]; running: boolean };
+type Segment = { type: "item"; index: number } | { type: "work"; key: number; indices: number[]; running: boolean };
 
 /** Immer sichtbar, nie im Block */
 const visible = (it: GroupItem) => it.kind === "user" || it.kind === "error" || it.kind === "note" || !!it.hasCard;

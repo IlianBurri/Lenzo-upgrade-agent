@@ -3,8 +3,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export type V3 = [number, number, number];
-export interface Put { at?: V3; rot?: V3; scale?: V3 | number; glow?: boolean }
+type V3 = [number, number, number];
+interface Put { at?: V3; rot?: V3; scale?: V3 | number; glow?: boolean }
 
 const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });

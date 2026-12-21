@@ -30,5 +30,5 @@ export function parseQuestions(text: string): { text: string; questions: string[
 export const senderLine = (project: string, manager: string | null | undefined) => (manager ? `${project} · ${manager}` : project);
 
 /** Wer eine offene Frage beantwortet: du selbst (ohne Absender), über den Posteingang («Du») oder vom Handy */
-export const USER_SOURCES = ["Du", "Handy"];
+const USER_SOURCES = ["Du", "Handy"];
 export const answersQuestion = (fromName: string | undefined) => !fromName || USER_SOURCES.includes(fromName);

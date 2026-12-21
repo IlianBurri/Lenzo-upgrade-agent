@@ -8,7 +8,7 @@ import { notify } from "./notify";
 
 const KEY = "lenzo.sleepless";
 const HOTSPOT = "lenzo.hotspot";
-export const loadSleepless = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
+const loadSleepless = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
 const loadHotspot = () => { try { return localStorage.getItem(HOTSPOT) ?? ""; } catch { return ""; } };
 
 /** Hotspot-Wächter nur, solange Sleepless an ist */

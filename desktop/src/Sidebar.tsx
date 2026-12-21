@@ -15,7 +15,7 @@ import { loadUser } from "./teammate";
 import type { ChatStatus } from "./Chat";
 import { t } from "./i18n";
 
-export type NavPage = "heute" | "welt" | "wissen";
+type NavPage = "heute" | "welt" | "wissen";
 export interface SideProject {
   id: string;
   root: string;

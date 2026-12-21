@@ -1,7 +1,7 @@
 // Kalender lesen (iCal, RFC 5545): Termine, ganztägige Termine, Wiederholungen (täglich, wöchentlich, monatlich, jährlich)
 // und Ausnahmen. Zeiten mit TZID gelten als Ortszeit, Zeiten mit «Z» als UTC. Reicht für «Was steht diese Woche an?».
 
-export interface CalEvent { title: string; start: Date; end: Date; allDay: boolean; location: string }
+interface CalEvent { title: string; start: Date; end: Date; allDay: boolean; location: string }
 interface Raw { title: string; start: Date; end: Date; allDay: boolean; location: string; rrule: Record<string, string> | null; exdates: number[] }
 
 /** Zeilen entfalten (Fortsetzungszeilen beginnen mit Leerzeichen oder Tab) */

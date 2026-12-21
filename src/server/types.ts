@@ -56,7 +56,7 @@ export interface Job {
   createdAt: string;
 }
 
-export type RunStatus = "queued" | "running" | "green" | "red" | "noop" | "error" | "cancelled";
+type RunStatus = "queued" | "running" | "green" | "red" | "noop" | "error" | "cancelled";
 
 export interface Run {
   id: string;

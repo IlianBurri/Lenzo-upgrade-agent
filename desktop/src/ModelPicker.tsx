@@ -13,6 +13,7 @@ import { defaultModel, isApi, type AgentKind as Agent } from "./agentProfiles";
 import { ProviderMark } from "./providerLogos";
 import { EffortSlider } from "./EffortSlider";
 import { t } from "./i18n";
+import { reducedMotion } from "./motion";
 
 interface Option { value: string; label: string; note: string; speed?: number; depth?: number }
 
@@ -40,7 +41,7 @@ const CUSTOM_HINT: Partial<Record<Agent, string>> = {
 };
 
 /** Eintrag in der Liste: `id` ist der Modellwert ("" = Standard des Anbieters) */
-export interface PickerEntry { id: string; label: string; note: string; group: string; speed?: number; depth?: number; custom?: boolean }
+interface PickerEntry { id: string; label: string; note: string; group: string; speed?: number; depth?: number; custom?: boolean }
 
 /** Was die Liste zeigt: Standard, Vorschläge, ein eigener Wert und bei der Suche «… verwenden» */
 export function pickerEntries(agent: Agent, value: string, query: string): PickerEntry[] {
@@ -75,8 +76,6 @@ const SPRING_CLOSE = supportsLinear
   : "cubic-bezier(.25, 1, .5, 1)";
 const OPEN_MS = 420;
 const CLOSE_MS = 340;
-
-const reducedMotion = () => document.documentElement.dataset.motion === "reduziert" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Meter({ label, value }: { label: string; value: number }) {
   return (

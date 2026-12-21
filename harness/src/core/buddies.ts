@@ -6,7 +6,7 @@ import path from "node:path";
 import { DEFAULT_PERMS, type Perms } from "../../../desktop/src/permissions";
 import { isProvider, type Provider } from "../agents/models";
 
-export type Scope = "user" | "project" | "start";
+type Scope = "user" | "project" | "start";
 
 export interface Buddy {
   id: string;
@@ -33,7 +33,7 @@ export const PLAIN: Buddy = {
 };
 
 // Startteam: Rechte vorsichtig, wichtige Befehle fragen sowieso immer
-export const START_TEAM: Buddy[] = [
+const START_TEAM: Buddy[] = [
   { id: "buddy", name: "Buddy", title: "Dein Buddy", personal: true, color: "#7fb1f0", scope: "start",
     perms: { dateien: "fragen", befehle: "fragen", web: "frei", apps: "fragen" },
     role: "Du bist mein persönlicher Buddy. Versteh, was ich will, teil grössere Aufgaben in klare Aufträge und gib jeden Auftrag dem Teamkollegen, der am besten passt. Halte mich in kurzen, klaren Sätzen auf dem Laufenden." },
@@ -46,7 +46,7 @@ export const START_TEAM: Buddy[] = [
 ];
 
 /** Was aus einer Datei kommt, auf gültige Werte bringen */
-export function cleanBuddy(x: unknown, scope: Scope): Buddy | null {
+function cleanBuddy(x: unknown, scope: Scope): Buddy | null {
   const b = x as Partial<Buddy> | null;
   if (!b || typeof b.id !== "string" || !/^[a-z0-9-]{1,40}$/i.test(b.id) || typeof b.name !== "string" || !b.name.trim()) return null;
   const level = (v: unknown, d: Perms[keyof Perms]) => (v === "aus" || v === "fragen" || v === "frei" ? v : d);

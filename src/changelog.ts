@@ -10,7 +10,7 @@ const MAX_CHARS = 40_000;
 let githubToken: () => string | undefined = () => process.env.GITHUB_TOKEN;
 export const setGithubTokenProvider = (fn: () => string | undefined) => { githubToken = fn; };
 
-export interface RegistryInfo {
+interface RegistryInfo {
   latest: string;
   versions: string[];
   time: Record<string, string>;
@@ -39,7 +39,7 @@ export async function registryInfo(pkg: string, short = false): Promise<Registry
  * "git+https://github.com/mrdoob/three.js.git" → { owner: "mrdoob", name: "three.js" }
  * Auch die Kurzform "github:owner/name" bzw. "owner/name" (als String) geht.
  */
-export function parseGithubRepo(repository: unknown): { owner: string; name: string } | undefined {
+function parseGithubRepo(repository: unknown): { owner: string; name: string } | undefined {
   const url = typeof repository === "string" ? repository : String((repository as any)?.url ?? "");
   const m =
     url.match(/github\.com[/:]([^/]+)\/([^/#?]+?)(?:\.git)?(?:[/#?]|$)/) ??

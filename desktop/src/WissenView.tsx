@@ -8,7 +8,8 @@ import { WikiEditor, type WikiEditorHandle } from "./WikiEditor";
 import { backlinks, dirOf, freePage, linksIn, relativeTo, resolveLink, titleOf, type WikiEntry } from "./wiki";
 import { TicketsBoard } from "./TicketsBoard";
 import { Roadmap } from "./Roadmap";
-import { ContactsView, localToday } from "./ContactsView";
+import { ContactsView } from "./ContactsView";
+import { localDay } from "./log";
 import { CONTACTS_DIR, STAGES, addNote, contactsFrom, newContact, notesOf, toContact } from "./contacts";
 import { PRIORITIES, STATUSES, milestonesFrom, newMilestone, newTicket, projectsIn, setField, splitFront, ticketsFrom, toTicket, withBody, type Milestone } from "./tickets";
 import { ask, askText } from "./Ask";
@@ -138,7 +139,7 @@ export function WissenView({ visible }: { visible: boolean }) {
   const saveNote = async (path: string) => {
     if (!note.trim()) return;
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = undefined; }
-    const md = addNote(contentsRef.current[path] ?? "", note, localToday());
+    const md = addNote(contentsRef.current[path] ?? "", note, localDay());
     contentsRef.current = { ...contentsRef.current, [path]: md };
     setContents((c) => ({ ...c, [path]: md }));
     setNote("");

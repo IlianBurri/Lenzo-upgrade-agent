@@ -50,11 +50,3 @@ export function scanProject(root: string): Finding[] {
   }
   return [...findings, ...audit(root)].slice(0, 20);
 }
-
-/** Prüft, was vom Lauf zurückkommt */
-export function cleanFindings(list: any): Finding[] | undefined {
-  if (!Array.isArray(list)) return undefined;
-  return list.slice(0, 20)
-    .filter((f) => (f?.level === "blocker" || f?.level === "warning") && typeof f.file === "string" && typeof f.text === "string")
-    .map((f) => ({ level: f.level, file: f.file.slice(0, 200), text: f.text.slice(0, 200) }));
-}

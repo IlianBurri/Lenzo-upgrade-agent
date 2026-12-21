@@ -6,7 +6,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { codexSandbox, type Perms } from "../../../desktop/src/permissions";
 import type { AgentSession, ClaudeEvent } from "./claude";
 
-export interface CodexOptions {
+interface CodexOptions {
   cwd: string;
   perms: Perms;
   model?: string;
@@ -18,9 +18,9 @@ export interface CodexOptions {
 }
 
 /** Sandbox für Codex aus den Rechten, aber nie ganz ohne: «full» wird zu «workspace-write» */
-export const sandboxFor = (perms: Perms): "read-only" | "workspace-write" => (codexSandbox(perms) === "read-only" ? "read-only" : "workspace-write");
+const sandboxFor = (perms: Perms): "read-only" | "workspace-write" => (codexSandbox(perms) === "read-only" ? "read-only" : "workspace-write");
 
-export function codexArgs(o: Pick<CodexOptions, "perms" | "model">, thread: string | undefined): string[] {
+function codexArgs(o: Pick<CodexOptions, "perms" | "model">, thread: string | undefined): string[] {
   const a = ["exec", "--json", "--skip-git-repo-check", "-c", "approval_policy=never", "-s", sandboxFor(o.perms)];
   if (o.model) a.push("-m", o.model);
   // Websuche nur mit dem Recht «Browser und Web»

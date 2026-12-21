@@ -9,7 +9,7 @@
 // - Wird jemand entfernt, erzeugt der Gründer einen neuen Team-Schlüssel und gibt ihn nur den übrigen.
 const subtle = globalThis.crypto.subtle;
 
-export interface PublicMember { id: string; name: string; pub: JsonWebKey }
+interface PublicMember { id: string; name: string; pub: JsonWebKey }
 export interface TeamState {
   room: string;
   relay: string;
@@ -28,8 +28,8 @@ export interface TeamState {
   /** Beim Beitretenden: Fingerabdruck des Gründers aus dem Link */
   ownerFp?: string;
 }
-export interface Invite { relay: string; room: string; secret: string; owner: string; name: string }
-export interface JoinRequest { id: string; name: string; pub: JsonWebKey }
+interface Invite { relay: string; room: string; secret: string; owner: string; name: string }
+interface JoinRequest { id: string; name: string; pub: JsonWebKey }
 
 // ---- Hilfen ----
 export const b64 = (buf: ArrayBuffer | Uint8Array) => {
@@ -44,7 +44,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 /** Kurzer Fingerabdruck eines öffentlichen Schlüssels (steht im Link und in der Mitgliederliste) */
-export async function fingerprint(pub: JsonWebKey): Promise<string> {
+async function fingerprint(pub: JsonWebKey): Promise<string> {
   return b64(await subtle.digest("SHA-256", enc.encode(`${pub.x}.${pub.y}`))).slice(0, 22);
 }
 

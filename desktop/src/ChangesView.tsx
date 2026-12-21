@@ -5,7 +5,7 @@ import { AlertTriangle, GitBranch, LoaderCircle, X } from "lucide-react";
 import { diffLines, isShared, personalBranch, type FileChange, type MemberChanges, type Overlap } from "./liveChanges";
 import { t } from "./i18n";
 
-export interface ChangesProps {
+interface ChangesProps {
   myName: string;
   mine: { branch: string; files: FileChange[] } | null;
   others: { member: string; name: string; online: boolean; changes?: MemberChanges }[];

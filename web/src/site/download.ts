@@ -12,7 +12,7 @@ export interface Release { tag_name: string; html_url: string; assets: Asset[] }
  * Frühere Versionen vor diesem Stand gehören zur alten App mit Lenzo-Konto und Cloud, die es nicht mehr gibt. Solange die
  * neueste Version darunter liegt, bietet die Seite sie nicht zum Download an. Beim ersten neuen Release anpassen oder löschen.
  */
-export const MIN_VERSION: [number, number, number] = [0, 3, 0];
+const MIN_VERSION: [number, number, number] = [0, 3, 0];
 
 type Nav = { platform?: string; userAgent?: string; maxTouchPoints?: number; userAgentData?: { platform?: string } };
 

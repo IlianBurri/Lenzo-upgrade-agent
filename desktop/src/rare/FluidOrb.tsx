@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (Lizenz: https://github.com/swamimalode07/rare-ui).
 // Änderungen für Lenzo: hält an, wenn die Kugel nicht sichtbar ist oder «Bewegung reduziert» gilt; `paused` friert sie ein.
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "../motion";
 
 const VERT = `
 attribute vec2 a_pos;
@@ -50,7 +51,7 @@ void main() {
 `;
 
 /** «#1A73F2» oder «#17f» → RGB 0..1; Unbekanntes wird Blau */
-export function hexToRgb(hex: string): [number, number, number] {
+function hexToRgb(hex: string): [number, number, number] {
   let h = hex.replace("#", "").trim();
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   const n = parseInt(h, 16);
@@ -66,8 +67,6 @@ function compile(gl: WebGLRenderingContext, type: number, src: string) {
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(shader)); gl.deleteShader(shader); return null; }
   return shader;
 }
-
-const still = () => document.documentElement.dataset.motion === "reduziert" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function FluidOrb({ size = 240, color = "#1A73F2", paused = false, className, style, title }: {
   size?: number; color?: string; paused?: boolean; className?: string; style?: React.CSSProperties; title?: string;
@@ -111,9 +110,9 @@ export function FluidOrb({ size = 240, color = "#1A73F2", paused = false, classN
       if (!pausedRef.current) elapsed += now - last;
       last = now;
       draw();
-      raf = visible && !still() ? requestAnimationFrame(frame) : 0;
+      raf = visible && !reducedMotion() ? requestAnimationFrame(frame) : 0;
     };
-    const resume = () => { if (!raf && visible && !still()) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    const resume = () => { if (!raf && visible && !reducedMotion()) { last = performance.now(); raf = requestAnimationFrame(frame); } };
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) resume(); });
     io.observe(canvas);
     draw();

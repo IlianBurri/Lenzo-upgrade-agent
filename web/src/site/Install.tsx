@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Copy } from "./copy";
 import { Icon } from "./mock";
 
-export const INSTALL = "curl -fsSL https://lenzo.fun/install.sh | sh";
+const INSTALL = "curl -fsSL https://lenzo.fun/install.sh | sh";
 
 export function Install({ c }: { c: Copy }) {
   const [done, setDone] = useState(false);

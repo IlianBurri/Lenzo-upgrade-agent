@@ -1,6 +1,6 @@
 // Kleine Helfer für den Git-Reiter: Branch-Namen aus einem Satz und der Auftrag an die KI für eine Commit-Nachricht.
 
-export interface GitFile { path: string; status: string }
+interface GitFile { path: string; status: string }
 export interface GitStatus { isRepo: boolean; branch: string; upstream: string; ahead: number; behind: number; files: GitFile[]; remote: string }
 
 export const PROTECTED_BRANCHES = ["main", "master"];

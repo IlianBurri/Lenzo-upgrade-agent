@@ -66,10 +66,6 @@ export function Versions({ run }: { run: Run }) {
   return <span className="ver nowrap">{run.from} → {run.to}</span>;
 }
 
-/** Platzhalter, solange Daten laden */
-export const Skeleton = ({ width, height = 14 }: { width?: number | string; height?: number | string }) =>
-  <span className="skeleton" style={{ width: width ?? "100%", height }} aria-hidden="true" />;
-
 // ------------------------------------------------------------ Dialog
 export function Dialog({ title, onClose, children, footer, wide }: {
   title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean;
@@ -232,26 +228,6 @@ export function Skeletons({ rows = 4, head, label }: { rows?: number; head?: boo
         ))}
       </div>
     </div>
-  );
-}
-
-/** Aufklappliste für seltene Aktionen. Schliesst bei Klick daneben, bei Escape und nach der Auswahl. */
-export function Menu({ label, children }: { label: string; children: ReactNode }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const close = (e: Event) => {
-      const outside = e.type === "keydown" ? (e as KeyboardEvent).key === "Escape" : !ref.current?.contains(e.target as Node);
-      if (outside) ref.current?.removeAttribute("open");
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
-  }, []);
-  return (
-    <details className="menu" ref={ref}>
-      <summary className="btn sm ghost">{label}</summary>
-      <div className="menu__list card" onClick={() => ref.current?.removeAttribute("open")}>{children}</div>
-    </details>
   );
 }
 

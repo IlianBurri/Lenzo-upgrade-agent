@@ -20,7 +20,7 @@ export type ServerEvent =
 const TICK_MS = 30_000;
 
 /** "three" → ["three", undefined], "@scope/pkg@1.2.3" → ["@scope/pkg", "1.2.3"] */
-export function splitPackage(spec: string): [string, string | undefined] {
+function splitPackage(spec: string): [string, string | undefined] {
   const at = spec.lastIndexOf("@");
   return at > 0 ? [spec.slice(0, at), spec.slice(at + 1)] : [spec, undefined];
 }

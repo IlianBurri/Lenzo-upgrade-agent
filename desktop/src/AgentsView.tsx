@@ -8,10 +8,10 @@ import { AgentAvatar } from "./AgentAvatar";
 import { skillById } from "./skills";
 import { Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { t } from "./i18n";
+import { newId } from "./id";
 
 const EMPTY = { name: "", provider: "claude-cli" as Provider, model: "", temperature: 0.7, role: "", perms: DEFAULT_PERMS as Perms };
 const STRENGTH_LABEL = { stark: "Starkes Modell", ausgewogen: "Ausgewogenes Modell", schnell: "Schnelles Modell" };
-const newId = () => Math.random().toString(36).slice(2, 10);
 
 /** `editRequest`: ein Agent soll direkt bearbeitet werden (Rechtsklick in der Seitenleiste). `onChange` meldet die neue Liste. */
 /** `onNew` und `onEdit` öffnen den Teamkollegen-Assistenten als Fenster (App). `version` zählt hoch, wenn er gespeichert hat. */

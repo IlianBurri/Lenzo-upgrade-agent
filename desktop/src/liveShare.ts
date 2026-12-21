@@ -12,11 +12,9 @@ export type ShareMsg =
   | { k: "chat-req"; from: string; to: string; agent: string }
   | { k: "chat-log"; from: string; to: string; agent: string; items: SharedItem[] };
 
-/** Allgemeiner Chat eines Mitglieds (ohne Agenten-Profil) */
-export const GENERAL = "";
 const MAX_TEXT = 20_000;
 const MAX_ITEMS = 300;
-export const clipItem = (it: SharedItem): SharedItem => ({ kind: it.kind, text: it.text.length > MAX_TEXT ? `${it.text.slice(0, MAX_TEXT)}\n… (gekürzt)` : it.text, ...(it.from ? { from: it.from } : {}), ...(it.open ? { open: true } : {}) });
+const clipItem = (it: SharedItem): SharedItem => ({ kind: it.kind, text: it.text.length > MAX_TEXT ? `${it.text.slice(0, MAX_TEXT)}\n… (gekürzt)` : it.text, ...(it.from ? { from: it.from } : {}), ...(it.open ? { open: true } : {}) });
 
 /** Was von den anderen bekannt ist: ihre Agenten und die Chats, die gerade mitgelesen werden */
 export class Mirror {

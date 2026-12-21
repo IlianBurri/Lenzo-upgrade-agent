@@ -7,7 +7,7 @@ import path from "node:path";
 
 export type PackageManager = "npm" | "pnpm" | "yarn";
 
-export interface DependencyLocation {
+interface DependencyLocation {
   /** Pfad zur package.json */
   file: string;
   /** dependencies, devDependencies, … */

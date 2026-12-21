@@ -9,7 +9,7 @@ import type { Look } from "./look";
 import { VISIT_MS, goalOf, islandAt, placeOf, route, seeded, type Errand, type Goal, type Place, type Pt, type WorldPerson, type WorldProject } from "./model";
 
 export interface Talk { key: string; town: string; who: string; to: string; kind: Errand["kind"] }
-export interface SceneEvents {
+interface SceneEvents {
   /** Kamera ist nah an dieser Insel (null = grosse Karte) */
   onNear: (town: string | null) => void;
   onPerson: (town: string, person: string) => void;

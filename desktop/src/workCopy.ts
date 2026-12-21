@@ -3,7 +3,7 @@
 import { invoke } from "./invoke";
 
 export interface CopyPlace { path: string; copy: boolean; reason: string }
-export interface CopyFile { path: string; status: string; added: number | null; removed: number | null }
+interface CopyFile { path: string; status: string; added: number | null; removed: number | null }
 export interface CopyChanges { tree: string; files: CopyFile[] }
 
 export const prepareCopy = (dir: string, agent: string) => invoke<CopyPlace>("copy_prepare", { dir, agent });

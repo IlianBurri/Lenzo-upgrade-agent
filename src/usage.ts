@@ -30,7 +30,7 @@ export interface CodexLimit {
   resetsAt: string;
 }
 
-export interface CodexUsage extends ToolUsage {
+interface CodexUsage extends ToolUsage {
   plan?: string;
   limits?: { primary?: CodexLimit; secondary?: CodexLimit; observedAt: string };
 }
