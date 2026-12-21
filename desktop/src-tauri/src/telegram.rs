@@ -2,13 +2,13 @@
 // regelmässig nach neuen Nachrichten (Long Polling), solange die App offen ist.
 // Sicherheit: Der Bot-Schlüssel liegt im Schlüsselbund. Angenommen wird nur, was aus dem einen gekoppelten Chat kommt
 // (Koppeln mit einem Einmal-Code, 10 Minuten gültig). Alles andere wird ignoriert.
-use crate::keys;
+use crate::{keys, pairing::Pairing};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
-    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc, Mutex},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -20,7 +20,7 @@ pub struct Bot {
     running: Arc<AtomicBool>,
     /// Zählt hoch, damit ein alter Abfrage-Faden nach einem Neustart aufhört
     generation: Arc<AtomicU64>,
-    pairing: Mutex<Option<(String, Instant)>>,
+    pairing: Pairing,
 }
 
 fn api_url(token: &str, method: &str) -> String { format!("https://api.telegram.org/bot{token}/{method}") }
@@ -98,11 +98,11 @@ fn start_polling(app: &AppHandle, bot: &Bot) {
             for u in updates.as_array().cloned().unwrap_or_default() {
                 offset = offset.max(u["update_id"].as_i64().unwrap_or(0) + 1);
                 let bot = app.state::<Bot>();
-                let code = bot.pairing.lock().unwrap().as_ref().filter(|(_, t)| t.elapsed() < Duration::from_secs(600)).map(|(c, _)| c.clone());
+                let code = bot.pairing.code();
                 let (event, new_chat) = handle_update(&u, chat_id(), code.as_deref());
                 if let Some(c) = new_chat {
                     if keys::entry(CHAT_KEY).and_then(|e| e.set_password(&c.to_string()).map_err(|e| e.to_string())).is_ok() {
-                        *bot.pairing.lock().unwrap() = None;
+                        bot.pairing.clear();
                         let _ = call(&tok, "sendMessage", json!({ "chat_id": c, "text": crate::lang::welcome() }), 15);
                     }
                 }
@@ -146,10 +146,7 @@ pub async fn tg_status() -> Result<Status, String> {
 #[tauri::command]
 pub fn tg_pair_start(app: AppHandle, bot: State<Bot>) -> Result<String, String> {
     token().ok_or("Erst den Bot-Schlüssel eintragen.")?;
-    let mut buf = [0u8; 6];
-    getrandom::getrandom(&mut buf).map_err(|e| e.to_string())?;
-    let code: String = buf.iter().map(|b| (b'A' + b % 26) as char).collect();
-    *bot.pairing.lock().unwrap() = Some((code.clone(), Instant::now()));
+    let code = bot.pairing.start()?;
     if !bot.running.load(Ordering::SeqCst) { start_polling(&app, &bot); }
     Ok(code)
 }
