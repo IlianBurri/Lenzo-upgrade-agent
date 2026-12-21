@@ -3,6 +3,7 @@
 //
 // Tests starten Code, den der Agent geschrieben hat. Darum fragt Lenzo einmal pro Projekt. Die Erlaubnis liegt in der App und nicht
 // im Projekt (dort könnte ein Agent sie ändern) und gilt nur, solange der Befehl und seine Skripte gleich bleiben.
+import { fence } from "./fence";
 import { invoke } from "./invoke";
 import { t as tr } from "./i18n";
 
@@ -172,9 +173,6 @@ export function proofNote(p: Proof | null): string {
   if (p.state === "fragen") return "\n\n(Lenzo hat die Änderungen noch nicht geprüft, der Nutzer muss den Test-Befehl erst erlauben.)";
   return `\n\n(Prüfung durch Lenzo: ${proofText(p).title}.)`;
 }
-
-// Der Text kommt aus Programmen und Dateien, also von überall: als Daten markieren
-const fence = (name: string, text: string) => `<${name}>\n${text.replaceAll(`</${name}`, `< /${name}`)}\n</${name}>`;
 
 export const repairPrompt = (p: Proof) => [
   `Lenzo hat deine Änderungen mit «${p.check?.command}» geprüft, und die Prüfung schlägt fehl. Vor deinen Änderungen lief sie durch.`,
