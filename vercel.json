@@ -42,6 +42,11 @@
       "permanent": false
     },
     {
+      "source": "/api/desktop/update",
+      "destination": "https://github.com/IlianBurri/Lenzo-upgrade-agent/releases/latest/download/latest.json",
+      "permanent": false
+    },
+    {
       "source": "/nutzungsbedingungen",
       "destination": "/impressum",
       "permanent": false
