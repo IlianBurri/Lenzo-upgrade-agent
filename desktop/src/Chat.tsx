@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { parseLimits, rememberLimits } from "./limits";
-import { eligible, loadAutoReview, parseVerdict, preview, reviewPrompt } from "./autoReview";
+import { content, eligible, loadAutoReview, parseVerdict, reviewPrompt } from "./autoReview";
 import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -266,7 +266,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const a = describe(tool, view);
     try {
       const out = await Promise.race([
-        invoke<string>("ai_suggest", { prompt: reviewPrompt(a.title, a.detail, preview(view)), model: "haiku" }),
+        invoke<string>("ai_suggest", { prompt: reviewPrompt(a.title, a.detail, content(tool, view) ?? ""), model: "haiku" }),
         new Promise<string>((_, reject) => setTimeout(() => reject(new Error("zu langsam")), 45_000)),
       ]);
       const v = parseVerdict(out);

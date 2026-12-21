@@ -1,5 +1,6 @@
 // Lernmodus: Der Agent erklärt einfach, baut nicht alles selbst und gibt dir eine Vorlage mit Lücken (ExerciseCard.tsx).
 // Er prüft deine Lösung und hilft mit Tipps. Ins Projekt schreibt er sie erst, wenn sie stimmt. Hier die Regeln und Texte.
+import { fence } from "./fence";
 
 export type Level = "viel" | "mittel" | "wenig";
 export const LEVELS: { id: Level; label: string; hint: string }[] = [
@@ -91,7 +92,7 @@ export const filled = (e: Pick<Exercise, "code" | "answers">) => pieces(e.code).
 export const isFilled = (e: Pick<Exercise, "code">, answers: string[]) => pieces(e.code).every((p) => !p.gap || !!answers[p.n]?.trim());
 
 const about = (e: Exercise) => `Übung «${e.title}»${e.file ? ` (${e.file})` : ""}: ${e.task}`;
-const mine = (e: Exercise) => `Mein Stand:\n<loesung>\n${filled(e).replaceAll("</loesung", "< /loesung")}\n</loesung>`;
+const mine = (e: Exercise) => `Mein Stand:\n${fence("loesung", filled(e))}`;
 
 /** Deine Lösung prüfen. `e.tries` zählt diesen Versuch schon mit. */
 export const checkPrompt = (e: Exercise) => [

@@ -1,6 +1,7 @@
 // Jobs und Routinen: Aufträge, die ein Agent abarbeitet (Upgrades, Aufräumen, Tests, Zusammenfassungen).
 // Gespeichert als .lenzo/jobs.json im Projekt. Routinen (täglich, wöchentlich) laufen zur eingestellten Zeit von selbst,
 // solange die App offen ist. Verpasste Läufe holt die App einmal nach, wenn das Projekt wieder offen ist.
+import { fence } from "./fence";
 
 export const JOBS_PATH = ".lenzo/jobs.json";
 
@@ -119,9 +120,7 @@ export function planTasksPrompt(bauplanMd: string, agents: string[]): string {
     `- Gib jede Aufgabe genau einem Agenten: ${[...agents, "Allgemein"].join(", ")}.`,
     'Antworte nur mit JSON, ohne Markdown: [{"titel": "...", "auftrag": "...", "an": "..."}]',
     "",
-    "<bauplan>",
-    bauplanMd.slice(0, 20_000),
-    "</bauplan>",
+    fence("bauplan", bauplanMd.slice(0, 20_000)),
   ].join("\n");
 }
 
