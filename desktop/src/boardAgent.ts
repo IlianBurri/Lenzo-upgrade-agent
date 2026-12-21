@@ -3,11 +3,11 @@
 //   agent-stand  arbeitet | wartet (fertig, wartet aufs Abnehmen) | frage (der Agent braucht eine Antwort)
 //   agent-bei    auf wessen Rechner der Agent läuft (nur dort lässt sich die Arbeit übernehmen)
 //   agent-tests  Ergebnis der Prüfung, wenn der Agent fertig ist (gut, rot, keine, unklar)
-// Übernimmst du die Arbeit aus der Kopie des Agenten, geht die Karte auf «Erledigt».
+// Übernimmst du die Arbeit aus der Kopie des Agenten, geht die Karte auf «Erledigt» (Annahmen erst mit Entscheid).
 // Agenten ändern das Board nicht selbst: .lenzo/board liegt nicht in ihrer Kopie. Neue Karten schlagen sie mit einem
 // Block «lenzo-karte» vor, aufs Board kommen sie erst mit deinem Ja.
 import { setField, splitFront, str, withBody, PRIORITIES } from "./tickets";
-import { touch, type Files } from "./board";
+import { canFinish, touch, type Files } from "./board";
 
 export const BOARD_FROM = "board:";
 export type AgentStand = "arbeitet" | "wartet" | "frage";
@@ -36,8 +36,8 @@ const clear: [string, string][] = [["agent-stand", ""], ["agent-bei", ""], ["age
 export const startCard = (md: string, agent: string, me: string, now = new Date()) =>
   edit(md, [["status", "in-arbeit"], ["wer", agent], ["agent-tests", ""], ["agent-bei", me.trim() || "?"], ["agent-stand", "arbeitet"]], now);
 
-/** Abgenommen: nach «Erledigt», der Stand des Agenten fällt weg */
-export const doneCard = (md: string, now = new Date()) => edit(md, [...clear, ["status", "erledigt"]], now);
+/** Abgenommen: der Stand des Agenten fällt weg, die Karte geht nach «Erledigt». Eine Annahme ohne Entscheid bleibt, wo sie ist. */
+export const doneCard = (md: string, now = new Date()) => edit(md, canFinish(md) ? [...clear, ["status", "erledigt"]] : clear, now);
 
 /** Abgebrochen oder hängengeblieben: zurück nach «Offen», der Agent bleibt bei «Wer» */
 export const resetCard = (md: string, now = new Date()) => edit(md, [...clear, ["status", "offen"]], now);

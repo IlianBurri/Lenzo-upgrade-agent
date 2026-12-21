@@ -165,7 +165,7 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
             const md = files[open], name = open;
             setOpen(null);
             if (what === "chat") { onOpenAgent?.(str(Object.fromEntries(splitFront(md).fields).wer)); return; }
-            void save(name, what === "fertig" ? doneCard(md) : resetCard(md)).catch((e) => onError(String(e)));
+            void save(name, resetCard(md)).catch((e) => onError(String(e)));
           }}
           onClose={() => setOpen(null)}
           onSave={(md) => { setOpen(null); if (md !== files[open]) void save(open, md).catch((e) => onError(String(e))); }} />
@@ -175,7 +175,7 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
 }
 
 /** Eine Karte bearbeiten: Tickets, Annahmen und Agentenstand */
-function TicketDetail({ md, people, me, finish, onClose, onSave, onAgent }: { md: string; people: string[]; me: string; finish: boolean; onClose: () => void; onSave: (md: string) => void; onAgent: (what: "chat" | "fertig" | "zuruecksetzen") => void }) {
+function TicketDetail({ md, people, me, finish, onClose, onSave, onAgent }: { md: string; people: string[]; me: string; finish: boolean; onClose: () => void; onSave: (md: string) => void; onAgent: (what: "chat" | "zuruecksetzen") => void }) {
   const agent = cardAgent(md);
   const f = Object.fromEntries(splitFront(md).fields);
   const firstBody = splitFront(md).body.replace(/^\n/, "");
@@ -196,14 +196,15 @@ function TicketDetail({ md, people, me, finish, onClose, onSave, onAgent }: { md
     addEventListener("keydown", onKey, true);
     return () => removeEventListener("keydown", onKey, true);
   }, []);
-  const done = () => {
-    if (assumption && status === "erledigt" && !decision) { setMissing(true); return; }
+  const done = (to: string = status) => {
+    // Eine Annahme ist erst erledigt, wenn ihr entschieden habt: Karte offen lassen und den Entscheid verlangen
+    if (assumption && to === "erledigt" && !decision) { setStatus(to); setMissing(true); return; }
     let next = md;
     const now = new Date();
     const set = (key: string, before: string, after: string) => { if (before !== after) next = touch(next, key, after, now); };
     set("art", str(f.art), assumption ? "annahme" : "");
     set("titel", str(f.titel), title.trim() || str(f.titel));
-    set("status", str(f.status) || "offen", status);
+    set("status", str(f.status) || "offen", to);
     set("prioritaet", str(f.prioritaet) || "mittel", prio);
     set("wer", str(f.wer), who);
     set("entscheid", str(f.entscheid), assumption ? decision : str(f.entscheid));
@@ -211,6 +212,8 @@ function TicketDetail({ md, people, me, finish, onClose, onSave, onAgent }: { md
     const text = assumption ? writeParts(parts, rest) : `\n${body}`;
     const changed = assumption ? text !== writeParts(firstParts.parts, firstParts.rest) || str(f.art).toLowerCase() !== "annahme" : body !== firstBody;
     if (changed) next = touch(withBody(next, text), "geaendert", now.toISOString(), now);
+    // Erledigt: der Stand des Agenten fällt weg
+    if (to === "erledigt" && cardAgent(next).stand) next = doneCard(next, now);
     onSave(next);
   };
   const partLabel: Record<string, string> = { glaube: t("Wir glauben"), test: t("So prüfen wir"), kriterium: t("Bestätigt, wenn"), ergebnis: t("Ergebnis") };
@@ -230,7 +233,7 @@ function TicketDetail({ md, people, me, finish, onClose, onSave, onAgent }: { md
             <StandChip a={agent} me={me} />
             <span className="spacer" />
             {agent.at === me && <button type="button" onClick={() => onAgent("chat")}>{t("Zum Agenten")}</button>}
-            {agent.stand === "wartet" && agent.at === me && <button type="button" onClick={() => onAgent("fertig")}>{t("Abnehmen")}</button>}
+            {agent.stand === "wartet" && agent.at === me && <button type="button" onClick={() => done("erledigt")}>{t("Abnehmen")}</button>}
             <button type="button" title={t("Zurück nach «Offen». Der Stand des Agenten verschwindet von der Karte.")} onClick={() => onAgent("zuruecksetzen")}>{t("Zurücksetzen")}</button>
           </div>
         )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardTickets, newBoardTicket } from "../desktop/src/board.ts";
+import { boardTickets, newBoardTicket, touch } from "../desktop/src/board.ts";
 import { busyAgents, cardAgent, cardPrompt, cardShown, doneCard, finishCard, parseOffers, resetCard, staleCards, startCard, waitingCards } from "../desktop/src/boardAgent.ts";
 import { splitFront, withBody } from "../desktop/src/tickets.ts";
 
@@ -54,6 +54,15 @@ test("Abnehmen und Zurücksetzen räumen den Stand weg", () => {
   assert.deepEqual(cardAgent(done), { stand: "", at: "", tests: "" });
   assert.doesNotMatch(done, /agent-/);
   assert.equal(ticket(resetCard(waiting)).status, "offen");
+});
+
+test("Annahme: ohne Entscheid wird sie beim Abnehmen nicht erledigt, mit Entscheid schon", () => {
+  const annahme = touch(card(), "art", "annahme");
+  const waiting = finishCard(startCard(annahme, "Coder", "Ilian"), { ok: true, proof: "gut", result: "ok" }, "Coder");
+  const open = doneCard(waiting);
+  assert.equal(ticket(open).status, "in-arbeit");
+  assert.deepEqual(cardAgent(open), { stand: "", at: "", tests: "" });
+  assert.equal(ticket(doneCard(touch(waiting, "entscheid", "weiter"))).status, "erledigt");
 });
 
 test("Wer gerade eine Karte hat, was beim Übernehmen erledigt ist und was nach einem Neustart hängt", () => {
