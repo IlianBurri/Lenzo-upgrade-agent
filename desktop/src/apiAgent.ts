@@ -87,7 +87,7 @@ export function buildBody(provider: ApiProvider, model: string, system: string, 
   };
 }
 
-export interface Parsed { text: string; calls: ToolCall[]; usage: { input: number; output: number } }
+interface Parsed { text: string; calls: ToolCall[]; usage: { input: number; output: number } }
 
 /** Antwort des Anbieters lesen */
 export function parseResponse(provider: ApiProvider, json: any): Parsed {
@@ -144,7 +144,7 @@ export function permissionView(call: ToolCall): { tool: string; input: Record<st
   }
 }
 
-export interface TurnOptions {
+interface TurnOptions {
   provider: ApiProvider;
   model: string;
   system: string;

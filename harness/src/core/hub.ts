@@ -17,7 +17,7 @@ import { leadingSkills, loadSkills, parseSkillProposals, saveSkill, skillBody, s
 import { changes, cleanup, ensureWorktree, existingWorktree, gitRoot, takeOver, type Worktree } from "./worktree";
 
 export type Status = "bereit" | "arbeitet" | "wartet" | "fertig" | "fehler";
-export type EntryKind = "du" | "agent" | "werkzeug" | "info" | "fehler" | "auftrag" | "ergebnis";
+type EntryKind = "du" | "agent" | "werkzeug" | "info" | "fehler" | "auftrag" | "ergebnis";
 export interface Entry { kind: EntryKind; text: string }
 export interface Approval {
   id: string; tool: string; input: Record<string, unknown>; title: string; detail: string; critical: boolean;
@@ -80,7 +80,7 @@ export interface AgentView {
   budget: number | null;
 }
 
-export interface HubOptions {
+interface HubOptions {
   cwd: string;
   home: string;
   /** Andere Programme statt claude und codex (Tests mit Fake-Agenten) */
@@ -98,7 +98,7 @@ const MAX_PER_TURN = 3;
 const MAX_ROUNDS = 6;
 const DEFAULT_WINDOW = 200_000;
 /** Ab hier warnt Lenzo und bietet das Aufräumen an */
-export const CONTEXT_WARN = 0.8;
+const CONTEXT_WARN = 0.8;
 const COMPACT_PROMPT = "Fasse den bisherigen Stand dieser Sitzung für eine frische Sitzung zusammen, höchstens 15 Zeilen: Ziel, was erledigt ist, was offen ist, wichtige Entscheidungen und die Dateien, um die es geht. Nur die Zusammenfassung, keine Werkzeuge.";
 const DENIED = "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer.";
 

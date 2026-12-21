@@ -16,10 +16,10 @@ declare const LENZO_WEB_CSS: string | undefined;
 const COOKIE = "lenzo_web";
 const MAX_BODY = 1_000_000;
 
-export interface WebOptions { hub: Hub; cwd: string; port?: number; token?: string; /** Agenten laufen im Container (--sandbox) */ sandbox?: boolean }
+interface WebOptions { hub: Hub; cwd: string; port?: number; token?: string; /** Agenten laufen im Container (--sandbox) */ sandbox?: boolean }
 
 /** Die Oberfläche als JS und CSS: aus dem Bündel oder frisch mit esbuild (Entwicklung) */
-export async function uiAssets(): Promise<{ js: string; css: string }> {
+async function uiAssets(): Promise<{ js: string; css: string }> {
   if (typeof LENZO_WEB_JS === "string") return { js: LENZO_WEB_JS, css: typeof LENZO_WEB_CSS === "string" ? LENZO_WEB_CSS : "" };
   const { build } = await import("esbuild");
   const here = path.dirname(fileURLToPath(import.meta.url));

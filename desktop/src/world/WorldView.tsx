@@ -6,8 +6,8 @@ import { STATUS_LABEL } from "../Chat";
 import { LOOKS, loadLook, saveLook } from "./looks";
 import { placeOf, type WorldAsk, type WorldProject } from "./model";
 import { WorldScene, personKey, townKey, type Talk } from "./scene";
+import { reducedMotion } from "../motion";
 
-const isStill = () => document.documentElement.dataset.motion === "reduziert" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const BUSY = ["denkt", "schreibt", "arbeitet"];
 
 export default function WorldView({ projects, night, visible, onOpen, onOpenAgent, onAnswer, onCards }: {
@@ -37,7 +37,7 @@ export default function WorldView({ projects, night, visible, onOpen, onOpenAgen
     const el = box.current, cv = canvas.current;
     if (!el || !cv) return;
     let s: WorldScene;
-    try { s = new WorldScene(cv, look, night, isStill(), { onNear: setNear, onHover: setHover, onTalk: setTalks, onLost: () => setFailed(true), onPerson: (t, p) => openAgent.current(t, p) }); }
+    try { s = new WorldScene(cv, look, night, reducedMotion(), { onNear: setNear, onHover: setHover, onTalk: setTalks, onLost: () => setFailed(true), onPerson: (t, p) => openAgent.current(t, p) }); }
     catch (e) { console.warn("Welt:", e); setFailed(true); return; }
     scene.current = s;
     setReady(true);
@@ -48,7 +48,7 @@ export default function WorldView({ projects, night, visible, onOpen, onOpenAgen
   useEffect(() => { scene.current?.setProjects(projects); }, [projects, ready]);
   useEffect(() => { scene.current?.setLook(look, night); }, [look, night, ready]);
   useEffect(() => {
-    const update = () => scene.current?.setRunning(visible && !document.hidden, isStill());
+    const update = () => scene.current?.setRunning(visible && !document.hidden, reducedMotion());
     update();
     document.addEventListener("visibilitychange", update);
     const mq = matchMedia("(prefers-reduced-motion: reduce)"), mo = new MutationObserver(update);

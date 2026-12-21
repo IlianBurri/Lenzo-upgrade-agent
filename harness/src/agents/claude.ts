@@ -14,7 +14,7 @@ export type ClaudeEvent =
   | { type: "error"; text: string }
   | { type: "closed" };
 
-export interface ClaudeOptions {
+interface ClaudeOptions {
   cwd: string;
   /** «default»: Claude Code fragt vor jedem Werkzeug (Rechte in permissions.ts), «plan»: nur planen */
   mode: "default" | "plan" | "acceptEdits";

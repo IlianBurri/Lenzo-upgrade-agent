@@ -2,6 +2,7 @@
 // Klick läuft eine Welle hinaus, und solange die KI arbeitet, funkeln sie. Farbe ist die eingestellte Akzentfarbe.
 // Eigene Umsetzung. Gezeichnet wird nur, solange sich etwas bewegt; bei reduzierter Bewegung bleibt das ruhige Muster.
 import { useEffect, useRef, type ButtonHTMLAttributes } from "react";
+import { reducedMotion } from "./motion";
 
 const CELL = 4;
 const GLOW = 58;
@@ -9,8 +10,6 @@ const WAVE_SPEED = 0.32; // Pixel pro Millisekunde
 const WAVE_WIDTH = 16;
 const SPARKS = 0.0016; // Anteil der Pixel, die pro Millisekunde aufleuchten
 const MAX_ALPHA = 0.32; // mehr würde die Schrift schlechter lesbar machen
-
-const still = () => document.documentElement.dataset.motion === "reduziert" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 interface Field { draw: () => void; wake: () => void; pointer: { x: number; y: number } | null; waves: { x: number; y: number; at: number }[]; busy: boolean }
 
@@ -69,8 +68,8 @@ function pixelField(canvas: HTMLCanvasElement): Field & { stop: () => void } {
 
   const f: Field = {
     pointer: null, waves: [], busy: false,
-    wake: () => { if (!raf && !still()) { last = performance.now(); raf = requestAnimationFrame(frame); } },
-    draw: () => { readColor(); if (still()) level.fill(0); paint(); },
+    wake: () => { if (!raf && !reducedMotion()) { last = performance.now(); raf = requestAnimationFrame(frame); } },
+    draw: () => { readColor(); if (reducedMotion()) level.fill(0); paint(); },
   };
 
   const resize = () => {
@@ -114,7 +113,7 @@ export function PixelButton({ busy = false, className = "", children, disabled, 
       onClick={(e) => {
         const f = field.current;
         // Mit der Tastatur ausgelöst: die Welle beginnt in der Mitte
-        if (f && !still()) { f.waves.push({ ...(e.detail ? at(e) : { x: canvas.current!.clientWidth / 2, y: canvas.current!.clientHeight / 2 }), at: performance.now() }); f.wake(); }
+        if (f && !reducedMotion()) { f.waves.push({ ...(e.detail ? at(e) : { x: canvas.current!.clientWidth / 2, y: canvas.current!.clientHeight / 2 }), at: performance.now() }); f.wake(); }
         rest.onClick?.(e);
       }}>
       <canvas ref={canvas} aria-hidden="true" />

@@ -26,6 +26,7 @@ mod skills;
 mod browsectl;
 mod routine;
 mod wiki;
+mod pairing;
 mod telegram;
 mod term;
 mod discord;
@@ -117,7 +118,6 @@ pub fn run() {
             browsectl::browser_pause,
             browsectl::browser_paused,
             wiki::wiki_root,
-            wiki::wiki_set_root,
             wiki::wiki_tree,
             wiki::wiki_read,
             wiki::wiki_write,

@@ -4,9 +4,9 @@
 // Fehlen Spezialisten im Team, schlägt er sie mit ```lenzo-team {"dazu": […], "grund": …}``` vor; du bestätigst.
 import type { AgentProfile } from "./agentProfiles";
 
-export interface Delegation { to: string; task: string }
+interface Delegation { to: string; task: string }
 /** Vorschlag des Managers, wer für einen Auftrag ins Team kommt */
-export interface TeamProposal { names: string[]; reason: string }
+interface TeamProposal { names: string[]; reason: string }
 
 const BLOCK = /```lenzo-auftrag\s*\n([\s\S]*?)```/g;
 const TEAM_BLOCK = /```lenzo-team\s*\n([\s\S]*?)```/g;

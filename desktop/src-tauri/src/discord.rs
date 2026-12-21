@@ -2,12 +2,12 @@
 // Läuft über deinen Rechner, ohne Server: Lenzo hält eine Verbindung zum Discord-Gateway offen, solange die App läuft.
 // Sicherheit: Der Bot-Schlüssel liegt im Schlüsselbund. Angenommen werden nur Direktnachrichten und Knöpfe
 // des einen gekoppelten Discord-Kontos (Koppeln mit einem Einmal-Code, 10 Minuten gültig).
-use crate::{keys, telegram::Incoming};
+use crate::{keys, pairing::Pairing, telegram::Incoming};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
     net::TcpStream,
-    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc, Mutex},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc},
     thread,
     time::{Duration, Instant},
 };
@@ -26,7 +26,7 @@ const INTENTS: u64 = 1 << 12;
 pub struct Bot {
     running: Arc<AtomicBool>,
     generation: Arc<AtomicU64>,
-    pairing: Mutex<Option<(String, Instant)>>,
+    pairing: Pairing,
 }
 
 fn token() -> Option<String> { keys::get(TOKEN_KEY).ok().flatten() }
@@ -37,7 +37,7 @@ fn rest(token: &str, method: reqwest::Method, path: &str, body: Option<Value>) -
     let mut req = reqwest::blocking::Client::builder().timeout(Duration::from_secs(15)).build().map_err(|e| e.to_string())?
         .request(method, format!("{API}{path}")).header("Authorization", format!("Bot {token}")).header("User-Agent", "Lenzo (https://lenzo.fun, 1)");
     if let Some(b) = body { req = req.json(&b); }
-    let res = req.send().map_err(|e| format!("Discord nicht erreichbar: {e}"))?;
+    let res = req.send().map_err(|e| format!("Discord nicht erreichbar: {}", e.without_url()))?;
     let status = res.status();
     let v: Value = if status == reqwest::StatusCode::NO_CONTENT { Value::Null } else { res.json().unwrap_or(Value::Null) };
     if status.is_success() { Ok(v) } else { Err(format!("Discord: {}", v["message"].as_str().unwrap_or(status.as_str()))) }
@@ -116,14 +116,14 @@ fn session(app: &AppHandle, tok: &str, generation: &AtomicU64, gen: u64) -> Resu
             Some(7) | Some(9) => return Err("Discord verlangt eine neue Verbindung".into()),
             Some(0) => {
                 let bot = app.state::<Bot>();
-                let code = bot.pairing.lock().unwrap().as_ref().filter(|(_, t)| t.elapsed() < Duration::from_secs(600)).map(|(c, _)| c.clone());
+                let code = bot.pairing.code();
                 let paired = paired_user();
                 let (event, new_pair) = handle_event(v["t"].as_str().unwrap_or(""), &v["d"], paired.as_deref(), code.as_deref());
                 if let Some((user, chan)) = new_pair {
                     let saved = keys::entry(USER_KEY).and_then(|e| e.set_password(&user).map_err(|e| e.to_string()))
                         .and_then(|_| keys::entry(CHANNEL_KEY).and_then(|e| e.set_password(&chan).map_err(|e| e.to_string())));
                     if saved.is_ok() {
-                        *bot.pairing.lock().unwrap() = None;
+                        bot.pairing.clear();
                         let _ = rest(tok, reqwest::Method::POST, &format!("/channels/{chan}/messages"), Some(json!({ "content": crate::lang::welcome() })));
                     }
                 }
@@ -191,10 +191,7 @@ pub async fn dc_status() -> Result<Status, String> {
 #[tauri::command]
 pub fn dc_pair_start(app: AppHandle, bot: State<Bot>) -> Result<String, String> {
     token().ok_or("Erst den Bot-Schlüssel eintragen.")?;
-    let mut buf = [0u8; 6];
-    getrandom::getrandom(&mut buf).map_err(|e| e.to_string())?;
-    let code: String = buf.iter().map(|b| (b'A' + b % 26) as char).collect();
-    *bot.pairing.lock().unwrap() = Some((code.clone(), Instant::now()));
+    let code = bot.pairing.start()?;
     if !bot.running.load(Ordering::SeqCst) { start(&app, &bot); }
     Ok(code)
 }

@@ -1,5 +1,4 @@
 // Eigene Grafiken der Startseite: Wortmarke, Maskottchen und kleine Symbole.
-import type { ReactNode, SVGProps } from "react";
 
 /** Bildmarke ohne Hintergrund: links ein runder Gedanke, rechts Bausteine, der fliegende trägt die Markenfarbe.
  *  Der Rest nimmt die Textfarbe an. */
@@ -78,34 +77,3 @@ export function Mascot() {
 export function Mesh() {
   return <div className="lp-mesh" aria-hidden="true"><i /><i /><i /><i /></div>;
 }
-
-type IconProps = SVGProps<SVGSVGElement>;
-const icon = (children: ReactNode) => (p: IconProps) => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>{children}</svg>
-);
-
-export const Icons = {
-  arrowUp: icon(<path d="M12 19V5M6 11l6-6 6 6" />),
-  chevron: icon(<path d="m6 9 6 6 6-6" />),
-  plus: icon(<path d="M12 5v14M5 12h14" />),
-  minus: icon(<path d="M5 12h14" />),
-  menu: icon(<path d="M4 7h16M4 12h16M4 17h16" />),
-  close: icon(<path d="M6 6l12 12M18 6 6 18" />),
-  check: icon(<path d="m5 12.5 4.5 4.5L19 7.5" />),
-  pause: icon(<><path d="M9 6v12" /><path d="M15 6v12" /></>),
-  play: icon(<path d="M8 5.5v13l10-6.5z" />),
-  globe: icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></>),
-  github: (p: IconProps) => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
-      <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" />
-    </svg>
-  ),
-  // Kacheln der dunklen Sektion
-  agent: icon(<><rect x="5" y="7" width="14" height="11" rx="3" /><path d="M12 7V4M9 12h.01M15 12h.01M9.5 15h5" /></>),
-  actions: icon(<><circle cx="6" cy="6" r="2.2" /><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="12" r="2.2" /><path d="M6 8.2v7.6M8 6.8c4 .4 6.5 2 8 3.4" /></>),
-  key: icon(<><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 7l2 2M14 9l2 2" /></>),
-  clock: icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
-  shield: icon(<><path d="M12 3 5 6v6c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z" /><path d="m9 12 2 2 4-4" /></>),
-};
-

@@ -3,7 +3,7 @@
 import type { AgentProfile, Provider } from "./agentProfiles";
 import type { Perms } from "./permissions";
 
-export type Strength = "stark" | "ausgewogen" | "schnell";
+type Strength = "stark" | "ausgewogen" | "schnell";
 
 export interface Preset {
   id: string;

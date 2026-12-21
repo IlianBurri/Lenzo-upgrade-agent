@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 
 const ROOM = /^\/r\/([A-Za-z0-9_-]{16,64})$/;
-export const LIMITS = { maxMessage: 256 * 1024, maxPerRoom: 32, perSecond: 60, rooms: 5000 };
+const LIMITS = { maxMessage: 256 * 1024, maxPerRoom: 32, perSecond: 60, rooms: 5000 };
 
 export function start(port = Number(process.env.PORT ?? 8787), host = process.env.HOST ?? "0.0.0.0") {
   /** @type {Map<string, Set<import("ws").WebSocket>>} */

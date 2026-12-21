@@ -4,7 +4,7 @@ import {
   Folder, FolderCog, FolderGit2, FolderLock, FolderOpen, Hash, Package, Palette, type LucideIcon,
 } from "lucide-react";
 
-export interface FileIcon { icon: LucideIcon; color: string }
+interface FileIcon { icon: LucideIcon; color: string }
 
 const C = { blue: "#5ea2ef", yellow: "#e5c15c", green: "#6cc28a", orange: "#e8935a", violet: "#a98bef", pink: "#e57fa8", teal: "#4fc1c0", red: "#e06c6c", gray: "var(--muted)" };
 

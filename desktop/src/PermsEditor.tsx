@@ -3,7 +3,7 @@ import { FileText, Globe, Plug, ShieldAlert, SquareTerminal, type LucideIcon } f
 import { AREAS, LEVELS, type Area, type Level, type Perms } from "./permissions";
 import { t } from "./i18n";
 
-export const AREA_ICON: Record<Area, LucideIcon> = { dateien: FileText, befehle: SquareTerminal, web: Globe, apps: Plug };
+const AREA_ICON: Record<Area, LucideIcon> = { dateien: FileText, befehle: SquareTerminal, web: Globe, apps: Plug };
 const NEXT: Record<Level, Level> = { aus: "fragen", fragen: "frei", frei: "aus" };
 const LEVEL_LABEL: Record<Level, string> = { aus: t("gesperrt"), fragen: t("fragt nach"), frei: t("erlaubt") };
 

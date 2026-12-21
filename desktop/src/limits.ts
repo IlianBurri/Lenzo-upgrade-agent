@@ -8,11 +8,15 @@ export interface Limits { fiveHour?: Window; week?: Window; status: string; seen
 const KEY = "lenzo.limits";
 const listeners = new Set<(l: Limits) => void>();
 
+/** Was Claude Code schickt, ungeprüft */
+interface RawWindow { utilization?: unknown; resetsAt?: unknown }
+interface RawLimitEvent { type?: unknown; rate_limit_info?: { status?: unknown; unifiedWindows?: { five_hour?: RawWindow; seven_day?: RawWindow } } }
+
 /** Aus einer Zeile von Claude Code (stream-json). null, wenn es kein Limit-Ereignis ist. */
-export function parseLimits(e: any, now = Date.now()): Limits | null {
+export function parseLimits(e: RawLimitEvent | null | undefined, now = Date.now()): Limits | null {
   if (e?.type !== "rate_limit_event") return null;
   const w = e.rate_limit_info?.unifiedWindows ?? {};
-  const win = (x: any): Window | undefined =>
+  const win = (x: RawWindow | undefined): Window | undefined =>
     typeof x?.utilization === "number" && typeof x?.resetsAt === "number" ? { used: Math.max(0, Math.min(1, x.utilization)), resetsAt: x.resetsAt * 1000 } : undefined;
   return { fiveHour: win(w.five_hour), week: win(w.seven_day), status: String(e.rate_limit_info?.status ?? ""), seenAt: now };
 }

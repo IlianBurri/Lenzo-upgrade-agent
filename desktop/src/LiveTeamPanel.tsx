@@ -8,10 +8,10 @@ import { loadUser } from "./teammate";
 import { t as tr } from "./i18n";
 
 const roomKey = (root: string) => `lenzo.live:${root}`;
-export const DEFAULT_RELAY = "ws://localhost:8787";
+const DEFAULT_RELAY = "ws://localhost:8787";
 const loadRelay = () => { try { return localStorage.getItem("lenzo.relay") || DEFAULT_RELAY; } catch { return DEFAULT_RELAY; } };
 
-export type LiveStatus = "aus" | "verbinde" | "verbunden" | "getrennt";
+type LiveStatus = "aus" | "verbinde" | "verbunden" | "getrennt";
 
 /** `onMessage`: Team-Nachrichten, die nicht zur Mitgliederverwaltung gehören (Agenten, Chats, Änderungen) */
 export function useLiveTeam(root: string, onMessage?: (msg: TeamMessage) => void) {
@@ -102,7 +102,7 @@ export function useLiveTeam(root: string, onMessage?: (msg: TeamMessage) => void
     leave: async () => { if (team) { await team.leave().catch(() => {}); await forget(team.state.room); setNote(""); } },
   };
 }
-export type LiveTeamHandle = ReturnType<typeof useLiveTeam>;
+type LiveTeamHandle = ReturnType<typeof useLiveTeam>;
 
 /** Knopf im Projektkopf: wie viele online sind, Punkt bei offenen Anfragen */
 export function LiveTeamButton({ live, onClick }: { live: LiveTeamHandle; onClick: () => void }) {

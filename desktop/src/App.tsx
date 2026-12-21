@@ -45,6 +45,7 @@ import { closeQuestion, onRemote, resolveRemote } from "./remote";
 import { notificationFor, notify } from "./notify";
 import { t } from "./i18n";
 import { ask } from "./Ask";
+import { newId } from "./id";
 
 // Die 3D-Welt ist gross und wird erst geladen, wenn man sie öffnet
 const WorldView = lazy(() => import("./world/WorldView"));
@@ -61,7 +62,6 @@ const AREA_COMMANDS: [Area, string, LucideIcon][] = [
 /** Kleine Vorlieben der Oberfläche (Seitenleiste offen), gemerkt pro Rechner */
 const pref = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v === "1"; } catch { return fallback; } };
 const setPref = (key: string, v: boolean) => { try { localStorage.setItem(key, v ? "1" : "0"); } catch { /* egal */ } };
-const newId = () => Math.random().toString(36).slice(2, 10);
 
 const loadRecent = (): Recent[] => {
   try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(r) ? r : []; }

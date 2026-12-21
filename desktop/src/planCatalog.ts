@@ -2,7 +2,7 @@
 // das mit Rückfragen und deinen Vorlieben einen ganzen Plan schreibt.
 import { OPTIONAL, REQUIRED, type Bauplan, type FieldKey } from "./bauplan";
 
-export interface TechGroup { id: string; label: string; options: string[] }
+interface TechGroup { id: string; label: string; options: string[] }
 
 /** Stack zum Anklicken, nach Gruppen. Mehrere Einträge pro Gruppe möglich. */
 export const STACK_GROUPS: TechGroup[] = [
@@ -20,7 +20,7 @@ export const STACK_GROUPS: TechGroup[] = [
 ];
 
 /** Hosting nach Art */
-export const HOSTING_GROUPS: TechGroup[] = [
+const HOSTING_GROUPS: TechGroup[] = [
   { id: "web", label: "Web", options: ["Vercel", "Netlify", "Cloudflare", "GitHub Pages"] },
   { id: "server", label: "Server", options: ["Fly.io", "Railway", "Render", "Hetzner", "DigitalOcean", "Eigener Server", "Docker"] },
   { id: "cloud", label: "Grosse Clouds", options: ["AWS", "Google Cloud", "Azure"] },
@@ -50,7 +50,7 @@ export const PRIORITY: [Preferences["priority"], string][] = [["schnell", "Schne
 
 export interface InterviewQuestion { question: string; options: string[]; multi: boolean }
 export type InterviewTurn = { question: string; answer: string };
-export type InterviewResult =
+type InterviewResult =
   | { kind: "fragen"; questions: InterviewQuestion[] }
   | { kind: "plan"; plan: Partial<Bauplan>; reasons: Partial<Record<FieldKey, string>> };
 
@@ -97,7 +97,7 @@ export function parseInterview(text: string): InterviewResult {
     return { kind: "plan", plan, reasons };
   }
   const raw = Array.isArray(data.fragen) ? data.fragen : [];
-  const questions = raw.slice(0, 3).flatMap((q: any) => {
+  const questions = raw.slice(0, 3).flatMap((q: { frage?: unknown; optionen?: unknown; mehrfach?: unknown } | null) => {
     const question = typeof q?.frage === "string" ? q.frage.trim().slice(0, 300) : "";
     const options = Array.isArray(q?.optionen) ? q.optionen.filter((o: unknown) => typeof o === "string" && o.trim()).map((o: string) => o.trim().slice(0, 120)).slice(0, 6) : [];
     return question ? [{ question, options, multi: q?.mehrfach === true }] : [];

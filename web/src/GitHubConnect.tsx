@@ -4,7 +4,7 @@ import { api } from "./api";
 import { t } from "./i18n";
 import { useToast } from "./ui";
 
-export interface GithubStatus { configured: boolean; connected: boolean; login: string | null; scopes: string | null; envToken: boolean }
+interface GithubStatus { configured: boolean; connected: boolean; login: string | null; scopes: string | null; envToken: boolean }
 interface DeviceStart { id: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
 interface Poll { status: "pending" | "slow_down" | "done" | "expired" | "denied"; login?: string }
 

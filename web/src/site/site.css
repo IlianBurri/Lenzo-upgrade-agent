@@ -196,14 +196,7 @@ body {
   transition: color 0.16s var(--lz-ease), background-color 0.16s var(--lz-ease);
 }
 
-.lz .lz-icon-btn--text {
-  color: var(--lz-muted);
-  font-family: var(--lz-mono);
-  font-size: 12px;
-}
-
-.lz-icon-btn:hover,
-.lz .lz-icon-btn--text:hover {
+.lz-icon-btn:hover {
   background: var(--lz-surface-2);
   color: var(--lz-text);
 }
@@ -371,8 +364,6 @@ body {
   width: max(100%, 780px);
   text-align: left;
 }
-
-
 
 /* Fenster wie auf dem Mac: Titelleiste mit den drei Punkten, darunter das Bild der App */
 .lz-window {
@@ -961,11 +952,6 @@ body {
   margin-top: 14px;
 }
 
-.mk-pill {
-  margin-left: auto;
-  font-size: 12px;
-}
-
 .mk-send {
   display: grid;
   place-items: center;
@@ -1098,7 +1084,6 @@ body {
 .mk-inbox__answer span:first-child {
   flex: 1;
 }
-
 
 /* Szenen in den Karten (AppMock useScene): Teile kommen und gehen, ohne dass die Karte ihre Höhe ändert */
 .mk-step {
@@ -1241,7 +1226,6 @@ body {
   flex: 1;
   margin-top: 24px;
 }
-
 
 .lz-card--start {
   gap: 12px;

@@ -10,7 +10,7 @@ import { run, runChecks, git, type CheckResult } from "./shell.js";
 import { runAgent, addUsage, emptyUsage, type TokenUsage, type ClaudeLimits, type Provider } from "./agent.js";
 import { consoleLogger, type Logger } from "./log.js";
 
-export interface UpgradeOptions {
+interface UpgradeOptions {
   /** Projektordner (das eigentliche Git-Repo) */
   repo: string;
   pkg: string;
@@ -40,7 +40,7 @@ export interface UpgradeOptions {
   changelog?: (pkg: string, from: string, to: string) => Promise<string>;
 }
 
-export type UpgradeStatus = "green" | "red" | "noop" | "dry-run";
+type UpgradeStatus = "green" | "red" | "noop" | "dry-run";
 
 export interface UpgradeResult {
   /** Builder: Prüfung der fertigen Seite im Browser */

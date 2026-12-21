@@ -54,7 +54,7 @@ async function connect(wsUrl: string) {
 }
 
 /** Prüft eine laufende Seite. Eigene Funktion, damit sie sich ohne Next-Server testen lässt. */
-export async function checkSite(base: string, chromePath: string): Promise<Proof> {
+async function checkSite(base: string, chromePath: string): Promise<Proof> {
   const profile = mkdtempSync(path.join(tmpdir(), "proof-"));
   const chrome = spawn(chromePath, ["--headless=new", "--no-sandbox", "--disable-gpu", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
   let failedToStart = false;
@@ -133,11 +133,4 @@ export async function captureProof(root: string, mode: ProofMode, log: Log): Pro
     site?.kill();
     server?.close();
   }
-}
-
-/** Prüft, was vom Lauf zurückkommt: Die Screenshots werden gespeichert und im Dashboard angezeigt. */
-export function cleanProof(p: any): Proof | undefined {
-  if (!p || !Array.isArray(p.shots) || !Array.isArray(p.problems)) return undefined;
-  const shots = p.shots.slice(0, 2).filter((s: any) => (s?.label === "desktop" || s?.label === "phone") && typeof s.jpeg === "string" && s.jpeg.length < 800_000 && /^[A-Za-z0-9+/=]+$/.test(s.jpeg));
-  return { shots, pages: Math.min(Number(p.pages) || 0, 50), problems: p.problems.slice(0, 10).filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 200)) };
 }

@@ -50,7 +50,7 @@ export const addUsage = (a: TokenUsage, b: TokenUsage): TokenUsage => ({
 });
 
 /** Auslastung der Abo-Limits, wie sie das SDK bei Claude-Abo-Nutzung meldet */
-export interface ClaudeLimitWindow { utilization: number; resetsAt: string; status: string }
+interface ClaudeLimitWindow { utilization: number; resetsAt: string; status: string }
 export interface ClaudeLimits {
   observedAt: string;
   status: string;

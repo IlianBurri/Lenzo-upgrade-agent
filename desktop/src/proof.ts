@@ -7,11 +7,11 @@ import { invoke } from "./invoke";
 import { t as tr } from "./i18n";
 
 export interface Clue { name: string; hash: string; text: string | null }
-export interface Clues { now: Clue[]; before: Clue[] }
-export interface CheckRun { code: number | null; timed_out: boolean; stdout: string; stderr: string; seconds: number }
+interface Clues { now: Clue[]; before: Clue[] }
+interface CheckRun { code: number | null; timed_out: boolean; stdout: string; stderr: string; seconds: number }
 
 /** tests = echte Tests; typen und bauen sind ein Ersatz, wenn es keine gibt; eigen = von dir eingetragen */
-export type CheckKind = "tests" | "typen" | "bauen" | "eigen";
+type CheckKind = "tests" | "typen" | "bauen" | "eigen";
 export interface Check {
   command: string; kind: CheckKind;
   /** Was der Befehl wirklich startet (Skripte aus package.json) */
@@ -97,7 +97,7 @@ export const saveRule = (root: string, r: Rule, s: Store = localStorage) => s.se
 // ---- Ergebnis ----
 /** fragen = wartet auf deine Erlaubnis, rot = Tests schlagen fehl, vorher = schlugen schon vor der Änderung fehl,
  *  unklar = liess sich nicht ausführen, keine = nichts gefunden, pakete = neue Pakete fehlen noch */
-export type ProofState = "fragen" | "laeuft" | "gut" | "rot" | "vorher" | "unklar" | "keine" | "pakete";
+type ProofState = "fragen" | "laeuft" | "gut" | "rot" | "vorher" | "unklar" | "keine" | "pakete";
 export interface Finding { where: string; text: string }
 export interface Review { tree: string; by: string; state: "laeuft" | "fertig" | "fehler"; findings: Finding[]; note?: string }
 export interface Proof {

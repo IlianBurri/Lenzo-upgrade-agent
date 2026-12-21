@@ -6,7 +6,7 @@ export const LIGHT_MODEL = "sonnet";
 const SIMPLE = /\b(erkl[äa]r|was (ist|macht|bedeutet)|wo (ist|steht|liegt)|wie heisst|zeig|liste|finde|such|umbenenn|benenn|tippfehler|typo|rechtschreib|kommentar|readme|doku|formatier|übersetz|zusammenfass|beschreib)/i;
 const HARD = /\b(architektur|refactor|umbau|sicherheit|security|migration|datenbank|performance|langsam|race|deadlock|plan(e|ung)?\b|konzept|entwirf|design|baue? (eine?n?|die|das)|implementier|neue funktion|feature|warum (geht|funktioniert)|debug)/i;
 
-export interface RouteInput { text: string; manager: boolean; repair: boolean }
+interface RouteInput { text: string; manager: boolean; repair: boolean }
 
 /** "" = Standard von Claude Code (stark), sonst das leichte Modell */
 export function pickModel({ text, manager, repair }: RouteInput): string {

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { t as tr } from "../i18n";
 
-export type AiState = "thinking" | "researching" | "analyzing" | "writing" | "done" | "error";
+type AiState = "thinking" | "researching" | "analyzing" | "writing" | "done" | "error";
 
 const LABEL: Record<AiState, (t?: string) => string> = {
   thinking: () => tr("Denkt nach"),
@@ -25,7 +25,7 @@ export function stateOfStep(step: string | undefined): AiState {
 }
 
 /** 8 s, 1 min 05 s */
-export const formatElapsed = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`);
+const formatElapsed = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`);
 
 function StateIcon({ state }: { state: AiState }) {
   switch (state) {

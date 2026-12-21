@@ -1,6 +1,6 @@
 // Routinen (routine.rs): aufgezeichnete Abläufe im Lenzo-Browser. Hier: Aufnahme aufräumen, Felder für Werte, die sich
 // ändern ({monat}), und kurze Beschreibungen für die Anzeige.
-export interface Target { tag: string; text?: string; label?: string; name?: string; type?: string; css?: string; href?: string }
+interface Target { tag: string; text?: string; label?: string; name?: string; type?: string; css?: string; href?: string }
 export type Step =
   | { a: "open"; url: string }
   | { a: "click"; target: Target }

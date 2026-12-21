@@ -2,11 +2,11 @@
 // Browser, index.html setzt data-theme schon vor dem ersten Bild, damit nichts aufblitzt.
 import { useEffect, useState } from "react";
 
-export type ThemeChoice = "system" | "light" | "dark";
+type ThemeChoice = "system" | "light" | "dark";
 const KEY = "lenzo:theme";
 const dark = () => window.matchMedia("(prefers-color-scheme: dark)");
 
-export function storedTheme(): ThemeChoice {
+function storedTheme(): ThemeChoice {
   try {
     const v = localStorage.getItem(KEY);
     return v === "light" || v === "dark" ? v : "system";

@@ -2,6 +2,7 @@
 // Agenten merken sich etwas mit einem Block ```lenzo-merken {"text": …, "fuer": "projekt" | "mich"}``` am Ende ihrer Antwort.
 // Aus einer Korrektur von dir macht er einen Vorschlag (```lenzo-korrektur), den du zuerst bestätigst.
 // Alles ist im Gedächtnis-Reiter sichtbar, änderbar und löschbar.
+import { newId } from "./id";
 
 export const MEMORY_PATH = ".lenzo/gedaechtnis.json";
 export const MAX_TEXT = 500;
@@ -19,7 +20,6 @@ export interface Memory {
   fix?: boolean;
 }
 
-const newId = () => Math.random().toString(36).slice(2, 10);
 
 export function addMemory(list: Memory[], scope: string, text: string, by: string, now = new Date(), fix = false): Memory[] {
   const t = text.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
@@ -33,9 +33,9 @@ export function parseMemory(text: string): Memory[] {
   if (!text.trim()) return [];
   try {
     const data = JSON.parse(text);
-    const list = Array.isArray(data?.eintraege) ? data.eintraege : [];
-    return list.filter((m: any) => typeof m?.id === "string" && typeof m?.scope === "string" && typeof m?.text === "string")
-      .map((m: any) => ({ id: m.id, scope: m.scope, text: m.text.slice(0, MAX_TEXT), by: typeof m.by === "string" ? m.by : "", at: typeof m.at === "string" ? m.at : "", ...(m.fix === true ? { fix: true } : {}) }));
+    const list: Partial<Record<keyof Memory, unknown>>[] = Array.isArray(data?.eintraege) ? data.eintraege : [];
+    return list.filter((m): m is Partial<Record<keyof Memory, unknown>> & Pick<Memory, "id" | "scope" | "text"> => typeof m?.id === "string" && typeof m?.scope === "string" && typeof m?.text === "string")
+      .map((m) => ({ id: m.id, scope: m.scope, text: m.text.slice(0, MAX_TEXT), by: typeof m.by === "string" ? m.by : "", at: typeof m.at === "string" ? m.at : "", ...(m.fix === true ? { fix: true } : {}) }));
   } catch { return []; }
 }
 

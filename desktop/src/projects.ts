@@ -21,7 +21,7 @@ export const loadTeam = (root: string, s: Pick<Storage, "getItem"> = localStorag
   const own = s.getItem(teamKey(root));
   return readList(own === null ? s.getItem(DEFAULT_TEAM_KEY) : own);
 };
-export const saveTeam = (root: string, ids: string[], s: Store = localStorage) => s.setItem(teamKey(root), JSON.stringify([...new Set(ids)]));
+const saveTeam = (root: string, ids: string[], s: Store = localStorage) => s.setItem(teamKey(root), JSON.stringify([...new Set(ids)]));
 
 export function addToTeam(root: string, id: string, s: Store = localStorage): string[] {
   const next = [...new Set([...loadTeam(root, s), id])];

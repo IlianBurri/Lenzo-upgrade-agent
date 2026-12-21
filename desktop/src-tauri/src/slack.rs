@@ -2,11 +2,11 @@
 // Läuft über deinen Rechner, ohne Server: Socket Mode hält eine Verbindung zu Slack offen, solange die App läuft.
 // Sicherheit: Beide Schlüssel liegen im Schlüsselbund. Angenommen werden nur Direktnachrichten und Knöpfe
 // des einen gekoppelten Slack-Kontos (Koppeln mit einem Einmal-Code, 10 Minuten gültig).
-use crate::{discord::set_timeout, keys, telegram::Incoming};
+use crate::{discord::set_timeout, keys, pairing::Pairing, telegram::Incoming};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
-    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc, Mutex},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc},
     thread,
     time::{Duration, Instant},
 };
@@ -38,7 +38,7 @@ pub const MANIFEST: &str = r#"{
 pub struct Bot {
     running: Arc<AtomicBool>,
     generation: Arc<AtomicU64>,
-    pairing: Mutex<Option<(String, Instant)>>,
+    pairing: Pairing,
 }
 
 fn get(k: &str) -> Option<String> { keys::get(k).ok().flatten() }
@@ -100,13 +100,13 @@ fn session(app: &AppHandle, bot_tok: &str, app_tok: &str, generation: &AtomicU64
         // Jeden Umschlag sofort bestätigen, sonst schickt Slack ihn nochmal
         if let Some(id) = v["envelope_id"].as_str() { ws.send(Message::text(json!({ "envelope_id": id }).to_string())).map_err(|e| e.to_string())?; }
         let bot = app.state::<Bot>();
-        let code = bot.pairing.lock().unwrap().as_ref().filter(|(_, t)| t.elapsed() < Duration::from_secs(600)).map(|(c, _)| c.clone());
+        let code = bot.pairing.code();
         let (event, new_pair) = handle_envelope(&v, get(USER_KEY).as_deref(), code.as_deref());
         if let Some((user, chan)) = new_pair {
             let saved = keys::entry(USER_KEY).and_then(|e| e.set_password(&user).map_err(|e| e.to_string()))
                 .and_then(|_| keys::entry(CHANNEL_KEY).and_then(|e| e.set_password(&chan).map_err(|e| e.to_string())));
             if saved.is_ok() {
-                *bot.pairing.lock().unwrap() = None;
+                bot.pairing.clear();
                 let _ = call(bot_tok, "chat.postMessage", json!({ "channel": chan, "text": crate::lang::welcome() }));
             }
         }
@@ -174,10 +174,7 @@ pub async fn sl_status() -> Result<Status, String> {
 #[tauri::command]
 pub fn sl_pair_start(app: AppHandle, bot: State<Bot>) -> Result<String, String> {
     get(BOT_KEY).ok_or("Erst die Schlüssel eintragen.")?;
-    let mut buf = [0u8; 6];
-    getrandom::getrandom(&mut buf).map_err(|e| e.to_string())?;
-    let code: String = buf.iter().map(|b| (b'A' + b % 26) as char).collect();
-    *bot.pairing.lock().unwrap() = Some((code.clone(), Instant::now()));
+    let code = bot.pairing.start()?;
     if !bot.running.load(Ordering::SeqCst) { start(&app, &bot); }
     Ok(code)
 }
@@ -206,7 +203,7 @@ pub async fn sl_answer(callback_id: String, text: String) -> Result<(), String> 
     if !callback_id.starts_with("https://hooks.slack.com/") { return Err("Ungültige Rückmeldung.".into()); }
     tauri::async_runtime::spawn_blocking(move || {
         reqwest::blocking::Client::new().post(&callback_id).timeout(Duration::from_secs(15))
-            .json(&json!({ "response_type": "ephemeral", "replace_original": false, "text": text })).send().map(|_| ()).map_err(|e| e.to_string())
+            .json(&json!({ "response_type": "ephemeral", "replace_original": false, "text": text })).send().map(|_| ()).map_err(|e| e.without_url().to_string())
     }).await.map_err(|e| e.to_string())?
 }
 

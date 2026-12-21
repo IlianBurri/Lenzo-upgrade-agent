@@ -2,7 +2,6 @@
 // Rechner (Standard: ~/Lenzo Wissen), lesbar auch ohne Lenzo und mit Git oder einem Cloud-Ordner sicherbar.
 // Bilder und Dateien liegen in _anhaenge/, Gelöschtes kommt in .papierkorb/. Nichts geht an lenzo.fun oder ins Team.
 use serde::Serialize;
-use serde_json::json;
 use std::{
     fs,
     path::{Component, Path, PathBuf},
@@ -52,16 +51,6 @@ pub fn safe_join(root: &Path, rel: &str) -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub fn wiki_root(app: AppHandle) -> Result<String, String> { Ok(root(&app)?.to_string_lossy().into_owned()) }
-
-#[tauri::command]
-pub fn wiki_set_root(app: AppHandle, path: String) -> Result<String, String> {
-    let dir = PathBuf::from(&path);
-    if !dir.is_dir() { return Err("Diesen Ordner gibt es nicht.".into()); }
-    let cfg = config(&app)?;
-    fs::create_dir_all(cfg.parent().ok_or("Kein App-Ordner.")?).map_err(|e| e.to_string())?;
-    fs::write(cfg, json!({ "root": dir }).to_string()).map_err(|e| e.to_string())?;
-    Ok(root(&app)?.to_string_lossy().into_owned())
-}
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct WikiEntry { pub path: String, pub dir: bool, pub modified: u64 }

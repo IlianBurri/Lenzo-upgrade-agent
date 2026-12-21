@@ -3,9 +3,9 @@
 import { dayOf, localDay, type LogEntry } from "./log";
 import { t, locale } from "./i18n";
 
-export type ProjectState = "frage" | "problem" | "arbeitet" | "fertig" | "ruhig";
+type ProjectState = "frage" | "problem" | "arbeitet" | "fertig" | "ruhig";
 
-export interface ProjectActivity {
+interface ProjectActivity {
   /** Kosten heute in Dollar, über alle Agenten des Projekts */
   costToday: number;
   /** Letzter Eintrag, der für dich zählt (keine einzelnen Werkzeug-Aufrufe) */

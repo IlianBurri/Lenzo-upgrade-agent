@@ -12,8 +12,8 @@ export interface Work { spot: Spot; via: Pt }
 /** Art der Arbeit, bestimmt die Bewegung */
 export type Motion = "hämmern" | "malen" | "lesen" | "prüfen" | "schreiben" | "werkeln" | "tippen";
 /** `ground`: Farbe der Fläche zwischen den Inseln, null = leerer Raum mit Sternen */
-export interface Sky { background: string; ground: string | null; sun: string; sunPower: number; up: string; down: string; ambient: number; lamp: number; lampColor: string }
-export interface Fx { colors: string[]; up: number; spread: number; fall: number; size: number; rate: number }
+interface Sky { background: string; ground: string | null; sun: string; sunPower: number; up: string; down: string; ambient: number; lamp: number; lampColor: string }
+interface Fx { colors: string[]; up: number; spread: number; fall: number; size: number; rate: number }
 
 export interface Look {
   id: string;

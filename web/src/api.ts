@@ -36,7 +36,7 @@ const HTTP_TEXT: Record<number, string> = {
   413: "Das ist zu gross. Bitte kürzer fassen.",
   429: "Zu viele Anfragen auf einmal. Warte kurz und versuch es nochmal.",
 };
-export const statusText = (status: number) =>
+const statusText = (status: number) =>
   HTTP_TEXT[status] ?? (status >= 500 ? "Lenzo hat gerade ein Problem. Versuch es in ein paar Minuten nochmal." : `Etwas hat nicht geklappt (Fehler ${status}).`);
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -66,7 +66,7 @@ export const api = {
 
 // ------------------------------------------------------------------ Zustand
 
-export interface AppData {
+interface AppData {
   repos: RepoInfo[];
   agents: AgentProfile[];
   jobs: JobInfo[];

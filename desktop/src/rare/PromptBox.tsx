@@ -4,8 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { t } from "../i18n";
+import { reducedMotion } from "../motion";
 
-export interface Effort { id: string; label: string; color?: string }
+interface Effort { id: string; label: string; color?: string }
 
 /** Stufen beim Halten: kurz tippen sendet «Schnell», halten lädt auf */
 export const EFFORTS: Effort[] = [
@@ -26,8 +27,6 @@ const LEVEL_MS = 650;
 const RISE = 28;
 const MAX_WORDS = 80;
 
-const still = () => document.documentElement.dataset.motion === "reduziert" || matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /** Platzhalter, die alle paar Sekunden wechseln, solange das Feld leer ist */
 export function useRotatingPlaceholder(list: string[], active: boolean, every = 3200): string {
   const [i, setI] = useState(0);
@@ -41,7 +40,7 @@ export function useRotatingPlaceholder(list: string[], active: boolean, every = 
 
 /** Gesendeter Text steigt Wort für Wort aus dem Feld nach oben und verblasst */
 export function flyAway(field: HTMLTextAreaElement | null, text: string) {
-  if (!field || !text.trim() || still()) return;
+  if (!field || !text.trim() || reducedMotion()) return;
   const host = field.parentElement;
   if (!host) return;
   const cs = getComputedStyle(field);

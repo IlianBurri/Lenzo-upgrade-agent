@@ -12,12 +12,12 @@ import { PermsEditor } from "./PermsEditor";
 import { loadDefaultPerms, permsOf, type Perms } from "./permissions";
 import { AUTONOMY, DEFAULT_PREFS, LANGUAGES, LENGTHS, TONES, loadUser, permsForAutonomy, saveUser, suggestNames, type UserProfile } from "./teammate";
 import { t } from "./i18n";
+import { newId } from "./id";
 
 // Wie bei Apple: nur wenige grosse Schritte. Persönlichkeit, Agent, Modell, Rechte und Budget liegen unter «Erweitert»
 // und haben gute Standards aus der Rolle.
 type Step = "du" | "rolle" | "name" | "erweitert";
 const STEP_LABEL: Record<Step, string> = { du: t("Du"), rolle: t("Rolle"), name: t("Name und Bild"), erweitert: t("Erweitert") };
-const newId = () => Math.random().toString(36).slice(2, 10);
 
 /** Bild verkleinern (128 px, quadratisch zugeschnitten), damit es klein im Speicher der App liegt */
 function shrinkImage(file: File): Promise<string> {

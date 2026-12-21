@@ -76,7 +76,7 @@ export function notesOf(md: string): { date: string; text: string }[] {
   return [...section.matchAll(/^- \*\*(\d{4}-\d{2}-\d{2})\*\* (.+)$/gm)].map((m) => ({ date: m[1], text: m[2] }));
 }
 
-export type FollowUp = "ueberfaellig" | "heute" | "bald" | "spaeter" | "";
+type FollowUp = "ueberfaellig" | "heute" | "bald" | "spaeter" | "";
 export function followUp(c: Contact, today: string): FollowUp {
   if (!c.next) return "";
   const d = daysUntil(c.next, today);

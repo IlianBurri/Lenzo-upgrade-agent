@@ -16,7 +16,7 @@ export type CoMsg =
   | { k: "co-up"; from: string; doc: string; update: string }
   | { k: "co-aw"; from: string; doc: string; update: string };
 
-export interface Presence { name: string; color: string }
+interface Presence { name: string; color: string }
 const REMOTE = Symbol("remote");
 export const isCoMsg = (m: { k: string }): m is CoMsg => m.k.startsWith("co-");
 

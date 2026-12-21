@@ -12,12 +12,12 @@ import { scanProject } from "./security.js";
 import { git, run, runChecks, type CheckResult } from "./shell.js";
 import { CancelledError, LOCKFILES, MAX_DIFF, uniqueBranch, type UpgradeResult } from "./upgrade.js";
 
-export const MAX_TASK_CHARS = 4000;
+const MAX_TASK_CHARS = 4000;
 
 /** Ab so vielen gelöschten Zeilen (und dreimal mehr als dazukommen) hält der Builder an */
 const DELETE_LIMIT = 400;
 
-export interface TaskOptions {
+interface TaskOptions {
   repo: string;
   /** Der Auftrag in eigenen Worten */
   task: string;
@@ -45,20 +45,19 @@ export interface TaskOptions {
 }
 
 /** Kurzer Titel aus der ersten Zeile, für Branch, Commit und Pull Request */
-export function taskTitle(task: string): string {
+function taskTitle(task: string): string {
   const line = task.trim().split("\n")[0].replace(/\s+/g, " ");
   return line.length > 60 ? line.slice(0, 57) + "…" : line;
 }
 
 /** «Fix den Login-Bug!» → «fix-den-login-bug» */
-export function taskSlug(task: string): string {
+function taskSlug(task: string): string {
   const slug = taskTitle(task).toLowerCase()
     .replace(/[äöü]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue" })[c]!).replace(/ß/g, "ss")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
   return slug || "auftrag";
 }
 
-/** Ergebnis in derselben Form wie ein Upgrade, damit Server und Oberfläche es gleich behandeln */
 /** Geschützte Dateien auf den letzten Stand zurücksetzen. Im Code erzwungen, nicht nur dem Agent gesagt. */
 export function restoreProtected(root: string, patterns: string[], log: (e: { kind: "warn"; text: string }) => void) {
   git(["reset", "-q"], root);

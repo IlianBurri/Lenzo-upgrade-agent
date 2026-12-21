@@ -4,7 +4,7 @@
 
 export const JOBS_PATH = ".lenzo/jobs.json";
 
-export type JobStatus = "offen" | "läuft" | "fertig";
+type JobStatus = "offen" | "läuft" | "fertig";
 export type Schedule = "einmalig" | "täglich" | "wöchentlich";
 
 export interface Job {

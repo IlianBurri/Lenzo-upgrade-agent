@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Flag, Plus } from "lucide-react";
 import { daysUntil, monthsSpan, positionIn, stateOf, type Milestone, type MilestoneState } from "./tickets";
 import { t, locale } from "./i18n";
+import { localDay } from "./log";
 
 interface Props {
   milestones: Milestone[];
@@ -18,7 +19,6 @@ interface Props {
 const STATE_LABEL: Record<MilestoneState, string> = { erreicht: "Erreicht", verspaetet: "Überfällig", bald: "Bald", geplant: "Geplant", "ohne-datum": "Ohne Datum" };
 const MONTH = new Intl.DateTimeFormat(locale(), { month: "short" });
 const DAY = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" });
-const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function when(m: Milestone, today: string): string {
   if (!m.date) return "Kein Zieldatum";
@@ -32,7 +32,7 @@ export function Roadmap({ milestones, projects, project, onProject, onOpen, onSh
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
-  const today = localToday();
+  const today = localDay();
   const shown = milestones.filter((m) => !project || m.project === project);
   const dated = shown.filter((m) => m.date);
   const months = useMemo(() => monthsSpan(dated.map((m) => m.date), today), [dated.map((m) => m.date).join(), today]);

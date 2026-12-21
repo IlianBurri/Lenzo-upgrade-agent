@@ -22,7 +22,7 @@ export function gitRoot(cwd: string): string | null {
   return root && tryGit(root, "rev-parse", "--verify", "HEAD") ? root : null;
 }
 
-export const branchOf = (id: string) => `lenzo/${id}`;
+const branchOf = (id: string) => `lenzo/${id}`;
 
 export function worktreeDir(root: string, home: string, id: string) {
   const key = createHash("sha256").update(root).digest("hex").slice(0, 8);
@@ -69,7 +69,7 @@ function commitAll(wt: Worktree, message: string): boolean {
   return true;
 }
 
-export type TakeOver =
+type TakeOver =
   | { ok: true; text: string }
   | { ok: false; text: string };
 

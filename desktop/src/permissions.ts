@@ -60,9 +60,9 @@ export function browserCritical(action: string, el: { label?: string; submits?: 
 }
 
 /** Wissen (wissen_tools.rs): Suchen und Lesen sind frei, ein neues Ticket zählt wie eine geänderte Datei */
-export const WISSEN = "mcp__lenzo-wissen__";
+const WISSEN = "mcp__lenzo-wissen__";
 /** Obsidian-Vault des Projekts (obsidian.rs): Suchen, Auflisten und Lesen sind frei, Schreiben fragt immer */
-export const OBSIDIAN = "mcp__lenzo-obsidian__";
+const OBSIDIAN = "mcp__lenzo-obsidian__";
 
 export function classify(tool: string, input: unknown): Kind {
   if (SAFE.has(tool) || tool.startsWith("mcp__lenzo__")) return "lesen";

@@ -83,7 +83,6 @@
 
 html, body, #root { min-height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Ladeanimation auf dem gedrückten Knopf: Breite bleibt, Inhalt weicht dem Ring */
 :is(.btn, .send-btn, .icon-btn, .lp-btn, .lp-prompt__send)[data-loading] { position: relative; color: transparent !important; pointer-events: none; opacity: 1 !important; }
@@ -95,7 +94,7 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 
 /* Handy: Regeln für Touch-Geräte, gilt für Startseite und Dashboard */
 a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.dialog .card-body, .lp-nav, [role="dialog"] { overscroll-behavior: contain; }
+.dialog .card-body, [role="dialog"] { overscroll-behavior: contain; }
 @media (pointer: coarse) {
   /* Unter 16px zoomt das iPhone beim Antippen in das Feld */
   input, select, textarea { font-size: max(16px, 1em); }

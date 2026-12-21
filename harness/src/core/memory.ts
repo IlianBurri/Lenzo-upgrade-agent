@@ -27,7 +27,7 @@ export function memoryPrompt(cwd: string, home: string): string {
 }
 
 export type View = "dashboard" | "sitzungen" | "fokus";
-export interface Config { view: View }
+interface Config { view: View }
 const DEFAULTS: Config = { view: "dashboard" };
 
 export function loadConfig(home: string): Config {
