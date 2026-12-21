@@ -1,9 +1,13 @@
 // Board der Tickets im «Wissen»: Spalten nach Status, Karten mit der Maus verschieben, oder als Liste.
 // Gezogen wird mit Pointer-Ereignissen statt HTML-Drag-and-drop: das fängt Tauri für Dateien vom Rechner ab.
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { LayoutGrid, List, Plus, Search, X } from "lucide-react";
 import { PRIORITIES, STATUSES, byPriority, type Priority, type Status, type Ticket } from "./tickets";
 import { t } from "./i18n";
+import { colorFor } from "./coDoc";
+
+// In Schleifen heisst das Ticket «t»: dort übersetzt tr()
+const tr = t;
 
 interface Props {
   tickets: Ticket[];
@@ -14,14 +18,34 @@ interface Props {
   onMilestone: (m: string) => void;
   onOpen: (path: string) => void;
   onCreate: (title: string, status: Status) => void;
-  onSet: (path: string, key: "status" | "prioritaet", value: string) => void;
+  onSet: (path: string, key: "status" | "prioritaet" | "wer", value: string) => void;
+  /** Überschrift (Standard «Tickets») */
+  heading?: string;
+  /** Auswahl und Kennzeichen der Projekte zeigen (im Board eines Projekts nicht nötig) */
+  showProject?: boolean;
+  /** Wer im Team mitarbeitet: dann zeigt jede Karte «Wer», und oben lässt sich danach filtern */
+  people?: { name: string; agent?: boolean }[];
+  /** Eigener Name (für den Filter «Ich») */
+  me?: string;
+  /** Rechts im Kopf, vor der Ansicht (z. B. Teilen) */
+  extra?: ReactNode;
+}
+
+/** Wer an einem Ticket arbeitet: Punkt mit Anfangsbuchstabe und Name */
+export function WhoChip({ name }: { name: string }) {
+  if (!name) return <span className="who-chip none">{t("niemand")}</span>;
+  return <span className="who-chip"><i style={{ background: colorFor(name) }} aria-hidden="true">{name.slice(0, 1).toUpperCase()}</i>{name}</span>;
 }
 
 const prioLabel = (p: Priority) => PRIORITIES.find((x) => x.id === p)?.label ?? p;
 
-export function TicketsBoard({ tickets, projects, project, onProject, milestone, onMilestone, onOpen, onCreate, onSet }: Props) {
+export function TicketsBoard({ tickets, projects, project, onProject, milestone, onMilestone, onOpen, onCreate, onSet, heading, showProject = true, people, me = "", extra }: Props) {
   const [view, setView] = useState<"board" | "liste">(() => { try { return localStorage.getItem("lenzo.ticketView") === "liste" ? "liste" : "board"; } catch { return "board"; } });
   const [query, setQuery] = useState("");
+  // Filter nach Person: "" alle, "\u0000ich", "\u0000agenten" oder ein Name
+  const [who, setWho] = useState("");
+  const agentNames = useMemo(() => new Set((people ?? []).filter((p) => p.agent).map((p) => p.name)), [people]);
+  const others = useMemo(() => (people ?? []).filter((p) => !p.agent && p.name !== me).map((p) => p.name), [people, me]);
   const [adding, setAdding] = useState<Status | null>(null);
   const [draft, setDraft] = useState("");
   const [drag, setDrag] = useState<{ path: string; x0: number; y0: number; dx: number; dy: number; moved: boolean; over: Status | null } | null>(null);
@@ -33,9 +57,10 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
     return tickets
       .filter((t) => !project || t.project === project)
       .filter((t) => !milestone || t.milestone.toLowerCase() === milestone.toLowerCase())
-      .filter((t) => !q || [t.id, t.title, t.milestone, ...t.labels].some((s) => s.toLowerCase().includes(q)))
+      .filter((t) => !who || (who === "\u0000ich" ? t.who === me : who === "\u0000agenten" ? agentNames.has(t.who) : t.who === who))
+      .filter((t) => !q || [t.id, t.title, t.milestone, t.who, ...t.labels].some((s) => s.toLowerCase().includes(q)))
       .sort(byPriority);
-  }, [tickets, project, milestone, query]);
+  }, [tickets, project, milestone, query, who, me, agentNames]);
 
   const switchView = (v: "board" | "liste") => { setView(v); try { localStorage.setItem("lenzo.ticketView", v); } catch { /* egal */ } };
   const submit = (status: Status) => {
@@ -75,11 +100,12 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
           onKeyDown={(e) => { if (e.key === "Enter") onOpen(t.path); }}>
           <span className="ticket-top"><small className="muted">{t.id}</small>{t.priority !== "mittel" && <span className={`prio prio-${t.priority}`}>{prioLabel(t.priority)}</span>}</span>
           <span className="ticket-title">{t.title}</span>
-          {(t.milestone || t.labels.length > 0 || (!project && t.project)) && (
+          {(t.milestone || t.labels.length > 0 || (showProject && !project && t.project) || people) && (
             <span className="ticket-meta">
-              {!project && t.project && <span className="tag">{t.project}</span>}
+              {showProject && !project && t.project && <span className="tag">{t.project}</span>}
               {t.milestone && <span className="tag milestone">{t.milestone}</span>}
               {t.labels.map((l) => <span key={l} className="tag">{l}</span>)}
+              {people && <WhoChip name={t.who} />}
             </span>
           )}
         </button>
@@ -90,11 +116,20 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
   return (
     <div className="tickets">
       <div className="tickets-head">
-        <h2>Tickets</h2>
-        <select value={project} aria-label="Projekt" onChange={(e) => onProject(e.target.value)}>
-          <option value="">{t("Alle Projekte")}</option>
-          {projects.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
+        <h2>{heading ?? "Tickets"}</h2>
+        {showProject && (
+          <select value={project} aria-label="Projekt" onChange={(e) => onProject(e.target.value)}>
+            <option value="">{t("Alle Projekte")}</option>
+            {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        )}
+        {people && (
+          <div className="segmented who-filter" role="group" aria-label={t("Nach Person filtern")}>
+            {([["", t("Alle")], ...(me ? [["\u0000ich", t("Ich")]] : []), ...others.map((n) => [n, n]), ...(agentNames.size ? [["\u0000agenten", t("Agenten")]] : [])] as [string, string][]).map(([id, label]) => (
+              <button key={id || "alle"} className={who === id ? "on" : ""} aria-pressed={who === id} onClick={() => setWho(id)}>{label}</button>
+            ))}
+          </div>
+        )}
         {milestone && <button className="filter-chip" title={t("Filter entfernen")} onClick={() => onMilestone("")}>{t("Meilenstein:")} {milestone} <X size={12} aria-hidden="true" /></button>}
         <label className="wissen-search tickets-search">
           <Search size={13} aria-hidden="true" />
@@ -102,6 +137,7 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
           {query && <button className="icon-btn" aria-label={t("Filter leeren")} onClick={() => setQuery("")}><X size={12} /></button>}
         </label>
         <span className="spacer" />
+        {extra}
         <div className="segmented" role="tablist" aria-label="Ansicht">
           <button className={view === "board" ? "on" : ""} aria-label="Board" title="Board" onClick={() => switchView("board")}><LayoutGrid size={14} /></button>
           <button className={view === "liste" ? "on" : ""} aria-label="Liste" title="Liste" onClick={() => switchView("liste")}><List size={14} /></button>
@@ -122,7 +158,7 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
                 <ul>
                   {adding === s.id && (
                     <li>
-                      <input className="ticket-new" autoFocus value={draft} placeholder={`${t("Was ist zu tun?")}${project ? ` (${project})` : ""}`}
+                      <input className="ticket-new" autoFocus value={draft} placeholder={`${t("Was ist zu tun?")}${showProject && project ? ` (${project})` : ""}`}
                         onChange={(e) => setDraft(e.target.value)} onBlur={() => submit(s.id)}
                         onKeyDown={(e) => { if (e.key === "Enter") submit(s.id); if (e.key === "Escape") { setDraft(""); setAdding(null); } }} />
                     </li>
@@ -137,7 +173,7 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
         <div className="ticket-list">
           {shown.length === 0 ? <p className="muted">{t("Noch keine Tickets. Wechsle zum Board und leg mit + eins an.")}</p> : (
             <table>
-              <thead><tr><th>Nr.</th><th>Titel</th><th>Status</th><th>Priorität</th><th>Meilenstein</th><th>Labels</th>{!project && <th>Projekt</th>}</tr></thead>
+              <thead><tr><th>Nr.</th><th>Titel</th><th>Status</th><th>Priorität</th><th>Meilenstein</th><th>Labels</th>{people && <th>{t("Wer")}</th>}{showProject && !project && <th>Projekt</th>}</tr></thead>
               <tbody>
                 {[...shown].sort((a, b) => STATUSES.findIndex((s) => s.id === a.status) - STATUSES.findIndex((s) => s.id === b.status) || byPriority(a, b)).map((t) => (
                   <tr key={t.path}>
@@ -147,7 +183,13 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
                     <td><select value={t.priority} aria-label="Priorität" onChange={(e) => onSet(t.path, "prioritaet", e.target.value)}>{PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></td>
                     <td>{t.milestone}</td>
                     <td>{t.labels.join(", ")}</td>
-                    {!project && <td className="muted">{t.project}</td>}
+                    {people && (
+                      <td><select value={t.who} aria-label={tr("Wer")} onChange={(e) => onSet(t.path, "wer", e.target.value)}>
+                        <option value="">{tr("niemand")}</option>
+                        {[...new Set([...people.map((p) => p.name), ...(t.who ? [t.who] : [])])].map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select></td>
+                    )}
+                    {showProject && !project && <td className="muted">{t.project}</td>}
                   </tr>
                 ))}
               </tbody>

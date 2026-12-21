@@ -2168,3 +2168,29 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .sleepless-hotspot.off { opacity: .6; }
 .sleepless-hotspot select { justify-self: start; min-width: 240px; max-width: 100%; }
 .sleepless-hotspot p { margin: 0; }
+
+/* Board eines Projekts (ProjectBoard.tsx): wer arbeitet daran, Filter nach Person, Teilen */
+.who-chip { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 1px 8px 1px 2px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; line-height: 18px; color: var(--text); }
+.who-chip i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 9px; font-weight: 600; color: #fff; }
+.who-chip.none { padding-left: 8px; border-style: dashed; color: var(--muted); }
+.ticket-meta:has(.who-chip) { align-items: center; }
+.who-filter button { padding: 4px 10px; }
+.board-sync { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 12.5px; }
+.board-sync b { color: var(--text); font-weight: 500; }
+.board-sync .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.board-sync.todo .dot { background: var(--warn); }
+.board-sync.off .dot { background: var(--muted); }
+.board-sync.live .dot { background: var(--busy); }
+.board-detail { width: min(520px, 100%); }
+.board-detail label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.board-detail input, .board-detail select, .board-detail textarea { width: 100%; color: var(--text); font-size: 13px; }
+.board-detail textarea { min-height: 140px; resize: vertical; }
+.board-detail .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.board-name-hint { margin: 12px 24px -6px; font-size: 12.5px; }
+/* Im Projekt rechts ist wenig Platz: alle vier Spalten sichtbar, engere Ränder */
+.project-body .tickets { padding: 14px 16px; gap: 12px; }
+.project-body .tickets-head h2 { font-size: 18px; }
+.project-body .board { grid-template-columns: repeat(4, minmax(132px, 1fr)); gap: 8px; }
+.project-body .board-col ul { padding: 4px 6px 8px; }
+.project-body .ticket-card { padding: 8px 9px; }
+.who-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

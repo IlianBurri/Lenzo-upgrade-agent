@@ -36,6 +36,7 @@ mod wstools;
 mod wissen_tools;
 mod obsidian;
 mod lang;
+mod board;
 
 /// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft|browser|wissen|obsidian» (ohne Fenster)
 pub fn mcp_stdio(provider: &str) {
@@ -69,6 +70,11 @@ pub fn run() {
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             lang::set_lang,
+            board::board_read,
+            board::board_write,
+            board::board_remove,
+            board::board_remote,
+            board::board_publish,
             files::set_root,
             pick::pick_paths,
             pick::pick_save,

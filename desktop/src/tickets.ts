@@ -29,6 +29,8 @@ export interface Ticket {
   milestone: string;
   labels: string[];
   created: string;
+  /** Wer daran arbeitet (Feld «wer», im Board des Projekts) */
+  who: string;
 }
 
 export type Value = string | string[];
@@ -94,8 +96,9 @@ export function toTicket(path: string, md: string): Ticket | null {
   const name = titleOf(path);
   const id = str(f.id);
   // Datei heisst «LEN-3 Titel.md»: im Board ohne die Nummer vorne
-  const title = id && name.startsWith(`${id} `) ? name.slice(id.length + 1) : name;
-  return { path, id, title, status, priority, project: projectOf(path, str(f.projekt)), milestone: str(f.meilenstein), labels, created: str(f.erstellt) };
+  // Im Board des Projekts heisst die Datei nur nach der Nummer, der Titel steht im Feld «titel»
+  const title = str(f.titel) || (id && name.startsWith(`${id} `) ? name.slice(id.length + 1) : name);
+  return { path, id, title, status, priority, project: projectOf(path, str(f.projekt)), milestone: str(f.meilenstein), labels, created: str(f.erstellt), who: str(f.wer) };
 }
 
 export function ticketsFrom(contents: Record<string, string>): Ticket[] {
