@@ -29,6 +29,10 @@ interface Props {
   me?: string;
   /** Rechts im Kopf, vor der Ansicht (z. B. Teilen) */
   extra?: ReactNode;
+  /** Zusatz unten in der Karte (nur Anzeige, z. B. Stand eines Agenten) */
+  badge?: (t: Ticket) => ReactNode;
+  /** Unter der Karte, ausserhalb des Knopfs (z. B. «An Agent geben») */
+  after?: (t: Ticket) => ReactNode;
   /** Annahmen (Lean Startup) erlauben: Wahl beim Anlegen, Abzeichen auf der Karte, Filter «Annahmen» */
   assumptions?: boolean;
 }
@@ -48,7 +52,7 @@ export function WhoChip({ name }: { name: string }) {
 
 const prioLabel = (p: Priority) => PRIORITIES.find((x) => x.id === p)?.label ?? p;
 
-export function TicketsBoard({ tickets, projects, project, onProject, milestone, onMilestone, onOpen, onCreate, onSet, heading, showProject = true, people, me = "", extra, assumptions = false }: Props) {
+export function TicketsBoard({ tickets, projects, project, onProject, milestone, onMilestone, onOpen, onCreate, onSet, heading, showProject = true, people, me = "", extra, badge, after, assumptions = false }: Props) {
   const [view, setView] = useState<"board" | "liste">(() => { try { return localStorage.getItem("lenzo.ticketView") === "liste" ? "liste" : "board"; } catch { return "board"; } });
   const [query, setQuery] = useState("");
   // Filter: "" alle, "\u0000ich", "\u0000agenten", "\u0000annahmen" oder ein Name
@@ -119,7 +123,9 @@ export function TicketsBoard({ tickets, projects, project, onProject, milestone,
               {people && <WhoChip name={t.who} />}
             </span>
           )}
+          {badge?.(t)}
         </button>
+        {after?.(t)}
       </li>
     );
   };

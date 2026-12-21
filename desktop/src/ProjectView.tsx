@@ -27,7 +27,9 @@ import { fileIcon } from "./fileIcons";
 import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
 import { ProjectBoard } from "./ProjectBoard";
-import { acceptLive, type BoardMsg, type Files } from "./board";
+import { acceptLive, boardProject, boardTickets, newBoardTicket, type BoardMsg, type Files } from "./board";
+import { BOARD_FROM, cardPrompt, cardShown, doneCard, finishCard, resetCard, staleCards, startCard, waitingCards, type CardOffer } from "./boardAgent";
+import { withBody } from "./tickets";
 import { AGENDA_TOKEN, agenda } from "./calendar";
 import { JOBS_PATH, PLAN_FROM, finishJob, isDue, newJob, nextPlanJob, parseJobs, serializeJobs, startJob, type Job } from "./job-store";
 import { areas, type Area, type Usage } from "./usage";
@@ -539,7 +541,9 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     const from = workingFor[id];
     if (from) {
       setWorkingFor((w) => { const { [id]: _, ...rest } = w; return rest; });
-      if (chats.includes(from)) giveTask(from, { text: `${chatName(id)} wurde beendet, bevor der Auftrag fertig war.`, fromName: chatName(id) });
+      // Karte vom Board: zurück nach «Offen», niemand arbeitet mehr daran
+      if (from.startsWith(BOARD_FROM)) { const name = from.slice(BOARD_FROM.length); void boardEdit((f) => (f[name] === undefined ? {} : { [name]: resetCard(f[name]) })).catch(() => {}); }
+      else if (chats.includes(from)) giveTask(from, { text: `${chatName(id)} wurde beendet, bevor der Auftrag fertig war.`, fromName: chatName(id) });
     }
     setChats((c) => c.filter((x) => x !== id));
     setFreshChats((f) => ({ ...f, [id]: false }));
@@ -566,7 +570,14 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     giveTask(managerId, { text: `${names.join(", ")} ${names.length === 1 ? "ist" : "sind"} jetzt im Team. Vergib die Aufträge für den Auftrag oben.`, fromName: "Lenzo" });
   };
   // Der Spezialist ist fertig (oder gestoppt): Ergebnis an den Auftraggeber
-  const taskDone = (agentId: string, r: { from: string; task: string; result: string; ok: boolean }) => {
+  const taskDone = (agentId: string, r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string }) => {
+    // Karte vom Board: Stand und Ergebnis auf die Karte. Bei einer Rückfrage arbeitet der Agent danach weiter daran.
+    if (r.from.startsWith(BOARD_FROM)) {
+      if (!r.asked) setWorkingFor((w) => { const { [agentId]: _, ...rest } = w; return rest; });
+      const name = r.from.slice(BOARD_FROM.length);
+      void boardEdit((f) => (f[name] === undefined ? {} : { [name]: finishCard(f[name], r, chatName(agentId)) })).catch(fail);
+      return;
+    }
     setWorkingFor((w) => { const { [agentId]: _, ...rest } = w; return rest; });
     if (r.from.startsWith(PLAN_FROM)) { void planTaskDone(r.from.slice(PLAN_FROM.length), r); return; }
     if (!chats.includes(r.from)) return;
@@ -609,6 +620,46 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   // Routinen: alle 30 Sekunden prüfen, ob eine fällig ist (auch nachholen, was bei geschlossener App verpasst wurde)
   const [jobsVersion, setJobsVersion] = useState(0);
   const [boardVersion, setBoardVersion] = useState(0);
+  // Board ändern, ohne dass der Reiter offen sein muss: lesen, ändern, schreiben, ans Live-Team schicken
+  const boardEdit = async (change: (files: Files) => Files): Promise<Files> => {
+    const files = await invoke<Files>("board_read", { dir: root });
+    const changed = change(files);
+    for (const [name, content] of Object.entries(changed)) {
+      await invoke("board_write", { dir: root, name, content });
+      if (liveRef.current.team && member) void liveRef.current.post({ k: "board", from: meId, name, content } satisfies BoardMsg);
+    }
+    if (Object.keys(changed).length) setBoardVersion((v) => v + 1);
+    return { ...files, ...changed };
+  };
+  const myName = () => loadUser().name.trim() || "?";
+  // Karte an einen Agenten: nach «In Arbeit», Auftrag im Hintergrund, das Ergebnis kommt auf die Karte zurück (taskDone)
+  const giveCard = (name: string, agentName: string) => {
+    const p = profiles.find((x) => x.name === agentName);
+    if (!p) { onError(t("Den Agenten {name} gibt es nicht mehr.", { name: agentName })); return; }
+    void boardEdit((f) => (f[name] === undefined ? {} : { [name]: startCard(f[name], agentName, myName()) })).then((f) => {
+      const md = f[name];
+      if (md === undefined) return;
+      setChats((c) => (c.includes(p.id) ? c : [...c, p.id]));
+      setWorkingFor((w) => ({ ...w, [p.id]: BOARD_FROM + name }));
+      giveTask(p.id, { text: cardPrompt(md), shown: cardShown(md), fromName: "Board", from: BOARD_FROM + name, task: cardShown(md) });
+    }).catch(fail);
+  };
+  // Arbeit aus der Kopie übernommen: die Karte dieses Agenten ist abgenommen
+  const cardsTaken = (agentId: string) =>
+    void boardEdit((f) => Object.fromEntries(waitingCards(f, chatName(agentId), myName()).map((n) => [n, doneCard(f[n])]))).catch(() => {});
+  // Vorgeschlagene Karte (du hast zugestimmt): nach «Offen»
+  const addOffer = async (o: CardOffer, agentId: string) => {
+    await boardEdit((f) => {
+      const tickets = boardTickets(f);
+      if (tickets.some((x) => x.title.trim().toLowerCase() === o.titel.trim().toLowerCase())) return {};
+      const n = newBoardTicket(o.titel, boardProject(tickets, folderName(root)), "offen", tickets);
+      return { [n.name]: withBody(n.content, `\n${o.beschreibung ? `${o.beschreibung}\n\n` : ""}_${t("Vorgeschlagen von {name}", { name: chatName(agentId) })}_\n`) };
+    });
+  };
+  // Beim Öffnen: was hier vor dem Schliessen lief, hat keinen Agenten mehr, der daran arbeitet
+  useEffect(() => {
+    void boardEdit((f) => Object.fromEntries(staleCards(f, myName()).map((n) => [n, resetCard(f[n])]))).catch(() => {});
+  }, [root]);
   const runJobRef = useRef(runJob);
   runJobRef.current = runJob;
   useEffect(() => {
@@ -784,7 +835,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
                 runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
                 onJoinTeam={(names) => joinFromManager(id, names)} where={draft ? place : undefined} tools={win === id ? talkTools(id) : undefined} notice={win === id && notice} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
                 visible={active && win === id && !covered} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
-                fixedProfile={id} fresh={!!freshChats[id]} stopRequest={stops[id] ?? 0} onOpenPlan={() => setProjectTab("plan")} onItems={(it) => shareItems(id, it)} />
+                fixedProfile={id} fresh={!!freshChats[id]} stopRequest={stops[id] ?? 0} onOpenPlan={() => setProjectTab("plan")} onItems={(it) => shareItems(id, it)}
+                onCard={(o) => addOffer(o, id)} onTaken={() => cardsTaken(id)} />
               {/* Hat der Agent Seiten geöffnet, stehen sie neben dem Gespräch, solange rechts nichts anderes offen ist */}
               {urls.length > 0 && !readerHidden[id] && !panelOpen && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
             </section>
@@ -823,7 +875,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
               members={live.team && member ? live.team.state.members.filter((m) => m.id !== meId).map((m) => m.name) : []}
               agents={profiles.filter((p) => p.personal || team.includes(p.id)).map((p) => p.name)}
               live={!!live.team && member && live.status === "verbunden"}
-              onChange={(name, content) => { if (live.team && member) void live.post({ k: "board", from: meId, name, content } satisfies BoardMsg); }} />
+              onChange={(name, content) => { if (live.team && member) void live.post({ k: "board", from: meId, name, content } satisfies BoardMsg); }}
+              onGive={giveCard} onOpenAgent={(a) => { const p = profiles.find((x) => x.name === a); if (p) openChat(p.id); }} />
           </div>
         )}
 

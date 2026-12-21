@@ -3,10 +3,11 @@
 // auf GitHub, «Holen» die der anderen. Beim Öffnen holt das Board einmal leise.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "./invoke";
-import { Download, Lightbulb, LoaderCircle, Upload } from "lucide-react";
-import { DECISIONS, TicketsBoard } from "./TicketsBoard";
+import { Check, CircleHelp, Download, Lightbulb, LoaderCircle, Play, Upload, X } from "lucide-react";
+import { DECISIONS, TicketsBoard, WhoChip } from "./TicketsBoard";
 import { PARTS, boardProject, boardTickets, canFinish, isDecision, merge, newAssumption, newBoardTicket, pending, readParts, touch, writeParts, type BoardRemote, type Files, type Parts } from "./board";
-import { PRIORITIES, STATUSES, splitFront, str, withBody, type Status } from "./tickets";
+import { busyAgents, cardAgent, doneCard, resetCard, type CardAgent } from "./boardAgent";
+import { PRIORITIES, STATUSES, splitFront, str, withBody, type Status, type Ticket } from "./tickets";
 import { t } from "./i18n";
 
 interface Props {
@@ -26,14 +27,19 @@ interface Props {
   /** Wird hochgezählt, wenn ein Ticket von aussen kam (Live-Team) */
   version: number;
   onError: (msg: string) => void;
+  /** Karte an einen Agenten geben (startet den Auftrag) */
+  onGive?: (name: string, agent: string) => void;
+  /** Gespräch mit dem Agenten öffnen */
+  onOpenAgent?: (agent: string) => void;
 }
 
-export function ProjectBoard({ root, project, me, members, agents, live, onChange, version, onError }: Props) {
+export function ProjectBoard({ root, project, me, members, agents, live, onChange, version, onError, onGive, onOpenAgent }: Props) {
   const [files, setFiles] = useState<Files>({});
   const [remote, setRemote] = useState<BoardRemote | null>(null);
   const [busy, setBusy] = useState<"" | "holen" | "teilen">("");
   // Offene Karte; «finish»: sie wurde nach Erledigt gezogen, es fehlt aber noch der Entscheid
   const [open, setOpen] = useState<string | null>(null);
+  const [giving, setGiving] = useState<string | null>(null);
   const [finish, setFinish] = useState(false);
   const filesRef = useRef(files);
   filesRef.current = files;
@@ -44,6 +50,29 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
     const humans = [...new Set([me, ...members, ...tickets.map((x) => x.who).filter((w) => w && !agents.includes(w))].filter(Boolean))];
     return [...humans.map((name) => ({ name })), ...agents.filter((a) => !humans.includes(a)).map((name) => ({ name, agent: true }))];
   }, [me, members, agents, tickets]);
+
+  const busyNow = useMemo(() => busyAgents(files), [files]);
+
+  // Stand des Agenten auf der Karte: arbeitet, wartet aufs Abnehmen oder hat eine Frage
+  const badge = (tk: Ticket) => {
+    const md = files[tk.path];
+    const a = md === undefined ? null : cardAgent(md);
+    return a?.stand ? <StandChip a={a} me={me} /> : null;
+  };
+  const after = (tk: Ticket) => {
+    const md = files[tk.path];
+    if (!onGive || !agents.length || md === undefined || cardAgent(md).stand || (tk.status !== "offen" && tk.status !== "backlog")) return null;
+    if (giving !== tk.path) return <button className="board-give" onClick={() => setGiving(tk.path)}><Play size={11} aria-hidden="true" /> {t("An Agent geben")}</button>;
+    return (
+      <div className="board-give-list" role="group" aria-label={t("An welchen Agenten?")}>
+        {agents.map((a) => (
+          <button key={a} disabled={busyNow.has(a)} title={busyNow.has(a) ? t("{name} hat schon eine Karte", { name: a }) : undefined}
+            onClick={() => { setGiving(null); onGive(tk.path, a); }}><WhoChip name={a} /></button>
+        ))}
+        <button className="icon-btn" aria-label={t("Abbrechen")} onClick={() => setGiving(null)}><X size={12} /></button>
+      </div>
+    );
+  };
 
   const readLocal = () => invoke<Files>("board_read", { dir: root });
   useEffect(() => {
@@ -114,7 +143,7 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
     <>
       {!me && <p className="muted board-name-hint">{t("Trag unter Einstellungen deinen Namen ein, damit dein Team sieht, wer woran arbeitet.")}</p>}
       <TicketsBoard tickets={tickets} projects={[]} project="" onProject={() => {}} milestone="" onMilestone={() => {}}
-        heading={t("Board")} showProject={false} people={people} me={me} extra={extra}
+        heading={t("Board")} showProject={false} people={people} me={me} extra={extra} badge={badge} after={after}
         assumptions
         onOpen={(name) => { setFinish(false); setOpen(name); }}
         onCreate={(title, status, kind) => {
@@ -126,10 +155,18 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
           if (md === undefined) return;
           // Eine Annahme ist erst erledigt, wenn ihr entschieden habt, wie es weitergeht
           if (key === "status" && value === "erledigt" && !canFinish(md)) { setFinish(true); setOpen(name); return; }
-          void save(name, touch(md, key, value)).catch((e) => onError(String(e)));
+          // Nach «Erledigt» geschoben: der Stand des Agenten fällt weg
+          const next = key === "status" && value === "erledigt" && cardAgent(md).stand ? doneCard(md) : touch(md, key, value);
+          void save(name, next).catch((e) => onError(String(e)));
         }} />
       {open && files[open] !== undefined && (
-        <TicketDetail key={open} md={files[open]} people={people.map((p) => p.name)} finish={finish}
+        <TicketDetail key={open} md={files[open]} people={people.map((p) => p.name)} me={me} finish={finish}
+          onAgent={(what) => {
+            const md = files[open], name = open;
+            setOpen(null);
+            if (what === "chat") { onOpenAgent?.(str(Object.fromEntries(splitFront(md).fields).wer)); return; }
+            void save(name, resetCard(md)).catch((e) => onError(String(e)));
+          }}
           onClose={() => setOpen(null)}
           onSave={(md) => { setOpen(null); if (md !== files[open]) void save(open, md).catch((e) => onError(String(e))); }} />
       )}
@@ -137,9 +174,9 @@ export function ProjectBoard({ root, project, me, members, agents, live, onChang
   );
 }
 
-/** Eine Karte bearbeiten. Aufgaben: Titel, Status, Priorität, Wer und Beschreibung.
- *  Annahmen: statt der Beschreibung die vier Abschnitte und der Entscheid. */
-function TicketDetail({ md, people, finish, onClose, onSave }: { md: string; people: string[]; finish: boolean; onClose: () => void; onSave: (md: string) => void }) {
+/** Eine Karte bearbeiten: Tickets, Annahmen und Agentenstand */
+function TicketDetail({ md, people, me, finish, onClose, onSave, onAgent }: { md: string; people: string[]; me: string; finish: boolean; onClose: () => void; onSave: (md: string) => void; onAgent: (what: "chat" | "zuruecksetzen") => void }) {
+  const agent = cardAgent(md);
   const f = Object.fromEntries(splitFront(md).fields);
   const firstBody = splitFront(md).body.replace(/^\n/, "");
   const firstParts = readParts(firstBody);
@@ -159,14 +196,15 @@ function TicketDetail({ md, people, finish, onClose, onSave }: { md: string; peo
     addEventListener("keydown", onKey, true);
     return () => removeEventListener("keydown", onKey, true);
   }, []);
-  const done = () => {
-    if (assumption && status === "erledigt" && !decision) { setMissing(true); return; }
+  const done = (to: string = status) => {
+    // Eine Annahme ist erst erledigt, wenn ihr entschieden habt: Karte offen lassen und den Entscheid verlangen
+    if (assumption && to === "erledigt" && !decision) { setStatus(to); setMissing(true); return; }
     let next = md;
     const now = new Date();
     const set = (key: string, before: string, after: string) => { if (before !== after) next = touch(next, key, after, now); };
     set("art", str(f.art), assumption ? "annahme" : "");
     set("titel", str(f.titel), title.trim() || str(f.titel));
-    set("status", str(f.status) || "offen", status);
+    set("status", str(f.status) || "offen", to);
     set("prioritaet", str(f.prioritaet) || "mittel", prio);
     set("wer", str(f.wer), who);
     set("entscheid", str(f.entscheid), assumption ? decision : str(f.entscheid));
@@ -174,6 +212,8 @@ function TicketDetail({ md, people, finish, onClose, onSave }: { md: string; peo
     const text = assumption ? writeParts(parts, rest) : `\n${body}`;
     const changed = assumption ? text !== writeParts(firstParts.parts, firstParts.rest) || str(f.art).toLowerCase() !== "annahme" : body !== firstBody;
     if (changed) next = touch(withBody(next, text), "geaendert", now.toISOString(), now);
+    // Erledigt: der Stand des Agenten fällt weg
+    if (to === "erledigt" && cardAgent(next).stand) next = doneCard(next, now);
     onSave(next);
   };
   const partLabel: Record<string, string> = { glaube: t("Wir glauben"), test: t("So prüfen wir"), kriterium: t("Bestätigt, wenn"), ergebnis: t("Ergebnis") };
@@ -188,6 +228,15 @@ function TicketDetail({ md, people, finish, onClose, onSave }: { md: string; peo
             <button type="button" className={assumption ? "on" : ""} aria-pressed={assumption} onClick={() => { if (!assumption && body.trim() && !rest) setRest(body.trim()); setKind("annahme"); }}><Lightbulb size={12} aria-hidden="true" /> {t("Annahme")}</button>
           </div>
         </div>
+        {agent.stand && (
+          <div className="board-agent-row">
+            <StandChip a={agent} me={me} />
+            <span className="spacer" />
+            {agent.at === me && <button type="button" onClick={() => onAgent("chat")}>{t("Zum Agenten")}</button>}
+            {agent.stand === "wartet" && agent.at === me && <button type="button" onClick={() => done("erledigt")}>{t("Abnehmen")}</button>}
+            <button type="button" title={t("Zurück nach «Offen». Der Stand des Agenten verschwindet von der Karte.")} onClick={() => onAgent("zuruecksetzen")}>{t("Zurücksetzen")}</button>
+          </div>
+        )}
         <label>{t("Titel")}<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="row">
           <label>{t("Status")}<select value={status} onChange={(e) => setStatus(e.target.value as Status)}>{STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
@@ -226,4 +275,13 @@ function TicketDetail({ md, people, finish, onClose, onSave }: { md: string; peo
       </form>
     </div>
   );
+}
+
+/** Stand des Agenten in einem Wort, mit dem Rechner, auf dem er läuft, wenn es nicht deiner ist */
+function StandChip({ a, me }: { a: CardAgent; me: string }) {
+  const mine = a.at === me;
+  if (a.stand === "arbeitet") return <span className="board-stand arbeitet"><LoaderCircle size={11} className="spin" aria-hidden="true" />{mine ? t("Arbeitet") : t("Arbeitet · bei {name}", { name: a.at })}</span>;
+  if (a.stand === "frage") return <span className="board-stand frage"><CircleHelp size={11} aria-hidden="true" />{mine ? t("Braucht dich · hat eine Frage") : t("Hat eine Frage an {name}", { name: a.at })}</span>;
+  const tests = a.tests === "gut" ? t(" · Tests grün") : a.tests === "rot" ? t(" · Tests rot") : "";
+  return <span className={`board-stand wartet${a.tests === "rot" ? " rot" : ""}`}><Check size={11} aria-hidden="true" />{mine ? t("Wartet auf dich") : t("Wartet auf {name}", { name: a.at })}{tests}</span>;
 }
