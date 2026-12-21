@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="7 5 50 50">
-  <style>.l{fill:#111318}.q{fill:#2f68cc}@media (prefers-color-scheme:dark){.l{fill:#fff}.q{fill:#5b92ea}}</style>
-  <path class="l" d="M30.5 47H21C9.5 47 8.5 31 17.5 29 15.5 17.5 29.5 12.5 30.5 21.5Z"/>
-  <rect class="l" x="34" y="22" width="7" height="7" rx="1.54"/><rect class="l" x="42" y="22" width="7" height="7" rx="1.54"/><rect class="l" x="34" y="31" width="7" height="7" rx="1.54"/><rect class="l" x="42" y="31" width="7" height="7" rx="1.54"/><rect class="l" x="50" y="32" width="5.5" height="5.5" rx="1.21"/><rect class="l" x="34" y="40" width="7" height="7" rx="1.54"/><rect class="l" x="42" y="40" width="6" height="6" rx="1.32"/>
-  <rect class="q" x="50" y="14" width="6" height="6" rx="1.32" transform="rotate(14 53.0 17.0)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#161618"/>
+  <g transform="translate(-5.69 -2.24) scale(1.149)" fill="#fff">
+    <path d="M30.5 47H21C9.5 47 8.5 31 17.5 29 15.5 17.5 29.5 12.5 30.5 21.5Z"/><rect x="34" y="22" width="7" height="7" rx="1.54"/><rect x="42" y="22" width="7" height="7" rx="1.54"/><rect x="34" y="31" width="7" height="7" rx="1.54"/><rect x="42" y="31" width="7" height="7" rx="1.54"/><rect x="50" y="32" width="5.5" height="5.5" rx="1.21"/><rect x="34" y="40" width="7" height="7" rx="1.54"/><rect x="42" y="40" width="6" height="6" rx="1.32"/>
+    <rect fill="#5b92ea" x="50" y="14" width="6" height="6" rx="1.32" transform="rotate(14 53.0 17.0)"/>
+  </g>
 </svg>
