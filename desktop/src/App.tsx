@@ -367,7 +367,7 @@ export function App() {
       // Der Manager des Projekts übernimmt (ohne eigenen Manager der Buddy)
       const lead = ps.find((x) => x.id === managerOf(p.root, ps, loadTeam(p.root)));
       handles.current[p.id]?.ask(lead?.id ?? "", text, "Handy");
-      return `${lead?.name ?? t("Der allgemeine Chat")} in ${tgRef.current.snaps[p.id]?.name ?? folderName(p.root)}`;
+      return t("{agent} in {project}", { agent: lead?.name ?? t("Der allgemeine Chat"), project: tgRef.current.snaps[p.id]?.name ?? folderName(p.root) });
     },
     status: () => {
       const { projects: list, snaps: s, profiles: ps } = tgRef.current;
