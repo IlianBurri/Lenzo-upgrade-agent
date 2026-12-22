@@ -218,6 +218,16 @@ mod tests {
         for l in ["Port 5173 is in use, trying another one...", "Proxy: http://localhost:4000", "Docs: https://vite.dev/config", "http://192.168.1.4:5173/", "support 3000", "Error: EADDRINUSE port 3000", ""] { assert_eq!(one(l), "", "{l}"); }
     }
 
+    /// «cargo test» hängt die Bauordner der Pakete an den PATH, bei Whisper sind das Dutzende. Ist er länger als
+    /// 8191 Zeichen, findet cmd unter Windows gar kein Programm mehr. Die fertige App hat diese Ordner nicht im PATH.
+    fn path_without_build_folders() -> usize {
+        let build = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let short = std::env::join_paths(std::env::split_paths(&path).filter(|p| !p.starts_with(&build))).unwrap();
+        if cfg!(windows) { std::env::set_var("PATH", &short); }
+        short.len()
+    }
+
     /// Wie bei npm: die Shell startet einen Prozess, und der startet den Server. Stoppen muss beide erwischen.
     #[test]
     fn starts_finds_the_address_and_stops_everything() {
@@ -227,13 +237,14 @@ mod tests {
         std::fs::write(dir.join("server.js"), "const s = require('http').createServer((q, r) => r.end('ok')).listen(0, '127.0.0.1', () => console.log('Local: http://127.0.0.1:' + s.address().port + '/'));").unwrap();
         // Endet, sobald die Eingabe zu ist, wie manche Dev-Server
         std::fs::write(dir.join("start.js"), "process.stdin.on('end', () => process.exit(3)).resume(); require('child_process').spawn(process.execPath, ['server.js'], { stdio: ['ignore', 'inherit', 'inherit'] });").unwrap();
+        let path = path_without_build_folders();
         let (child, output) = spawn(&dir, "node start.js").unwrap();
         let mut run = Run { project: dir.clone(), agent: "a".into(), tree: "1".into(), missing: vec![], child, output, start: Instant::now(), ended: None };
         let start = Instant::now();
         let url = loop {
             run.check_end();
             let o = run.output.lock().unwrap();
-            assert!(run.ended.is_none() && start.elapsed() < Duration::from_secs(20), "kein Start: {}", o.log);
+            assert!(run.ended.is_none() && start.elapsed() < Duration::from_secs(20), "kein Start (PATH {path} Zeichen): {}", o.log);
             if let Some(u) = o.found.iter().find(|u| reachable(u)) { break u.clone(); }
             drop(o);
             std::thread::sleep(Duration::from_millis(50));
