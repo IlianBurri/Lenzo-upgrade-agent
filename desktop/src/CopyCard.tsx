@@ -7,6 +7,7 @@ import { DiffLines } from "./DiffLines";
 import { notesLabel, notesPrompt, notesShown, sameLine, type LineNote } from "./diffNotes";
 import { catchUpCopy, copyDiff, discardCopy, takeCopy, type CopyChanges } from "./workCopy";
 import { ProofRows } from "./ProofRows";
+import { TryRow } from "./TryRow";
 import type { ProofHandle } from "./useProof";
 import { ask } from "./Ask";
 import { t } from "./i18n";
@@ -83,7 +84,9 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
         ))}
       </ul>
       {changes.files.length > SHOWN && <button type="button" className="copy-all" onClick={() => setAll(!all)}>{all ? "Weniger zeigen" : `${changes.files.length - SHOWN} weitere zeigen`}</button>}
-      <ProofRows proof={proof} changes={changes} root={root} name={name} busy={working} onAsk={onAsk} />
+      <ProofRows proof={proof} changes={changes} root={root} name={name} busy={working} onAsk={onAsk}>
+        <TryRow root={root} agent={agent} name={name} changes={changes} />
+      </ProofRows>
       {error && <p className="copy-error" role="alert">{error}</p>}
       {conflicts.length > 0 ? (
         <div className="copy-conflict" role="status">

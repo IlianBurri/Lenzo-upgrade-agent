@@ -22,7 +22,7 @@ export interface Check {
 }
 
 type Pkg = { scripts: Record<string, string>; deps: string };
-function readPkg(clues: Clue[]): Pkg | null {
+export function readPkg(clues: Clue[]): Pkg | null {
   const text = clues.find((c) => c.name === "package.json")?.text;
   if (!text) return null;
   try {
@@ -50,12 +50,13 @@ function reached(command: string, scripts: Record<string, string>): [string, str
   visit(command);
   return [...seen];
 }
-const build = (command: string, kind: CheckKind, scripts: Record<string, string>): Check => {
+export const build = (command: string, kind: CheckKind, scripts: Record<string, string>): Check => {
   const list = reached(command, scripts);
   return { command, kind, scripts: list, key: JSON.stringify([command, list]) };
 };
 
 const has = (clues: Clue[], ...names: string[]) => clues.some((c) => names.includes(c.name));
+export const manager = (clues: Clue[]) => (has(clues, "pnpm-lock.yaml") ? "pnpm" : has(clues, "yarn.lock") ? "yarn" : has(clues, "bun.lock", "bun.lockb") ? "bun" : "npm");
 const NO_TEST = /no test specified/i;
 
 /** Womit wird geprüft? Dein eigener Befehl, sonst Tests, sonst Typen oder Build, sonst nichts. Nie «start» oder «dev». */
@@ -63,7 +64,7 @@ export function findCheck(clues: Clue[], own = ""): Check | null {
   const pkg = readPkg(clues);
   const scripts = pkg?.scripts ?? {};
   if (own.trim()) return build(own.trim(), "eigen", scripts);
-  const pm = has(clues, "pnpm-lock.yaml") ? "pnpm" : has(clues, "yarn.lock") ? "yarn" : has(clues, "bun.lock", "bun.lockb") ? "bun" : "npm";
+  const pm = manager(clues);
   if (scripts.test && !NO_TEST.test(scripts.test)) return build(pm === "bun" ? "bun run test" : `${pm} test`, "tests", scripts);
   if (has(clues, "Cargo.toml")) return build("cargo test", "tests", scripts);
   if (has(clues, "go.mod")) return build("go test ./...", "tests", scripts);
@@ -89,11 +90,13 @@ export function packagesChanged({ now, before }: Clues): boolean {
 // ---- Erlaubnis und eigener Befehl, pro Projekt ----
 type Store = Pick<Storage, "getItem" | "setItem">;
 interface Rule { own: string; allowed: string }
-const ruleKey = (root: string) => `lenzo.check:${root}`;
-export function loadRule(root: string, s: Pick<Storage, "getItem"> = localStorage): Rule {
-  try { const r = JSON.parse(s.getItem(ruleKey(root)) ?? "{}"); return { own: typeof r?.own === "string" ? r.own : "", allowed: typeof r?.allowed === "string" ? r.allowed : "" }; } catch { return { own: "", allowed: "" }; }
+/** check = Tests ausführen, start = die App starten (preview.ts) */
+type RuleFor = "check" | "start";
+const ruleKey = (root: string, what: RuleFor) => `lenzo.${what}:${root}`;
+export function loadRule(root: string, s: Pick<Storage, "getItem"> = localStorage, what: RuleFor = "check"): Rule {
+  try { const r = JSON.parse(s.getItem(ruleKey(root, what)) ?? "{}"); return { own: typeof r?.own === "string" ? r.own : "", allowed: typeof r?.allowed === "string" ? r.allowed : "" }; } catch { return { own: "", allowed: "" }; }
 }
-export const saveRule = (root: string, r: Rule, s: Store = localStorage) => s.setItem(ruleKey(root), JSON.stringify(r));
+export const saveRule = (root: string, r: Rule, s: Store = localStorage, what: RuleFor = "check") => s.setItem(ruleKey(root, what), JSON.stringify(r));
 
 // ---- Ergebnis ----
 /** fragen = wartet auf deine Erlaubnis, rot = Tests schlagen fehl, vorher = schlugen schon vor der Änderung fehl,
