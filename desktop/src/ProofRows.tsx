@@ -1,5 +1,5 @@
 // Auf der Karte zum Übernehmen: was Lenzo selbst geprüft hat, was jemand beim Gegenlesen fand und was laut Agent offen bleibt.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, CircleAlert, CircleDashed, LoaderCircle, TriangleAlert } from "lucide-react";
 import type { CopyChanges } from "./workCopy";
 import { fixPrompt, loadRule, proofText, repairPrompt, repairShown, writeTestsPrompt } from "./proof";
@@ -8,12 +8,14 @@ import { t } from "./i18n";
 
 const ICON = { gut: Check, rot: TriangleAlert, vorher: TriangleAlert, laeuft: LoaderCircle, fragen: CircleAlert, unklar: CircleDashed, keine: CircleDashed, pakete: CircleDashed } as const;
 
-export function ProofRows({ proof: h, changes, root, name, busy, onAsk }: {
+export function ProofRows({ proof: h, changes, root, name, busy, onAsk, children }: {
   proof: ProofHandle; changes: CopyChanges; root: string; name: string;
   /** Der Agent arbeitet gerade */
   busy: boolean;
   /** `shown`: kürzerer Text fürs Gespräch */
   onAsk: (text: string, shown?: string) => void;
+  /** Weitere Zeile direkt unter den Tests (TryRow.tsx) */
+  children?: ReactNode;
 }) {
   const { kept } = h;
   const p = kept.proof?.tree === changes.tree ? kept.proof : null;
@@ -56,6 +58,7 @@ export function ProofRows({ proof: h, changes, root, name, busy, onAsk }: {
           )}
         </div>
       </li>
+      {children}
       {r && (
         <li className={`proof-row is-${r.state === "laeuft" ? "laeuft" : r.state === "fehler" ? "unklar" : r.findings.length ? "vorher" : "gut"}`} aria-live="polite">
           {r.state === "laeuft" ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : r.state === "fehler" ? <CircleDashed size={15} aria-hidden="true" /> : r.findings.length ? <TriangleAlert size={15} aria-hidden="true" /> : <Check size={15} aria-hidden="true" />}

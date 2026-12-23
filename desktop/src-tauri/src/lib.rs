@@ -9,6 +9,7 @@ mod copies;
 mod dictate;
 mod drafts;
 mod pick;
+mod preview;
 mod net;
 mod files;
 mod git;
@@ -67,6 +68,7 @@ pub fn run() {
         .manage(discord::Bot::default())
         .manage(slack::Bot::default())
         .manage(power::Awake::default())
+        .manage(preview::Preview::default())
         .manage(net::Watch::default())
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
@@ -104,6 +106,9 @@ pub fn run() {
             copies::copy_discard,
             copies::copy_catch_up,
             copies::copy_release,
+            preview::preview_start,
+            preview::preview_stop,
+            preview::preview_status,
             chats::chats_list,
             chats::chats_read,
             chats::chats_save,
@@ -230,6 +235,11 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("Lenzo Desktop konnte nicht starten")
-        // Sleepless: beim Beenden die Energieeinstellung zurückstellen
-        .run(|app, event| { if let tauri::RunEvent::Exit = event { let _ = power::restore(app); } });
+        // Beim Beenden: die Energieeinstellung zurückstellen (Sleepless) und die App aus «Ausprobieren» stoppen
+        .run(|app, event| match event {
+            tauri::RunEvent::Exit => { let _ = power::restore(app); preview::stop_all(app); }
+            // Ein offenes Browserfenster hielte Lenzo sonst unsichtbar am Leben, samt der App aus «Ausprobieren»
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
+            _ => {}
+        });
 }

@@ -100,7 +100,7 @@ fn commit(dir: &Path, tree: &str, parent: &str, message: &str) -> Result<String,
 fn project_commit(project: &Path) -> Result<String, String> { commit(project, &snapshot(project)?, "HEAD", "Lenzo: Stand des Projekts") }
 fn tree_of(dir: &Path, rev: &str) -> Result<String, String> { git(dir, &["rev-parse", &format!("{rev}^{{tree}}")]) }
 
-struct Copy { project: PathBuf, path: PathBuf, agent: String }
+pub(crate) struct Copy { pub(crate) project: PathBuf, path: PathBuf, agent: String }
 
 impl Copy {
     fn base_ref(&self) -> String { format!("refs/lenzo/{}/stand", self.agent) }
@@ -318,8 +318,14 @@ impl Copy {
         Copy { project: self.project.clone(), path, agent: self.agent.clone() }
     }
     fn prepare_check(&self, tree: &str) -> Result<PathBuf, String> {
-        let rev = commit(&self.project, tree, &self.base()?, "Lenzo: Stand der Prüfung")?;
         let c = self.check_copy();
+        self.checkout(&c, tree)?;
+        c.link_modules(Path::new(""), 0);
+        Ok(c.path)
+    }
+    /// Eine Kopie ohne eigene Arbeit genau auf den Stand `tree` bringen
+    fn checkout(&self, c: &Copy, tree: &str) -> Result<(), String> {
+        let rev = commit(&self.project, tree, &self.base()?, "Lenzo: Stand der Prüfung")?;
         if c.exists() {
             git(&c.path, &["checkout", "-q", "-f", "--detach", &rev])?;
             git(&c.path, &["clean", "-fdq", "-e", "node_modules"])?;
@@ -328,10 +334,44 @@ impl Copy {
             if let Some(d) = c.path.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
             git(&c.project, &["worktree", "add", "-f", "--detach", &c.path.to_string_lossy(), &rev])?;
         }
-        c.link_modules(Path::new(""), 0);
-        Ok(c.path)
+        Ok(())
     }
-    /// Nur für die Prüf-Kopie: darin liegt nie eigene Arbeit
+    /// Kopie zum Ausprobieren (preview.rs), getrennt von der Prüf-Kopie: Tests setzen jene zurück, während die App noch läuft
+    fn preview_copy(&self) -> Copy {
+        let path = self.path.parent().unwrap_or(&self.path).join(".vorschau").join(&self.agent);
+        Copy { project: self.project.clone(), path, agent: self.agent.clone() }
+    }
+    /// Gibt den Ordner zurück und welche .env-Dateien dort fehlen. Lenzo kopiert sie nicht: darin stehen oft Schlüssel.
+    pub(crate) fn prepare_preview(&self, tree: &str) -> Result<(PathBuf, Vec<String>), String> {
+        valid_tree(tree)?;
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let c = self.preview_copy();
+        self.checkout(&c, tree)?;
+        c.clone_modules(Path::new(""), 0);
+        let mut missing: Vec<String> = fs::read_dir(&self.project).into_iter().flatten().flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| matches!(n.as_str(), ".env" | ".env.local" | ".env.development" | ".env.development.local") && !c.path.join(n).exists()).collect();
+        missing.sort();
+        Ok((c.path, missing))
+    }
+    /// node_modules als echte Dateien statt als Verknüpfung: Dev-Server wie Vite geben Dateien ausserhalb des Ordners nicht heraus,
+    /// Schriften und Bilder aus Paketen fehlten sonst. Harte Links brauchen keinen Platz und kaum Zeit.
+    fn clone_modules(&self, rel: &Path, depth: usize) {
+        for e in fs::read_dir(self.project.join(rel)).into_iter().flatten().flatten() {
+            let (name, kind) = (e.file_name(), e.file_type());
+            if !kind.is_ok_and(|k| k.is_dir()) || name == ".git" || name == "target" { continue; }
+            let here = rel.join(&name);
+            let target = self.path.join(&here);
+            if name != "node_modules" { if depth < 3 && target.is_dir() { self.clone_modules(&here, depth + 1); } continue; }
+            if !target.parent().is_some_and(Path::is_dir) { continue; }
+            // Nur neu anlegen, wenn im Projekt seither etwas installiert wurde
+            let (stamp, mark) = (modules_stamp(&e.path()), target.join(".lenzo-stand"));
+            if fs::read_to_string(&mark).is_ok_and(|s| s == stamp) { continue; }
+            let _ = fs::remove_dir_all(&target);
+            if clone_tree(&e.path(), &target).is_ok() { let _ = fs::write(&mark, stamp); }
+        }
+    }
+    /// Nur für Kopien, in denen nie eigene Arbeit liegt
     fn remove_check(&self) -> Result<(), String> {
         if !self.path.exists() { return Ok(()); }
         Self::unlink_modules(&self.path, 0);
@@ -355,6 +395,7 @@ impl Copy {
     fn release(&self) -> Result<bool, String> {
         if !self.exists() || self.changes()?.is_some() { return Ok(false); }
         let _ = self.check_copy().remove_check();
+        let _ = self.preview_copy().remove_check();
         // Verknüpfungen zuerst, damit beim Löschen nie die echten node_modules erwischt werden
         Self::unlink_modules(&self.path, 0);
         git(&self.project, &["worktree", "remove", "--force", &self.path.to_string_lossy()])?;
@@ -383,12 +424,48 @@ pub struct Place { path: String, copy: bool, reason: String }
 
 #[cfg(unix)]
 fn link(from: &Path, to: &Path) -> std::io::Result<()> { std::os::unix::fs::symlink(from, to) }
+/// Symlinks verlangen unter Windows Adminrechte oder den Entwicklermodus. Eine Junction geht immer.
 #[cfg(windows)]
-fn link(from: &Path, to: &Path) -> std::io::Result<()> { std::os::windows::fs::symlink_dir(from, to) }
+fn link(from: &Path, to: &Path) -> std::io::Result<()> { std::os::windows::fs::symlink_dir(from, to).or_else(|_| junction(from, to)) }
+#[cfg(windows)]
+fn junction(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    // mklink versteht die Schreibweise \\?\C:\… von canonicalize nicht. Namen dürfen unter Windows keine Anführungszeichen enthalten.
+    let text = |p: &Path| p.to_string_lossy().trim_start_matches(r"\\?\").replace('/', r"\");
+    let ok = Command::new("cmd").raw_arg(format!("/D /C mklink /J \"{}\" \"{}\"", text(to), text(from))).stdout(Stdio::null()).stderr(Stdio::null()).no_window().status()?.success();
+    if ok { Ok(()) } else { Err(std::io::Error::other("mklink")) }
+}
+
+/// Woran man merkt, dass npm, pnpm oder yarn etwas installiert haben
+fn modules_stamp(dir: &Path) -> String {
+    ["", ".package-lock.json", ".modules.yaml", ".yarn-integrity", ".yarn-state.yml"].iter()
+        .map(|f| fs::metadata(dir.join(f)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()).to_string())
+        .collect::<Vec<_>>().join(" ")
+}
+/// Ordner mit harten Links nachbauen (auf einer anderen Platte: kopieren). Zwischenspeicher bleiben weg, die legt jede App selbst an.
+fn clone_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for e in fs::read_dir(from)? {
+        let e = e?;
+        let (name, kind, src) = (e.file_name(), e.file_type()?, e.path());
+        if name == ".vite" || name == ".cache" { continue; }
+        let dst = to.join(&name);
+        if kind.is_dir() { clone_tree(&src, &dst)?; }
+        else if kind.is_symlink() {
+            // Unter Unix gleich wieder als Verknüpfung (.bin, pnpm, Workspaces). Unter Windows sind es Ordner.
+            #[cfg(unix)]
+            let _ = fs::read_link(&src).and_then(|t| std::os::unix::fs::symlink(t, &dst));
+            #[cfg(windows)]
+            let _ = src.canonicalize().and_then(|t| link(&t, &dst));
+        }
+        else if fs::hard_link(&src, &dst).is_err() { fs::copy(&src, &dst)?; }
+    }
+    Ok(())
+}
 
 fn now() -> u128 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis()) }
 
-fn copy_of(app: &AppHandle, root: &Root, dir: &str, agent: &str) -> Result<Copy, String> {
+pub(crate) fn copy_of(app: &AppHandle, root: &Root, dir: &str, agent: &str) -> Result<Copy, String> {
     valid(agent)?;
     let project = root.project(dir)?;
     let path = app.path().app_data_dir().map_err(|e| e.to_string())?.join("Arbeitskopien").join(crate::chats::key(&project)).join(agent);
@@ -419,8 +496,13 @@ pub fn copy_prepare(app: AppHandle, root: State<Root>, dir: String, agent: Strin
 #[tauri::command(async)]
 pub fn copy_changes(app: AppHandle, root: State<Root>, dir: String, agent: String) -> Result<Option<Changes>, String> {
     let c = copy_of(&app, &root, &dir, &agent)?;
-    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    if c.path.is_dir() && c.exists() { c.changes() } else { Ok(None) }
+    let changes = {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if c.path.is_dir() && c.exists() { c.changes()? } else { None }
+    };
+    // Ohne Änderungen gibt es keine Karte und damit keinen Knopf mehr, um die App zu stoppen
+    if changes.is_none() { crate::preview::stop_for(&app, &c.project, Some(&c.agent)); }
+    Ok(changes)
 }
 
 fn valid_tree(tree: &str) -> Result<(), String> {
@@ -470,7 +552,9 @@ pub fn copy_diff(app: AppHandle, root: State<Root>, dir: String, agent: String, 
 pub fn copy_take(app: AppHandle, root: State<Root>, dir: String, agent: String, tree: String) -> Result<Vec<String>, String> {
     let c = copy_of(&app, &root, &dir, &agent)?;
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    c.take(&tree)
+    let conflicts = c.take(&tree)?;
+    if conflicts.is_empty() { crate::preview::stop_for(&app, &c.project, Some(&c.agent)); }
+    Ok(conflicts)
 }
 
 /// Kennung des letzten Übernehmens, solange es sich zurücknehmen lässt
@@ -489,6 +573,7 @@ pub fn copy_undo(app: AppHandle, root: State<Root>, dir: String, agent: String, 
 pub fn copy_discard(app: AppHandle, root: State<Root>, dir: String, agent: String) -> Result<(), String> {
     let c = copy_of(&app, &root, &dir, &agent)?;
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    crate::preview::stop_for(&app, &c.project, Some(&c.agent));
     c.discard()
 }
 
@@ -503,6 +588,7 @@ pub fn copy_catch_up(app: AppHandle, root: State<Root>, dir: String, agent: Stri
 pub fn copy_release(app: AppHandle, root: State<Root>, dir: String, agent: String) -> Result<bool, String> {
     let c = copy_of(&app, &root, &dir, &agent)?;
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    crate::preview::stop_for(&app, &c.project, Some(&c.agent));
     c.release()
 }
 
@@ -787,6 +873,55 @@ mod tests {
         // Übernehmen geht danach wie gewohnt, beim Aufräumen bleiben die echten Pakete liegen
         assert!(c.take(&seen).unwrap().is_empty());
         assert!(c.release().unwrap() && !p.exists());
+        assert_eq!(r(&c.project, "node_modules/x/i.js"), "1\n");
+    }
+
+    #[test]
+    fn preview_has_real_packages_and_names_missing_env_files() {
+        let (_d, c) = setup("vorschau");
+        fs::create_dir_all(c.project.join("node_modules/.vite")).unwrap();
+        w(&c.project, "node_modules/.vite/alt", "1\n");
+        ready(&c);
+        w(&c.path, "a.txt", "vom agenten\n");
+        let seen = c.changes().unwrap().unwrap().tree;
+        let before = state(&c.project);
+        let (p, missing) = c.prepare_preview(&seen).unwrap();
+        assert_eq!(r(&p, "a.txt"), "vom agenten\n");
+        assert_eq!(missing, [".env"]);
+        assert!(!p.join(".env").exists() && !p.join("node_modules/.vite").exists());
+        assert!(!p.join("node_modules").symlink_metadata().unwrap().is_symlink());
+        assert_eq!(r(&p, "node_modules/x/i.js"), "1\n");
+        // Eine Prüfung nebenher lässt die Vorschau in Ruhe
+        c.prepare_check(&tree_of(&c.project, &c.base().unwrap()).unwrap()).unwrap();
+        assert_eq!(r(&p, "a.txt"), "vom agenten\n");
+        // Eigener Zwischenspeicher bleibt, bis im Projekt etwas installiert wird
+        w(&p, "node_modules/eigen", "1\n");
+        c.prepare_preview(&seen).unwrap();
+        assert!(p.join("node_modules/eigen").exists());
+        std::thread::sleep(Duration::from_millis(20));
+        fs::create_dir_all(c.project.join("node_modules/y")).unwrap();
+        w(&c.project, "node_modules/y/i.js", "2\n");
+        c.prepare_preview(&seen).unwrap();
+        assert!(!p.join("node_modules/eigen").exists());
+        assert_eq!(r(&p, "node_modules/y/i.js"), "2\n");
+        assert_eq!((state(&c.project), c.changes().unwrap().unwrap().tree), (before, seen));
+        c.discard().unwrap();
+        assert!(c.release().unwrap() && !p.exists());
+        assert_eq!(r(&c.project, "node_modules/x/i.js"), "1\n");
+    }
+
+    /// Ohne Adminrechte bleibt unter Windows nur die Junction: lesen geht, und beim Aufräumen bleibt das Ziel liegen
+    #[cfg(windows)]
+    #[test]
+    fn junction_works_and_is_removed_without_its_target() {
+        let (_d, c) = setup("junction");
+        ready(&c);
+        Copy::unlink_modules(&c.path, 0);
+        assert!(!c.path.join("node_modules").exists());
+        junction(&c.project.join("node_modules"), &c.path.join("node_modules")).unwrap();
+        assert_eq!(r(&c.path, "node_modules/x/i.js"), "1\n");
+        Copy::unlink_modules(&c.path, 0);
+        assert!(!c.path.join("node_modules").exists());
         assert_eq!(r(&c.project, "node_modules/x/i.js"), "1\n");
     }
 }

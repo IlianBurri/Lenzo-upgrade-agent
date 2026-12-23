@@ -67,9 +67,10 @@ pub struct Entry {
 }
 
 /// Projekt schliessen: danach greifen keine Befehle mehr auf seinen Ordner zu
-#[tauri::command]
-pub fn close_root(root: State<Root>, path: String) {
+#[tauri::command(async)]
+pub fn close_root(app: tauri::AppHandle, root: State<Root>, path: String) {
     let p = PathBuf::from(&path).canonicalize().unwrap_or_else(|_| PathBuf::from(&path));
+    crate::preview::stop_for(&app, &p, None);
     let mut g = root.0.lock().unwrap();
     g.open.retain(|x| x != &p);
     g.copies.retain(|(x, _)| x != &p);
