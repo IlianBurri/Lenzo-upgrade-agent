@@ -11,6 +11,7 @@ export const ERR_EN: Record<string, string> = {
   "Browser konnte nicht geöffnet werden: {e}": "Browser could not be opened: {e}",
   "Claude Code hat abgebrochen. Ist es angemeldet?": "Claude Code stopped. Is it signed in?",
   "Claude Code hat keinen Verbrauch gemeldet. Das gibt es nur mit einem Claude-Abo (Pro oder Max).": "Claude Code reported no usage. This only exists with a Claude subscription (Pro or Max).",
+  "Codex wurde nicht gefunden. Installiere es und melde dich einmal an.": "Codex was not found. Install it and sign in once.",
   "Claude Code wurde nicht gefunden. Installiere es und melde dich einmal an.": "Claude Code was not found. Install it and sign in once.",
   "claude konnte nicht gestartet werden: {e}. Ist Claude Code installiert und angemeldet?": "claude could not be started: {e}. Is Claude Code installed and signed in?",
   "Codex arbeitet noch.": "Codex is still working.",
@@ -209,6 +210,13 @@ export const ERR_EN: Record<string, string> = {
   "Zuerst den Code holen.": "Get the code first.",
   "Zu gross.": "Too large.",
   "Zu gross für die Vorschau.": "Too large for the preview.",
+  "Der Agent hat vorzeitig aufgehört.": "The agent stopped early.",
+  "Der Agent hat vorzeitig aufgehört.\n{why}": "The agent stopped early.\n{why}",
+  "Der Auftrag für den Test ist leer oder zu lang.": "The task for the test is empty or too long.",
+  "Die App läuft nicht mit diesem Stand. Starte sie zuerst.": "The app isn't running with this version. Start it first.",
+  "Die Verbindung zum Testfenster fehlt. Starte Lenzo neu.": "The connection to the test window is missing. Restart Lenzo.",
+  "Der Test ist schon zu Ende.": "The test is already over.",
+  "Das Bild gibt es nicht mehr.": "The picture no longer exists.",
 };
 
 export const ERR_ZH: Record<string, string> = {
@@ -222,6 +230,7 @@ export const ERR_ZH: Record<string, string> = {
   "Browser konnte nicht geöffnet werden: {e}": "无法打开浏览器：{e}",
   "Claude Code hat abgebrochen. Ist es angemeldet?": "Claude Code 已中止。是否已登录？",
   "Claude Code hat keinen Verbrauch gemeldet. Das gibt es nur mit einem Claude-Abo (Pro oder Max).": "Claude Code 没有报告用量。只有 Claude 订阅（Pro 或 Max）才有此信息。",
+  "Codex wurde nicht gefunden. Installiere es und melde dich einmal an.": "找不到 Codex。请安装并登录一次。",
   "Claude Code wurde nicht gefunden. Installiere es und melde dich einmal an.": "找不到 Claude Code。请安装并登录一次。",
   "claude konnte nicht gestartet werden: {e}. Ist Claude Code installiert und angemeldet?": "无法启动 claude：{e}。Claude Code 是否已安装并登录？",
   "Codex arbeitet noch.": "Codex 仍在工作。",
@@ -420,4 +429,11 @@ export const ERR_ZH: Record<string, string> = {
   "Zuerst den Code holen.": "请先获取代码。",
   "Zu gross.": "太大。",
   "Zu gross für die Vorschau.": "太大，无法预览。",
+  "Der Agent hat vorzeitig aufgehört.": "该代理提前停止了。",
+  "Der Agent hat vorzeitig aufgehört.\n{why}": "该代理提前停止了。\n{why}",
+  "Der Auftrag für den Test ist leer oder zu lang.": "测试任务为空或过长。",
+  "Die App läuft nicht mit diesem Stand. Starte sie zuerst.": "应用未以此版本运行。请先启动它。",
+  "Die Verbindung zum Testfenster fehlt. Starte Lenzo neu.": "缺少与测试窗口的连接。请重启 Lenzo。",
+  "Der Test ist schon zu Ende.": "测试已经结束。",
+  "Das Bild gibt es nicht mehr.": "该截图已不存在。",
 };

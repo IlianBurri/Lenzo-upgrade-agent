@@ -5,6 +5,7 @@
 // im Projekt (dort könnte ein Agent sie ändern) und gilt nur, solange der Befehl und seine Skripte gleich bleiben.
 import { fence } from "./fence";
 import { invoke } from "./invoke";
+import { readTest, type TestRun } from "./tester";
 import { t as tr } from "./i18n";
 
 export interface Clue { name: string; hash: string; text: string | null }
@@ -244,19 +245,19 @@ export function parseReview(text: string): Finding[] | null {
 export const fixPrompt = (r: Review) => `${r.by} hat deine Änderungen gegengelesen und das gefunden. Prüf jeden Punkt selbst, behebe, was stimmt, und sag kurz, was nicht zutrifft:\n\n${r.findings.map((f) => `- ${f.where ? `${f.where}: ` : ""}${f.text}`).join("\n")}`;
 
 // ---- Merken: das Ergebnis gehört zur Arbeitskopie des Agenten, nicht zu einem einzelnen Chat ----
-export interface Kept { proof: Proof | null; review: Review | null; open: string[] }
-const EMPTY: Kept = { proof: null, review: null, open: [] };
+export interface Kept { proof: Proof | null; review: Review | null; open: string[]; /** Ein anderer Agent hat die App ausprobiert (tester.ts) */ test?: TestRun | null }
+const EMPTY: Kept = { proof: null, review: null, open: [], test: null };
 const keptKey = (root: string, agent: string) => `lenzo.proof:${root}:${agent}`;
 export function loadKept(root: string, agent: string, s: Pick<Storage, "getItem"> = localStorage): Kept {
   try {
     const k = JSON.parse(s.getItem(keptKey(root, agent)) ?? "null");
     if (!k) return EMPTY;
     // Beim Schliessen unterbrochen: gilt als nicht geprüft
-    return { proof: k.proof?.tree && k.proof.state !== "laeuft" ? k.proof : null, review: k.review?.tree && k.review.state !== "laeuft" ? k.review : null, open: Array.isArray(k.open) ? k.open.filter((x: unknown) => typeof x === "string") : [] };
+    return { proof: k.proof?.tree && k.proof.state !== "laeuft" ? k.proof : null, review: k.review?.tree && k.review.state !== "laeuft" ? k.review : null, open: Array.isArray(k.open) ? k.open.filter((x: unknown) => typeof x === "string") : [], test: readTest(k.test) };
   } catch { return EMPTY; }
 }
 export const saveKept = (root: string, agent: string, k: Kept, s: Pick<Storage, "setItem" | "removeItem"> = localStorage) =>
-  (k.proof || k.review || k.open.length ? s.setItem(keptKey(root, agent), JSON.stringify(k)) : s.removeItem(keptKey(root, agent)));
+  (k.proof || k.review || k.open.length || k.test ? s.setItem(keptKey(root, agent), JSON.stringify(k)) : s.removeItem(keptKey(root, agent)));
 
 export const copyClues = (dir: string, agent: string, tree: string) => invoke<Clues>("copy_clues", { dir, agent, tree });
 export const copyCheck = (dir: string, agent: string, tree: string, command: string, before = false) => invoke<CheckRun>("copy_check", { dir, agent, tree, before, command });

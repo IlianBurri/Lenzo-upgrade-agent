@@ -43,7 +43,7 @@ test("Erlaubnis und Ergebnis speichern und wieder laden", () => {
   saveRule("/p", { own: "make", allowed: "k" }, s);
   assert.deepEqual(loadRule("/p", s), { own: "make", allowed: "k" });
   saveKept("/p", "mila", { proof: { tree: "a", state: "laeuft" }, review: { tree: "a", by: "Tom", state: "laeuft", findings: [] }, open: ["x"] }, s);
-  assert.deepEqual(loadKept("/p", "mila", s), { proof: null, review: null, open: ["x"] }, "Unterbrochenes gilt als nicht geprüft");
+  assert.deepEqual(loadKept("/p", "mila", s), { proof: null, review: null, open: ["x"], test: null }, "Unterbrochenes gilt als nicht geprüft");
   saveKept("/p", "mila", { proof: null, review: null, open: [] }, s);
   assert.ok(![...s.m.keys()].some((k) => k.startsWith("lenzo.proof")));
 });

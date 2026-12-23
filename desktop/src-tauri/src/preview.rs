@@ -125,7 +125,7 @@ fn spawn(dir: &Path, command: &str) -> Result<(Child, Arc<Mutex<Output>>), Strin
 fn signal(pid: u32, how: &str) { let _ = Command::new("kill").args([how, "--", &format!("-{pid}")]).stderr(Stdio::null()).status(); }
 
 /// Den Prozess und alles, was er gestartet hat, beenden: erst freundlich, nach zwei Sekunden hart
-fn kill(child: &mut Child) {
+pub(crate) fn kill(child: &mut Child) {
     #[cfg(windows)]
     let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &child.id().to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).no_window().status();
     #[cfg(not(windows))]
@@ -155,17 +155,29 @@ impl Drop for Run { fn drop(&mut self) { self.stop(); } }
 
 /// Stoppen, wenn sie zu diesem Projekt (und Agenten) gehört
 pub fn stop_for(app: &AppHandle, project: &Path, agent: Option<&str>) {
+    crate::tester::stop_for(app, project, agent);
     let p = app.state::<Preview>();
     let mut g = p.lock();
     if g.run.as_ref().is_some_and(|r| r.project == project && agent.is_none_or(|a| a == r.agent)) { g.run = None; }
 }
-pub fn stop_all(app: &AppHandle) { let p = app.state::<Preview>(); let mut g = p.lock(); g.ticket += 1; g.run = None; }
+/// Adresse der App, wenn sie für genau diesen Stand läuft
+pub(crate) fn running(app: &AppHandle, project: &Path, agent: &str, tree: &str) -> Option<String> {
+    let p = app.state::<Preview>();
+    let mut g = p.lock();
+    let r = g.run.as_mut().filter(|r| r.project == project && r.agent == agent && r.tree == tree)?;
+    r.check_end();
+    if r.ended.is_some() { return None; }
+    let o = r.output.lock().unwrap_or_else(|e| e.into_inner());
+    o.url.clone()
+}
+pub fn stop_all(app: &AppHandle) { crate::tester::app_gone(app); let p = app.state::<Preview>(); let mut g = p.lock(); g.ticket += 1; g.run = None; }
 
 #[tauri::command]
 pub async fn preview_start(app: AppHandle, root: State<'_, Root>, dir: String, agent: String, tree: String, command: String) -> Result<(), String> {
     if command.trim().is_empty() || command.len() > 2000 { return Err("Leerer oder zu langer Befehl.".into()); }
     let copy = crate::copies::copy_of(&app, &root, &dir, &agent)?;
     tauri::async_runtime::spawn_blocking(move || {
+        crate::tester::app_gone(&app);
         let state = app.state::<Preview>();
         // Die alte App zuerst stoppen: Windows gibt ihren Ordner sonst nicht frei
         let ticket = { let mut g = state.lock(); g.ticket += 1; g.run = None; g.ticket };

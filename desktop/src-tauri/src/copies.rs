@@ -107,6 +107,24 @@ impl Copy {
     fn base(&self) -> Result<String, String> { git(&self.project, &["rev-parse", "--verify", "-q", &self.base_ref()]).map_err(|_| "Die Arbeitskopie hat keinen Ausgangsstand.".to_string()) }
     fn set_base(&self, rev: &str) -> Result<(), String> { git(&self.project, &["update-ref", &self.base_ref(), rev]).map(|_| ()) }
 
+    /// Legt ein Bild vom Test (tester.rs) nach .lenzo/testbilder und gibt den Pfad in der Kopie zurück
+    pub(crate) fn give_picture(&self, name: &str, png: &[u8]) -> Result<String, String> {
+        let dir = self.path.join(".lenzo").join("testbilder");
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        // Der Agent könnte hier eine Verknüpfung nach aussen angelegt haben
+        let (real, home) = (dir.canonicalize().map_err(|e| e.to_string())?, self.path.canonicalize().map_err(|e| e.to_string())?);
+        if real != home.join(".lenzo").join("testbilder") { return Err("Der Ordner für Bilder zeigt aus der Kopie hinaus.".into()); }
+        // Bilder früherer Tests braucht er nicht mehr. Der Name beginnt mit der Zeit des Tests.
+        let run = name.split('-').next().unwrap_or(name);
+        for old in fs::read_dir(&real).into_iter().flatten().flatten() {
+            if !old.file_name().to_string_lossy().starts_with(run) { let _ = fs::remove_file(old.path()); }
+        }
+        let file = real.join(name);
+        let _ = fs::remove_file(&file);
+        fs::write(file, png).map_err(|e| e.to_string())?;
+        Ok(format!(".lenzo/testbilder/{name}"))
+    }
+
     /// Gehört der Ordner wirklich als Worktree zu diesem Projekt?
     fn exists(&self) -> bool {
         let common = |d: &Path| git(d, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok().and_then(|p| PathBuf::from(p).canonicalize().ok());
@@ -553,7 +571,7 @@ pub fn copy_take(app: AppHandle, root: State<Root>, dir: String, agent: String, 
     let c = copy_of(&app, &root, &dir, &agent)?;
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let conflicts = c.take(&tree)?;
-    if conflicts.is_empty() { crate::preview::stop_for(&app, &c.project, Some(&c.agent)); }
+    if conflicts.is_empty() { crate::preview::stop_for(&app, &c.project, Some(&c.agent)); crate::tester::forget(&app, &c.project, &c.agent); }
     Ok(conflicts)
 }
 
@@ -574,6 +592,7 @@ pub fn copy_discard(app: AppHandle, root: State<Root>, dir: String, agent: Strin
     let c = copy_of(&app, &root, &dir, &agent)?;
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     crate::preview::stop_for(&app, &c.project, Some(&c.agent));
+    crate::tester::forget(&app, &c.project, &c.agent);
     c.discard()
 }
 

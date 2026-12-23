@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { invoke } from "./invoke";
 import { loadProfiles } from "./agentProfiles";
+import { pickTester, type TestRun } from "./tester";
 import { copyDiff, type CopyChanges } from "./workCopy";
 import { alteredSince, copyCheck, copyClues, diffTooLong, findCheck, judge, loadKept, loadRule, packagesChanged, parseReview, pickReviewer, reviewPrompt, saveKept, saveRule, type Kept, type Proof, type Review } from "./proof";
 
@@ -70,13 +71,16 @@ export function useProof(root: string, agent: string, author: string, team: stri
         else put1({ state: "fehler", findings: [], note: "Die Antwort war nicht zu lesen." });
       } catch (e) { put1({ state: "fehler", findings: [], note: String(e) }); }
     },
+    /** Wer die App ausprobieren würde, und das Ergebnis davon (useTester.ts) */
+    tester: () => pickTester(loadProfiles(), team, agent),
+    setTest: (test: TestRun | null) => { if (now.current.test !== test) put({ test }); },
     setOpen: (open: string[]) => put({ open }),
     /** Der Agent darf pro Auftrag einmal von selbst nachbessern */
     mayRepair: () => !repaired.current,
     markRepair: () => { repaired.current = true; },
     newTask: () => { repaired.current = false; },
     /** Übernommen oder verworfen: das Ergebnis gehört zu nichts mehr */
-    clear: () => { run.current++; reading.current++; repaired.current = false; put({ proof: null, review: null, open: [] }); },
+    clear: () => { run.current++; reading.current++; repaired.current = false; put({ proof: null, review: null, open: [], test: null }); },
   };
 }
 export type ProofHandle = ReturnType<typeof useProof>;
