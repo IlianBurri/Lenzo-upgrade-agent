@@ -17,7 +17,8 @@ sicher durch Rechte und Freigaben, und nachvollziehbar.
 - **Neues Projekt ohne Ordnerwahl:** startet als Entwurf im Datenordner der App, der Ort kommt mit «Speichern unter».
 - **Rechte pro Agent** (Dateien, Befehle, Web, Apps: Nein, Fragen, Ja). Claude Code fragt die App vor jedem Werkzeug
   (`--permission-prompt-tool stdio`), Lenzo entscheidet oder zeigt eine Freigabe. Pushen, Veröffentlichen,
-  Löschen mit `rm -rf` und Ähnliches fragt immer. Codex kann nicht nachfragen: dort wirkt «Fragen» wie «Nein».
+  Löschen mit `rm -rf` und Ähnliches fragt immer. Bei Codex gilt dasselbe (über `codex app-server`).
+  Ausnahmen: eigene Regeln in Codex haben Vorrang (Lenzo weist darauf hin), und vor einer Websuche kann Codex nicht nachfragen.
 - **«Dein Buddy»**: ein persönlicher Agent oben in der Seitenleiste, beim ersten Start eingerichtet.
 - **Fenster statt Seiten** für Agenten-Chats, Bearbeiten und Einstellungen, mit verschwommenem Hintergrund.
 - **Browser** als eigenes Fenster der App (eingebettete Webviews liegen unter Linux falsch).

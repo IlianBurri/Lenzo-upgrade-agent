@@ -204,7 +204,7 @@ pub fn run() {
             claude::chat_stop,
             codex::codex_start,
             codex::codex_send,
-            codex::codex_stop,
+            codex::codex_respond, codex::codex_info, codex::codex_stop,
             skills::claude_skills,
             skills::install_claude_skill,
             wissen_tools::wissen_tool,

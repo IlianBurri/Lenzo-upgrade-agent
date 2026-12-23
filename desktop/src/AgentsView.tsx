@@ -124,7 +124,7 @@ export function AgentsView({ editRequest, onChange, onNew, onEdit, version = 0 }
               <input type="range" min={0} max={1} step={0.1} value={form.temperature} onChange={(e) => set("temperature", Number(e.target.value))} disabled={!showTemp} />
             </label>
             <textarea rows={3} placeholder={t("Rolle: Was macht dieser Agent, und worauf achtet er?")} value={form.role} onChange={(e) => set("role", e.target.value)} />
-            <PermsEditor value={form.perms} onChange={(v) => set("perms", v)} codex={form.provider === "codex-cli"} />
+            <PermsEditor value={form.perms} onChange={(v) => set("perms", v)} codex={form.provider === "codex-cli"} name={form.name} />
             <button>{editingId ? t("Änderungen speichern") : t("Agent anlegen")}</button>
             {error && <p className="error">{error}</p>}
           </form>
