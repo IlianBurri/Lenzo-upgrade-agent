@@ -3,6 +3,7 @@ import * as monaco from "monaco-editor";
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { loader } from "@monaco-editor/react";
 import { App } from "./App";
+import { Boundary } from "./Boundary";
 import { applyAppearance, loadAppearance } from "./appearance";
 import { initGlass } from "./glass";
 import "@fontsource-variable/geist";
@@ -34,4 +35,4 @@ try {
 
 applyAppearance(loadAppearance());
 void initGlass();
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Boundary part="Fenster" label="Lenzo" kind="ganz"><App /></Boundary>);

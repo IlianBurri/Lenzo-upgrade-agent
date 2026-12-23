@@ -80,6 +80,11 @@ pub fn term_resize(terms: State<Terms>, id: u32, rows: u16, cols: u16) -> Result
     t.master.resize(size(rows, cols)).map_err(|e| e.to_string())
 }
 
+/// Alle beenden: die Oberfläche hat neu geladen und kennt sie nicht mehr
+pub fn stop_all(terms: &Terms) {
+    for (_, mut t) in terms.map.lock().unwrap().drain() { let _ = t.child.kill(); }
+}
+
 #[tauri::command]
 pub fn term_stop(terms: State<Terms>, id: u32) {
     if let Some(mut t) = terms.map.lock().unwrap().remove(&id) {

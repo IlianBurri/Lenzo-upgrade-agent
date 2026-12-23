@@ -1,5 +1,6 @@
 // Aufbau: links die einzige Navigation (Sidebar.tsx), rechts davon Heute, die Welt, das Wissen oder das offene Projekt.
 // Mehrere Projekte können gleichzeitig offen sein (ProjectView), jedes mit eigenem Team und eigenen laufenden Agenten.
+import { Boundary } from "./Boundary";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "./invoke";
 import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
@@ -123,6 +124,7 @@ export function App() {
   const [profilesVersion, setProfilesVersion] = useState(0);
   // Einstellungen: eigenes Fenster über Lenzo
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [askGen, setAskGen] = useState(0);
   const [cloneOpen, setCloneOpen] = useState(false);
   // Startkarte «Lokaler Ordner»: der Ordner fächert sich beim Darüberfahren auf und öffnet sich beim Klick (rare/Folder.tsx)
   const [folderHover, setFolderHover] = useState(false);
@@ -534,7 +536,7 @@ export function App() {
   return (
     <div className={`shell${sidebarOpen ? "" : " no-sidebar"}${side === "rechts" ? " side-right" : ""}`} style={sideW ? ({ "--sidebar-w": `${sideW}px` } as React.CSSProperties) : undefined}>
       <aside className="sidebar" hidden={!sidebarOpen} ref={sideRef}>
-        <Sidebar page={page === "heute" || page === "welt" || page === "wissen" ? page : null} inbox={inbox.length} asks={inbox} onAsk={openInboxItem} projects={sideProjects}
+        <Boundary part="Seitenleiste" label={t("Die Seitenleiste")}><Sidebar page={page === "heute" || page === "welt" || page === "wissen" ? page : null} inbox={inbox.length} asks={inbox} onAsk={openInboxItem} projects={sideProjects}
           current={page === "project" && activeId ? { project: activeId, person: snap?.win ?? "" } : null}
           recent={recentClosed} side={side} dark={resolved === "dark"} showWissen={wissenOn()} showWelt={weltOn()}
           limits={<LimitsMini onOpen={() => openSettings("abo")} />} update={<UpdateButton compact />}
@@ -558,7 +560,7 @@ export function App() {
             if (!p) return void pickFolder(false);
             activate(p);
             handles.current[p.id]?.setTab("jobs");
-          }} />
+          }} /></Boundary>
       </aside>
 
       <main className="main" ref={mainRef}>
@@ -582,33 +584,38 @@ export function App() {
             <button aria-pressed={leftPage === "welt"} className={leftPage === "welt" ? "on" : ""} onClick={() => setPage("welt")}><Earth size={14} aria-hidden="true" />{t("Welt")}</button>
           </div>
         )}
-        {leftPage === "heute" && <Today projects={dashProjects} inbox={inbox} managerName={managerName} start={restoring ? null : start} onAnswer={answerInbox} onDecide={decideInbox} onOpenItem={openInboxItem}
+        {leftPage === "heute" && <Boundary part="Heute" label={t("Die Seite «{name}»", { name: t("Heute") })}><Today projects={dashProjects} inbox={inbox} managerName={managerName} start={restoring ? null : start} onAnswer={answerInbox} onDecide={decideInbox} onOpenItem={openInboxItem}
           onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => { const p = byId(id); if (p) openPerson(p, agent); }} onManager={(project, x, y) => setMenu({ x, y, project })}
-          onTask={(id, agent, text) => handles.current[id]?.ask(agent, text, "Dashboard")} />}
+          onTask={(id, agent, text) => handles.current[id]?.ask(agent, text, "Dashboard")} /></Boundary>}
         {leftPage === "welt" && (projects.length === 0 ? <div className="world-fail"><p>{t("Noch ist die Welt leer. Öffne ein Projekt, dann bekommt es hier seinen Ort.")}</p></div> : (
           <div className="world-page">
-            <Suspense fallback={<div className="world-load muted">{t("Die Welt wird aufgebaut…")}</div>}>
+            <Boundary part="Welt" label={t("Die Seite «{name}»", { name: t("Welt") })}><Suspense fallback={<div className="world-load muted">{t("Die Welt wird aufgebaut…")}</div>}>
               <WorldView projects={world} night={resolved === "dark"} visible onOpen={(id) => openFromDash(id)} onOpenAgent={(id, agent) => { const p = byId(id); if (p) openPerson(p, agent); }}
                 onAnswer={(id, text) => { const it = inbox.find((x) => x.id === id); if (it) answerInbox(it, text); }} onCards={() => setPage("heute")} />
-            </Suspense>
+            </Suspense></Boundary>
           </div>
         ))}
-        {leftPage === "agenten" && <AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} />}
+        {leftPage === "agenten" && <Boundary part="Agenten" label={t("Die Seite «{name}»", { name: t("Agenten") })}><AgentsView version={profilesVersion} onNew={() => setWizard({})} onEdit={(p) => setWizard({ edit: p })} onChange={setProfiles} /></Boundary>}
 
         {leftPage === "project" && !active && start}
         {leftPage === "project" && active && (() => {
           const sp = sideProjects.find((x) => x.id === active.id);
-          return sp && <ProjectBar project={sp} projects={sideProjects} person={snap?.win ?? ""} branch={snap?.branch} changed={snap?.changed}
-            onPerson={(id) => openPerson(active, id)} onProject={(id) => { const p = byId(id); if (p) activate(p); }} />;
+          return sp && <Boundary part="Projektleiste" label={t("Die Projektleiste")} kind="leiste" resetKey={active.id}><ProjectBar project={sp} projects={sideProjects} person={snap?.win ?? ""} branch={snap?.branch} changed={snap?.changed}
+            onPerson={(id) => openPerson(active, id)} onProject={(id) => { const p = byId(id); if (p) activate(p); }} /></Boundary>;
         })()}
 
         {projects.map((p) => (
-          <ProjectView key={p.id} ref={(h) => { handles.current[p.id] = h; }}
+          <div key={p.id} className="project-slot" hidden={!(p.id === activeId && leftPage === "project")}>
+          <Boundary part="Projekt" label={t("Das Projekt «{name}»", { name: snaps[p.id]?.name ?? folderName(p.root) })} kind="projekt"
+            onCrash={() => setSnaps((m) => (m[p.id] ? { ...m, [p.id]: { ...m[p.id], statuses: {} } } : m))}>
+          <ProjectView ref={(h) => { handles.current[p.id] = h; }}
             root={p.root} active={p.id === activeId && leftPage === "project"} initialAgent={p.initialAgent}
             profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} manager={managerFor(p.root)} onJoinTeam={(ids) => setTeams((t) => { let list = t[p.root] ?? []; for (const id of ids) list = addToTeam(p.root, id); return { ...t, [p.root]: list }; })} theme={resolved} usage={usage}
             onSnapshot={(s) => setSnaps((m) => ({ ...m, [p.id]: s }))}
             onMenu={(x, y, id) => setMenu({ x, y, project: p.id, id })} onClose={() => closeProject(p.id)} onNewProject={() => void newProject()}
             onMoved={(r) => moved(p.id, r)} onError={setError} onOpenSettings={openSettings} />
+          </Boundary>
+          </div>
         ))}
         </div>
         {/* Wissen bleibt geladen, wenn man kurz wegwechselt (Seite, Suche, offene Ordner) */}
@@ -616,28 +623,28 @@ export function App() {
           <div className="wissen-wrap" hidden={!wissenShown} ref={wissenRef} style={split && wissenW ? { flex: `0 0 ${wissenW}px` } : undefined}>
             {split && <Resizer label={t("Breite des Wissens")} min={320} max={Math.max(360, (mainRef.current?.getBoundingClientRect().width ?? 1200) - 320)} invert style={{ left: -4 }}
               get={() => wissenRef.current?.getBoundingClientRect().width ?? 500} set={setWissenW} onReset={() => setWissenW(null)} />}
-            <WissenView visible={wissenShown} />
+            <Boundary part="Wissen" label={t("Die Seite «{name}»", { name: t("Wissen") })}><WissenView visible={wissenShown} /></Boundary>
           </div>
         )}
         </div>
       </main>
 
-      <AskHost />
-      {paletteOpen && <CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} />}
+      <Boundary key={askGen} part="Rückfrage" label={t("Die Rückfrage")} onClose={(m) => { setError(m); setAskGen((n) => n + 1); }}><AskHost /></Boundary>
+      {paletteOpen && <Boundary part="Suche" label={t("Die Suche")} onClose={(m) => { setPaletteOpen(false); setError(m); }}><CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} /></Boundary>}
 
       {settingsOpen && (
         <div className="agent-layer open settings-layer">
           <div className="agent-backdrop" onClick={() => setSettingsOpen(false)} />
           <section className="agent-window settings-window" role="dialog" aria-modal="true" aria-label={t("Einstellungen")}>
             <button className="icon-btn settings-close" title={t("Schliessen (Esc)")} aria-label={t("Einstellungen schliessen")} onClick={() => setSettingsOpen(false)}><X size={16} /></button>
-            <Settings look={look} onLook={setLook} usage={usage} onUsage={changeUsage}
-              onWelcome={() => { setSettingsOpen(false); setSetup(true); }} />
+            <Boundary part="Einstellungen" label={t("Die Seite «{name}»", { name: t("Einstellungen") })}><Settings look={look} onLook={setLook} usage={usage} onUsage={changeUsage}
+              onWelcome={() => { setSettingsOpen(false); setSetup(true); }} /></Boundary>
           </section>
         </div>
       )}
-      {cloneOpen && <CloneDialog onClose={() => setCloneOpen(false)} onCloned={(path) => { setCloneOpen(false); void openPath(path, false); }} />}
+      {cloneOpen && <Boundary part="Klonen" label={t("Das Fenster")} onClose={(m) => { setCloneOpen(false); setError(m); }}><CloneDialog onClose={() => setCloneOpen(false)} onCloned={(path) => { setCloneOpen(false); void openPath(path, false); }} /></Boundary>}
       {wizard && (
-        <TeammateWizard welcome={wizard.welcome} personal={wizard.personal} edit={wizard.edit}
+        <Boundary part="Teamkollege" label={t("Das Fenster")} onClose={(m) => { setWizard(null); setError(m); }}><TeammateWizard welcome={wizard.welcome} personal={wizard.personal} edit={wizard.edit}
           onClose={() => { if (wizard.welcome) setOnboarded(); setWizard(null); }}
           onDone={(p) => {
             if (wizard.welcome) setOnboarded();
@@ -645,21 +652,21 @@ export function App() {
             setProfilesVersion((v) => v + 1);
             setWizard(null);
             if (!wizard.edit) pickAgent(p.id);
-          }} />
+          }} /></Boundary>
       )}
       {setup && (
-        <Onboarding look={look} onLook={setLook} onFinish={(r) => {
+        <Boundary part="Start" label={t("Das Fenster")} onClose={(m) => { setSetup(false); setError(m); }}><Onboarding look={look} onLook={setLook} onFinish={(r) => {
           setOnboarded();
           setSetup(false);
           setUsage(r.usage);
           setProfiles(loadProfiles());
           setProfilesVersion((v) => v + 1);
-        }} />
+        }} /></Boundary>
       )}
       {menu && (() => {
         const p = menu.project ? byId(menu.project) ?? null : null;
         const items = menu.id ? agentMenu(menu.id, p) : p ? projectMenu(p) : null;
-        return items && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />;
+        return items && <Boundary part="Menü" label={t("Das Menü")} onClose={(m) => { setMenu(null); setError(m); }}><ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} /></Boundary>;
       })()}
     </div>
   );

@@ -1101,6 +1101,8 @@ pre.diff .dl.meta { color: var(--muted); }
 .workbench.split .wissen-wrap { flex: 1; min-width: 0; }
 .workbench.split .wissen { grid-template-columns: 210px minmax(0, 1fr); }
 .workbench.split .wissen-links { display: none; }
+.project-slot { flex: 1; min-height: 0; display: flex; }
+.project-slot[hidden] { display: none; }
 .project-frame { flex: 1; min-height: 0; display: flex; }
 .project-frame[hidden] { display: none; }
 
@@ -2168,3 +2170,14 @@ textarea.exercise-gap { display: block; width: min(64ch, calc(100% - 40px)); mar
 .board-detail fieldset.decision.missing .segmented { outline: 1px solid var(--warn); outline-offset: 2px; border-radius: var(--radius); }
 .board-detail .decision button { padding: 4px 14px; }
 .decision-hint { color: var(--warn-text); font-size: 12px; }
+
+/* Absturzschutz (Boundary.tsx): steht dort, wo ein Bereich ausgefallen ist */
+.crash { display: grid; align-content: center; justify-items: start; gap: 10px; flex: 1; width: 100%; max-width: 480px; min-width: 0; box-sizing: border-box; margin: auto; padding: 24px; line-height: 1.55; overflow-wrap: anywhere; }
+.crash.whole { min-height: 100vh; }
+.crash.slim { flex: none; gap: 6px; margin: 0; padding: 10px 16px; max-width: none; border-bottom: 1px solid var(--line); }
+.crash > svg { color: var(--warn-text); }
+.crash > b { font-size: 15px; }
+.crash p { margin: 0; color: var(--muted); }
+.crash-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.crash-details { width: 100%; box-sizing: border-box; margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raised); color: var(--muted); font-family: var(--mono); font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; user-select: text; }
+.crash .crash-note { font-size: 12px; }
