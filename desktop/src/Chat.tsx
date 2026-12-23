@@ -1288,6 +1288,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         })}
         {openExercise >= 0 && exerciseCard(openExercise)}
         {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
+          task={items.filter((it) => it.kind === "user" && it.from !== "Lenzo").slice(-3).map((it) => it.text.slice(0, 4000)).join("\n\n")}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
           onNotes={(text, shown) => send(`${text}\n\n${lessonReminder}`, { text: "", n: 0, shown })}
           onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: t("{files} ins Projekt übernommen. Committen kannst du unter Git.", { files: filesLabel(n) }), ...(id ? { taken: id } : {}) })); log("erlaubt", t("{files} aus der Arbeitskopie übernommen", { files: filesLabel(n) })); onDoneRef.current(); onTakenRef.current?.(); }}

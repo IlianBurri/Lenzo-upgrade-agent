@@ -27,7 +27,7 @@ type Look = "ruhig" | "laeuft" | "gut" | "fragen" | "unklar";
 const SLOW = 20;
 
 /** Überschrift, Zusatz und Zeichen der Zeile. `tree`: der Stand, den die Karte gerade zeigt. */
-export function tryText(before: Before, run: RunStatus | null, tree: string, name: string): { look: Look; title: string; note: string } {
+export function tryText(before: Before, run: RunStatus | null, tree: string, name: string, tester = ""): { look: Look; title: string; note: string } {
   if (before.state === "vorbereiten") return { look: "laeuft", title: tr("App wird vorbereitet…"), note: "" };
   if (before.state === "fragen") return { look: "fragen",
     title: before.changed ? tr("Der Start-Befehl ist jetzt anders") : tr("Darf Lenzo die App starten?"),
@@ -42,7 +42,7 @@ export function tryText(before: Before, run: RunStatus | null, tree: string, nam
     ? { look: "gut", title: tr("App läuft"), note: [run.url, env].filter(Boolean).join(" · ") }
     : { look: "fragen", title: tr("App läuft mit einem älteren Stand"), note: tr("{name} hat seither weitergearbeitet. Starte neu, um das Neue zu sehen.", { name }) };
   if (run?.state === "beendet") return { look: "unklar", title: tr("App ist von selbst beendet"), note: join(tr("Der Grund steht meistens in der Ausgabe."), env) };
-  return { look: "ruhig", title: tr("Noch nicht ausprobiert"), note: tr("Startet die App aus der Kopie von {name}. Dein Projekt bleibt, wie es ist.", { name }) };
+  return { look: "ruhig", title: tr("Läuft die App auch wirklich?"), note: tr("Starte sie selbst oder lass {tester} sie durchklicken. Der Test braucht etwas vom Abo.", { tester }) };
 }
 
 export const startPreview = (dir: string, agent: string, tree: string, command: string) => invoke<void>("preview_start", { dir, agent, tree, command });

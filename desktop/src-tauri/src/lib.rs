@@ -25,6 +25,8 @@ mod proc;
 mod reader;
 mod skills;
 mod browsectl;
+mod shot;
+mod tester;
 mod routine;
 mod wiki;
 mod pairing;
@@ -42,7 +44,7 @@ mod board;
 
 /// Werkzeug-Modus für Claude Code: «lenzo-desktop --mcp google|microsoft|browser|wissen|obsidian» (ohne Fenster)
 pub fn mcp_stdio(provider: &str) {
-    match provider { "browser" => browsectl::run_stdio(), "wissen" => wissen_tools::run_stdio(), "obsidian" => obsidian::run_stdio(), p => wstools::run_stdio(p) }
+    match provider { "browser" => browsectl::run_stdio(browsectl::tools), "tester" => browsectl::run_stdio(tester::tools), "wissen" => wissen_tools::run_stdio(), "obsidian" => obsidian::run_stdio(), p => wstools::run_stdio(p) }
 }
 
 pub fn run() {
@@ -69,6 +71,7 @@ pub fn run() {
         .manage(slack::Bot::default())
         .manage(power::Awake::default())
         .manage(preview::Preview::default())
+        .manage(tester::Tester::default())
         .manage(net::Watch::default())
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
@@ -109,6 +112,12 @@ pub fn run() {
             preview::preview_start,
             preview::preview_stop,
             preview::preview_status,
+            tester::test_start,
+            tester::test_stop,
+            tester::test_status,
+            tester::test_show,
+            tester::test_shot,
+            tester::test_shot_for_agent,
             chats::chats_list,
             chats::chats_read,
             chats::chats_save,
@@ -237,7 +246,7 @@ pub fn run() {
         .expect("Lenzo Desktop konnte nicht starten")
         // Beim Beenden: die Energieeinstellung zurückstellen (Sleepless) und die App aus «Ausprobieren» stoppen
         .run(|app, event| match event {
-            tauri::RunEvent::Exit => { let _ = power::restore(app); preview::stop_all(app); }
+            tauri::RunEvent::Exit => { let _ = power::restore(app); tester::stop_all(app); preview::stop_all(app); }
             // Ein offenes Browserfenster hielte Lenzo sonst unsichtbar am Leben, samt der App aus «Ausprobieren»
             tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
             _ => {}

@@ -8,6 +8,7 @@ import { notesLabel, notesPrompt, notesShown, sameLine, type LineNote } from "./
 import { catchUpCopy, copyDiff, discardCopy, takeCopy, type CopyChanges } from "./workCopy";
 import { ProofRows } from "./ProofRows";
 import { TryRow } from "./TryRow";
+import { failed } from "./tester";
 import type { ProofHandle } from "./useProof";
 import { ask } from "./Ask";
 import { t } from "./i18n";
@@ -18,8 +19,10 @@ const SHOWN = 6;
 const kept = new Map<string, { tree: string; notes: LineNote[] }>();
 const keptNotes = (root: string, agent: string, tree: string) => { const k = kept.get(`${root}:${agent}`); return k?.tree === tree ? k.notes : []; };
 
-export function CopyCard({ root, agent, name, changes, proof, working, onAsk, onNotes, onTaken, onDiscarded, onCaughtUp, reload }: {
+export function CopyCard({ root, agent, name, changes, task, proof, working, onAsk, onNotes, onTaken, onDiscarded, onCaughtUp, reload }: {
   root: string; agent: string; name: string; changes: CopyChanges;
+  /** Deine letzten Aufträge an den Agenten */
+  task: string;
   proof: ProofHandle;
   /** Der Agent arbeitet gerade: dann nichts an ihn schicken */
   working: boolean;
@@ -64,7 +67,7 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
     if (!(await ask(t("Die Änderungen von {name} an {files} verwerfen? Dein Projekt bleibt, wie es ist.", { name, files: filesLabel(changes.files.length) }), { danger: true, ok: t("Verwerfen") }))) return;
     void act("discard", async () => { await discardCopy(root, agent); onDiscarded(); });
   };
-  const red = proof.kept.proof?.tree === changes.tree && proof.kept.proof.state === "rot";
+  const red = (proof.kept.proof?.tree === changes.tree && proof.kept.proof.state === "rot") || (proof.kept.test?.tree === changes.tree && failed(proof.kept.test).length > 0);
   const review = proof.kept.review?.tree === changes.tree ? proof.kept.review.state : null;
   const files = all ? changes.files : changes.files.slice(0, SHOWN);
   return (
@@ -85,7 +88,7 @@ export function CopyCard({ root, agent, name, changes, proof, working, onAsk, on
       </ul>
       {changes.files.length > SHOWN && <button type="button" className="copy-all" onClick={() => setAll(!all)}>{all ? "Weniger zeigen" : `${changes.files.length - SHOWN} weitere zeigen`}</button>}
       <ProofRows proof={proof} changes={changes} root={root} name={name} busy={working} onAsk={onAsk}>
-        <TryRow root={root} agent={agent} name={name} changes={changes} />
+        <TryRow root={root} agent={agent} name={name} changes={changes} task={task} proof={proof} busy={working} onAsk={onAsk} />
       </ProofRows>
       {error && <p className="copy-error" role="alert">{error}</p>}
       {conflicts.length > 0 ? (

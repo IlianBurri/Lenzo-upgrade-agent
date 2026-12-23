@@ -6,12 +6,14 @@ import { alteredSince, copyClues, loadRule, packagesChanged, saveRule } from "./
 import { findStart, previewStatus, startPreview, stopPreview, type Before, type RunStatus } from "./preview";
 import type { CopyChanges } from "./workCopy";
 
-export function usePreview(root: string, agent: string, changes: CopyChanges) {
+/** `onReady`: die App läuft und soll nicht dir gezeigt, sondern getestet werden (useTester.ts) */
+export function usePreview(root: string, agent: string, changes: CopyChanges, onReady: () => void) {
   const [before, setBefore] = useState<Before>({ state: "bereit" });
   const [run, setRun] = useState<RunStatus | null>(null);
   const [error, setError] = useState("");
   // Der erste Blick auf die App geht von selbst auf, aber nur nach einem Klick auf dieser Karte
-  const show = useRef(false), alive = useRef(true), turn = useRef(0);
+  const show = useRef(false), forTest = useRef(false), ready = useRef(onReady), alive = useRef(true), turn = useRef(0);
+  ready.current = onReady;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const open = useCallback((url: string) => { setError(""); invoke("browser_open", { url }).catch((e) => { if (alive.current) setError(String(e)); }); }, []);
@@ -20,7 +22,7 @@ export function usePreview(root: string, agent: string, changes: CopyChanges) {
     const s = await previewStatus(root, agent).catch(() => null);
     if (!alive.current || n !== turn.current) return;
     setRun(s);
-    if (s?.url && show.current) { show.current = false; open(s.url); }
+    if (s?.url && show.current) { show.current = false; if (forTest.current) ready.current(); else open(s.url); }
   }, [root, agent, open]);
   useEffect(() => { void look(); }, [look]);
   const active = !!run && run.state !== "beendet";
@@ -51,7 +53,13 @@ export function usePreview(root: string, agent: string, changes: CopyChanges) {
     } catch (e) { put({ state: "fehler", text: String(e) }); }
   };
   return {
-    before, run, error, start, open,
+    before, run, error, open,
+    /** Starten und dir zeigen */
+    start: (approved = "", force = false) => { forTest.current = false; return start(approved, force); },
+    /** Starten, wenn nötig, und dann testen lassen */
+    test: () => { forTest.current = true; if (run?.state === "laeuft" && run.tree === changes.tree) ready.current(); else void start(); },
+    /** Trotz neuer Pakete weiter, mit dem, was du vorhattest */
+    force: () => start("", true),
     allow: (always: boolean) => {
       if (before.state !== "fragen") return;
       if (always) saveRule(root, { ...loadRule(root, undefined, "start"), allowed: before.check.key }, undefined, "start");
