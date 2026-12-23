@@ -66,15 +66,19 @@ export function DownloadButton({ c, label, releases, className = "" }: Props) {
 
   const text = busy ? c.dl.busy : os ? c.dl.forOs.replace("{os}", osName(os)) : label;
 
+  // Der längste Text hält den Platz frei, damit der Knopf beim Erkennen des Systems nicht breiter wird
+  const wide = OSES.map((o) => c.dl.forOs.replace("{os}", osName(o))).sort((a, b) => b.length - a.length)[0];
+
   return (
     <>
       <span className={`lz-dl ${className}`} ref={box}>
-        <a className="lz-btn lz-btn--primary" href={releases} onClick={main} aria-busy={busy}>{text}</a>
-        {os !== undefined && (
-          <button type="button" className="lz-btn lz-btn--primary lz-dl__more" aria-label={c.dl.pick} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <Icon name="chevron" size={14} />
-          </button>
-        )}
+        <a className="lz-btn lz-btn--primary" href={releases} onClick={main} aria-busy={busy}>
+          <span className="lz-dl__label" data-wide={wide}>{text}</span>
+        </a>
+        {/* Von Anfang an da, damit nichts springt; wählbar, sobald das Skript läuft */}
+        <button type="button" disabled={os === undefined} className="lz-btn lz-btn--primary lz-dl__more" aria-label={c.dl.pick} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name="chevron" size={14} />
+        </button>
         {open && (
           <ul className="lz-dl__menu" role="menu">
             {OSES.map((o) => (

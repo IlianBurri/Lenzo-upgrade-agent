@@ -1,7 +1,7 @@
 // Die Startseite von Lenzo. Englisch unter /, Deutsch unter /de, Chinesisch unter /zh. Schlicht wie DeepSeek Harness:
 // Leiste, Titel links mit App-Fenster rechts, vier Karten, Was ist Lenzo, Loslegen, Fragen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
 // gebaut (AppMock.tsx), nicht fotografiert. Dunkel ist Standard. Licht nur hinter dem Titel, Glas in der Leiste und im App-Fenster davor.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { AppWindow, MockPart } from "./AppMock";
 import { COPY, LANGS, type Lang } from "./copy";
 import { DownloadButton } from "./DownloadButton";
@@ -36,7 +36,7 @@ function useTheme() {
 }
 
 /**
- * Ruhiges Einblenden beim Scrollen: Elemente mit data-reveal bekommen data-in, sobald sie ins Bild kommen.
+ * Ruhiges Einblenden beim Scrollen (nicht im Titelbereich, der ist sofort da): Elemente mit data-reveal bekommen data-in, sobald sie ins Bild kommen.
  * Nur wenn das Skript in index.html lz-motion gesetzt hat (keine reduzierte Bewegung); sonst ist alles sofort da.
  */
 function useReveal() {
@@ -113,16 +113,16 @@ export function Site({ lang }: { lang: Lang }) {
           {/* Links der Text, rechts die App in einem Fenster wie auf dem Mac, rechts leicht angeschnitten */}
           <div className="lz-wrap lz-hero__grid">
             <div className="lz-hero__text">
-              <span className="lz-badge" data-reveal>{c.hero.badge}</span>
-              <h1 id="lz-hero-title" data-reveal style={{ "--i": 1 } as CSSProperties}>{c.hero.title}</h1>
-              <p className="lz-hero__lead" data-reveal style={{ "--i": 2 } as CSSProperties}>{c.hero.lead}</p>
-              <div className="lz-hero__actions" data-reveal style={{ "--i": 3 } as CSSProperties}>
+              <span className="lz-badge">{c.hero.badge}</span>
+              <h1 id="lz-hero-title">{c.hero.title}</h1>
+              <p className="lz-hero__lead">{c.hero.lead}</p>
+              <div className="lz-hero__actions">
                 <DownloadButton c={c} label={c.hero.download} releases={DOWNLOAD} />
                 <a className="lz-btn lz-btn--ghost" href={REPO}><GitHubMark /> {c.hero.github}</a>
               </div>
-              <p className="lz-hero__note" data-reveal style={{ "--i": 3 } as CSSProperties}>{c.hero.note}</p>
+              <p className="lz-hero__note">{c.hero.note}</p>
             </div>
-            <div className="lz-hero__shot" data-reveal style={{ "--i": 4 } as CSSProperties}>
+            <div className="lz-hero__shot">
               <AppWindow ui={c.ui} label={c.hero.alt} />
             </div>
           </div>

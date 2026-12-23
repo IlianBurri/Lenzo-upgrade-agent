@@ -52,6 +52,8 @@ function Datenschutz() {
         Wir werten sie nicht aus. Das gilt auch, wenn du das Installationsskript oder Lenzo im Terminal hier
         herunterlädst. Schriften und Bilder kommen von lenzo.fun selbst, nicht von fremden Servern.</p>
       <p>Die Website setzt keine Cookies. Im Speicher deines Browsers liegt nur deine Wahl zwischen hell und dunkel.</p>
+      <p>Wenn du den Download der Desktop-App startest, fragt dein Browser bei GitHub (USA) nach der neuesten Version
+        und lädt die Datei von dort. GitHub sieht dabei deine IP-Adresse. Beim blossen Öffnen der Seite passiert das nicht.</p>
 
       <h2>Desktop-App und Terminal</h2>
       <p>Beide laufen auf deinem Rechner und schicken Lenzo nichts. Projekte, Code, Chats, Einstellungen und
