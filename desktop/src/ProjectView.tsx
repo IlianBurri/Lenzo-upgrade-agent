@@ -1,6 +1,7 @@
 // Ein offenes Projekt: in der Mitte das Gespräch (allgemeiner Chat oder ein Agent), rechts bei Bedarf Plan, Code, Browser und der Rest.
 // Mehrere Projekte können gleichzeitig offen sein. Nicht sichtbare bleiben geladen, ihre Agenten arbeiten weiter.
 // Die Seitenleiste (App) bekommt den Zustand über `onSnapshot` und steuert über die Methoden des Handles.
+import { Boundary } from "./Boundary";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
@@ -536,8 +537,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   }, [root]);
 
   const openChat = (id: string) => { setChats((c) => (c.includes(id) ? c : [...c, id])); setWin(id); uncover(); };
-  const closeChat = (id: string) => {
-    // Arbeitete der Agent an einem Auftrag, erfährt der Auftraggeber, dass er abgebrochen wurde
+  // Arbeitete der Agent an einem Auftrag, erfährt der Auftraggeber, dass er abgebrochen wurde
+  const abortWork = (id: string) => {
     const from = workingFor[id];
     if (from) {
       setWorkingFor((w) => { const { [id]: _, ...rest } = w; return rest; });
@@ -545,6 +546,13 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       if (from.startsWith(BOARD_FROM)) { const name = from.slice(BOARD_FROM.length); void boardEdit((f) => (f[name] === undefined ? {} : { [name]: resetCard(f[name]) })).catch(() => {}); }
       else if (chats.includes(from)) giveTask(from, { text: `${chatName(id)} wurde beendet, bevor der Auftrag fertig war.`, fromName: chatName(id) });
     }
+  };
+  // Der Chat ist bei der Anzeige ausgefallen (Boundary.tsx), sein Agent wurde dabei angehalten. «Nochmals versuchen» soll
+  // denselben Chat öffnen, darum gilt er nicht mehr als neu.
+  const chatCrashed = (id: string) => { abortWork(id); setStatus(id, "fehler"); setFreshChats((f) => ({ ...f, [id]: false })); };
+  const newSession = (id: string) => { setFreshChats((f) => ({ ...f, [id]: true })); setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); };
+  const closeChat = (id: string) => {
+    abortWork(id);
     setChats((c) => c.filter((x) => x !== id));
     setFreshChats((f) => ({ ...f, [id]: false }));
     // Arbeitskopie aufräumen, wenn nichts offen ist (der Prozess des Agenten braucht einen Moment, bis er weg ist)
@@ -689,7 +697,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     openChat,
     closeChat,
     stop: (id) => setStops((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 })),
-    newChat: (id) => { setFreshChats((f) => ({ ...f, [id]: true })); setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); if (id) openChat(id); },
+    newChat: (id) => { newSession(id); if (id) openChat(id); },
     ask: (id, text, from) => {
       if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
       giveTask(id, { text, fromName: from });
@@ -803,42 +811,46 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           </button>
         )}
         {coOpen && coRef.current && active && (
-          <CoEditor key={coOpen.path} co={coRef.current.co} title={coOpen.title} path={coOpen.path} host={coOpen.host} isHost={coOpen.isHost} theme={theme}
+          <Boundary part="Gemeinsamer Text" label={t("Das Fenster")} onClose={(m) => { closeCo(); onError(m); }}><CoEditor key={coOpen.path} co={coRef.current.co} title={coOpen.title} path={coOpen.path} host={coOpen.host} isHost={coOpen.isHost} theme={theme}
             saved={coSaved} onClose={closeCo}
             onSaveMine={async (text) => {
               if (coOpen.path.endsWith(".json")) { try { JSON.parse(text); } catch { throw new Error(t("Das JSON ist gerade unvollständig. Kurz warten, dann nochmal.")); } }
               await invoke("write_file", { path: `${root}/${coOpen.path}`, content: text });
-            }} />
+            }} /></Boundary>
         )}
         {changesOpen && active && (
-          <ChangesView myName={loadUser().name} mine={gitNow?.isRepo ? { branch: gitNow.branch, files: myFiles } : null} others={teamChanges}
-            overlaps={overlap} diff={diff} onDiff={askDiff} onBranch={ownBranch} onClose={() => setChangesOpen(false)} />
+          <Boundary part="Team-Änderungen" label={t("Das Fenster")} onClose={(m) => { setChangesOpen(false); onError(m); }}><ChangesView myName={loadUser().name} mine={gitNow?.isRepo ? { branch: gitNow.branch, files: myFiles } : null} others={teamChanges}
+            overlaps={overlap} diff={diff} onDiff={askDiff} onBranch={ownBranch} onClose={() => setChangesOpen(false)} /></Boundary>
         )}
         {remoteWin && active && (() => {
           const r = remote.find((x) => x.member === remoteWin.member);
           const agent = r?.agents.find((a) => a.id === remoteWin.agent);
-          return <RemoteChat key={`${remoteWin.member}:${remoteWin.agent}:${mirrorV}`} owner={r?.name ?? "Teammitglied"} online={r?.online ?? false}
+          return <Boundary part="Chat im Team" label={t("Das Fenster")} onClose={(m) => { setRemoteWin(null); onError(m); }}><RemoteChat key={`${remoteWin.member}:${remoteWin.agent}:${mirrorV}`} owner={r?.name ?? "Teammitglied"} online={r?.online ?? false}
             agent={agent ?? { id: remoteWin.agent, name: remoteWin.agent ? "Agent" : "Allgemein", status: "bereit" }}
-            items={mirror.current.chat(remoteWin.member, remoteWin.agent)} onClose={() => setRemoteWin(null)} />;
+            items={mirror.current.chat(remoteWin.member, remoteWin.agent)} onClose={() => setRemoteWin(null)} /></Boundary>;
         })()}
-        {liveOpen && <LiveTeamPanel live={live} projectName={folderName(root)} onClose={() => setLiveOpen(false)} />}
+        {liveOpen && <Boundary part="Team" label={t("Das Fenster")} onClose={(m) => { setLiveOpen(false); onError(m); }}><LiveTeamPanel live={live} projectName={folderName(root)} onClose={() => setLiveOpen(false)} /></Boundary>}
         <div key={chatGen[""] ?? 0} className="talk-chat" hidden={!!win}>
+          <Boundary part="Chat" label={t("Der allgemeine Chat")} kind="chat" scope={root} onNew={() => newSession("")} onCrash={() => chatCrashed("")}>
           <Chat {...chatProps} fresh={!!freshChats[""]} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
             visible={active && !win && !covered} onStatus={(st) => setStatus("", st)} where={draft ? place : undefined} tools={win ? undefined : talkTools("")} notice={!win && notice}
             onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
+          </Boundary>
         </div>
         {agentChats.map((id) => {
           const urls = pages[id] ?? [];
           return (
             <section key={`${id}:${chatGen[id] ?? 0}`} className="talk-chat" hidden={win !== id} aria-label={t("Chat mit {name}", { name: chatName(id) })}>
+              <Boundary part="Chat" label={t("Der Chat mit {name}", { name: chatName(id) })} kind="chat" scope={root} name={chatName(id)} onNew={() => newSession(id)} onCrash={() => chatCrashed(id)}>
               <Chat {...chatProps}
                 runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
                 onJoinTeam={(names) => joinFromManager(id, names)} where={draft ? place : undefined} tools={win === id ? talkTools(id) : undefined} notice={win === id && notice} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
                 visible={active && win === id && !covered} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
                 fixedProfile={id} fresh={!!freshChats[id]} stopRequest={stops[id] ?? 0} onOpenPlan={() => setProjectTab("plan")} onItems={(it) => shareItems(id, it)}
                 onCard={(o) => addOffer(o, id)} onTaken={() => cardsTaken(id)} />
+              </Boundary>
               {/* Hat der Agent Seiten geöffnet, stehen sie neben dem Gespräch, solange rechts nichts anderes offen ist */}
-              {urls.length > 0 && !readerHidden[id] && !panelOpen && <AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} />}
+              {urls.length > 0 && !readerHidden[id] && !panelOpen && <Boundary part="Seiten des Agenten" label={t("Das Fenster")} onClose={(m) => { setReaderHidden((h) => ({ ...h, [id]: true })); onError(m); }}><AgentReader urls={urls} onHide={() => setReaderHidden((h) => ({ ...h, [id]: true }))} /></Boundary>}
             </section>
           );
         })}
@@ -853,6 +865,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           {!narrow && <button className="icon-btn" title={wide ? t("Gespräch wieder zeigen") : t("Ganze Breite")} aria-label={t("Ganze Breite")} aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}</button>}
           <button className="icon-btn" title={narrow ? t("Zurück zum Gespräch") : t("Rechte Seite schliessen")} aria-label={t("Rechte Seite schliessen")} onClick={() => { setProjectTab("chat"); setWide(false); }}><X size={16} aria-hidden="true" /></button>
         </header>
+        <Boundary part={`Bereich ${projectTab}`} label={t("Der Bereich «{name}»", { name: [...MAIN_AREAS, ...MORE_AREAS].find(([id]) => id === projectTab)?.[1] ?? "" })} resetKey={projectTab}>
         {projectTab === "plan" && (
           <div className="project-body">
             {bauplan && isComplete(bauplan) && planView === "doc"
@@ -915,13 +928,16 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           </div>
         )}
 
+        </Boundary>
+
         {/* Bleibt geladen, damit der Verlauf beim Reiterwechsel erhalten bleibt */}
         <div className="project-body" hidden={projectTab !== "browser"}>
-          <Browser follow={follow} />
+          <Boundary part="Browser" label={t("Der Bereich «{name}»", { name: "Browser" })}><Browser follow={follow} /></Boundary>
         </div>
 
         {(projectTab === "code" || showTerm) && (
           <div className="code" hidden={projectTab !== "code"} style={treeW ? ({ "--tree-w": `${treeW}px` } as React.CSSProperties) : undefined}>
+            <Boundary part="Code" label={t("Der Bereich «{name}»", { name: "Code" })}>
             <Resizer label={t("Breite des Dateibaums")} min={160} max={520} style={{ left: `calc(var(--tree-w, 230px) - 4px)` }}
               get={() => treeW ?? 230} set={setTreeW} onReset={() => setTreeW(null)} />
             <aside className="code-tree">
@@ -1009,6 +1025,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
               {showTerm && <Terminal key={termCommand?.n ?? 0} root={root} command={termCommand?.cmd} to={win ? chatName(win) : "den Chat"}
                 onSend={planMissing ? undefined : (text) => { giveTask(win ?? "", { text: terminalPrompt(text), shown: terminalShown(text) }); uncover(); }} />}
             </section>
+            </Boundary>
           </div>
         )}
       </section>

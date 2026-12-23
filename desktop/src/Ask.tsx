@@ -17,12 +17,15 @@ export const askText = (text: string, placeholder?: string) =>
 /** Einmal in der App einhängen */
 export function AskHost() {
   const [req, setReq] = useState<Request | null>(null);
+  const reqRef = useRef(req);
+  reqRef.current = req;
   const [value, setValue] = useState("");
   const okRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     show = (r) => { setValue(""); setReq((old) => { old?.done(null); return r; }); };
-    return () => { show = null; };
+    // Fällt die Rückfrage aus, gilt sie als abgebrochen: sonst wartete der Auftrag für immer
+    return () => { show = null; reqRef.current?.done(null); };
   }, []);
   useEffect(() => {
     if (!req) return;

@@ -139,6 +139,11 @@ pub fn codex_send(app: AppHandle, sessions: State<Sessions>, id: u32, text: Stri
     Ok(())
 }
 
+/// Alle beenden: die Oberfläche hat neu geladen und kennt sie nicht mehr
+pub fn stop_all(sessions: &Sessions) {
+    for (_, mut c) in sessions.map.lock().unwrap().drain() { if let Some(mut p) = c.child.take() { let _ = p.kill(); let _ = p.wait(); } }
+}
+
 #[tauri::command]
 pub fn codex_stop(sessions: State<Sessions>, id: u32) {
     if let Some(mut chat) = sessions.map.lock().unwrap().remove(&id) {

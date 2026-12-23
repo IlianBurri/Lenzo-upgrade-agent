@@ -73,6 +73,17 @@ pub fn run() {
         .manage(preview::Preview::default())
         .manage(tester::Tester::default())
         .manage(net::Watch::default())
+        // Lädt die Oberfläche neu (Sprache gewechselt, Absturzschutz), kennt sie die laufenden Agenten und Terminals nicht mehr.
+        // Ohne das arbeiteten sie unsichtbar weiter. Der Chat zeigt danach «Unterbrochen».
+        .on_page_load(|w, p| if w.label() == "main" && p.event() == tauri::webview::PageLoadEvent::Started {
+            use tauri::Manager;
+            claude::stop_all(&w.state::<claude::Sessions>());
+            codex::stop_all(&w.state::<codex::Sessions>());
+            term::stop_all(&w.state::<term::Terms>());
+            // Sonst nähme das Mikrofon weiter auf
+            let _ = dictate::dictate_cancel(w.state());
+            tester::reloaded(w.app_handle());
+        })
         .setup(|app| { glass::apply(app); browsectl::start_bridge(app.handle().clone()); Ok(()) })
         .invoke_handler(tauri::generate_handler![
             lang::set_lang,

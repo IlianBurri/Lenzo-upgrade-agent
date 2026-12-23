@@ -133,6 +133,11 @@ pub fn chat_respond(sessions: State<Sessions>, id: u32, request_id: String, allo
     writeln!(s.stdin, "{msg}").and_then(|_| s.stdin.flush()).map_err(|e| e.to_string())
 }
 
+/// Alle beenden: die Oberfläche hat neu geladen und kennt sie nicht mehr
+pub fn stop_all(sessions: &Sessions) {
+    for (_, mut s) in sessions.map.lock().unwrap().drain() { let _ = s.child.kill(); let _ = s.child.wait(); }
+}
+
 #[tauri::command]
 pub fn chat_stop(sessions: State<Sessions>, id: u32) {
     if let Some(mut s) = sessions.map.lock().unwrap().remove(&id) {

@@ -124,9 +124,12 @@ pub fn stop_all(app: &AppHandle) {
     if old.is_some() { close_window(app); }
 }
 /// Ohne App kein Test: ein fertiges Ergebnis bleibt, ein laufender Test gilt als nicht abgeschlossen
-pub fn app_gone(app: &AppHandle) {
+pub fn app_gone(app: &AppHandle) { abort(app, "Die App wurde während des Tests beendet."); }
+/// Die Oberfläche hat neu geladen: ihre Agenten sind angehalten, also auch der Tester
+pub fn reloaded(app: &AppHandle) { abort(app, "Der Test wurde angehalten, weil Lenzo neu geladen hat."); }
+fn abort(app: &AppHandle, note: &str) {
     let token = app.state::<Tester>().lock().run.as_ref().map(|r| r.token.clone());
-    if let Some(t) = token { end(app, &t, "abgebrochen", "Die App wurde während des Tests beendet."); }
+    if let Some(t) = token { end(app, &t, "abgebrochen", note); }
 }
 
 fn shots(app: &AppHandle, project: &Path, agent: &str) -> Result<PathBuf, String> {
