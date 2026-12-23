@@ -258,7 +258,7 @@ export function TeammateWizard({ welcome = false, personal = false, edit, onDone
                 </select>
               </div>
               <div className="pref-row"><span>{t("Modell")}</span><ModelPicker agent={agentKind} value={model} onChange={setModel} /></div>
-              <PermsEditor value={perms} onChange={setPerms} codex={provider === "codex-cli"} />
+              <PermsEditor value={perms} onChange={setPerms} codex={provider === "codex-cli"} name={displayName} />
               <div className="pref-row">
                 <span>{t("Tagesbudget")}</span>
                 <label className="budget-input">$<input type="number" min={0} step={0.5} value={budget} placeholder={t("ohne Grenze")} onChange={(e) => setBudget(e.target.value)} aria-label={t("Tagesbudget in Dollar")} /></label>

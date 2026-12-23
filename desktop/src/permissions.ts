@@ -95,7 +95,15 @@ export function decide(perms: Perms, tool: string, input: unknown): Decision {
 /** Kurzer Satz für die Freigabe-Karte: «Befehl ausführen: npm install» */
 function describeRaw(tool: string, input: any): { title: string; detail: string } {
   const kind = classify(tool, input);
-  if (tool === "Bash") return { title: kind === "kritisch" ? "Wichtiger Befehl" : "Befehl ausführen", detail: String(input?.command ?? "") };
+  if (tool === "Bash") return { title: kind === "kritisch" ? "Wichtiger Befehl" : "Befehl ausführen", detail: `${input?.command ?? ""}${input?.cwd ? `\n(im Ordner ${input.cwd})` : ""}` };
+  // Codex ändert mehrere Dateien in einem Schritt (codexApprovals.ts)
+  if (FILES.has(tool) && Array.isArray(input?.files)) {
+    const files: { path: string; neu?: boolean; weg?: boolean }[] = input.files;
+    return {
+      title: files.length === 1 ? (files[0].neu ? "Datei schreiben" : files[0].weg ? "Datei löschen" : "Datei ändern") : files.length ? `${files.length} Dateien ändern` : "Dateien ändern",
+      detail: files.map((f) => `${f.path}${files.length > 1 && f.neu ? " (neu)" : files.length > 1 && f.weg ? " (gelöscht)" : ""}`).join("\n"),
+    };
+  }
   if (FILES.has(tool)) return { title: tool === "Write" ? "Datei schreiben" : "Datei ändern", detail: String(input?.file_path ?? input?.notebook_path ?? "") };
   if (tool === "WebFetch") return { title: "Webseite abrufen", detail: String(input?.url ?? "") };
   if (tool === "WebSearch") return { title: "Im Web suchen", detail: String(input?.query ?? "") };
@@ -142,7 +150,13 @@ export function blockedTools(perms: Perms): string[] {
   return out;
 }
 
-/** Codex fragt nicht nach: «Fragen» wirkt dort wie «Nein», «Ja» bei Dateien und Befehlen öffnet die Sandbox */
+/**
+ * Darf ein erlaubter Schritt von Codex auch wirklich etwas bewirken? In der Absperrung von Codex scheitert zum Beispiel jedes
+ * `npm install`, obwohl du es erlaubt hast. Sicher ist das nur, weil Lenzo dort jeden Schritt einzeln entscheidet.
+ */
+export const codexFull = (perms: Perms, plan: boolean) => !plan && perms.dateien !== "aus" && perms.befehle !== "aus";
+
+/** Nur für ein altes Codex, das nicht nachfragen kann: «Fragen» wirkt dort wie «Nein», «Ja» bei Dateien und Befehlen öffnet die Sandbox */
 export function codexSandbox(perms: Perms): "read-only" | "workspace-write" | "full" {
   if (perms.dateien === "frei" && perms.befehle === "frei") return "full";
   return perms.dateien === "frei" ? "workspace-write" : "read-only";

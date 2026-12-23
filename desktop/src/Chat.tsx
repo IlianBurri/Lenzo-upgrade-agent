@@ -19,7 +19,8 @@ import { installSkills } from "./skillInstall";
 import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, saveProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
 import { TOOLS, WEB_TOOLS, WISSEN_TOOLS, applyEdit, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
 import { wissenOn } from "./wissenFlag";
-import { BROWSER, blockedTools, browserCritical, classify, codexSandbox, decide, describe, permsOf } from "./permissions";
+import { BROWSER, blockedTools, browserCritical, classify, codexFull, codexSandbox, decide, describe, permsOf } from "./permissions";
+import { readAsk, ruleSummary, toExecEvent, type CodexRule } from "./codexApprovals";
 import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
@@ -77,7 +78,7 @@ export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" |
 const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
-type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean };
+type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean; reason?: string; once?: boolean; codex?: { sid: number; id: string } };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
 export type { ChatStatus } from "./chatStatus";
 export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: t("Bereit"), denkt: t("Denkt nach"), schreibt: t("Schreibt"), arbeitet: t("Arbeitet"), wartet: t("Wartet"), freigabe: t("Wartet auf dich"), fertig: t("Fertig"), fehler: t("Fehler") };
@@ -239,18 +240,28 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Offene Freigaben, die auch das Handy kennt (remote.ts)
   const remoteIds = useRef(new Set<string>());
   const projectName = () => root.split(/[\\/]/).filter(Boolean).pop() ?? root;
+  // Codex zählt seine Fragen in jeder Runde neu: beantwortet wird nur, was in dieser Runde noch offen ist
+  const codexOpen = useRef(new Map<string, string>());
+  const codexFiles = useRef(new Map<string, unknown>());
+  /** Antwort an den laufenden Agenten (Claude Code oder Codex) */
+  const answer = (a: Approval, allow: boolean, message = "") => {
+    if (a.codex && !codexOpen.current.delete(a.requestId)) return;
+    (a.codex
+      ? invoke("codex_respond", { id: a.codex.sid, requestId: a.codex.id, allow })
+      : invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow, input: a.input, message }))
+      .catch((err) => push({ kind: "error", text: String(err) }));
+  };
   const respond = (a: Approval, allow: boolean, always = false) => {
     withdrawApproval(a.requestId);
     remoteIds.current.delete(a.requestId);
-    if (always && !a.critical) sessionAllowed.current.add(a.tool);
+    if (always && !a.critical && !a.once) sessionAllowed.current.add(a.tool);
     setApprovals((list) => list.filter((x) => x.requestId !== a.requestId));
     push({ kind: allow ? "granted" : "denied", text: `${allow ? t("Erlaubt") : t("Abgelehnt")}${always && !a.critical ? ` ${t("(für diese Sitzung)")}` : ""}: ${a.title}  ${a.detail}` });
     log(allow ? "erlaubt" : "abgelehnt", `${a.title}: ${a.detail}${always && !a.critical ? ` ${t("(für diese Sitzung)")}` : ""} · ${t("von dir")}`);
     if (allow && a.tool === "WebFetch" && typeof (a.input as { url?: unknown })?.url === "string") onBrowseRef.current?.((a.input as { url: string }).url);
     const waiting = apiAsk.current.get(a.requestId);
     if (waiting) { apiAsk.current.delete(a.requestId); waiting(allow); return; }
-    invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow, input: a.input, message: allow ? "" : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst." })
-      .catch((err) => push({ kind: "error", text: String(err) }));
+    answer(a, allow, allow ? "" : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst.");
   };
   // Browser-Klicks und -Eingaben: erst nachsehen, was das Element ist (Kaufen, Senden, Anmelden fragt immer)
   const enrichBrowser = async (tool: string, input: any) => {
@@ -282,11 +293,34 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Zurück an Claude Code geht die Eingabe unverändert, die Prüfung sieht die ergänzte
     const view = await enrichBrowser(tool, req.input ?? {});
     const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, view), critical: classify(tool, view) === "kritisch" };
-    let d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, view);
-    if (d === "ask" && !a.critical && await autoReview(tool, view)) {
-      invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow: true, input: a.input, message: "" }).catch((err) => push({ kind: "error", text: String(err) }));
-      return;
-    }
+    const d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, view);
+    await settle(a, d, view);
+  };
+  /** Codex fragt vor jedem Schritt. Gleiche Entscheidung wie bei Claude, nur das Lesen erkennt Lenzo selbst. */
+  const onCodexAsk = async (m: any) => {
+    if (sid.current === null) return;
+    const ask = readAsk(m, (id) => codexFiles.current.get(id), workDir.current);
+    // Codex kann einen Befehl ohne Absperrung verlangen, und das steht nicht in der Frage. Sind Dateien gesperrt, entscheidest darum du.
+    if (ask.tool === "Bash" && permsRef.current.dateien === "aus") ask.force = true;
+    const id = JSON.stringify(m.id);
+    const a: Approval = {
+      requestId: `codex-${sid.current}-${id}-${crypto.randomUUID()}`, codex: { sid: sid.current, id }, tool: ask.tool, input: ask.input, ...describe(ask.tool, ask.input),
+      critical: classify(ask.tool, ask.input) === "kritisch", reason: ask.reason && redact(ask.reason), once: ask.force,
+    };
+    codexOpen.current.set(a.requestId, id);
+    let d = sessionAllowed.current.has(a.tool) && !a.critical ? "allow" as const : decide(permsRef.current, a.tool, a.input);
+    if (d === "allow" && ask.force) d = "ask";
+    // «Nur planen», und ein Befehl soll die Absperrung verlassen, die deine Rechte verlangen
+    if (mode === "plan" || ask.retry) d = "deny";
+    else if (ask.read) { answer(a, true); return; }
+    await settle(a, d, a.input);
+  };
+  /** Entscheid umsetzen: antworten, vorher den Prüfer fragen oder dir die Karte zeigen */
+  const settle = async (a: Approval, d: "allow" | "deny" | "ask", view: any) => {
+    const tool = a.tool;
+    if (d === "ask" && !a.critical && !a.once && await autoReview(tool, view)) { answer(a, true); return; }
+    // Während der Prüfung gestoppt oder abgestürzt
+    if (a.codex && !codexOpen.current.has(a.requestId)) return;
     if (d === "ask") {
       setApprovals((list) => [...list, a]);
       remoteIds.current.add(a.requestId);
@@ -295,8 +329,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     else {
       if (d === "deny") push({ kind: "denied", text: `${t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}` });
       log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(tool) ? t("für diese Sitzung erlaubt") : t("nach den Rechten")}`);
-      invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow: d === "allow", input: a.input, message: d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "" })
-        .catch((err) => push({ kind: "error", text: String(err) }));
+      answer(a, d === "allow", d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "");
     }
   };
   const appendText = (t: string) =>
@@ -572,6 +605,13 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const handleCodex = (line: string) => {
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
+    if (e.method) {
+      if (e.id !== undefined) { void onCodexAsk(e); return; }
+      if (e.method === "serverRequest/resolved") { closeCodexAsks(JSON.stringify(e.params?.requestId)); return; }
+      if (e.method === "item/started" && e.params?.item?.type === "fileChange") codexFiles.current.set(String(e.params.item.id), e.params.item.changes);
+      e = toExecEvent(e, session.current?.id);
+      if (!e) return;
+    }
     const item = e.item;
     if (e.type === "thread.started" && typeof e.thread_id === "string") session.current = { provider: "codex", profile: profileIdRef.current, id: e.thread_id };
     if (e.type === "item.started") {
@@ -589,7 +629,17 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       push({ kind: "error", text: String(e.error?.message ?? e.message ?? item?.message ?? "Fehler") });
     }
   };
+  /** Karten zu Fragen, die Codex nicht mehr stellt (ohne `id`: alle, die Runde ist vorbei) */
+  const closeCodexAsks = (id?: string) => {
+    const gone = [...codexOpen.current].filter(([, raw]) => id === undefined || raw === id).map(([key]) => key);
+    for (const key of gone) { codexOpen.current.delete(key); remoteIds.current.delete(key); withdrawApproval(key); }
+    if (gone.length) setApprovals((list) => list.filter((a) => !gone.includes(a.requestId)));
+  };
+  /** Einmal pro Chat sagen, wo Codex nicht nachfragt */
+  const codexNote = (text: string) => setItems((list) => list.some((i) => i.kind === "note" && i.text === text) ? list : [...list, { kind: "note", text, at: Date.now() }]);
   const codexTurnEnd = (ok: boolean) => {
+    closeCodexAsks();
+    codexFiles.current.clear();
     setBusy(false);
     finishTurn(ok);
     if (!ok && !turnError.current) push({ kind: "error", text: t("Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?") });
@@ -829,6 +879,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       remoteIds.current.clear();
       withdrawAsks();
       sessionAllowed.current.clear();
+      codexOpen.current.clear();
+      codexFiles.current.clear();
     };
     void Promise.allSettled([
       invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; }),
@@ -853,7 +905,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     let cancelled = false;
     let starting: Promise<number> | null = null;
     const cmd = CMD[agent];
-    const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean }>(cmd.event, ({ payload: p }) => {
+    const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean; tooOld?: boolean; rules?: CodexRule[] }>(cmd.event, ({ payload: p }) => {
       if (p.id !== id) return;
       if (p.line) (agent === "codex" ? handleCodex : handleClaude)(p.line);
       else if (p.turnEnd) {
@@ -866,6 +918,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
           resendRef.current();
         }, 250);
       }
+      else if (p.tooOld) codexNote(`${t("Dein Codex kann noch nicht nachfragen")}. ${t("«Fragen» wirkt darum wie «Nein». Aktualisiere Codex, dann fragt {name} dich.", { name: profileRef.current?.name ?? "Codex" })}`);
+      else if (p.rules) {
+        const own = ruleSummary(p.rules);
+        codexNote(`${own.commands.length === 1 ? t("In deinem Codex ist 1 Befehl dauerhaft erlaubt. Für ihn fragt Lenzo nicht nach:") : t("In deinem Codex sind {n} Befehle dauerhaft erlaubt. Für sie fragt Lenzo nicht nach:", { n: own.commands.length })} ${own.commands.join(", ")}. ${t("Ändern kannst du das in {file}", { file: own.files.join(", ") })}`);
+      }
       // Prozess beendet: beim nächsten Auftrag startet er neu
       else if (p.closed) {
         id = 0; starting = null; sid.current = IDLE;
@@ -875,7 +932,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     });
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
     const startArgs = () => agent === "codex"
-      ? Promise.resolve({ dir: workDir.current, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), effort })
+      ? Promise.resolve({ dir: workDir.current, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), policy: mode === "plan" ? "never" : "untrusted", full: codexFull(perms, mode === "plan"), effort })
       : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model: (startedModel.current = model || autoModel.current), lean: leanOn(), project: root, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
     lazyStart.current = () => starting ??= startArgs().then((args) => invoke<number>(cmd.start, { ...args, resume: resumeId(session.current, agent, profileId) })).then((n) => {
@@ -1302,10 +1359,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
               <b>{profile?.name ?? agentLabel} möchte: {a.title}</b>
             </div>
             {a.detail && <code className="approval-detail">{a.detail}</code>}
+            {a.reason && <p className="approval-note">{t("Begründung von {name}: {text}", { name: profile?.name ?? agentLabel, text: a.reason })}</p>}
             {a.critical && <p className="approval-note">{t("Dieser Schritt wirkt nach aussen oder lässt sich schwer rückgängig machen. Lenzo fragt hier immer.")}</p>}
             <div className="approval-actions">
               <button className="primary-btn with-icon" onClick={() => respond(a, true)}><Check size={15} aria-hidden="true" />{t("Erlauben")}</button>
-              {!a.critical && <button className="with-icon" onClick={() => respond(a, true, true)} title={t("{tool} in dieser Sitzung nicht mehr nachfragen", { tool: a.tool })}><CheckCheck size={15} aria-hidden="true" />{t("Für diese Sitzung")}</button>}
+              {!a.critical && !a.once && <button className="with-icon" onClick={() => respond(a, true, true)} title={t("{tool} in dieser Sitzung nicht mehr nachfragen", { tool: a.tool })}><CheckCheck size={15} aria-hidden="true" />{t("Für diese Sitzung")}</button>}
               <button className="danger with-icon" onClick={() => respond(a, false)}><ShieldX size={15} aria-hidden="true" />{t("Ablehnen")}</button>
             </div>
           </div>
