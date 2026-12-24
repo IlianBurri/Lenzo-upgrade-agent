@@ -41,10 +41,11 @@ window-vibrancy = "0.6"
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri = { version = "2", features = ["macos-private-api"] }
 
-# Bild vom Testfenster (shot.rs): dieselben Versionen, die Tauri schon mitbringt
+# Bild vom Testfenster (shot.rs) und PDF (pdf.rs): dieselben Versionen, die Tauri schon mitbringt
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
 cairo-rs = { version = "0.18", features = ["png"] }
+gtk = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_System_Power"] }

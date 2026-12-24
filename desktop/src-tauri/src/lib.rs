@@ -9,6 +9,7 @@ mod copies;
 mod dictate;
 mod drafts;
 mod pick;
+mod pdf;
 mod preview;
 mod net;
 mod files;
@@ -95,6 +96,7 @@ pub fn run() {
             files::set_root,
             pick::pick_paths,
             pick::pick_save,
+            pdf::pdf_save,
             dictate::dictate_status,
             dictate::dictate_download,
             dictate::dictate_start,

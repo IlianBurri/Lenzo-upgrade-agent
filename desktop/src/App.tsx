@@ -4,7 +4,7 @@ import { Boundary } from "./Boundary";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "./invoke";
 import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, MessageSquarePlus, Pencil, Plus, Sparkles, Square, Star, Trash2, UserMinus, UserPlus, X, Users, BookOpen,
-  ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, LayoutDashboard, Sun, Moon, type LucideIcon } from "lucide-react";
+  Building2, ClipboardList, Code2, Globe, ListChecks, PackageCheck, GitBranch, SquareTerminal, ScrollText, Brain, PanelLeft, PanelRight, Columns2, LayoutDashboard, Sun, Moon, type LucideIcon } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
@@ -57,7 +57,7 @@ type Page = "project" | "agenten" | "wissen" | "heute" | "welt";
 
 const RECENT_KEY = "lenzo.recent";
 const AREA_COMMANDS: [Area, string, LucideIcon][] = [
-  ["chat", t("Chat"), MessageSquare], ["plan", t("Plan"), ClipboardList], ["code", t("Code"), Code2], ["browser", t("Browser"), Globe], ["jobs", t("Jobs"), ListChecks], ["managen", t("Managen"), PackageCheck],
+  ["chat", t("Chat"), MessageSquare], ["plan", t("Plan"), ClipboardList], ["business", t("Businessplan"), Building2], ["code", t("Code"), Code2], ["browser", t("Browser"), Globe], ["jobs", t("Jobs"), ListChecks], ["managen", t("Managen"), PackageCheck],
   ["git", "Git", GitBranch], ["terminal", t("Terminal"), SquareTerminal], ["protokoll", t("Protokoll"), ScrollText], ["gedaechtnis", t("Gedächtnis"), Brain],
 ];
 /** Kleine Vorlieben der Oberfläche (Seitenleiste offen), gemerkt pro Rechner */

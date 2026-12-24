@@ -217,6 +217,9 @@ export const ERR_EN: Record<string, string> = {
   "Die Verbindung zum Testfenster fehlt. Starte Lenzo neu.": "The connection to the test window is missing. Restart Lenzo.",
   "Der Test ist schon zu Ende.": "The test is already over.",
   "Das Bild gibt es nicht mehr.": "The picture no longer exists.",
+  "Das PDF wurde nicht fertig.": "The PDF was not completed.",
+  "Das PDF konnte nicht gespeichert werden: {e}": "The PDF could not be saved: {e}",
+  "PDF speichern geht auf diesem System noch nicht.": "Saving a PDF does not work on this system yet.",
 };
 
 export const ERR_ZH: Record<string, string> = {
@@ -436,4 +439,7 @@ export const ERR_ZH: Record<string, string> = {
   "Die Verbindung zum Testfenster fehlt. Starte Lenzo neu.": "缺少与测试窗口的连接。请重启 Lenzo。",
   "Der Test ist schon zu Ende.": "测试已经结束。",
   "Das Bild gibt es nicht mehr.": "该截图已不存在。",
+  "Das PDF wurde nicht fertig.": "PDF 未能完成。",
+  "Das PDF konnte nicht gespeichert werden: {e}": "无法保存 PDF：{e}",
+  "PDF speichern geht auf diesem System noch nicht.": "此系统暂不支持保存 PDF。",
 };

@@ -53,5 +53,8 @@ export function moveProject(oldRoot: string, newRoot: string, s: Store = localSt
   if (m) saveManager(newRoot, m, s);
   const chats = s.getItem(`lenzo.openChats:${oldRoot}`);
   if (chats) s.setItem(`lenzo.openChats:${newRoot}`, chats);
+  // Läuft gerade das Gespräch zum Businessplan («» = im allgemeinen Chat), geht es weiter
+  const talk = s.getItem(`lenzo.businessChat:${oldRoot}`);
+  if (talk !== null) s.setItem(`lenzo.businessChat:${newRoot}`, talk);
   saveOpenProjects(loadOpenProjects(s).map((r) => (r === oldRoot ? newRoot : r)), s);
 }

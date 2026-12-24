@@ -3,12 +3,12 @@ import { test } from "node:test";
 import { TEAM, USAGES, areas, loadUsage, saveUsage } from "../desktop/src/usage.ts";
 import { PRESETS } from "../desktop/src/agentPresets.ts";
 
-test("Bereiche: fünf sichtbar (mit Board), der Rest unter Mehr, nichts fehlt doppelt", () => {
+test("Bereiche: sechs sichtbar (mit Businessplan und Board), der Rest unter Mehr, nichts fehlt doppelt", () => {
   for (const u of USAGES) {
     const { main, more } = areas(u.id);
-    assert.equal(main.length, 5);
-    assert.ok(main.includes("board"));
-    assert.equal(new Set([...main, ...more]).size, 11);
+    assert.equal(main.length, 6);
+    assert.ok(main.includes("board") && main.includes("business"));
+    assert.equal(new Set([...main, ...more]).size, 12);
     assert.ok(main.includes("chat"));
   }
   assert.ok(areas("schreiben").more.includes("code"));
