@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { parseLimits, rememberLimits } from "./limits";
 import { content, eligible, loadAutoReview, parseVerdict, reviewPrompt } from "./autoReview";
 import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { pickPaths } from "./pick";
+import { ContextMenu } from "./ContextMenu";
+import { absolute, changesAttached, foldersIn, withAttachments, type Attached } from "./attachments";
 import { BAUPLAN_PATH } from "./bauplan";
 import { ModelPicker } from "./ModelPicker";
 import { NO_TOKENS, addTokens, formatTokens, turnTokens, type Tokens } from "./tokens";
 import { LIGHT_MODEL, pickModel } from "./route";
 import { leanOn } from "./leanFlag";
 import { ProviderMark } from "./providerLogos";
-import { GraduationCap, Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
+import { GraduationCap, Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, FileText, Folder, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
@@ -78,7 +81,7 @@ export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" |
 const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
-type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean; reason?: string; once?: boolean; codex?: { sid: number; id: string } };
+type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean; reason?: string; once?: boolean; attached?: boolean; codex?: { sid: number; id: string } };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
 export type { ChatStatus } from "./chatStatus";
 export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: t("Bereit"), denkt: t("Denkt nach"), schreibt: t("Schreibt"), arbeitet: t("Arbeitet"), wartet: t("Wartet"), freigabe: t("Wartet auf dich"), fertig: t("Fertig"), fehler: t("Fehler") };
@@ -293,7 +296,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     // Zurück an Claude Code geht die Eingabe unverändert, die Prüfung sieht die ergänzte
     const view = await enrichBrowser(tool, req.input ?? {});
     const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, view), critical: classify(tool, view) === "kritisch" };
-    const d = sessionAllowed.current.has(tool) && !a.critical ? "allow" : decide(permsRef.current, tool, view);
+    let d = sessionAllowed.current.has(tool) && !a.critical ? "allow" as const : decide(permsRef.current, tool, view);
+    // Angehängte Ordner sind zum Lesen da: eine Änderung darin entscheidest immer du
+    if (d !== "deny" && changesAttached(tool, req.input, itemsRef.current.flatMap((x) => (x.kind === "user" ? foldersIn(x.text) : [])))) { a.critical = true; a.attached = true; d = "ask"; }
     await settle(a, d, view);
   };
   /** Codex fragt vor jedem Schritt. Gleiche Entscheidung wie bei Claude, nur das Lesen erkennt Lenzo selbst. */
@@ -664,7 +669,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         return list.map((e) => (e.dir ? `${e.name}/` : e.name)).join("\n") || "(leer)";
       }
       case "search": {
-        const hits = await invoke<{ path: string; line: number; text: string }[]>("search_files", { dir: workDir.current, query: String(i.query ?? "") });
+        const hits = await invoke<{ path: string; line: number; text: string }[]>("search_files", { dir: workDir.current, query: String(i.query ?? ""), path: i.path ? path() : null });
         return hits.map((h) => (h.line ? `${h.path}:${h.line}: ${h.text}` : `${h.path} ${h.text}`)).join("\n") || "Keine Treffer.";
       }
       case "run_command": {
@@ -1061,8 +1066,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       inputRef.current?.focus();
     } catch (err) { push({ kind: "error", text: String(err) }); }
   };
-  // Angehängte Dateien: Pfade relativ zum Projekt (Dateien von ausserhalb kopiert attach_file nach .lenzo/anhaenge)
-  const [files, setFiles] = useState<string[]>([]);
+  // Anhänge: Pfade relativ zum Projekt (Dateien von ausserhalb kopiert attach_file nach .lenzo/anhaenge). Ordner ausserhalb
+  // bleiben, wo sie sind, und sind nur zum Lesen da (attachments.ts).
+  const [files, setFiles] = useState<Attached[]>([]);
+  const [plus, setPlus] = useState<{ x: number; y: number } | null>(null);
+  const closePlus = useCallback(() => setPlus(null), []);
   const [dragOver, setDragOver] = useState(false);
   // Eingabefeld wächst mit dem Text (bis zu einer Grenze, dann scrollt es)
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -1079,18 +1087,18 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   const placeholder = useRotatingPlaceholder(locked ? [t("Plan zuerst ausfüllen")] : [
     profile ? t("Schreib {name} einen Auftrag oder eine Frage", { name: profile.name }) : t("Auftrag oder Frage zum Projekt"),
     ...(agent === "claude" ? [t("Senden gedrückt halten: gründlicher nachdenken")] : []),
-    t("Dateien hierher ziehen, um sie anzuhängen"),
+    t("Dateien oder Ordner hierher ziehen, um sie anzuhängen"),
   ], !input && !locked);
   const attach = async (paths: string[]) => {
     for (const path of paths) {
       try {
-        const rel = await invoke<string>("attach_file", { path });
-        setFiles((f) => (f.includes(rel) ? f : [...f, rel]));
+        const a = await invoke<Attached>("attach_file", { path });
+        setFiles((f) => (f.some((x) => x.path === a.path) ? f : [...f, a]));
       } catch (err) { push({ kind: "error", text: `${path.split(/[\\/]/).pop()}: ${err}` }); }
     }
   };
-  const pickFiles = async () => {
-    const picked = await pickPaths({ multiple: true });
+  const pickFiles = async (directory: boolean) => {
+    const picked = await pickPaths({ multiple: true, directory });
     if (picked) await attach(Array.isArray(picked) ? picked : [picked]);
   };
   // Dateien ins Fenster ziehen: nur der sichtbare Chat nimmt sie an
@@ -1182,7 +1190,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const withFiles = !preset && files.length > 0;
     if ((!typed && !withFiles) || !loaded || busy || locked || sid.current === null) return false;
     if (budgetHit()) return false;
-    const text = withFiles ? `${typed || "Sieh dir diese Dateien an."}\n\nAngehängte Dateien (Pfade im Projekt):\n${files.map((f) => `- ${fixedProfile && !profile?.direct ? `${root}/${f}` : f}`).join("\n")}` : typed;
+    const text = withFiles ? withAttachments(typed, files, fixedProfile && !profile?.direct ? root : undefined) : typed;
     if (!preset) { flyAway(inputRef.current, input); setInput(""); setFiles([]); }
     setBusy(true);
     push({ kind: "user", text: req?.shown ?? text, from: req?.fromName });
@@ -1360,7 +1368,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             </div>
             {a.detail && <code className="approval-detail">{a.detail}</code>}
             {a.reason && <p className="approval-note">{t("Begründung von {name}: {text}", { name: profile?.name ?? agentLabel, text: a.reason })}</p>}
-            {a.critical && <p className="approval-note">{t("Dieser Schritt wirkt nach aussen oder lässt sich schwer rückgängig machen. Lenzo fragt hier immer.")}</p>}
+            {a.critical && <p className="approval-note">{a.attached ? t("Die Datei liegt in einem angehängten Ordner, der nur zum Lesen gedacht ist. Lenzo fragt hier immer.") : t("Dieser Schritt wirkt nach aussen oder lässt sich schwer rückgängig machen. Lenzo fragt hier immer.")}</p>}
             <div className="approval-actions">
               <button className="primary-btn with-icon" onClick={() => respond(a, true)}><Check size={15} aria-hidden="true" />{t("Erlauben")}</button>
               {!a.critical && !a.once && <button className="with-icon" onClick={() => respond(a, true, true)} title={t("{tool} in dieser Sitzung nicht mehr nachfragen", { tool: a.tool })}><CheckCheck size={15} aria-hidden="true" />{t("Für diese Sitzung")}</button>}
@@ -1383,17 +1391,22 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         </div>
       )}
       {/* Eingabe als grosse Bubble: «+» für Dateien und der Pfeil zum Senden sitzen darin */}
+      {plus && createPortal(<ContextMenu x={plus.x} y={plus.y} onClose={closePlus} items={[
+        { label: t("Dateien…"), icon: FileText, onClick: () => void pickFiles(false) },
+        { label: t("Ordner…"), icon: Folder, onClick: () => void pickFiles(true) },
+      ]} />, document.body)}
       <div className="chat-input">
         <div className={`composer ${dragOver ? "drag" : ""} ${locked ? "locked" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}>
-          {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />{t("Dateien loslassen zum Anhängen")}</div>}
+          {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />{t("Dateien oder Ordner loslassen zum Anhängen")}</div>}
           {files.length > 0 && (
             <div className="attach-list">
-              {files.map((f) => {
-                const { icon: Icon, color } = fileIcon(f);
+              {files.map(({ path: f, dir }) => {
+                const { icon: Icon, color } = dir ? { icon: Folder, color: "var(--warn)" } : fileIcon(f);
                 return (
                   <span key={f} className="attach-chip" title={f}>
-                    <Icon size={14} color={color} aria-hidden="true" />{f.split("/").pop()}
-                    <button aria-label={`${f} entfernen`} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><X size={12} aria-hidden="true" /></button>
+                    <Icon size={14} color={color} aria-hidden="true" /><span className="attach-name">{f.split(/[\\/]/).pop()}</span>
+                    {dir && absolute(f) && <small className="muted">{t("nur lesen")}</small>}
+                    <button aria-label={t("{name} entfernen", { name: f })} onClick={() => setFiles((x) => x.filter((y) => y.path !== f))}><X size={12} aria-hidden="true" /></button>
                   </span>
                 );
               })}
@@ -1411,7 +1424,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
             onBlur={() => { if (charge.pressing() === "key") charge.cancel(); }}
           />
           <div className="composer-bar">
-            <button className="composer-plus" title={t("Dateien anhängen (oder ins Fenster ziehen)")} aria-label={t("Dateien anhängen")} disabled={locked} onClick={() => void pickFiles()}><Plus size={18} aria-hidden="true" /></button>
+            <button className="composer-plus" title={t("Dateien oder Ordner anhängen (oder ins Fenster ziehen)")} aria-label={t("Dateien oder Ordner anhängen")} aria-haspopup="menu" aria-expanded={!!plus} disabled={locked}
+              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPlus({ x: r.left, y: r.top - 76 }); }}><Plus size={18} aria-hidden="true" /></button>
             {hasCalendar && <button className="composer-plus" title={t("Termine der nächsten 7 Tage einfügen")} aria-label={t("Termine einfügen")} disabled={locked} onClick={() => void insertAgenda()}><CalendarDays size={16} aria-hidden="true" /></button>}
             <Dictate disabled={locked} active={visible} onText={(text) => { setInput((v) => (!v ? text : /\s$/.test(v) ? v + text : `${v} ${text}`)); inputRef.current?.focus(); }} />
             {mode === "plan" && <button className="mode-pill" title={t("Nur planen: liest, ändert nichts. Klick schaltet zurück.")} onClick={() => setMode("default")}>{t("Nur planen")}</button>}

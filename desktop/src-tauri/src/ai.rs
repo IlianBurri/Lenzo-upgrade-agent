@@ -34,19 +34,23 @@ fn ask_claude(prompt: &str, dir: Option<PathBuf>, model: Option<String>) -> Resu
     run_claude(&args, dir, Some(prompt))
 }
 
-/// Abo-Verbrauch jetzt abfragen: eine winzige Anfrage an Haiku, Claude Code meldet dabei den Stand der Limits
+/// Abo-Verbrauch jetzt abfragen. «/usage» beantwortet Claude Code selbst, ohne Modell: das kostet keine Token und zählt auch,
+/// was ausserhalb von Lenzo läuft. Zeiten in UTC, damit limits.ts sie eindeutig lesen kann. Ohne eigene Einstellungen und Hooks.
 #[tauri::command]
 pub async fn claude_limits() -> Result<String, String> {
-    let args: Vec<String> = ["-p", "--output-format", "stream-json", "--verbose", "--model", "haiku", "--permission-mode", "plan", "Antworte nur mit OK"].map(String::from).to_vec();
-    let out = tauri::async_runtime::spawn_blocking(move || run_claude(&args, None, None)).await.map_err(|e| e.to_string())??;
-    out.lines().find(|l| l.contains("\"rate_limit_event\"")).map(String::from)
-        .ok_or_else(|| "Claude Code hat keinen Verbrauch gemeldet. Das gibt es nur mit einem Claude-Abo (Pro oder Max).".into())
+    let args: Vec<String> = ["-p", "/usage", "--output-format", "text", "--permission-mode", "plan", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"].map(String::from).to_vec();
+    let out = tauri::async_runtime::spawn_blocking(move || run_claude_env(&args, None, None, &[("TZ", "UTC")], Duration::from_secs(45))).await.map_err(|e| e.to_string())??;
+    if out.contains("% used") { Ok(out) } else { Err("Claude Code hat keinen Verbrauch gemeldet. Das gibt es nur mit einem Claude-Abo (Pro oder Max).".into()) }
 }
 
 fn run_claude(args: &[String], dir: Option<PathBuf>, input: Option<&str>) -> Result<String, String> {
+    run_claude_env(args, dir, input, &[], LIMIT)
+}
+
+fn run_claude_env(args: &[String], dir: Option<PathBuf>, input: Option<&str>, env: &[(&str, &str)], limit: Duration) -> Result<String, String> {
     for program in ["claude", "claude.cmd"] {
         let mut cmd = Command::new(program);
-        cmd.args(args)
+        cmd.args(args).envs(env.iter().copied())
             .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -73,7 +77,7 @@ fn run_claude(args: &[String], dir: Option<PathBuf>, input: Option<&str>) -> Res
                 let out = reader.join().unwrap_or_default();
                 return if status.success() { Ok(out) } else { Err("Claude Code hat abgebrochen. Ist es angemeldet?".into()) };
             }
-            if start.elapsed() > LIMIT {
+            if start.elapsed() > limit {
                 let _ = child.kill();
                 return Err("Die KI hat zu lange gebraucht. Versuch es nochmal.".into());
             }

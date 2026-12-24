@@ -1,8 +1,7 @@
 // Abo-Verbrauch anzeigen (limits.ts): 5-Stunden-Fenster und Wochenlimit des Claude-Abos.
 import { useEffect, useState } from "react";
-import { invoke } from "./invoke";
 import { LoaderCircle, RefreshCw } from "lucide-react";
-import { loadLimits, onLimits, parseLimits, rememberLimits, resetText, usedNow, type Limits, type Window } from "./limits";
+import { loadLimits, onLimits, refreshLimits, resetText, usedNow, type Limits, type Window } from "./limits";
 import { t, locale } from "./i18n";
 
 function useLimits() {
@@ -39,20 +38,17 @@ export function AboLimits() {
   const [error, setError] = useState("");
   const check = async () => {
     setBusy(true); setError("");
-    try {
-      const parsed = parseLimits(JSON.parse(await invoke<string>("claude_limits")));
-      if (parsed) rememberLimits(parsed);
-    } catch (e) { setError(String(e)); }
+    try { await refreshLimits(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
   };
   return (
     <div className="settings-stack">
-      <p className="muted">{t("So viel von deinem Claude-Abo ist verbraucht. Claude Code meldet den Stand nach jeder Antwort, Lenzo zeigt den letzten an.")}</p>
+      <p className="muted">{t("So viel von deinem Claude-Abo ist verbraucht. Lenzo fragt jede Minute nach. Das kostet keine Token.")}</p>
       <Bar label={t("Aktuelles 5-Stunden-Fenster")} w={l?.fiveHour} />
       <Bar label={t("Diese Woche")} w={l?.week} />
       <div className="settings-row-end">
         {l && <span className="muted small">Stand: {new Date(l.seenAt).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
-        <button className="with-icon" disabled={busy} onClick={() => void check()} title={t("Schickt eine winzige Anfrage an Haiku")}>
+        <button className="with-icon" disabled={busy} onClick={() => void check()}>
           {busy ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}{t("Jetzt prüfen")}
         </button>
       </div>
