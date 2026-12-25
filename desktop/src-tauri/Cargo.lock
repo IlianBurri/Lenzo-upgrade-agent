@@ -2349,6 +2349,7 @@ dependencies = [
  "cairo-rs",
  "cpal",
  "getrandom 0.2.17",
+ "gtk",
  "keyring",
  "portable-pty",
  "reqwest 0.12.28",

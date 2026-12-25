@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import Editor, { DiffEditor } from "@monaco-editor/react";
 import { invoke } from "./invoke";
 import { pickSave } from "./pick";
-import { Brain, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, SquareKanban, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
+import { Brain, Building2, ClipboardList, Ellipsis, GitBranch, Code2, FileCode2, FolderTree, Globe, ListChecks, Maximize2, Minimize2, PackageCheck, MessageSquare, PanelRightOpen, Rocket, ScrollText, Sparkles, RefreshCw, Save, SquareTerminal, SquareKanban, X, Users, type LucideIcon, Columns2, GitCompare } from "lucide-react";
 import { AgentReader } from "./AgentReader";
 import { LogView } from "./LogView";
 import { MemoryView } from "./MemoryView";
@@ -29,6 +29,8 @@ import { loadProfiles, type AgentProfile } from "./agentProfiles";
 import { loadUser } from "./teammate";
 import { ProjectBoard } from "./ProjectBoard";
 import { acceptLive, boardProject, boardTickets, newBoardTicket, type BoardMsg, type Files } from "./board";
+import { BusinessPlan, pointLabel } from "./BusinessTab";
+import { BUSINESS_PATH, TOTAL, applyPatch, assumptionCards, done, emptyPlan, isEmpty, parsePlan, patched, serialize as serializePlan, talkNote, talkPrompt, type AskFor, type Plan, type PlanPatch } from "./businessplan";
 import { BOARD_FROM, cardPrompt, cardShown, doneCard, finishCard, resetCard, staleCards, startCard, waitingCards, type CardOffer } from "./boardAgent";
 import { withBody } from "./tickets";
 import { AGENDA_TOKEN, agenda } from "./calendar";
@@ -55,10 +57,10 @@ import { t, locale } from "./i18n";
 
 interface Tab { path: string; name: string; content: string; dirty: boolean }
 /** Was rechts neben dem Gespräch offen ist. «chat» = nichts, das Gespräch hat die ganze Breite. */
-export type ProjectTab = "chat" | "plan" | "board" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
+export type ProjectTab = "chat" | "plan" | "business" | "board" | "jobs" | "managen" | "code" | "browser" | "protokoll" | "gedaechtnis" | "git";
 // Drei Bereiche immer sichtbar, der Rest im Menü «…». Welche drei, hängt von der Nutzungsart ab (usage.ts).
 const AREA_META: Record<Area, [string, LucideIcon]> = {
-  chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], board: ["Board", SquareKanban], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks], managen: ["Managen", PackageCheck],
+  chat: ["Chat", MessageSquare], plan: ["Plan", ClipboardList], business: [t("Businessplan"), Building2], board: ["Board", SquareKanban], code: ["Code", Code2], browser: ["Browser", Globe], jobs: ["Jobs", ListChecks], managen: ["Managen", PackageCheck],
   git: ["Git", GitBranch], terminal: ["Terminal", SquareTerminal], protokoll: ["Protokoll", ScrollText], gedaechtnis: ["Gedächtnis", Brain],
 };
 const withMeta = (list: Area[]) => list.map((a) => [a, ...AREA_META[a]] as [Area, string, LucideIcon]);
@@ -466,6 +468,53 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     giveTask(target, { text: introPrompt(folderName(root)), fromName: "Lenzo" });
   };
 
+  // Businessplan (businessplan.ts): liegt als Datei im Projekt. Agent, Karten und Board ändern ihn über `bizEdit`, eins nach dem andern.
+  const [biz, setBiz] = useState<Plan>(emptyPlan);
+  const [bizAsks, setBizAsks] = useState<AskFor>("");
+  const readBiz = () => invoke<string>("read_file", { path: `${root}/${BUSINESS_PATH}` });
+  const loadBiz = () => readBiz().then((md) => setBiz(parsePlan(md)), () => {});
+  const bizQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const bizEdit = (change: (p: Plan) => Plan): Promise<void> => {
+    const run = bizQueue.current.then(async () => {
+      await invoke("create_dir", { path: `${root}/.lenzo` });
+      // Gibt es die Datei, muss sie lesbar sein: sonst überschriebe ein leerer Plan den richtigen
+      const there = (await invoke<Entry[]>("list_dir", { path: `${root}/.lenzo` })).some((e) => e.name === "businessplan.md");
+      const next = change(there ? parsePlan(await readBiz()) : emptyPlan());
+      await invoke("write_file", { path: `${root}/${BUSINESS_PATH}`, content: serializePlan(next, folderName(root)) });
+      setBiz(next);
+    });
+    bizQueue.current = run.catch(() => {});
+    return run;
+  };
+  // In welchem Chat das Gespräch läuft (null = in keinem). Gemerkt, damit es nach einem Neustart weitergeht.
+  const [bizSaved, setBizChatRaw] = useState<string | null>(() => { try { return localStorage.getItem(`lenzo.businessChat:${root}`); } catch { return null; } });
+  // Gibt es den Chat nicht mehr (geschlossen, Agent gelöscht), läuft auch kein Gespräch
+  const bizChat = bizSaved && !(chats.includes(bizSaved) && profiles.some((p) => p.id === bizSaved)) ? null : bizSaved;
+  const setBizChat = (id: string | null) => {
+    setBizChatRaw(id);
+    if (id === null) setBizAsks("");
+    try { if (id === null) localStorage.removeItem(`lenzo.businessChat:${root}`); else localStorage.setItem(`lenzo.businessChat:${root}`, id); } catch { /* egal */ }
+  };
+  const bizPartner = props.manager && profiles.some((p) => p.id === props.manager) ? props.manager : "";
+  const startBizTalk = () => {
+    setBizChat(bizPartner);
+    if (bizPartner) { setChats((c) => (c.includes(bizPartner) ? c : [...c, bizPartner])); setWin(bizPartner); }
+    else setWin(null);
+    uncover();
+    giveTask(bizPartner, { text: talkPrompt(!isEmpty(biz)), shown: isEmpty(biz) ? t("Hilf mir beim Businessplan.") : t("Machen wir beim Businessplan weiter.") });
+  };
+  /** Was der Agent im Gespräch erfahren hat, kommt auf die Karten. Gibt zurück, was sich geändert hat (für den Verlauf). */
+  const takePatch = async (patch: PlanPatch): Promise<string> => {
+    const what = patched(patch);
+    let full = false;
+    if (what.length) await bizEdit((p) => { const next = applyPatch(p, patch); full = done(next) === TOTAL; return next; });
+    setBizAsks(patch.asks);
+    // Alles ausgefüllt und keine Frage mehr offen: das Gespräch ist fertig, der Chat ist wieder für Aufträge da
+    if (full && !patch.asks) setBizChat(null);
+    return what.map(pointLabel).join(", ");
+  };
+  const talkFor = (id: string) => (bizChat !== id ? undefined : { only: planMissing, note: () => readBiz().then(parsePlan, () => emptyPlan()).then((p) => talkNote(p, folderName(root))), onPatch: takePatch, onEnd: () => setBizChat(null) });
+
   // Knopf im Kopf: beim zweiten Mal nachfragen, ein Durchlauf dauert ein paar Minuten und kostet
   const introduceFromHead = async () => {
     if (known && !(await ask(t("«{name}» nochmals einlesen? Ein Agent liest das Projekt durch und schreibt die Übersicht neu. Am Code ändert sich nichts.", { name: folderName(root) }), { ok: t("Einlesen") }))) return;
@@ -525,6 +574,8 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     setCompare(null);
   };
 
+  const loadBizRef = useRef(loadBiz);
+  loadBizRef.current = loadBiz;
   // Nach einer Antwort eines Agenten: unveränderte Tabs neu lesen und den Dateibaum auffrischen.
   const refresh = useCallback(async () => {
     for (const t of tabsRef.current.filter((x) => !x.dirty)) {
@@ -534,7 +585,11 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       } catch { /* Datei gelöscht oder nicht mehr lesbar, Tab bleibt */ }
     }
     try { setEntries(await invoke<Entry[]>("list_dir", { path: root })); } catch { /* Projekt gerade geschlossen */ }
+    void loadBizRef.current();
   }, [root]);
+
+  // Businessplan neu lesen: beim Öffnen des Reiters und wenn das Projekt nach vorne kommt (jemand hat ihn über Git geändert)
+  useEffect(() => { void loadBiz(); }, [root, projectTab === "business", active]);
 
   const openChat = (id: string) => { setChats((c) => (c.includes(id) ? c : [...c, id])); setWin(id); uncover(); };
   // Arbeitete der Agent an einem Auftrag, erfährt der Auftraggeber, dass er abgebrochen wurde
@@ -550,9 +605,10 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   // Der Chat ist bei der Anzeige ausgefallen (Boundary.tsx), sein Agent wurde dabei angehalten. «Nochmals versuchen» soll
   // denselben Chat öffnen, darum gilt er nicht mehr als neu.
   const chatCrashed = (id: string) => { abortWork(id); setStatus(id, "fehler"); setFreshChats((f) => ({ ...f, [id]: false })); };
-  const newSession = (id: string) => { setFreshChats((f) => ({ ...f, [id]: true })); setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); };
+  const newSession = (id: string) => { if (bizChat === id) setBizChat(null); setFreshChats((f) => ({ ...f, [id]: true })); setChatGen((g) => ({ ...g, [id]: (g[id] ?? 0) + 1 })); };
   const closeChat = (id: string) => {
     abortWork(id);
+    if (bizChat === id) setBizChat(null);
     setChats((c) => c.filter((x) => x !== id));
     setFreshChats((f) => ({ ...f, [id]: false }));
     // Arbeitskopie aufräumen, wenn nichts offen ist (der Prozess des Agenten braucht einen Moment, bis er weg ist)
@@ -664,6 +720,12 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
       return { [n.name]: withBody(n.content, `\n${o.beschreibung ? `${o.beschreibung}\n\n` : ""}_${t("Vorgeschlagen von {name}", { name: chatName(agentId) })}_\n`) };
     });
   };
+  // Annahmen aus dem Businessplan aufs Board: für jede eine Karte mit Vorschlag zum Testen
+  const plansToBoard = async () => {
+    const plan = parsePlan(await readBiz());
+    await boardEdit((f) => assumptionCards(plan, f, boardProject(boardTickets(f), folderName(root)), pointLabel));
+    setProjectTab("board");
+  };
   // Beim Öffnen: was hier vor dem Schliessen lief, hat keinen Agenten mehr, der daran arbeitet
   useEffect(() => {
     void boardEdit((f) => Object.fromEntries(staleCards(f, myName()).map((n) => [n, resetCard(f[n])]))).catch(() => {});
@@ -761,7 +823,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const rightTab = rightFile !== null ? tabs.find((t) => t.path === rightFile) ?? null : null;
   const gitTab = compare && typeof compare === "object" ? tabs.find((t) => t.path === compare.git) ?? null : null;
   const agentChats = chats.filter(Boolean);
-  const chatProps = { root, onDone: refresh, locked: planMissing, hasBauplan: !!bauplan, team, manager: props.manager ?? null, profilesVersion };
+  const chatProps = { root, onDone: refresh, hasBauplan: !!bauplan, hasBusiness: !isEmpty(biz), team, manager: props.manager ?? null, profilesVersion };
 
   // Knöpfe für die rechte Seite: im Kopf des Gesprächs, und im Kopf der rechten Seite, sobald sie offen ist
   const areaNav = (
@@ -832,7 +894,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         {liveOpen && <Boundary part="Team" label={t("Das Fenster")} onClose={(m) => { setLiveOpen(false); onError(m); }}><LiveTeamPanel live={live} projectName={folderName(root)} onClose={() => setLiveOpen(false)} /></Boundary>}
         <div key={chatGen[""] ?? 0} className="talk-chat" hidden={!!win}>
           <Boundary part="Chat" label={t("Der allgemeine Chat")} kind="chat" scope={root} onNew={() => newSession("")} onCrash={() => chatCrashed("")}>
-          <Chat {...chatProps} fresh={!!freshChats[""]} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
+          <Chat {...chatProps} locked={planMissing && bizChat !== ""} talk={talkFor("")} fresh={!!freshChats[""]} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
             visible={active && !win && !covered} onStatus={(st) => setStatus("", st)} where={draft ? place : undefined} tools={win ? undefined : talkTools("")} notice={!win && notice}
             onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
           </Boundary>
@@ -842,7 +904,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
           return (
             <section key={`${id}:${chatGen[id] ?? 0}`} className="talk-chat" hidden={win !== id} aria-label={t("Chat mit {name}", { name: chatName(id) })}>
               <Boundary part="Chat" label={t("Der Chat mit {name}", { name: chatName(id) })} kind="chat" scope={root} name={chatName(id)} onNew={() => newSession(id)} onCrash={() => chatCrashed(id)}>
-              <Chat {...chatProps}
+              <Chat {...chatProps} locked={planMissing && bizChat !== id} talk={talkFor(id)}
                 runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
                 onJoinTeam={(names) => joinFromManager(id, names)} where={draft ? place : undefined} tools={win === id ? talkTools(id) : undefined} notice={win === id && notice} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
                 visible={active && win === id && !covered} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
@@ -879,6 +941,13 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
                   setPlanFresh(first);
                   setPlanView("doc");
                 }} />}
+          </div>
+        )}
+
+        {projectTab === "business" && (
+          <div className="project-body">
+            <BusinessPlan root={root} name={draft ? t("Neues Projekt") : folderName(root)} plan={biz} asks={bizAsks} talking={bizChat !== null} hidden={covered || (win ?? "") !== bizChat} onShow={() => { if (bizChat) setWin(bizChat); else setWin(null); uncover(); }} partner={bizChat || bizPartner ? chatName(bizChat ?? bizPartner) : t("Der Agent")}
+              boardVersion={boardVersion} onTalk={startBizTalk} onChange={bizEdit} onToBoard={plansToBoard} onOpenBoard={() => setProjectTab("board")} onError={onError} />
           </div>
         )}
 

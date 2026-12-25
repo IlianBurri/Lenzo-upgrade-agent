@@ -22,7 +22,7 @@ static LOCK: Mutex<()> = Mutex::new(());
 static TEMP: AtomicU32 = AtomicU32::new(0);
 const KEEP_BACKUPS: usize = 30;
 /// Dateien von Lenzo, die der Agent braucht und ändern darf (der Rest von .lenzo bleibt im Projekt)
-const DOCS: [&str; 2] = ["projekt.md", "bauplan.md"];
+const DOCS: [&str; 3] = ["projekt.md", "bauplan.md", "businessplan.md"];
 /// Gehört nie zu den Änderungen eines Agenten
 const SKIP: [&str; 3] = [":(exclude).lenzo", ":(exclude,glob)**/node_modules", ":(exclude,glob)**/node_modules/**"];
 
@@ -636,6 +636,7 @@ mod tests {
         w(&project, "neu bei mir.txt", "unversioniert\n");
         w(&project, ".env", "GEHEIM=1\n");
         w(&project, ".lenzo/projekt.md", "# Alt\n");
+        w(&project, ".lenzo/businessplan.md", "# Plan\n");
         w(&project, ".lenzo/protokoll.jsonl", "{}\n");
         fs::create_dir_all(project.join("node_modules/x")).unwrap();
         w(&project, "node_modules/x/i.js", "1\n");
@@ -656,6 +657,7 @@ mod tests {
         assert_eq!(r(&c.path, "neu bei mir.txt"), "unversioniert\n");
         assert_eq!(r(&c.path, "node_modules/x/i.js"), "1\n");
         assert_eq!(r(&c.path, ".lenzo/projekt.md"), "# Alt\n");
+        assert_eq!(r(&c.path, ".lenzo/businessplan.md"), "# Plan\n");
         assert!(!c.path.join(".env").exists() && !c.path.join(".lenzo/protokoll.jsonl").exists());
         assert_eq!(state(&c.project), before);
         assert!(c.changes().unwrap().is_none());
@@ -755,6 +757,17 @@ mod tests {
         assert_eq!(r(&c.project, "node_modules/x/i.js"), "1\n");
         ready(&c);
         assert!(c.path.join("später.txt").exists());
+    }
+
+    #[test]
+    fn business_plan_changed_by_lenzo_during_the_turn_stays() {
+        let (_d, c) = setup("plan");
+        ready(&c);
+        w(&c.project, ".lenzo/businessplan.md", "# Neu\n");
+        c.changes().unwrap();
+        assert_eq!(r(&c.project, ".lenzo/businessplan.md"), "# Neu\n");
+        c.refresh().unwrap();
+        assert_eq!(r(&c.path, ".lenzo/businessplan.md"), "# Neu\n");
     }
 
     #[test]

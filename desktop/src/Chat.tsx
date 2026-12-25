@@ -51,6 +51,7 @@ import type { ChatStatus } from "./chatStatus";
 import { CopyCard } from "./CopyCard";
 import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, takenCopy, undoCopy, undoNote, type CopyChanges, type CopyPlace } from "./workCopy";
 import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
+import { BUSINESS_PATH, parsePatch, type PlanPatch } from "./businessplan";
 import { BOARD_FROM, parseOffers, type CardOffer } from "./boardAgent";
 import { BoardOfferCard } from "./BoardOfferCard";
 import { MEMORY_PATH, addMemory, knownOf, lessonReminder, memoryBrief, memoryNews, parseLessons, parseMemory, parseRemember, serializeMemory, type Known, type Lesson, type Memory } from "./memory";
@@ -103,7 +104,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu, onCard, onTaken }: { /** Vorgeschlagene Karte aufs Board (du hast zugestimmt) */ onCard?: (o: CardOffer) => Promise<void>; /** Arbeit aus der Kopie übernommen */ onTaken?: () => void; /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusiness = false, talk, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu, onCard, onTaken }: { /** Es gibt einen Businessplan */ hasBusiness?: boolean; /** In diesem Chat läuft das Gespräch zum Businessplan. `only`: der Plan fürs Bauen fehlt noch, der Agent darf nur reden. */ talk?: { only: boolean; note: () => Promise<string>; onPatch: (p: PlanPatch) => Promise<string>; onEnd: () => void }; /** Vorgeschlagene Karte aufs Board (du hast zugestimmt) */ onCard?: (o: CardOffer) => Promise<void>; /** Arbeit aus der Kopie übernommen */ onTaken?: () => void; /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -214,6 +215,10 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   // Token dieser Sitzung (tokens.ts): neu gezählt, aus dem Cache, Antwort
   const [tokens, setTokens] = useState<Tokens>(NO_TOKENS);
   const onTaskDoneRef = useRef(onTaskDone);
+  const talkRef = useRef(talk);
+  talkRef.current = talk;
+  /** Gehört die laufende Antwort zum Gespräch? Aufträge vom Board, von anderen Agenten oder Automationen gehören nicht dazu. */
+  const talkTurn = useRef(false);
   const onCardRef = useRef(onCard);
   onCardRef.current = onCard;
   const onTakenRef = useRef(onTaken);
@@ -501,6 +506,20 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         return next;
       });
     }
+    // Businessplan: was neu ist, kommt auf die Karten. Der Agent wartet danach auf deine Antwort, es gibt nichts zu prüfen.
+    if (talkTurn.current) asked = true;
+    if (answer.includes("lenzo-businessplan")) {
+      const r = parsePatch(answer);
+      answer = r.text;
+      setItems((list) => {
+        const i = list.map((x) => x.kind).lastIndexOf("assistant");
+        if (i < 0) return list;
+        const next = [...list];
+        next[i] = { ...next[i], open: false, text: r.text || t("Eingetragen.") };
+        return next;
+      });
+      if (r.patch && talkTurn.current) void talkRef.current?.onPatch(r.patch).then((what) => { if (what) push({ kind: "note", text: t("Businessplan: {what} eingetragen", { what }) }); }, (e) => push({ kind: "error", text: String(e) }));
+    }
     // Fragen an dich: im Chat als Frage markieren, an den Posteingang melden
     if (answer.includes("lenzo-frage")) {
       const q = parseQuestions(answer);
@@ -766,7 +785,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (p && fixedProfile) { setModel(p.model); setAgent(agentOf(p.provider)); }
   }, [profilesVersion]);
   // Rechte: gehören zum Agenten. Der allgemeine Chat ohne Profil ist dein eigener (OWN_PERMS).
-  const perms = permsOf(profile);
+  // Nur reden: keine Dateien ändern, keine Befehle, was auch immer in den Rechten steht
+  const perms = talk?.only ? { ...permsOf(profile), dateien: "aus" as const, befehle: "aus" as const } : permsOf(profile);
   permsRef.current = perms;
   const permsKey = JSON.stringify(perms);
   const chooseProfile = (id: string) => {
@@ -980,11 +1000,13 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
   }, [runRequest?.n]);
   useEffect(() => {
     if (!ready || !loaded || busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
-    const [next, ...rest] = queued;
-    setQueued(rest);
+    // Fehlt der Plan fürs Bauen noch, läuft hier nur das Gespräch zum Businessplan. Andere Aufträge warten.
+    const next = queued.find((q) => !talk?.only || answersQuestion(q.fromName));
+    if (!next) return;
+    setQueued(queued.filter((q) => q !== next));
     send(next.text, next);
     // `ready`: ein eben geöffnetes Fenster hat den Auftrag schon, bevor die Sitzung steht. `budgetExtra`: freigegebenes Budget startet, was wartet.
-  }, [busy, locked, queued, items, ready, loaded, budgetExtra]);
+  }, [busy, locked, queued, items, ready, loaded, budgetExtra, talk?.only]);
 
   // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
   // Übung: deine Lösung prüfen lassen, einen Tipp holen oder die Lösung ansehen
@@ -1136,6 +1158,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     knows.current = knownOf(memoryRef.current, agentKey());
     if (vaultRef.current && agent === "claude") brief.push(`Für dieses Projekt ist der Obsidian-Vault «${vaultRef.current.split(/[\\/]/).filter(Boolean).pop()}» mit den Notizen des Nutzers verbunden (Werkzeuge obsidian_search, obsidian_list, obsidian_read, obsidian_write). Schau dort nach Plänen, Ideen und Entscheidungen, bevor du rätst. Jede Änderung an einer Notiz bestätigt der Nutzer.`);
     if (hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
+    if (hasBusiness && !talk) brief.push(`Der Businessplan dieses Projekts steht in ${BUSINESS_PATH}. Lies ihn, wenn es um Kunden, Preise oder Ziele geht, und ändere ihn nicht.`);
     // Neue Sitzung in einem alten Chat (Anbieter gewechselt, Sitzung gelöscht): das bisherige Gespräch als Auszug
     brief.push(recap(prior));
     return [...brief.filter(Boolean), text].join("\n\n");
@@ -1153,14 +1176,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     if (where?.copy && p) await installSkills(where.path, p).catch(() => 0);
   };
   /** Auftrag losschicken. `build` läuft erst, wenn der Arbeitsort steht. */
-  const dispatch = async (build: () => string) => {
+  const dispatch = async (build: () => string | Promise<string>) => {
     const n = ++runN.current;
     try {
       await prepareWork();
       // Andere Agenten oder du haben das Gedächtnis vielleicht geändert. Ist die Datei gerade nicht lesbar, gilt der letzte Stand.
       await invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { JSON.parse(t); memoryRef.current = parseMemory(t); }).catch(() => {});
       if (n !== runN.current) return;
-      const text = build();
+      const text = await build();
+      if (n !== runN.current) return;
       if (isApi(agent)) { await runApi(agent, text); return; }
       // Läuft der Prozess noch am alten Ort (Kopie ein- oder ausgeschaltet), startet er neu
       // Ebenso, wenn Lenzo für diesen Auftrag ein anderes Modell gewählt hat (route.ts)
@@ -1175,13 +1199,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
       push({ kind: "error", text: String(err) });
     }
   };
+  /** Im Gespräch zum Businessplan geht der Stand von jetzt mit, damit der Agent deine eigenen Änderungen kennt */
+  const withTalk = async (text: string) => (talkTurn.current && talkRef.current ? `${text}\n\n${await talkRef.current.note()}` : text);
   const resendRef = useRef(() => {});
   resendRef.current = () => {
     lostSession.current = false;
     session.current = null;
     const p = pending.current;
     if (!p) { setBusy(false); return; }
-    void dispatch(() => compose(p.text, p.prior, false, p.learn));
+    void dispatch(async () => compose(await withTalk(p.text), p.prior, false, p.learn));
   };
 
   /** Gibt zurück, ob die Nachricht hinausging */
@@ -1203,6 +1229,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     fromYou.current = answersQuestion(req?.fromName) || req?.fromName === "Dashboard";
     if (req?.fromName !== "Lenzo") proof.newTask();
     routineRun.current = req?.fromName === "Routine";
+    talkTurn.current = !!talk && answersQuestion(req?.fromName);
     log("auftrag", req?.fromName ? `${t("von {name}", { name: req.fromName })}: ${req.shown ?? text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
     lastAnswer.current = "";
@@ -1210,7 +1237,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     const withEffort = agent === "claude" ? text + effortSuffix(effort) : text;
     // Läuft die Sitzung schon oder wird sie fortgesetzt, kennt der Agent Rolle, Projekt und Gespräch bereits
     const known = briefed.current || !!resumeId(session.current, agent, profileId);
-    const learn = canLearn(req?.fromName) ? level : null;
+    // Im Gespräch zum Businessplan gibt es keine Übungen
+    const learn = canLearn(req?.fromName) && !talkTurn.current ? level : null;
     // Neue Sitzung mit «Standard»: einfache, kurze Aufträge bekommen das leichte Modell (route.ts)
     if (agent === "claude" && !model && !known) {
       autoModel.current = pickModel({ text: typed, manager: isManager(), repair: req?.fromName === "Lenzo" });
@@ -1219,7 +1247,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
     pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
     if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: t("Bitte zuerst ein Modell wählen (oben auf den Agenten klicken).") }); return false; }
-    void dispatch(() => compose(withEffort, items, known, learn));
+    void dispatch(async () => compose(await withTalk(withEffort), items, known, learn));
     return true;
   };
 
@@ -1382,6 +1410,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, runRequ
         <p className="chat-lock muted">
           Erst den Plan ausfüllen, dann arbeitet der Agent am Projekt.
           {onOpenPlan && <button className="primary-btn" onClick={onOpenPlan}>{t("Plan ausfüllen")}</button>}
+        </p>
+      )}
+      {talk && (
+        <p className="chat-talk muted" role="status">
+          <span>{talk.only ? t("Gespräch zum Businessplan. Gebaut wird erst, wenn der Plan ausgefüllt ist.") : t("Gespräch zum Businessplan")}</span>
+          <button type="button" className="link-btn" onClick={talk.onEnd}>{t("Beenden")}</button>
         </p>
       )}
       {!!profile?.budget && budgetHit() && (
