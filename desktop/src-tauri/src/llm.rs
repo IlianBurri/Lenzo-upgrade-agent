@@ -116,8 +116,9 @@ pub struct Hit { pub path: String, pub line: usize, pub text: String }
 
 /// Text in den Dateien des Projekts suchen (ohne .git, node_modules, target, dist), höchstens 200 Treffer
 #[tauri::command]
-pub async fn search_files(root: State<'_, Root>, dir: String, query: String) -> Result<Vec<Hit>, String> {
-    let dir = root.project(&dir)?;
+pub async fn search_files(root: State<'_, Root>, dir: String, query: String, path: Option<String>) -> Result<Vec<Hit>, String> {
+    // Mit `path` in einem Unterordner oder einem angehängten Ordner
+    let dir = match path { Some(p) => root.readable(&p)?, None => root.project(&dir)? };
     if query.trim().is_empty() { return Err("Suchbegriff fehlt.".into()); }
     tauri::async_runtime::spawn_blocking(move || Ok(search(&dir, &query))).await.map_err(|e| e.to_string())?
 }

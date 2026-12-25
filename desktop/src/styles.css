@@ -299,8 +299,11 @@ button:disabled { opacity: .5; cursor: default; }
 .chat-input { position: relative; transition: border-color .12s, box-shadow .12s; }
 .chat-input.drag { border-color: var(--accent); }
 .drop-hint { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: inherit; background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--text); font-weight: 600; pointer-events: none; }
-.attach-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; }
-.attach-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; padding: 4px 4px 4px 9px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); font-size: 12.5px; animation: lz-fade-in .15s ease-out; }
+.attach-list { display: flex; min-width: 0; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; }
+.attach-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: min(240px, 100%); padding: 4px 4px 4px 9px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); font-size: 12.5px; animation: lz-fade-in .15s ease-out; }
+.attach-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-chip small { font-size: 11px; white-space: nowrap; }
+.attach-chip > :not(.attach-name) { flex-shrink: 0; }
 .attach-chip button { display: grid; place-items: center; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
 .attach-chip button:hover { color: var(--text); background: var(--hover); }
 
@@ -592,6 +595,7 @@ button.perm-chip:hover { transform: translateY(-1px); border-color: var(--accent
 .composer.drag { border-color: var(--accent); }
 .composer.locked { opacity: .7; }
 .composer textarea { width: 100%; min-height: 72px; max-height: 320px; height: auto; padding: 4px 2px; border: 0; border-radius: 0; background: transparent; resize: none; outline: none; font-size: 1.05em; line-height: 1.5; }
+.composer { min-width: 0; }
 .composer .attach-list { padding: 2px 0 4px; }
 .composer-bar { display: flex; align-items: center; gap: 8px; }
 .composer-plus { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--muted); transition: color .12s, border-color .12s; }
