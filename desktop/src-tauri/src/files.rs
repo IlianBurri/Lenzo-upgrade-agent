@@ -10,6 +10,8 @@ pub struct Projects {
     pub open: Vec<PathBuf>,
     /// Arbeitskopien der Agenten (Projekt, Kopie). Nur copies.rs trägt sie ein, sie gelten, solange das Projekt offen ist.
     pub copies: Vec<(PathBuf, PathBuf)>,
+    /// An den Chat gehängte Ordner ausserhalb (Projekt, Ordner). Nur lesen, und nur, solange das Projekt offen ist.
+    pub attached: Vec<(PathBuf, PathBuf)>,
 }
 
 #[derive(Default)]
@@ -40,6 +42,14 @@ impl Root {
         g.open.retain(|p| p != old);
         g.open.push(new.clone());
         g.active = Some(new);
+    }
+
+    /// Wie `inside`, dazu die angehängten Ordner. Nur für Befehle, die lesen.
+    pub fn readable(&self, path: &str) -> Result<PathBuf, String> {
+        if let Ok(p) = PathBuf::from(path).canonicalize() {
+            if self.0.lock().unwrap().attached.iter().any(|(_, d)| p.starts_with(d)) { return Ok(p); }
+        }
+        self.inside(path)
     }
 
     /// Löst den Pfad auf und prüft, dass er in einem offenen Projekt liegt. Existiert die Datei noch nicht, zählt ihr Elternordner.
@@ -74,6 +84,7 @@ pub fn close_root(app: tauri::AppHandle, root: State<Root>, path: String) {
     let mut g = root.0.lock().unwrap();
     g.open.retain(|x| x != &p);
     g.copies.retain(|(x, _)| x != &p);
+    g.attached.retain(|(x, _)| x != &p);
     if g.active.as_ref() == Some(&p) { g.active = g.open.last().cloned(); }
 }
 
@@ -90,7 +101,7 @@ pub fn set_root(root: State<Root>, path: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn list_dir(root: State<Root>, path: String) -> Result<Vec<Entry>, String> {
-    let dir = root.inside(&path)?;
+    let dir = root.readable(&path)?;
     let mut out: Vec<Entry> = fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())
@@ -111,7 +122,7 @@ const MAX_READ: u64 = 20_000_000;
 
 #[tauri::command]
 pub fn read_file(root: State<Root>, path: String) -> Result<String, String> {
-    let p = root.inside(&path)?;
+    let p = root.readable(&path)?;
     if p.metadata().map_err(|e| e.to_string())?.len() > MAX_READ {
         return Err("Datei ist grösser als 20 MB.".into());
     }
@@ -128,14 +139,28 @@ const MAX_ATTACH: u64 = 50_000_000;
 
 /// Hängt eine Datei an den Chat: liegt sie schon im Projekt, bleibt sie dort, sonst kommt eine Kopie nach .lenzo/anhaenge.
 /// Gibt den Pfad relativ zum Projekt zurück, so kann der Agent sie ohne Zugriff ausserhalb des Ordners lesen.
+/// Ein Ordner wird nie kopiert: ausserhalb des Projekts bleibt sein ganzer Pfad, und Lenzo gibt ihn zum Lesen frei.
 #[tauri::command]
-pub fn attach_file(root: State<Root>, path: String) -> Result<String, String> {
+pub fn attach_file(root: State<Root>, path: String) -> Result<Attached, String> { attach(&root, &path) }
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Attached { pub path: String, pub dir: bool }
+
+fn attach(root: &Root, path: &str) -> Result<Attached, String> {
     let base = root.get()?;
-    let src = PathBuf::from(&path).canonicalize().map_err(|e| e.to_string())?;
+    let src = PathBuf::from(path).canonicalize().map_err(|e| e.to_string())?;
     let meta = src.metadata().map_err(|e| e.to_string())?;
-    if !meta.is_file() { return Err("Nur Dateien lassen sich anhängen.".into()); }
+    if meta.is_dir() {
+        if src == base { return Err("Das ist der Ordner des Projekts, den kennt der Agent schon.".into()); }
+        if let Ok(r) = src.strip_prefix(&base) { return Ok(Attached { path: r.to_string_lossy().replace('\\', "/"), dir: true }); }
+        let shown = src.to_string_lossy().into_owned();
+        let mut g = root.0.lock().unwrap();
+        if !g.attached.contains(&(base.clone(), src.clone())) { g.attached.push((base, src)); }
+        return Ok(Attached { path: shown, dir: true });
+    }
+    if !meta.is_file() { return Err("Nur Dateien und Ordner lassen sich anhängen.".into()); }
     if meta.len() > MAX_ATTACH { return Err("Datei ist grösser als 50 MB.".into()); }
-    let rel = |p: &std::path::Path| p.strip_prefix(&base).map(|r| r.to_string_lossy().replace('\\', "/")).map_err(|e| e.to_string());
+    let rel = |p: &std::path::Path| p.strip_prefix(&base).map(|r| Attached { path: r.to_string_lossy().replace('\\', "/"), dir: false }).map_err(|e| e.to_string());
     if src.starts_with(&base) { return rel(&src); }
     let dir = base.join(".lenzo").join("anhaenge");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -172,4 +197,36 @@ pub fn append_line(root: State<Root>, path: String, line: String) -> Result<(), 
 #[tauri::command]
 pub fn create_dir(root: State<Root>, path: String) -> Result<(), String> {
     fs::create_dir_all(root.inside(&path)?).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attached_folder_is_read_only() {
+        let tmp = std::env::temp_dir().join(format!("lenzo-attach-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        for d in ["projekt/src", "aussen/tief", "fremd"] { fs::create_dir_all(tmp.join(d)).unwrap(); }
+        fs::write(tmp.join("aussen/tief/a.txt"), "x").unwrap();
+        fs::write(tmp.join("fremd/b.txt"), "x").unwrap();
+        let tmp = tmp.canonicalize().unwrap();
+        let at = |p: &str| tmp.join(p).to_string_lossy().into_owned();
+        let root = Root::default();
+        { let mut g = root.0.lock().unwrap(); g.open.push(tmp.join("projekt")); g.active = Some(tmp.join("projekt")); }
+
+        assert!(root.readable(&at("aussen/tief/a.txt")).is_err(), "vor dem Anhängen gesperrt");
+        assert_eq!(attach(&root, &at("aussen")).unwrap(), Attached { path: at("aussen"), dir: true });
+        assert!(root.readable(&at("aussen/tief/a.txt")).is_ok());
+        assert!(root.inside(&at("aussen/tief/a.txt")).is_err(), "schreiben bleibt gesperrt");
+        assert!(root.readable(&at("aussen/../fremd/b.txt")).is_err(), "kein Ausweg über ..");
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(tmp.join("fremd"), tmp.join("aussen/link")).unwrap();
+            assert!(root.readable(&at("aussen/link/b.txt")).is_err(), "kein Ausweg über Verknüpfungen");
+        }
+        assert_eq!(attach(&root, &at("projekt/src")).unwrap(), Attached { path: "src".into(), dir: true });
+        assert!(attach(&root, &at("projekt")).is_err());
+        fs::remove_dir_all(&tmp).unwrap();
+    }
 }

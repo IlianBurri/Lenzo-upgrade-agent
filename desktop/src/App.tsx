@@ -26,6 +26,7 @@ import { weltOn } from "./weltFlag";
 import { loadUsage, saveUsage, type Usage } from "./usage";
 import { UpdateButton } from "./UpdateButton";
 import { LimitsMini } from "./AboLimits";
+import { watchLimits } from "./limits";
 import { applySleepless, watchNetSwitch } from "./Sleepless";
 import { pickFolder as chooseFolder } from "./pick";
 import { AskHost } from "./Ask";
@@ -120,6 +121,8 @@ export function App() {
   // Erster Start: Einrichtung im Vollbild (Onboarding.tsx), danach passt sich Lenzo der Nutzungsart an
   const [setup, setSetup] = useState(() => !isOnboarded());
   const [usage, setUsage] = useState<Usage>(() => loadUsage());
+  // Abo-Verbrauch laufend aktuell halten (limits.ts)
+  useEffect(watchLimits, []);
   const changeUsage = (u: Usage) => { saveUsage(u); setUsage(u); };
   const [profilesVersion, setProfilesVersion] = useState(0);
   // Einstellungen: eigenes Fenster über Lenzo

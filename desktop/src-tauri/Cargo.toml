@@ -46,6 +46,8 @@ tauri = { version = "2", features = ["macos-private-api"] }
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
 cairo-rs = { version = "0.18", features = ["png"] }
 gtk = "0.18"
+# Prüfen, ob ein bestimmtes Netz Internet hat (net.rs)
+socket2 = { version = "0.6", features = ["all"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_System_Power"] }

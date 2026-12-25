@@ -237,6 +237,7 @@ pub fn run() {
             power::awake_set,
             net::wifi_saved,
             net::net_watch_set,
+            net::hotspot_bluetooth,
             glass::glass_mode,
             oauth::open_link,
             workspace::ws_connect,
@@ -259,7 +260,7 @@ pub fn run() {
         .expect("Lenzo Desktop konnte nicht starten")
         // Beim Beenden: die Energieeinstellung zurückstellen (Sleepless) und die App aus «Ausprobieren» stoppen
         .run(|app, event| match event {
-            tauri::RunEvent::Exit => { let _ = power::restore(app); tester::stop_all(app); preview::stop_all(app); }
+            tauri::RunEvent::Exit => { let _ = power::restore(app); if let Some(w) = tauri::Manager::try_state::<net::Watch>(app) { net::release(&w); } tester::stop_all(app); preview::stop_all(app); }
             // Ein offenes Browserfenster hielte Lenzo sonst unsichtbar am Leben, samt der App aus «Ausprobieren»
             tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
             _ => {}

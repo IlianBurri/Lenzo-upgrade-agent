@@ -14,11 +14,11 @@ interface ToolSpec { name: string; description: string; params: Record<string, u
 
 const str = (description: string) => ({ type: "string", description });
 export const TOOLS: ToolSpec[] = [
-  { name: "read_file", description: "Eine Textdatei im Projekt lesen.", params: { path: str("Pfad relativ zum Projekt") }, required: ["path"] },
+  { name: "read_file", description: "Eine Textdatei im Projekt oder in einem angehängten Ordner lesen.", params: { path: str("Pfad relativ zum Projekt") }, required: ["path"] },
   { name: "write_file", description: "Eine Datei im Projekt anlegen oder ganz ersetzen.", params: { path: str("Pfad relativ zum Projekt"), content: str("Ganzer neuer Inhalt") }, required: ["path", "content"] },
   { name: "edit_file", description: "In einer Datei genau eine Textstelle ersetzen. «old» muss genau einmal vorkommen.", params: { path: str("Pfad relativ zum Projekt"), old: str("Bisheriger Text, genau"), new: str("Neuer Text") }, required: ["path", "old", "new"] },
-  { name: "list_dir", description: "Dateien und Ordner eines Ordners im Projekt auflisten.", params: { path: str("Ordner relativ zum Projekt, leer für das Projekt selbst") }, required: [] },
-  { name: "search", description: "Text in allen Dateien des Projekts suchen (Datei und Zeile).", params: { query: str("Suchbegriff") }, required: ["query"] },
+  { name: "list_dir", description: "Dateien und Ordner eines Ordners auflisten, im Projekt oder in einem angehängten Ordner.", params: { path: str("Ordner relativ zum Projekt, leer für das Projekt selbst") }, required: [] },
+  { name: "search", description: "Text in allen Dateien des Projekts suchen (Datei und Zeile).", params: { query: str("Suchbegriff"), path: str("Nur in diesem Ordner suchen, auch in einem angehängten (optional)") }, required: ["query"] },
   { name: "run_command", description: "Einen Befehl im Projektordner ausführen (z. B. npm test). Gibt Ausgabe und Exit-Code zurück.", params: { command: str("Befehl"), timeout: { type: "integer", description: "Sekunden, Standard 120" } }, required: ["command"] },
   { name: "fetch_url", description: "Eine Webseite als Text lesen.", params: { url: str("https://…") }, required: ["url"] },
   // Browser steuern (browsectl.rs): der Nutzer sieht zu und kann übernehmen

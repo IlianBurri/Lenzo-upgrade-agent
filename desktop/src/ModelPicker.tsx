@@ -1,8 +1,8 @@
-// Modellauswahl: der Knopf ist eine Pille mit Anbieter-Kürzel und Modellname. Beim Öffnen wächst aus der Pille ein
+// Modellauswahl: der Knopf ist eine Pille mit Anbieter-Logo und Modellname. Beim Öffnen wächst aus der Pille ein
 // Panel, in dem das gewählte Modell genau auf dem Knopf liegt; beim Schliessen faltet es sich auf das gewählte Modell
 // zurück. Suche, Tastatur (Pfeile, Pos1/Ende, Enter, Esc), gleitende Markierung, unten Beschreibung mit Tempo und Tiefe.
 // Animationen mit der Web Animations API und Feder-Kurven (CSS linear()), ohne Zusatz-Bibliothek; «Bewegung reduziert»
-// schaltet sie ab. Kürzel statt Firmenlogos, damit keine fremden Marken verwendet werden.
+// schaltet sie ab.
 // Nach «model-picker» aus Rare UI (https://rareui.com). Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution
 // (Lizenz: https://github.com/swamimalode07/rare-ui).
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
