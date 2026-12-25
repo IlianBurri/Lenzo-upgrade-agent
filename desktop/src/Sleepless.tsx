@@ -21,9 +21,9 @@ export const applySleepless = () => {
 };
 
 /** Meldet jeden Wechsel als Mitteilung des Systems, auch bei zugeklapptem Laptop sieht man es danach */
-export const watchNetSwitch = () => listen<{ to: string; hotspot: boolean; ok: boolean }>("net-switch", (e) => {
-  const { to, hotspot, ok } = e.payload;
-  if (hotspot) void notify(ok ? t("Mit Hotspot verbunden") : t("Hotspot nicht erreichbar"), ok ? t("Das WLAN war weg. Lenzo arbeitet jetzt über «{name}» weiter.", { name: to }) : t("Lenzo konnte «{name}» nicht verbinden. Ist der Hotspot am Handy an?", { name: to }));
+export const watchNetSwitch = () => listen<{ to: string; hotspot: boolean; ok: boolean; bluetooth?: boolean }>("net-switch", (e) => {
+  const { to, hotspot, ok, bluetooth } = e.payload;
+  if (hotspot) void notify(ok ? t("Mit Hotspot verbunden") : t("Hotspot nicht erreichbar"), ok && bluetooth ? t("Das WLAN war weg. Lenzo arbeitet jetzt über Bluetooth mit «{name}» weiter, etwas langsamer.", { name: to }) : ok ? t("Das WLAN war weg. Lenzo arbeitet jetzt über «{name}» weiter.", { name: to }) : t("Lenzo konnte «{name}» nicht verbinden. Ist der Hotspot am Handy an?", { name: to }));
   else void notify(t("Zurück im WLAN"), t("Lenzo arbeitet wieder über «{name}». Der Hotspot ist frei.", { name: to }));
 });
 
@@ -32,6 +32,14 @@ export function SleeplessSetting() {
   const [hotspot, setHotspot] = useState(loadHotspot);
   const [networks, setNetworks] = useState<string[] | null>(null);
   const [error, setError] = useState("");
+  // Kann Lenzo das gewählte Handy auch über Bluetooth erreichen? null = auf diesem System nicht vorgesehen
+  const [bluetooth, setBluetooth] = useState<boolean | null>(null);
+  useEffect(() => {
+    let gone = false;
+    setBluetooth(null);
+    if (hotspot) invoke<boolean | null>("hotspot_bluetooth", { hotspot }).then((b) => { if (!gone) setBluetooth(b); }, () => {});
+    return () => { gone = true; };
+  }, [hotspot]);
   useEffect(() => { invoke<string[]>("wifi_saved").then(setNetworks, () => setNetworks([])); }, []);
   const toggle = async () => {
     setError("");
@@ -70,6 +78,9 @@ export function SleeplessSetting() {
           <p className="muted">{hotspot
             ? t("Nach 30 Sekunden ohne Internet verbindet Lenzo «{name}». Ist ein bekanntes WLAN wieder da, geht es zurück und spart so Handy-Daten.", { name: hotspot })
             : t("Wähle dein Handy aus deinen gespeicherten WLANs. Verbinde es dafür einmal von Hand.")}{!on && ` ${t("Gilt, sobald Sleepless an ist.")}`}</p>
+          {hotspot && bluetooth !== null && <p className="muted">{bluetooth
+            ? t("Ist es im WLAN nicht zu finden, nimmt Lenzo Bluetooth. Das ist langsamer, geht aber auch mit gesperrtem Handy. Am Handy müssen Hotspot und Bluetooth erlaubt sein.")
+            : t("Kopple das Handy auch über Bluetooth, dann erreicht Lenzo es sogar gesperrt.")}</p>}
         </div>
       )}
     </div>
