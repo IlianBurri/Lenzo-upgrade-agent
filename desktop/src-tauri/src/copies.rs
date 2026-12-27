@@ -27,6 +27,8 @@ const DOCS: [&str; 3] = ["projekt.md", "bauplan.md", "businessplan.md"];
 const SKIP: [&str; 3] = [":(exclude).lenzo", ":(exclude,glob)**/node_modules", ":(exclude,glob)**/node_modules/**"];
 
 const CLUES: [&str; 13] = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "tsconfig.json", "Cargo.toml", "go.mod", "pyproject.toml", "pytest.ini", "requirements.txt"];
+/// Einfache Seiten, die ohne Startbefehl zu sehen sind (phone.rs)
+pub(crate) const PAGES: [&str; 2] = ["index.html", "public/index.html"];
 /// So lange darf eine Prüfung dauern
 const CHECK_LIMIT: Duration = Duration::from_secs(600);
 
@@ -430,7 +432,7 @@ pub struct Changes { tree: String, files: Vec<Change> }
 pub struct Clue { name: String, hash: String, text: Option<String> }
 /// Vorher und nachher: daran sieht man auch, ob der Agent Skripte oder Pakete geändert hat
 #[derive(Serialize)]
-pub struct Clues { now: Vec<Clue>, before: Vec<Clue> }
+pub struct Clues { now: Vec<Clue>, before: Vec<Clue>, /** Seite, die sich ohne Startbefehl ansehen lässt */ page: Option<String> }
 #[derive(Serialize)]
 pub struct CheckRun { code: Option<i32>, timed_out: bool, stdout: String, stderr: String, seconds: u64 }
 /// Nach «Rückgängig»: Dateien mit Konflikt (dann ist nichts passiert), und ob die Änderungen wieder offen in der Kopie liegen
@@ -532,7 +534,7 @@ fn valid_tree(tree: &str) -> Result<(), String> {
 pub fn copy_clues(app: AppHandle, root: State<Root>, dir: String, agent: String, tree: String) -> Result<Clues, String> {
     valid_tree(&tree)?;
     let c = copy_of(&app, &root, &dir, &agent)?;
-    Ok(Clues { now: c.clues(&tree)?, before: c.clues(&tree_of(&c.project, &c.base()?)?)? })
+    Ok(Clues { page: PAGES.iter().find(|p| git(&c.project, &["cat-file", "-e", &format!("{tree}:{p}")]).is_ok()).map(|p| p.to_string()), now: c.clues(&tree)?, before: c.clues(&tree_of(&c.project, &c.base()?)?)? })
 }
 
 /// Einen Befehl in der Prüf-Kopie ausführen, genau auf dem Stand `tree` (`before`: auf dem Ausgangsstand ohne die Änderungen).

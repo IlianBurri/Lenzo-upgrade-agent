@@ -31,9 +31,10 @@ import { ProjectBoard } from "./ProjectBoard";
 import { acceptLive, boardProject, boardTickets, newBoardTicket, type BoardMsg, type Files } from "./board";
 import { BusinessPlan, pointLabel } from "./BusinessTab";
 import { BUSINESS_PATH, TOTAL, applyPatch, assumptionCards, done, emptyPlan, isEmpty, parsePlan, patched, serialize as serializePlan, talkNote, talkPrompt, type AskFor, type Plan, type PlanPatch } from "./businessplan";
-import { GivenNote, Start, type By, type Given } from "./StartView";
+import { GivenNote, Start, modelFor, type Given } from "./StartView";
+import type { Ordered, PhoneHandle } from "./phone";
 import { withAttachments } from "./attachments";
-import { ONE_FROM, START_FROM, START_NAME, candidates, fromOf, loadPlan, nextSteps, readFrom, savePlan, setStep, stepDropped, stepEnded, stepPrompt, stepShown, stepTaken, type Plan as StartPlan } from "./start";
+import { ONE_FROM, PHONE_NAME, START_FROM, START_NAME, candidates, changePlan, chooseFor, fromOf, loadPlan, newPlan, nextSteps, planDone, readFrom, savePlan, setStep, type By, stepDropped, stepEnded, stepPrompt, stepShown, stepTaken, type Plan as StartPlan } from "./start";
 import { BOARD_FROM, cardPrompt, cardShown, doneCard, finishCard, resetCard, staleCards, startCard, waitingCards, type CardOffer } from "./boardAgent";
 import { withBody } from "./tickets";
 import { AGENDA_TOKEN, agenda } from "./calendar";
@@ -89,10 +90,9 @@ export interface ProjectSnapshot {
   changed?: number;
 }
 
-export interface ProjectHandle {
+export interface ProjectHandle extends PhoneHandle {
   openChat(id: string): void;
   closeChat(id: string): void;
-  stop(id: string): void;
   newChat(id: string): void;
   /** Der allgemeine Chat */
   showGeneral(): void;
@@ -106,8 +106,6 @@ export interface ProjectHandle {
   openChanges(): void;
   /** Live-Team: Chat eines Agenten von jemand anderem mitlesen */
   openRemote(member: string, agent: string): void;
-  /** Auftrag von aussen (Handy, Dashboard) an einen Agenten ("" = allgemeiner Chat), ohne sein Fenster zu öffnen */
-  ask(agentId: string, text: string, from: string): void;
   /** Bereich öffnen (Befehlspalette) */
   setTab(area: Area): void;
   /** Projekt kennenlernen lassen: Übersicht und Gedächtnis anlegen (intro.ts) */
@@ -205,10 +203,11 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   /** Das Gespräch zeigen, auch wenn es gerade zugedeckt ist */
   const uncover = () => { if (narrow) setProjectTab("chat"); else setWide(false); };
   // Aufträge an Chats ("" = allgemeiner Chat): Jobs, Aufträge vom Buddy, Ergebnisse zurück. Der Chat holt sie ab (onRunTaken).
-  const [tasks, setTasks] = useState<Record<string, RunRequest>>({});
+  // Mehrere kurz nacheinander (zum Beispiel vom Handy) stehen an, damit keiner verloren geht.
+  const [tasks, setTasks] = useState<Record<string, RunRequest[]>>({});
   const taskN = useRef(0);
-  const giveTask = (id: string, req: Omit<RunRequest, "n">) => setTasks((t) => ({ ...t, [id]: { ...req, n: ++taskN.current } }));
-  const takeTask = (id: string) => setTasks((t) => { const { [id]: _, ...rest } = t; return rest; });
+  const giveTask = (id: string, req: Omit<RunRequest, "n">) => { const r = { ...req, n: ++taskN.current }; setTasks((t) => ({ ...t, [id]: [...(t[id] ?? []), r] })); };
+  const takeTask = (id: string) => { const n = tasks[id]?.[0]?.n; setTasks((t) => ({ ...t, [id]: (t[id] ?? []).filter((r) => r.n !== n) })); };
   // Wer gerade für wen arbeitet: Agent → Auftraggeber
   const [workingFor, setWorkingFor] = useState<Record<string, string>>({});
   // Ein Agent hat eine Webseite abgerufen: der Browser-Reiter zeigt sie mit, das Agenten-Fenster rechts daneben
@@ -612,17 +611,19 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   const dropGiven = (id: string, from?: string) => setGiven((g) => { if (!g[id] || (from && g[id].from !== from)) return g; const { [id]: _, ...rest } = g; return rest; });
   /** Genau diesen Auftrag zurückziehen, ob er läuft, wartet oder noch gar nicht im Chat ist */
   const cancelWork = (id: string, from: string, moved: boolean) => {
-    setTasks((x) => { if (x[id]?.from !== from) return x; const { [id]: _, ...rest } = x; return rest; });
+    setTasks((x) => (x[id]?.some((r) => r.from === from) ? { ...x, [id]: x[id].filter((r) => r.from !== from) } : x));
     setCancels((c) => ({ ...c, [id]: { from, n: ++taskN.current, moved } }));
   };
-  const hand = (id: string, g: Given, by: By) => {
+  /** `phone`: vom Handy, dann bleibt am Laptop offen, was du dort anschaust */
+  const hand = (id: string, g: Given, by: By, phone = false) => {
+    const name = phone ? PHONE_NAME : START_NAME;
     const from = ONE_FROM + crypto.randomUUID();
     const files = (copy: boolean) => withAttachments(g.text, g.files, copy ? root : undefined);
     const p = profiles.find((x) => x.id === id);
-    if (!p) { giveTask("", { text: files(false), shown: g.shown, fromName: START_NAME }); showGeneral(); return; }
+    if (!p) { giveTask("", { text: files(false), shown: g.shown, fromName: name }); if (!phone) showGeneral(); return; }
     setGiven((all) => ({ ...all, [id]: { ...g, by, from, behind: BUSY.includes(statuses[id]) || statuses[id] === "wartet", said: g.shown ?? files(!p.direct) } }));
-    giveTask(id, { text: files(!p.direct), shown: g.shown, fromName: START_NAME, from, task: g.shown ?? (g.text || "Anhänge") });
-    openChat(id);
+    giveTask(id, { text: files(!p.direct), shown: g.shown, fromName: name, from, task: g.shown ?? (g.text || "Anhänge") });
+    if (phone) wake(id); else openChat(id);
   };
   // Während Lenzo wählt, kannst du woanders sein: dann startet der Agent, ohne dich dort wegzuholen
   const giveStart = (id: string, g: Given) => { const here = startOnRef.current; const [w, gen] = [win, general]; hand(id, g, g.by); if (!here) { setWin(w); setGeneral(gen); } };
@@ -660,6 +661,42 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     if (now?.id !== p.id) return;
     now.steps.forEach((s, at) => { if (s.state === "laeuft") cancelWork(s.agent, fromOf(now, at), false); });
     savePlanNow(null);
+  };
+  /** Chat laden, ohne ihn zu zeigen */
+  const wake = (id: string) => { if (id) setChats((c) => (c.includes(id) ? c : [...c, id])); };
+  // ---- Dasselbe vom Handy (phone.ts) ----
+  const phoneGive = (id: string, text: string, by: By): Ordered => {
+    const who = profiles.find((p) => p.id === id);
+    hand(who?.id ?? "", { text, files: [], by }, by, true);
+    return { kind: "agent", id: who?.id ?? "", name: who?.name ?? t("Der allgemeine Chat"), by, behind: !!who && (BUSY.includes(statuses[who.id]) || statuses[who.id] === "wartet") };
+  };
+  const phoneOrder = async (text: string, single: boolean): Promise<Ordered> => {
+    // Nur ein Plan aufs Mal, auch ein Entwurf am Laptop bleibt stehen
+    const taken = () => !!planNow.current && !planDone(planNow.current);
+    const alone = single || taken();
+    let r = await chooseFor(text, startPeople, alone, modelFor(startPeople));
+    if (r && "steps" in r && taken()) r = await chooseFor(text, startPeople, true, modelFor(startPeople));
+    if (!r) return { kind: "wahl", people: startPeople.map((p) => ({ id: p.id, name: p.name })) };
+    if ("agent" in r) return phoneGive(r.agent, text, r.by);
+    const p = newPlan(text, r.steps, []);
+    savePlanNow(p);
+    return { kind: "plan", plan: p };
+  };
+  const phoneChange: PhoneHandle["planChange"] = async (id, wish) => {
+    const old = planNow.current;
+    if (old?.id !== id || old.started) return "alt";
+    const next = await changePlan(old, wish, startPeople, modelFor(startPeople));
+    if (planNow.current !== old) return "alt";
+    if (next) savePlanNow(next);
+    return next;
+  };
+  const phoneAct: PhoneHandle["planAct"] = (id, what) => {
+    const p = planNow.current;
+    if (p?.id !== id) return false;
+    if (typeof what === "object") { if (p.steps[what.again]?.state !== "stopp") return false; editPlan((x) => setStep(x, what.again, { state: "offen" })); return true; }
+    if (p.started) return false;
+    if (what === "start") editPlan((x) => ({ ...x, started: true })); else savePlanNow(null);
+    return true;
   };
   const openChat = (id: string) => { setChats((c) => (c.includes(id) ? c : [...c, id])); setWin(id); setGeneral(false); uncover(); };
   // Arbeitete der Agent an einem Auftrag, erfährt der Auftraggeber, dass er abgebrochen wurde
@@ -834,10 +871,13 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     closeChat,
     stop: (id) => setStops((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 })),
     newChat: (id) => { newSession(id); if (id) openChat(id); },
-    ask: (id, text, from) => {
-      if (id) setChats((c) => (c.includes(id) ? c : [...c, id]));
-      giveTask(id, { text, fromName: from });
-    },
+    ask: (id, text, from) => { wake(id); giveTask(id, { text, fromName: from }); },
+    wake,
+    order: phoneOrder,
+    give: (id, text) => phoneGive(id, text, "du"),
+    plan: () => planNow.current,
+    planAct: phoneAct,
+    planChange: phoneChange,
     showGeneral,
     showStart,
     introduce,
@@ -990,7 +1030,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
         )}
         <div key={chatGen[""] ?? 0} className="talk-chat" hidden={!!win || startOn}>
           <Boundary part="Chat" label={t("Der allgemeine Chat")} kind="chat" scope={root} onNew={() => newSession("")} onCrash={() => chatCrashed("")}>
-          <Chat {...chatProps} locked={planMissing && bizChat !== ""} talk={talkFor("")} fresh={!!freshChats[""]} runRequest={tasks[""]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
+          <Chat {...chatProps} locked={planMissing && bizChat !== ""} talk={talkFor("")} fresh={!!freshChats[""]} runRequest={tasks[""]?.[0]} onRunTaken={() => takeTask("")} onItems={(it) => shareItems("", it)} onTaskDone={(r) => taskDone("", r)}
             visible={active && !win && !startOn && !covered} onStatus={(st) => setStatus("", st)} where={draft ? place : undefined} tools={win || startOn ? undefined : talkTools("")} notice={!win && notice}
             onBrowse={(url) => browsed("", url)} onOpenPlan={() => setProjectTab("plan")} />
           </Boundary>
@@ -1001,7 +1041,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
             <section key={`${id}:${chatGen[id] ?? 0}`} className="talk-chat" hidden={win !== id} aria-label={t("Chat mit {name}", { name: chatName(id) })}>
               <Boundary part="Chat" label={t("Der Chat mit {name}", { name: chatName(id) })} kind="chat" scope={root} name={chatName(id)} onNew={() => newSession(id)} onCrash={() => chatCrashed(id)}>
               <Chat {...chatProps} locked={planMissing && bizChat !== id} talk={talkFor(id)}
-                runRequest={tasks[id]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
+                runRequest={tasks[id]?.[0]} onRunTaken={() => takeTask(id)} onDelegate={(to, task) => delegate(id, to, task)} onTaskDone={(r) => taskDone(id, r)}
                 onJoinTeam={(names) => joinFromManager(id, names)} where={draft ? place : undefined} tools={win === id ? talkTools(id) : undefined} notice={win === id && <>{startNote(id)}{notice}</>} onHeadMenu={(x, y) => props.onMenu(x, y, id)}
                 visible={active && win === id && !covered} onStatus={(s2) => setStatus(id, s2)} onBrowse={(url) => browsed(id, url)}
                 fixedProfile={id} fresh={!!freshChats[id]} stopRequest={stops[id] ?? 0} onOpenPlan={() => setProjectTab("plan")} onItems={(it) => shareItems(id, it)}

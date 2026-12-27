@@ -14,7 +14,9 @@ export const ONE_FROM = "start:";
 export const keepsTask = (from: string) => from.startsWith(START_FROM) || from.startsWith(ONE_FROM);
 /** Absender für Aufträge aus dem Feld. Sie sind von dir, beantworten aber keine offene Frage des Agenten. */
 export const START_NAME = "Loslegen";
-export const FROM_YOU = ["Dashboard", START_NAME];
+/** Dasselbe vom Handy aus (phone.ts) */
+export const PHONE_NAME = "Handy-Auftrag";
+export const FROM_YOU = ["Dashboard", START_NAME, PHONE_NAME];
 
 type Person = Pick<AgentProfile, "id" | "name" | "role" | "title" | "perms" | "browser" | "provider" | "personal">;
 /** Wer in Frage kommt: der Buddy und das Team dieses Projekts */
@@ -82,6 +84,28 @@ export function guess(text: string, people: Person[]): string | null {
   const want = words(text);
   const score = people.filter(canWrite).map((p) => ({ id: p.id, n: [...words(`${p.name} ${p.title ?? ""} ${p.role}`)].filter((w) => want.has(w)).length })).sort((a, b) => b.n - a.n);
   return score[0]?.n && score[0].n > (score[1]?.n ?? 0) ? score[0].id : null;
+}
+
+/** Wer gewählt hat: Lenzo mit dem Modell, Lenzo nach Stichworten oder du */
+export type By = "lenzo" | "stichwort" | "du";
+/** Das Modell fragen. null, wenn es nicht antwortet. */
+export type AskModel = (prompt: string) => Promise<string | null>;
+/** Einen Auftrag vergeben: ein Agent, ein Plan, oder null, wenn du wählen sollst. `single`: nicht aufteilen. */
+export async function chooseFor(text: string, people: Person[], single: boolean, ask: AskModel): Promise<{ agent: string; by: By } | { steps: Draft[] } | null> {
+  if (people.length < 2) return { agent: people[0]?.id ?? "", by: "du" };
+  const out = await ask(routePrompt(text, people, { single }));
+  const r = out === null ? null : parseRoute(out, people);
+  if (r && "agent" in r) return { agent: r.agent, by: "lenzo" };
+  if (r && !single) return r;
+  const g = guess(text, people);
+  return g ? { agent: g, by: "stichwort" } : null;
+}
+/** Den Plan nach deinem Wunsch ändern. null, wenn die Antwort nicht stimmt. */
+export async function changePlan(p: Plan, wish: string, people: Person[], ask: AskModel): Promise<Plan | null> {
+  const out = await ask(routePrompt(p.text, people, { change: { steps: p.steps, wish } }));
+  const r = out === null ? null : parseRoute(out, people);
+  // Bleibt nur einer übrig, ist es ein Plan mit einer Aufgabe: gestartet wird trotzdem erst mit deinem Klick
+  return r && newPlan(p.text, "steps" in r ? r.steps : [{ agent: r.agent, title: p.text.split("\n")[0].slice(0, 80), task: `${p.text}\n\n${wish}`, after: [] }], p.files);
 }
 
 // ---- Plan mit mehreren Aufgaben ----

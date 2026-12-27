@@ -14,13 +14,11 @@ import { Dictate } from "./Dictate";
 import { checkPrompt, checkShown, logExcerpt, sortChecks, type GhCheck, type GhChecks } from "./ghTasks";
 import { invoke } from "./invoke";
 import { pickPaths } from "./pick";
-import { guess, jobOf, newPlan, parseRoute, planDone, routePrompt, routerFor, setStep, type Plan, type PlanStep } from "./start";
+import { changePlan, chooseFor, jobOf, newPlan, planDone, routerFor, setStep, type AskModel, type By, type Plan, type PlanStep } from "./start";
 import { byPriority, type Ticket } from "./tickets";
 import { useReady } from "./useReady";
 import { t } from "./i18n";
 
-/** Wer gewählt hat: Lenzo mit dem Modell, Lenzo nach Stichworten oder du */
-export type By = "lenzo" | "stichwort" | "du";
 export interface Given { text: string; shown?: string; files: Attached[]; by: By }
 interface Job { text: string; shown?: string; files: Attached[]; /** Was Lenzo zum Wählen liest */ route: string; /** Karte vom Board statt eines Textes */ card?: string }
 
@@ -37,6 +35,11 @@ export function MenuButton({ items, children, label, className = "" }: { items: 
     {at && <ContextMenu x={at.x} y={at.y} items={items} onClose={() => setAt(null)} />}
   </>;
 }
+/** Das kleine Modell des Anbieters, den die Agenten schon nutzen */
+export const modelFor = (people: AgentProfile[]): AskModel => async (prompt) => {
+  const provider = routerFor(people);
+  return provider ? invoke<string>("ai_route", { prompt, provider }).catch(() => null) : null;
+};
 const withJob = (p: AgentProfile) => { const job = jobOf(p); return job ? `${p.name} · ${job}` : p.name; };
 
 /** Unter dem Kopf im Chat: wer den Auftrag bekommen hat und warum, mit dem Weg zu jemand anderem */
@@ -97,39 +100,29 @@ export function Start({ root, projectName, people, others, statuses, visible, ve
     if (job.card) latest.current.onCard(job.card, nameOf(agent)); else { latest.current.onGive(agent, { text: job.text, shown: job.shown, files: job.files, by }); if (!job.shown) clear(); }
     setChoose(null);
   };
-  const askModel = async (prompt: string): Promise<string | null> => {
-    const provider = routerFor(people);
-    if (!provider) return null;
-    return invoke<string>("ai_route", { prompt, provider }).catch(() => null);
-  };
   const begin = async (job: Job, to: string | null) => {
     setErr(""); setChoose(null);
     if (to !== null) { deliver(job, to, "du"); return; }
-    if (people.length < 2) { deliver(job, people[0]?.id ?? "", "du"); return; }
     const n = ++turn.current;
     setBusy(t("Lenzo schaut, wer das am besten macht …"));
     // Nur ein Plan aufs Mal, und eine Karte oder Prüfung ist immer eine einzelne Aufgabe
     const single = !!active || !!job.shown || !!job.card;
-    const out = await askModel(routePrompt(job.route, people, { single }));
+    const r = await chooseFor(job.route, people, single, modelFor(people));
     if (n !== turn.current) return;
     setBusy("");
-    const r = out === null ? null : parseRoute(out, people);
-    if (r && "agent" in r) { deliver(job, r.agent, "lenzo"); return; }
-    if (r && !single) { latest.current.onPlan(newPlan(job.text, r.steps, job.files)); clear(); return; }
-    const g = guess(job.route, people);
-    if (g) deliver(job, g, "stichwort"); else setChoose(job);
+    if (!r) setChoose(job);
+    else if ("agent" in r) deliver(job, r.agent, r.by);
+    else { latest.current.onPlan(newPlan(job.text, r.steps, job.files)); clear(); }
   };
   const change = async (p: Plan, wish: string) => {
     setErr("");
     const n = ++turn.current;
     setBusy(t("Lenzo ändert den Plan …"));
-    const out = await askModel(routePrompt(p.text, people, { change: { steps: p.steps, wish } }));
+    const next = await changePlan(p, wish, people, modelFor(people));
     if (n !== turn.current) return;
     setBusy("");
-    const r = out === null ? null : parseRoute(out, people);
-    if (!r) { setErr(t("Lenzo konnte den Plan nicht ändern. Versuch es nochmals oder starte ihn so.")); return; }
-    // Bleibt nur einer übrig, ist es ein Plan mit einer Aufgabe: gestartet wird trotzdem erst mit deinem Klick
-    latest.current.onPlan(newPlan(p.text, "steps" in r ? r.steps : [{ agent: r.agent, title: p.text.split("\n")[0].slice(0, 80), task: `${p.text}\n\n${wish}`, after: [] }], p.files));
+    if (!next) { setErr(t("Lenzo konnte den Plan nicht ändern. Versuch es nochmals oder starte ihn so.")); return; }
+    latest.current.onPlan(next);
     setText("");
   };
   const send = () => {

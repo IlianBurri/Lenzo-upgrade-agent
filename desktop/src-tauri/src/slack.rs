@@ -69,7 +69,7 @@ pub fn handle_envelope(v: &Value, paired: Option<&str>, code: Option<&str>) -> (
                     return (Some(Incoming::Paired { name: "deinem Slack-Konto".into() }), Some((user.into(), chan.into())));
                 }
             }
-            if Some(user) == paired && !text.is_empty() { return (Some(Incoming::Text { text }), None); }
+            if Some(user) == paired && !text.is_empty() { return (Some(Incoming::Text { text, to: None }), None); }
         }
         Some("interactive") => {
             // Knopf in einer Nachricht. Die Antwort geht an die response_url, die nur zu Slack zeigen darf.
@@ -185,7 +185,11 @@ pub fn message(chan: &str, text: &str, buttons: Vec<(String, String)>) -> Value 
     let mut body = json!({ "channel": chan, "text": text });
     if !buttons.is_empty() {
         let els: Vec<Value> = buttons.into_iter().filter(|(_, d)| d.len() <= 2000).enumerate()
-            .map(|(i, (label, data))| json!({ "type": "button", "action_id": format!("lenzo-{i}"), "style": if i == 0 { "primary" } else { "danger" }, "text": { "type": "plain_text", "text": label }, "value": data })).collect();
+            .map(|(i, (label, data))| {
+                let mut b = json!({ "type": "button", "action_id": format!("lenzo-{i}"), "text": { "type": "plain_text", "text": label }, "value": data });
+                if i == 0 { b["style"] = json!("primary"); } else if crate::telegram::says_no(&data) { b["style"] = json!("danger"); }
+                b
+            }).collect();
         body["blocks"] = json!([{ "type": "section", "text": { "type": "plain_text", "text": text } }, { "type": "actions", "elements": els }]);
     }
     body

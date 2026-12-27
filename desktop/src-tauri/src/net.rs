@@ -4,7 +4,7 @@
 use crate::proc::NoWindow;
 use serde_json::json;
 use std::{
-    net::{SocketAddr, TcpStream},
+    net::{SocketAddr, TcpStream, ToSocketAddrs},
     process::Command,
     sync::{atomic::{AtomicU64, Ordering}, Arc, Mutex},
     thread,
@@ -70,6 +70,18 @@ pub fn decide(m: &mut Memory, online: bool, current: Option<&str>, hotspot: &str
 fn online() -> bool {
     ["1.1.1.1:443", "8.8.8.8:53"].iter().any(|a| {
         a.parse::<SocketAddr>().map(|s| TcpStream::connect_timeout(&s, Duration::from_secs(3)).is_ok()).unwrap_or(false)
+    })
+}
+
+/// Für Aufträge, die ohne Netz stehen geblieben sind: geht es wieder?
+#[tauri::command(async)]
+pub fn net_online() -> bool {
+    // Nur für Tests an der App: solange diese Datei da ist, gilt das Netz als weg
+    #[cfg(debug_assertions)]
+    if let Ok(f) = std::env::var("LENZO_TEST_OFFLINE") { return !std::path::Path::new(&f).exists(); }
+    // Schulen und Firmen sperren die zwei Adressen oben manchmal. Darum zählt auch, ob ein Anbieter zu erreichen ist.
+    online() || ["api.anthropic.com:443", "chatgpt.com:443", "github.com:443"].iter().any(|h| {
+        h.to_socket_addrs().is_ok_and(|mut a| a.any(|s| TcpStream::connect_timeout(&s, Duration::from_secs(3)).is_ok()))
     })
 }
 

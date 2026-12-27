@@ -1,9 +1,18 @@
-// Brücke zum Handy (Telegram, telegram.rs, Discord, discord.rs, und Slack, slack.rs): schickt Freigaben mit Knöpfen und fertige Antworten,
-// nimmt Knopfdrücke und Aufträge entgegen. Läuft, solange die App offen ist.
+// Brücke zum Handy (Telegram, telegram.rs, Discord, discord.rs, und Slack, slack.rs): der Transport. Was die Nachrichten
+// bedeuten, steht in phone.ts. Läuft, solange die App offen ist.
 import { useEffect, useRef } from "react";
 import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
-import { buttonData, onRemote, parseButton, parseCommand, resolveRemote } from "./remote";
+import { announceNote, buttonData, onRemote, parseButton, resolveRemote } from "./remote";
+import { createPhone, pieces, type PhoneDeps, type PhoneProject } from "./phone";
+import { canShoot, shoot } from "./phonePicture";
+import { chatLink } from "./chatLink";
+import { copyDiff } from "./workCopy";
+import { atLaptop, sawPhone, watchInput } from "./presence";
+import { batteryStep, type Battery } from "./battery";
+import { notify } from "./notify";
+import { redact } from "./redact";
+import type { InboxItem } from "./inbox";
 import { getLang, t } from "./i18n";
 
 export type ResultPolicy = "immer" | "hintergrund" | "nie";
@@ -11,62 +20,62 @@ const POLICY_KEY = "lenzo.telegramResults";
 export const loadPolicy = (): ResultPolicy => { try { const v = localStorage.getItem(POLICY_KEY); return v === "immer" || v === "nie" ? v : "hintergrund"; } catch { return "hintergrund"; } };
 export const savePolicy = (p: ResultPolicy) => localStorage.setItem(POLICY_KEY, p);
 
-const help = () => [
-  t("So arbeitest du mit Lenzo vom Handy:"),
-  t("- Schreib einfach einen Auftrag. Dein Buddy übernimmt ihn im offenen Projekt."),
-  t("- /status zeigt offene Projekte und wer gerade arbeitet."),
-  t("- Freigaben kommen mit Knöpfen. Wichtige Schritte (Pushen, Löschen) fragen immer."),
-  t("Lenzo muss dafür auf deinem Rechner offen sein."),
-].join("\n");
+interface Incoming { kind: string; text?: string; to?: string; data?: string; callbackId?: string; name?: string }
+/** So lange wartet Telegram auf die Antwort zu einem Knopf, dann dreht er sich nicht mehr */
+const PRESS_MAX = 2500;
 
-interface Incoming { kind: string; text?: string; data?: string; callbackId?: string; name?: string }
-
-interface Handlers {
-  /** Auftrag vom Handy ausführen. Gibt zurück, wer ihn übernimmt («Noah in shop»), oder null ohne offenes Projekt. */
-  ask: (text: string) => string | null;
-  status: () => string;
-}
-
-export function useTelegram(h: Handlers) {
+export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => InboxItem[] }) {
   const ref = useRef(h);
   ref.current = h;
 
   useEffect(() => {
-    // An alle gekoppelten Messenger. Ist einer nicht gekoppelt, tut sein Befehl nichts.
-    const send = (text: string, buttons: [string, string][] = []) => {
-      for (const cmd of ["tg_send", "dc_send", "sl_send"]) void invoke(cmd, { text, buttons }).catch(() => {});
-    };
-    // Freigaben und Ergebnisse aus den Chats
-    const off = onRemote((e) => {
-      if (e.type === "approval") {
-        const a = e.approval;
-        void send(`${a.critical ? `${t("Wichtiger Schritt.")} ` : ""}${t("{agent} ({project}) möchte: {title}", { agent: a.agent, project: a.project, title: a.title })}${a.detail ? `\n${a.detail.slice(0, 600)}` : ""}`,
-          [[t("Erlauben"), buttonData(true, a.id)], [t("Ablehnen"), buttonData(false, a.id)]]);
-      } else if (e.type === "done") {
-        const d = e.done;
-        const policy = loadPolicy();
-        // Routinen (z. B. der Morgenbericht) kommen immer, ausser bei «Nie»
-        if (policy === "nie" || (policy === "hintergrund" && d.visible && !d.routine)) return;
-        const where = t("{agent} in {project}", { agent: d.agent, project: d.project });
-        const text = d.text || t("(keine Antwort)");
-        if (d.routine) { void send(`${d.ok ? "" : `${t("Problem")}: `}${where}\n\n${text.slice(0, 3500)}`); return; }
-        void send(`${d.ok ? t("Fertig") : t("Problem")}: ${where}\n\n${text.slice(0, 1500)}`);
+    // An alle gekoppelten Messenger. Ist einer nicht gekoppelt, tut sein Befehl nichts. Telegram wartet ohne Netz und kommt später an.
+    const rest: Record<string, Promise<void>> = {};
+    const send: PhoneDeps["send"] = (o) => {
+      const text = redact(o.text), rows = o.rows ?? [];
+      void invoke("tg_queue", { text, rows, to: o.to ?? "", key: o.key ?? "", reply: !!o.reply, brief: !!o.brief }).catch((e) => console.warn("Handy:", e));
+      // Discord und Slack nehmen nur kürzere Nachrichten an: darum in Stücken, die Knöpfe am letzten
+      for (const [cmd, max] of [["dc_send", 1900], ["sl_send", 2900]] as const) {
+        const list = pieces(text, max);
+        rest[cmd] = (rest[cmd] ?? Promise.resolve()).then(async () => {
+          for (const [i, part] of list.entries()) await invoke(cmd, { text: part, buttons: i === list.length - 1 ? rows.flat().slice(0, 10) : [] });
+        }).catch(() => {});
       }
+    };
+    const phone = createPhone({
+      send,
+      withdraw: (key) => void invoke("tg_withdraw", { key }).catch(() => {}),
+      projects: () => ref.current.projects(),
+      inbox: () => ref.current.inbox(),
+      link: chatLink,
+      diff: (root, agent, tree) => copyDiff(root, agent, tree, "."),
+      shot: shoot, canShoot,
+      store: localStorage,
+    });
+    const offInput = watchInput();
+    // Freigaben, Fragen und Ergebnisse aus den Chats
+    const off = onRemote((e) => {
+      const policy = loadPolicy();
+      // Routinen (z. B. der Morgenbericht) kommen immer, ausser bei «Nie»
+      const quiet = policy === "nie" || (policy === "hintergrund" && atLaptop() && (e.type !== "done" || (e.done.visible && !e.done.routine)));
+      void phone.event(e, quiet, buttonData).catch((err) => console.warn("Handy:", err));
     });
     // Was vom Handy kommt (nur aus dem gekoppelten Chat, das prüfen telegram.rs, discord.rs und slack.rs)
     const onMessage = (answerCmd: string) => ({ payload: p }: { payload: Incoming }) => {
-      if (p.kind === "button" && p.data && p.callbackId) {
+      if (p.kind === "paired") return;
+      sawPhone();
+      if (p.kind === "other") send({ text: t("Hier kann Lenzo nur Text lesen. Schreib es bitte.") });
+      else if (p.kind === "text" && p.text) void phone.text(p.text, p.to);
+      else if (p.kind === "button" && p.data && p.callbackId) {
+        const answer = (text: string) => void invoke(answerCmd, { callbackId: p.callbackId, text: text || "OK" }).catch(() => {});
         const b = parseButton(p.data);
-        const ok = b ? resolveRemote(b.id, b.allow) : false;
-        void invoke(answerCmd, { callbackId: p.callbackId, text: !ok ? t("Schon entschieden oder abgelaufen.") : b!.allow ? t("Erlaubt") : t("Abgelehnt") }).catch(() => {});
-      } else if (p.kind === "text" && p.text) {
-        const c = parseCommand(p.text);
-        if (c.kind === "hilfe") void send(help());
-        else if (c.kind === "status") void send(ref.current.status());
-        else if (c.kind === "auftrag") {
-          const who = ref.current.ask(c.text);
-          void send(who ? t("Angekommen. {who} übernimmt.", { who }) : t("Gerade ist kein Projekt offen. Öffne in Lenzo ein Projekt, dann geht es los."));
-        }
+        if (b) { answer(!resolveRemote(b.id, b.allow) ? t("Schon entschieden oder abgelaufen.") : b.allow ? t("Erlaubt") : t("Abgelehnt")); return; }
+        let late = false;
+        const timer = setTimeout(() => { late = true; answer(""); }, PRESS_MAX);
+        void phone.button(p.data).then((text) => {
+          clearTimeout(timer);
+          if (!late) answer(text ?? t("Schon entschieden oder abgelaufen.")); else if (text) send({ text });
+        });
       }
     };
     const uns = [listen<Incoming>("telegram", onMessage("tg_answer")), listen<Incoming>("discord", onMessage("dc_answer")), listen<Incoming>("slack", onMessage("sl_answer"))];
@@ -74,6 +83,19 @@ export function useTelegram(h: Handlers) {
     void invoke("set_lang", { lang: getLang() }).catch(() => {}).finally(() => {
       for (const cmd of ["tg_resume", "dc_resume", "sl_resume"]) void invoke(cmd).catch(() => {});
     });
-    return () => { off(); for (const un of uns) void un.then((f) => f()); };
+    // Akku: rechtzeitig sagen, bevor der Laptop unterwegs ausgeht
+    let warned = 100;
+    const battery = async () => {
+      const b = await invoke<Battery | null>("battery_status").catch(() => null);
+      const s = batteryStep(warned, b);
+      warned = s.warned;
+      if (!s.warn || !b) return;
+      const title = t("Akku bei {n} %", { n: b.percent }), text = t("Schliess den Laptop an, sonst hören die Agenten auf, wenn er ausgeht.");
+      void notify(title, text);
+      announceNote(`${title}. ${text}`);
+    };
+    void battery();
+    const beat = setInterval(() => void battery(), 60_000);
+    return () => { off(); offInput(); clearInterval(beat); for (const un of uns) void un.then((f) => f()); };
   }, []);
 }

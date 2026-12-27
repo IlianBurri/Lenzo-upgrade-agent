@@ -63,7 +63,7 @@ pub fn handle_event(kind: &str, d: &Value, paired: Option<&str>, code: Option<&s
                     return (Some(Incoming::Paired { name }), Some((user.into(), chan.into())));
                 }
             }
-            if Some(user) == paired && !text.is_empty() { return (Some(Incoming::Text { text }), None); }
+            if Some(user) == paired && !text.is_empty() { return (Some(Incoming::Text { text, to: None }), None); }
         }
         "INTERACTION_CREATE" => {
             // Typ 3: Knopf in einer Nachricht. In Direktnachrichten steht das Konto unter «user».
@@ -201,9 +201,10 @@ pub async fn dc_send(text: String, buttons: Vec<(String, String)>) -> Result<(),
     let (Some(t), Some(c)) = (token(), channel()) else { return Ok(()) };
     let mut body = json!({ "content": text.chars().take(1900).collect::<String>() });
     if !buttons.is_empty() {
-        let row: Vec<Value> = buttons.into_iter().filter(|(_, d)| d.len() <= 100).enumerate()
-            .map(|(i, (label, data))| json!({ "type": 2, "style": if i == 0 { 3 } else { 4 }, "label": label, "custom_id": data })).collect();
-        body["components"] = json!([{ "type": 1, "components": row }]);
+        // Höchstens fünf Knöpfe pro Reihe. Rot ist nur, was ablehnt oder verwirft.
+        let all: Vec<Value> = buttons.into_iter().filter(|(_, d)| d.len() <= 100).enumerate()
+            .map(|(i, (label, data))| json!({ "type": 2, "style": if i == 0 { 3 } else if crate::telegram::says_no(&data) { 4 } else { 2 }, "label": label, "custom_id": data })).collect();
+        body["components"] = all.chunks(5).map(|row| json!({ "type": 1, "components": row })).collect();
     }
     tauri::async_runtime::spawn_blocking(move || rest(&t, reqwest::Method::POST, &format!("/channels/{c}/messages"), Some(body)).map(|_| ())).await.map_err(|e| e.to_string())?
 }

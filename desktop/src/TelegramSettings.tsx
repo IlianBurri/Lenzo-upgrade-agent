@@ -81,7 +81,7 @@ export function TelegramSettings() {
         <>
           <div className="settings-card">
             <Check size={20} aria-hidden="true" className="ok-icon" />
-            <div><b>{t("Verbunden mit {name}", { name: `@${st.bot}` })}</b><p className="muted">{t("Freigaben kommen immer aufs Handy. Schreib dem Bot einen Auftrag, dein Buddy übernimmt ihn im offenen Projekt. /status zeigt, wer arbeitet.")}</p></div>
+            <div><b>{t("Verbunden mit {name}", { name: `@${st.bot}` })}</b><p className="muted">{t("Freigaben kommen immer aufs Handy. Schreib dem Bot einen Auftrag, Lenzo wählt, wer ihn macht. /status zeigt, wer woran arbeitet.")}</p></div>
             <button className="with-icon" onClick={() => void invoke("tg_send", { text: t("Testnachricht von Lenzo. Alles verbunden."), buttons: [] }).then(() => setNote(t("Testnachricht geschickt.")), (e) => setError(String(e)))}><Send size={14} aria-hidden="true" />Test</button>
           </div>
           <div className="look-row">
