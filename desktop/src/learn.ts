@@ -1,6 +1,7 @@
 // Lernmodus: Der Agent erklärt einfach, baut nicht alles selbst und gibt dir eine Vorlage mit Lücken (ExerciseCard.tsx).
 // Er prüft deine Lösung und hilft mit Tipps. Ins Projekt schreibt er sie erst, wenn sie stimmt. Hier die Regeln und Texte.
 import { fence } from "./fence";
+import { FROM_YOU } from "./start";
 
 export type Level = "viel" | "mittel" | "wenig";
 export const LEVELS: { id: Level; label: string; hint: string }[] = [
@@ -125,7 +126,7 @@ export function parseGrade(text: string): { text: string; right: boolean | null 
 
 // ---- Einstellung pro Chat, und was der Agent darüber schon weiss ----
 /** Nur was du selbst am Rechner schreibst, wird zur Übung: Routinen, Jobs und das Handy könnten keine Karte ausfüllen */
-export const canLearn = (from: string | undefined) => !from || from === "Du" || from === "Dashboard";
+export const canLearn = (from: string | undefined) => !from || from === "Du" || FROM_YOU.includes(from);
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const isLevel = (v: unknown): v is Level => LEVELS.some((l) => l.id === v);
 const read = (key: string, s: Store) => { const v = s.getItem(key); return isLevel(v) ? v : null; };

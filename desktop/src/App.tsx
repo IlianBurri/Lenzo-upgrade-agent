@@ -290,7 +290,7 @@ export function App() {
     setProfiles(next);
   };
   /** Chat eines Agenten in einem bestimmten Projekt öffnen ("" = allgemeiner Chat) */
-  const openPerson = (p: OpenProject, id: string) => { activate(p); if (id) handles.current[p.id]?.openChat(id); else handles.current[p.id]?.showGeneral(); };
+  const openPerson = (p: OpenProject, id: string) => { activate(p); if (id) handles.current[p.id]?.openChat(id); else handles.current[p.id]?.showStart(); };
   const agentMenu = (id: string, project: OpenProject | null): MenuItem[] => {
     const h = project ? handles.current[project.id] : null;
     const isOpen = !!project && !!snaps[project.id]?.chats.includes(id);
@@ -452,7 +452,7 @@ export function App() {
         const from = sn?.workingFor[id];
         const on = Object.entries(sn?.workingFor ?? {}).filter(([, f]) => f === id).map(([a]) => chatName(a));
         return {
-          id, name: chatName(id), title: profiles.find((x) => x.id === id)?.title, status: sn?.statuses[id], asks: mine.filter((x) => x.agentId === id).length,
+          id, name: id ? chatName(id) : t("Loslegen"), title: profiles.find((x) => x.id === id)?.title, status: sn?.statuses[id], asks: mine.filter((x) => x.agentId === id).length,
           manager: !!id && id === boss, open: !!sn?.chats.includes(id), note: from ? t("für {name}", { name: chatName(from) }) : on.length ? t("wartet auf {names}", { names: on.join(", ") }) : undefined,
         };
       }),
@@ -493,6 +493,7 @@ export function App() {
       list.push({ id: "close", group: t("Projekt"), label: t("Projekt schliessen"), detail: snap?.name, icon: X, run: () => closeProject(active.id) });
     }
     for (const p of profiles) list.push({ id: `ag:${p.id}`, group: t("Agenten"), label: t("Chat mit {name}", { name: p.name }), detail: p.personal ? t("Dein Buddy") : p.title, icon: MessageSquare, run: () => pickAgent(p.id) });
+    if (active) list.push({ id: "start", group: t("Agenten"), label: t("Loslegen"), icon: Sparkles, run: () => { setPage("project"); handle()?.showStart(); } });
     if (active) list.push({ id: "general", group: t("Agenten"), label: t("Allgemeiner Chat"), icon: MessageSquare, run: () => { setPage("project"); handle()?.showGeneral(); } });
     if (active) list.push({ id: "intro", group: t("Projekt"), label: t("Projekt kennenlernen"), detail: t("Übersicht und Gedächtnis anlegen lassen"), icon: Sparkles, words: "einlesen verstehen memory gedächtnis übersicht", run: () => { setPage("project"); handle()?.introduce(); } });
     list.push(
@@ -614,6 +615,7 @@ export function App() {
           <ProjectView ref={(h) => { handles.current[p.id] = h; }}
             root={p.root} active={p.id === activeId && leftPage === "project"} initialAgent={p.initialAgent}
             profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} manager={managerFor(p.root)} onJoinTeam={(ids) => setTeams((t) => { let list = t[p.root] ?? []; for (const id of ids) list = addToTeam(p.root, id); return { ...t, [p.root]: list }; })} theme={resolved} usage={usage}
+            asks={inbox.filter((x) => x.root === p.root).map((x) => x.agentId ?? "")}
             onSnapshot={(s) => setSnaps((m) => ({ ...m, [p.id]: s }))}
             onMenu={(x, y, id) => setMenu({ x, y, project: p.id, id })} onClose={() => closeProject(p.id)} onNewProject={() => void newProject()}
             onMoved={(r) => moved(p.id, r)} onError={setError} onOpenSettings={openSettings} />

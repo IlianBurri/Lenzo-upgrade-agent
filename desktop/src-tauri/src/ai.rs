@@ -8,7 +8,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 // PR-Reviews lesen Dateien und brauchen länger als ein Vorschlag
 const LIMIT: Duration = Duration::from_secs(300);
@@ -39,16 +39,45 @@ fn ask_claude(prompt: &str, dir: Option<PathBuf>, model: Option<String>) -> Resu
 #[tauri::command]
 pub async fn claude_limits() -> Result<String, String> {
     let args: Vec<String> = ["-p", "/usage", "--output-format", "text", "--permission-mode", "plan", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"].map(String::from).to_vec();
-    let out = tauri::async_runtime::spawn_blocking(move || run_claude_env(&args, None, None, &[("TZ", "UTC")], Duration::from_secs(45))).await.map_err(|e| e.to_string())??;
+    let out = tauri::async_runtime::spawn_blocking(move || run_cli(CLAUDE, &args, None, None, &[("TZ", "UTC")], Duration::from_secs(45))).await.map_err(|e| e.to_string())??;
     if out.contains("% used") { Ok(out) } else { Err("Claude Code hat keinen Verbrauch gemeldet. Das gibt es nur mit einem Claude-Abo (Pro oder Max).".into()) }
 }
 
-fn run_claude(args: &[String], dir: Option<PathBuf>, input: Option<&str>) -> Result<String, String> {
-    run_claude_env(args, dir, input, &[], LIMIT)
+/// Loslegen (start.ts): wer macht den Auftrag? Eine kurze Frage ans Abo, ohne Werkzeuge, ohne eigene Einstellungen und
+/// in einem leeren Ordner, damit keine Anweisungen aus einem Projekt mitreden.
+/// Dauert es zu lange, wählt der Nutzer selbst, darum ist das Limit kurz.
+#[tauri::command]
+pub async fn ai_route(app: AppHandle, prompt: String, provider: String) -> Result<String, String> {
+    if prompt.trim().is_empty() || prompt.len() > 60_000 { return Err("Die Frage ist leer oder zu lang.".into()); }
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("leer");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (cli, args) = match provider.as_str() { "claude" => (CLAUDE, claude_route()), "codex" => (CODEX, codex_route()), _ => return Err("Unbekannter Anbieter.".to_string()) };
+        run_cli(cli, &args, Some(dir), Some(&prompt), &[], ROUTE_LIMIT)
+    }).await.map_err(|e| e.to_string())?
+}
+const ROUTE_LIMIT: Duration = Duration::from_secs(40);
+fn claude_route() -> Vec<String> {
+    ["-p", "--output-format", "text", "--model", "haiku", "--permission-mode", "plan", "--setting-sources", "", "--tools", "", "--strict-mcp-config", "--no-session-persistence"].map(String::from).to_vec()
+}
+/// Gleich abgeschirmt wie der Tester (tester.rs), nur ganz ohne Werkzeuge
+fn codex_route() -> Vec<String> {
+    let mut a: Vec<String> = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "read-only", "-c", "approval_policy=never", "-c", "web_search='disabled'", "-c", "model_reasoning_effort='low'"].map(String::from).to_vec();
+    a.extend(crate::tester::CODEX_OFF.iter().flat_map(|f| ["-c".to_string(), format!("features.{f}=false")]));
+    a
 }
 
-fn run_claude_env(args: &[String], dir: Option<PathBuf>, input: Option<&str>, env: &[(&str, &str)], limit: Duration) -> Result<String, String> {
-    for program in ["claude", "claude.cmd"] {
+/// Programmnamen (Windows findet nur die zweite Form) und wie es heisst
+type Cli = ([&'static str; 2], &'static str);
+const CLAUDE: Cli = (["claude", "claude.cmd"], "Claude Code");
+const CODEX: Cli = (["codex", "codex.cmd"], "Codex");
+
+fn run_claude(args: &[String], dir: Option<PathBuf>, input: Option<&str>) -> Result<String, String> {
+    run_cli(CLAUDE, args, dir, input, &[], LIMIT)
+}
+
+fn run_cli((programs, label): Cli, args: &[String], dir: Option<PathBuf>, input: Option<&str>, env: &[(&str, &str)], limit: Duration) -> Result<String, String> {
+    for program in programs {
         let mut cmd = Command::new(program);
         cmd.args(args).envs(env.iter().copied())
             .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
@@ -75,7 +104,7 @@ fn run_claude_env(args: &[String], dir: Option<PathBuf>, input: Option<&str>, en
         loop {
             if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
                 let out = reader.join().unwrap_or_default();
-                return if status.success() { Ok(out) } else { Err("Claude Code hat abgebrochen. Ist es angemeldet?".into()) };
+                return if status.success() { Ok(out) } else { Err(format!("{label} hat abgebrochen. Ist es angemeldet?")) };
             }
             if start.elapsed() > limit {
                 let _ = child.kill();
@@ -84,5 +113,19 @@ fn run_claude_env(args: &[String], dir: Option<PathBuf>, input: Option<&str>, en
             thread::sleep(Duration::from_millis(200));
         }
     }
-    Err("Claude Code wurde nicht gefunden. Installiere es und melde dich einmal an.".into())
+    Err(format!("{label} wurde nicht gefunden. Installiere es und melde dich einmal an."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auswahl_ohne_werkzeuge() {
+        let c = claude_route();
+        assert!(c.windows(2).any(|w| w == ["--tools", ""]) && c.contains(&"--strict-mcp-config".to_string()));
+        let x = codex_route();
+        assert!(x.windows(2).any(|w| w == ["-s", "read-only"]) && x.contains(&"features.shell_tool=false".to_string()) && x.contains(&"features.unified_exec=false".to_string()));
+        assert!(!c.iter().chain(&x).any(|a| a.contains("bypass") || a.contains("mcp_servers")));
+    }
 }
