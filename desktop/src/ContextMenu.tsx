@@ -11,9 +11,10 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
 
   // Im Fenster halten, auch am rechten oder unteren Rand
   useLayoutEffect(() => {
-    const r = ref.current?.getBoundingClientRect();
-    if (!r) return;
-    setPos({ x: Math.min(x, innerWidth - r.width - 8), y: Math.min(y, innerHeight - r.height - 8) });
+    const el = ref.current;
+    if (!el) return;
+    // offsetWidth statt getBoundingClientRect: beim Aufgehen ist das Menü noch verkleinert und ragte sonst über den Rand
+    setPos({ x: Math.min(x, innerWidth - el.offsetWidth - 8), y: Math.min(y, innerHeight - el.offsetHeight - 8) });
     ref.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
   }, [x, y]);
 

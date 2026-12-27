@@ -49,16 +49,16 @@ pub struct Tester { inner: Mutex<Inner>, turn: Mutex<()> }
 impl Tester { fn lock(&self) -> MutexGuard<'_, Inner> { self.inner.lock().unwrap_or_else(|e| e.into_inner()) } }
 
 /// Nur diese App: gleicher Port auf diesem Rechner. «localhost» und «127.0.0.1» sind dasselbe.
-fn same_app(app: &Url, u: &Url) -> bool {
+pub(crate) fn same_app(app: &Url, u: &Url) -> bool {
     let local = |u: &Url| matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     u.as_str() == "about:blank" || (matches!(u.scheme(), "http" | "https") && local(u) && u.port_or_known_default() == app.port_or_known_default())
 }
 
 /// Läuft vor jeder Seite: Meldungsfenster würden den Test anhalten, darum merkt Lenzo sie sich und antwortet mit «OK».
 /// Fehler in der Konsole sieht ein Mensch nicht, für den Test sind sie ein guter Hinweis.
-const WATCH: &str = r#"(() => {
+pub(crate) const WATCH: &str = r#"(() => {
   // Lenzos eigene Skripte fragen in jedem Fenster nach Rechten, die das Testfenster nicht hat: kein Fehler der App
-  const own = /not allowed (on window "tester"|by ACL)/;
+  const own = /not allowed (on window "(tester|handybild)"|by ACL)/;
   const list = []; const add = (k, t) => { if (!own.test(String(t)) && list.length < 20) list.push(k + ': ' + String(t).slice(0, 300)); };
   Object.defineProperty(window, '__lenzoNotes', { value: () => list.splice(0) });
   window.alert = (t) => add('Meldung', t); window.confirm = (t) => { add('Rückfrage, mit OK beantwortet', t); return true; };
@@ -95,6 +95,8 @@ fn open_window(app: &AppHandle, url: &Url, by: &str, token: &str) -> Result<(), 
     });
     Ok(())
 }
+/// Läuft gerade ein Test?
+pub(crate) fn active(app: &AppHandle) -> bool { app.state::<Tester>().lock().run.as_ref().is_some_and(|r| r.status.state == "laeuft") }
 fn close_window(app: &AppHandle) { if let Some(w) = app.get_webview_window(LABEL) { let _ = w.destroy(); } }
 
 /// Einen laufenden Test beenden und sein Ergebnis stehen lassen
@@ -155,12 +157,14 @@ fn claude_args(model: &str, config: &Path) -> Vec<String> {
 /// Text für die Einstellungen von Codex (TOML). Einfache Anführungszeichen, weil Windows doppelte in Argumenten schlecht verträgt.
 fn toml(s: &str) -> String { if s.contains('\'') { json!(s).to_string() } else { format!("'{s}'") } }
 
+/// Was Codex abgeschaltet bekommt, wenn es nur antworten soll (auch in ai.rs)
+pub(crate) const CODEX_OFF: [&str; 10] = ["shell_tool", "unified_exec", "view_image", "apps", "plugins", "hooks", "image_generation", "multi_agent", "browser_use", "computer_use"];
 fn codex_args(model: &str, exe: &str) -> Vec<String> {
     let mut a: Vec<String> = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "read-only"].map(String::from).into();
     let mut c = |v: String| a.extend(["-c".to_string(), v]);
     c("approval_policy=never".into());
     c("web_search='disabled'".into());
-    for f in ["shell_tool", "unified_exec", "view_image", "apps", "plugins", "hooks", "image_generation", "multi_agent", "browser_use", "computer_use"] { c(format!("features.{f}=false")); }
+    for f in CODEX_OFF { c(format!("features.{f}=false")); }
     c(format!("mcp_servers.{SERVER}.command={}", toml(exe)));
     c(format!("mcp_servers.{SERVER}.args=['--mcp','tester']"));
     // Der Schlüssel geht über die Umgebung, in den Argumenten könnte ihn jedes Programm lesen

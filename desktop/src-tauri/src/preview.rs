@@ -160,6 +160,12 @@ pub fn stop_for(app: &AppHandle, project: &Path, agent: Option<&str>) {
     let mut g = p.lock();
     if g.run.as_ref().is_some_and(|r| r.project == project && agent.is_none_or(|a| a == r.agent)) { g.run = None; }
 }
+/// Läuft gerade irgendeine App?
+pub(crate) fn active(app: &AppHandle) -> bool {
+    let p = app.state::<Preview>();
+    let mut g = p.lock();
+    g.run.as_mut().is_some_and(|r| { r.check_end(); r.ended.is_none() })
+}
 /// Adresse der App, wenn sie für genau diesen Stand läuft
 pub(crate) fn running(app: &AppHandle, project: &Path, agent: &str, tree: &str) -> Option<String> {
     let p = app.state::<Preview>();

@@ -1865,7 +1865,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 .world-page .world { border: 0; border-radius: 0; }
 .shell.no-sidebar:not(.side-right) .world-bar { left: 50px; }
 .shell.no-sidebar.side-right .world-looks { right: 50px; }
-.ctx-menu { max-height: calc(100vh - 16px); overflow: auto; }
+.ctx-menu { width: max-content; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; }
 .personal-plus { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 
 /* ================================================================ Projekt (ProjectView.tsx): in der Mitte das Gespräch, rechts bei Bedarf ein Bereich */
@@ -2297,3 +2297,66 @@ button.bp-head:hover:not(:disabled) { background: none; text-decoration: underli
   .print-doc .bp-nums { margin: 4pt 0 8pt; }
   .print-doc .bp-year { font-size: 10pt; }
 }
+
+/* Loslegen (StartView.tsx): ein Feld, darunter was wartet. Ein Plan zeigt seine Aufgaben als Liste. */
+.start-view { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.start-history { font-size: 12.5px; text-decoration: none; }
+.start-history:hover { color: var(--text); }
+.start-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 32px; }
+.start-col { width: 100%; max-width: 720px; margin: 0 auto; }
+.start-top { padding-top: clamp(16px, 11vh, 120px); }
+.start-view p { margin: 0; }
+.start-view h1 { margin: 0 0 18px; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.start-view h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
+.start-foot { flex: none; padding: 8px 20px 20px; box-sizing: border-box; max-width: 760px; }
+.start-field .composer-bar { flex-wrap: wrap; }
+.is-plan .start-field textarea { min-height: 28px; }
+.start-pick { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 100%; min-height: 30px; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--text); font-size: 13px; }
+.start-pick:hover { background: var(--hover); }
+.start-pick > svg:last-child { flex: none; color: var(--muted); }
+.start-who { border-radius: 999px; color: var(--muted); }
+.start-send { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.start-send:disabled { background: var(--raised); color: var(--muted); }
+.start-state > * { margin-top: 12px; }
+.start-state p { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.start-state p.error { color: var(--danger); }
+.start-foot .start-state > * { margin: 0 0 10px; }
+.start-choose > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.start-choose button { display: inline-flex; align-items: center; gap: 7px; }
+.start-block { margin-top: 30px; }
+.start-block > h2 { margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.start-block > h2 .link-btn { margin-left: auto; font-size: 12.5px; font-weight: 400; }
+.start-view .start-short { margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.start-rows, .start-plan { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+.start-rows li, .start-plan li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 4px; border-top: 1px solid var(--line); }
+.start-rows li > svg, .start-plan li > svg { flex: none; color: var(--muted); }
+.start-rows li.hot > svg, .start-plan .is-bereit > svg, .start-plan .is-stopp > svg { color: var(--warn-text); }
+.start-plan .is-fertig > svg { color: var(--ok); }
+.start-rows li > button, .start-plan li > button { flex: none; }
+.start-nr { flex: none; width: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.start-what { display: grid; gap: 1px; flex: 1; min-width: 0; font-size: 13.5px; }
+.start-what b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-what span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 13px; }
+.start-what small { color: var(--muted); font-size: 12.5px; }
+.start-by { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; color: var(--muted); }
+.start-view .start-said { width: fit-content; max-width: 80%; max-height: 180px; margin: 20px 0 24px auto; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
+.start-view.is-plan h2 + p { margin: 3px 0 14px; }
+.start-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.given-note { display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 7px 8px 7px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: 13px; }
+.given-note > span { flex: 1; min-width: 0; }
+.given-note small { display: block; font-size: 12.5px; }
+@container talk (max-width: 520px) { .start-rows li, .start-plan li { flex-wrap: wrap; } .start-what { flex: 1 1 60%; } }
+.start-head .spacer { flex: 1; }
+
+/* Einstellungen → Handy: die eigene Seite (PhoneConnect.tsx) */
+.pc { margin-bottom: 14px; }
+.pc h4 { margin: 0; font-size: 15px; }
+.pc .pc-other { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); font-weight: 500; }
+.pc-code { display: grid; justify-items: center; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); text-align: center; }
+.pc-qr { width: 220px; height: 220px; border-radius: 10px; }
+.pc-typed { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; }
+.pc-typed code { font: 600 17px var(--mono); letter-spacing: .06em; }
+.pc-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.pc-row > div { flex: 1; min-width: 0; }
+.pc-row b, .pc-row small { display: block; }
+.pc-on { color: var(--ok); }

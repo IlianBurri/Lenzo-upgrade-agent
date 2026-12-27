@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+/** Was nach einem Auftrag aufs Handy geht, sobald die Prüfung durch ist */
+type Report = Omit<RemoteDone, "ok">;import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { parseLimits, rememberLimits } from "./limits";
 import { content, eligible, loadAutoReview, parseVerdict, reviewPrompt } from "./autoReview";
@@ -28,12 +30,16 @@ import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
-import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
-import { openBrief, parseOpen, proofNote, proofText, repairPrompt, repairShown, type Proof } from "./proof";
+import { announceApproval, announceDone, announceNote, announceQuestion, announceSettled, closeQuestion, withdrawApproval, type RemoteDone } from "./remote";
+import { MAX_RESUMES, isNetError, isReconnect, resumePrompt, waitOnline } from "./net";
+import { reason } from "./phonePicture";
+import { linkChat, type ChatLink, type Taken } from "./chatLink";
+import { openBrief, parseOpen, proofNote, proofText, passed, repairPrompt, repairShown, type Proof } from "./proof";
+import { FROM_YOU, PHONE_NAME, START_FROM, START_NAME, keepsTask, readFrom } from "./start";
 import { useProof } from "./useProof";
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { groupItems, workLabel } from "./chatGroups";
-import { closeSteps, finishStep, linksOf, rowsOf, rowTitle, stepOf, type StepData, type StepLink, type Verdict } from "./steps";
+import { closeSteps, finishStep, linksOf, liveRows, rowsOf, rowTitle, stepOf, type StepData, type StepLink, type Verdict } from "./steps";
 import { CheckRow, StepList } from "./StepList";
 import { FluidOrb } from "./rare/FluidOrb";
 import { loadEffort, saveEffort } from "./EffortSlider";
@@ -51,7 +57,7 @@ import { PROJECT_MD, projectBrief } from "./intro";
 import { ChatHistory } from "./ChatHistory";
 import type { ChatStatus } from "./chatStatus";
 import { CopyCard } from "./CopyCard";
-import { conflictPrompt, copyBrief, copyChanges, filesLabel, pendingNote, prepareCopy, takenCopy, undoCopy, undoNote, type CopyChanges, type CopyPlace } from "./workCopy";
+import { catchUpCopy, conflictPrompt, copyBrief, copyChanges, discardCopy, filesLabel, pendingNote, prepareCopy, takeCopy, takenCopy, undoCopy, undoNote, type CopyChanges, type CopyPlace } from "./workCopy";
 import { listChats, packItems, readChat, recap, resumeId, saveChat, titleOf, turnCost, type ChatSession, type StoredChat } from "./chatStore";
 import { BUSINESS_PATH, parsePatch, type PlanPatch } from "./businessplan";
 import { BOARD_FROM, parseOffers, type CardOffer } from "./boardAgent";
@@ -107,7 +113,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusiness = false, talk, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu, onCard, onTaken }: { /** Es gibt einen Businessplan */ hasBusiness?: boolean; /** In diesem Chat läuft das Gespräch zum Businessplan. `only`: der Plan fürs Bauen fehlt noch, der Agent darf nur reden. */ talk?: { only: boolean; note: () => Promise<string>; onPatch: (p: PlanPatch) => Promise<string>; onEnd: () => void }; /** Vorgeschlagene Karte aufs Board (du hast zugestimmt) */ onCard?: (o: CardOffer) => Promise<void>; /** Arbeit aus der Kopie übernommen */ onTaken?: () => void; /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusiness = false, talk, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu, onCard, onTaken, onDiscarded, cancelRequest }: { /** Änderungen in der Kopie verworfen */ onDiscarded?: () => void; /** Genau diesen Auftrag zurückziehen (`from`), was sonst wartet, bleibt */ cancelRequest?: { from: string; n: number; /** Er geht an jemand anderen */ moved: boolean }; /** Es gibt einen Businessplan */ hasBusiness?: boolean; /** In diesem Chat läuft das Gespräch zum Businessplan. `only`: der Plan fürs Bauen fehlt noch, der Agent darf nur reden. */ talk?: { only: boolean; note: () => Promise<string>; onPatch: (p: PlanPatch) => Promise<string>; onEnd: () => void }; /** Vorgeschlagene Karte aufs Board (du hast zugestimmt) */ onCard?: (o: CardOffer) => Promise<void>; /** Arbeit aus der Kopie übernommen */ onTaken?: () => void; /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string; /** In der Arbeitskopie liegt etwas, das noch nicht übernommen ist */ pending?: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -227,6 +233,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   onCardRef.current = onCard;
   const onTakenRef = useRef(onTaken);
   onTakenRef.current = onTaken;
+  const onDiscardedRef = useRef(onDiscarded);
+  onDiscardedRef.current = onDiscarded;
   onTaskDoneRef.current = onTaskDone;
   const turnError = useRef(false);
   // Der erste Auftrag einer Sitzung verweist auf den Plan, danach nicht mehr
@@ -244,6 +252,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   const link = (id: string | undefined, how: Verdict) => (id ? { link: { id, how } } : {});
   // Protokoll: jede Aktion als Zeile in .lenzo/protokoll.jsonl (Fehler beim Schreiben stören den Chat nicht)
   const agentKey = () => fixedProfile ?? profileRef.current?.id ?? "";
+  /** Dieser Chat für Posteingang und Handy: "" ist der allgemeine, auch wenn dort ein Profil gewählt ist */
+  const chatKey = fixedProfile ?? "";
   const log = (kind: LogKind, text: string, cost?: number) => {
     const line = JSON.stringify(entry(agentKey(), profileRef.current?.name ?? "Allgemein", kind, text, cost));
     void invoke("append_line", { path: `${root}/${LOG_PATH}`, line }).catch(() => {});
@@ -348,7 +358,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     if (d === "ask") {
       setApprovals((list) => [...list, a]);
       remoteIds.current.add(a.requestId);
-      announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
+      announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: chatKey }, (allow) => respond(a, allow));
     }
     else {
       if (d === "deny") push({ kind: "denied", text: `${t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}`, ...link(a.step, "gesperrt") });
@@ -405,6 +415,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       closeText();
       for (const b of e.message?.content ?? []) {
         if (b.type !== "tool_use") continue;
+        resumes.current = 0;
         pushStep(`${b.name}  ${short(b.input)}`, b.id, String(b.name), b.input);
         log("werkzeug", `${b.name} ${short(b.input)}`);
         // Ruft der Agent eine Webseite ab, zeigt der Browser-Reiter sie mit
@@ -422,15 +433,18 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       }
     } else if (e.type === "result") {
       closeText();
-      setBusy(false);
+      // Kein Netz: der Auftrag ist nicht gescheitert, er wartet
+      const paused = !!e.is_error && isNetError(String(e.result ?? "")) && pauseForNet();
+      if (!paused) setBusy(false);
       setItems((list) => list.map((it) => (it.search?.searching ? { ...it, search: { ...it.search, searching: false } } : it)));
       if (typeof e.result === "string") lastAnswer.current = e.result;
       const total = e.total_cost_usd ?? 0, spent = turnCost(total, processCost.current);
       processCost.current = total;
       const used = turnTokens(e.usage);
       setTokens((t) => addTokens(t, used));
-      finishTurn(!e.is_error, spent);
       setCost((c) => c + spent);
+      if (paused) { if (spent > 0) addSpend(agentKey() || "own", spent); return; }
+      finishTurn(!e.is_error, spent);
       if (e.is_error) push({ kind: "error", text: String(e.result ?? "Fehler") });
       onDoneRef.current();
     }
@@ -464,6 +478,34 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   };
   const dropLesson = (at: number, k: number) => setItems((list) => list.map((x, i) => (i === at ? { ...x, lessons: x.lessons?.filter((_, j) => j !== k) } : x)));
 
+  // ---- Netz weg (net.ts) ----
+  const resumes = useRef(0), offline = useRef(false);
+  /** Anhalten und weitermachen, sobald das Netz wieder da ist. false: zu oft versucht, dann gilt es als Fehler. */
+  const pauseForNet = (): boolean => {
+    const p = pending.current;
+    if (!p || resumes.current >= MAX_RESUMES) return false;
+    resumes.current++;
+    offline.current = true;
+    lastAnswer.current = "";
+    turnError.current = false;
+    const n = runN.current, name = profileRef.current?.name ?? t("Der Agent");
+    setItems((list) => [...closeSteps(list), { kind: "note", text: t("Keine Internetverbindung. {name} macht von selbst weiter, sobald sie wieder da ist.", { name }), at: Date.now() }]);
+    log("ergebnis", "Keine Internetverbindung, der Auftrag wartet");
+    void waitOnline(() => n !== runN.current).then((back) => {
+      if (!back) return;
+      offline.current = false;
+      push({ kind: "note", text: t("Die Verbindung ist wieder da. {name} macht weiter.", { name }) });
+      announceNote(t("Das Netz war weg. {name} macht in {project} weiter.", { name, project: projectName() }));
+      const known = !!resumeId(session.current, agent, profileIdRef.current);
+      void dispatch(async () => compose(await withTalk(known || isApi(agent) ? resumePrompt(p.text) : p.text), p.prior, known, p.learn));
+    });
+    return true;
+  };
+  /** Ein Auftrag läuft, zu dem noch keine Antwort kam */
+  const turnOpen = useRef(false);
+  const firstReport = useRef<{ text: string; open: string[] } | null>(null);
+  const doneBase = () => ({ agent: profileRef.current?.name ?? "Allgemein", agentId: chatKey, root, project: projectName(), visible: visibleRef.current && document.hasFocus() });
+
   const finishTurn = (ok: boolean, cost = 0) => {
     let answer = lastAnswer.current;
     lastAnswer.current = "";
@@ -494,7 +536,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       });
     }
     // Was laut Agent offen bleibt: steht auf der Karte zum Übernehmen statt im Text
-    let left: string[] = [], asked = false;
+    let left: string[] = [], asked = false, answered = false;
     if (answer.includes("lenzo-offen")) {
       const o = parseOpen(answer);
       answer = o.text;
@@ -542,6 +584,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     if (answer.includes("lenzo-frage")) {
       const q = parseQuestions(answer);
       asked = asked || q.questions.length > 0;
+      answered = q.questions.length > 0;
       answer = q.text;
       const shown = [q.text, ...q.questions.map((x) => `**Frage an dich:** ${x}`)].filter(Boolean).join("\n\n");
       setItems((list) => {
@@ -555,7 +598,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
         const id = crypto.randomUUID();
         openQuestions.current.push(id);
         askTexts.current.push(text);
-        announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: agentKey(), project: projectName(), root, text });
+        announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: chatKey, project: projectName(), root, text, context: q.text });
         log("frage", text);
       }
     }
@@ -574,13 +617,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     // Protokoll und Nachrichten zeigen nur den Text, die Blöcke für Team und Aufträge werden unten zu Karten
     const plain = withoutBlocks(answer);
     log(ok ? "fertig" : "fehler", plain || (ok ? "Antwort ohne Text" : "Fehler"), cost);
-    announceDone({ agent: profileRef.current?.name ?? "Allgemein", project: projectName(), text: plain, ok, visible: visibleRef.current && document.hasFocus(), routine: routineRun.current });
+    turnOpen.current = false;
+    // Das Handy erfährt es erst nach der Prüfung (afterTurn). Eine Frage ist schon draussen, sie braucht kein «Fertig» dazu.
+    const report = answered ? null : { ...doneBase(), text: plain, routine: routineRun.current };
     if (cost > 0) addSpend(agentKey() || "own", cost);
     // Was hat der Agent in seiner Kopie geändert? Der Auftraggeber erfährt, dass es noch nicht im Projekt ist.
     const task = currentTask.current, result = answer;
     // Karte vom Board mit Rückfrage: der Auftrag läuft weiter, bis der Agent nach deiner Antwort fertig ist
-    if (!(asked && task?.from.startsWith(BOARD_FROM))) currentTask.current = null;
-    void afterTurn.current({ task, result, ok, asked, open: left });
+    if (!(asked && task && (task.from.startsWith(BOARD_FROM) || keepsTask(task.from)))) currentTask.current = null;
+    void afterTurn.current({ task, result, ok, asked, open: left, report });
     if (!isManager()) return;
     // Team-Vorschlag: wer für den Auftrag dazukommen soll (du bestätigst)
     if (answer.includes("lenzo-team")) {
@@ -608,10 +653,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     });
   };
   /** Nach einem Auftrag: Änderungen prüfen, bei neuen Fehlern einmal nachbessern lassen, dann erst dem Auftraggeber antworten */
-  const afterTurn = useRef<(t: { task: typeof currentTask.current; result: string; ok: boolean; asked: boolean; open: string[] }) => Promise<void>>(async () => {});
-  afterTurn.current = async ({ task, result, ok, asked, open }) => {
+  const afterTurn = useRef<(t: { task: typeof currentTask.current; result: string; ok: boolean; asked: boolean; open: string[]; report: Report | null }) => Promise<void>>(async () => {});
+  afterTurn.current = async ({ task, result, ok, asked, open, report }) => {
     const before = changes?.tree;
     const c = await loadChanges();
+    const gone = () => !!task && cancelled.current.has(task.from);
+    if (gone()) return;
     // Beim Nachbessern gilt weiter, was der Agent zum eigentlichen Auftrag offen liess
     if (c && (open.length || (c.tree !== before && proof.mayRepair()))) proof.setOpen(open);
     // Wartet der Agent auf eine Antwort oder gab es einen Fehler, ist die Arbeit nicht fertig: dann nichts prüfen
@@ -619,8 +666,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const again = !old || old.state === "rot" || old.state === "unklar";
     const p = c && ok && !asked && again ? await proof.check(c) : old;
     if (p && p !== old && p.state !== "fragen") log("ergebnis", `${t("Prüfung")}: ${proofText(p).title}`);
+    if (gone()) return;
     if (c && p?.state === "rot" && proof.mayRepair() && !budgetHit() && (await loadChanges())?.tree === c.tree) {
       proof.markRepair();
+      // Aufs Handy gehört, was gebaut wurde, nicht nur, was beim Nachbessern noch dazukam
+      if (report) firstReport.current = { text: report.text, open };
       // Hat das leichte Modell gearbeitet, bessert das Standardmodell nach (die Sitzung läuft mit ihm weiter)
       if (autoModel.current === LIGHT_MODEL) {
         autoModel.current = "";
@@ -629,7 +679,16 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       setQueued((q) => [...q, { text: repairPrompt(p), shown: repairShown(p), n: 0, fromName: "Lenzo", from: task?.from, task: task?.task }]);
       return;
     }
-    if (task) onTaskDoneRef.current?.({ ...task, result: result + pendingNote(profileRef.current?.name ?? "Der Agent", c) + proofNote(p), ok: ok && p?.state !== "rot", asked, proof: p?.state });
+    // Während der Prüfung kannst du schon übernommen haben, darum erst jetzt nachsehen
+    const pending = task && keepsTask(task.from) ? !!(await loadChanges())?.files.length : undefined;
+    if (task && !gone()) onTaskDoneRef.current?.({ ...task, pending, result: result + pendingNote(profileRef.current?.name ?? "Der Agent", c) + proofNote(p), ok: ok && p?.state !== "rot", asked, proof: p?.state });
+    if (!report) return;
+    const first = firstReport.current;
+    firstReport.current = null;
+    // Arbeitet er schon am Nächsten, liegt dieser Stand nicht mehr zum Übernehmen bereit
+    const ready = c?.files.length && !stateRef.current.busy ? c : null;
+    announceDone({ ...report, ok, step: readFrom(task?.from ?? "") ?? undefined, text: first?.text || report.text, open: ready ? (first?.open.length ? first.open : open) : [], changes: ready,
+      check: ready && p ? { title: proofText(p).title, red: p.state === "rot", good: passed(p), asks: p.state === "fragen" } : undefined });
   };
   const decideTeam = (itemIndex: number, take: boolean) => {
     const card = items[itemIndex]?.team;
@@ -660,6 +719,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const ends = e.type === "item.completed" && item?.id && ["command_execution", "file_change", "mcp_tool_call"].includes(item.type);
     if (e.type === "item.started" || (ends && item.type === "file_change" && !codexSeen.current.has(String(item.id)))) {
       if (item?.id) codexSeen.current.add(String(item.id));
+      resumes.current = 0;
       const label =
         item?.type === "command_execution" ? `Bash  ${short(item.command)}` :
         item?.type === "file_change" ? `Edit  ${short((item.changes ?? []).map((c: any) => c.path).join(", "))}` :
@@ -679,8 +739,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       push({ kind: "assistant", text: item.text });
       lastAnswer.current = item.text;
     } else if (e.type === "turn.failed" || e.type === "error" || (e.type === "item.completed" && item?.type === "error")) {
+      const text = String(e.error?.message ?? e.message ?? item?.message ?? "Fehler");
+      // Codex wartet selbst auf das Netz und meldet jeden Versuch. Einmal sagen genügt.
+      if (isReconnect(text)) { setItems((list) => (list[list.length - 1]?.text === codexWaits() ? list : [...list, { kind: "note", text: codexWaits(), at: Date.now() }])); return; }
       turnError.current = true;
-      push({ kind: "error", text: String(e.error?.message ?? e.message ?? item?.message ?? "Fehler") });
+      if (isNetError(text)) { codexLost.current = text; return; }
+      push({ kind: "error", text });
     }
   };
   /** Karten zu Fragen, die Codex nicht mehr stellt (ohne `id`: alle, die Runde ist vorbei) */
@@ -691,12 +755,18 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   };
   /** Einmal pro Chat sagen, wo Codex nicht nachfragt */
   const codexNote = (text: string) => setItems((list) => list.some((i) => i.kind === "note" && i.text === text) ? list : [...list, { kind: "note", text, at: Date.now() }]);
+  const codexLost = useRef("");
+  const codexWaits = () => t("Keine Internetverbindung. Codex wartet und macht von selbst weiter.");
   const codexTurnEnd = (ok: boolean) => {
     closeCodexAsks();
     codexFiles.current.clear();
     codexSeen.current.clear();
     codexRound.current = crypto.randomUUID();
+    const lost = codexLost.current;
+    codexLost.current = "";
+    if (!ok && lost && pauseForNet()) return;
     setBusy(false);
+    if (!ok && lost) { push({ kind: "error", text: lost }); lastAnswer.current ||= lost; }
     finishTurn(ok);
     if (!ok && !turnError.current) push({ kind: "error", text: t("Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?") });
     turnError.current = false;
@@ -744,6 +814,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   };
   const runApi = async (provider: ApiProvider, text: string) => {
     const run = apiRun.current;
+    let paused = false;
     const name = profileRef.current?.name ?? "Agent";
     const system = `Du bist ${name}, ein Agent in Lenzo Desktop. Du arbeitest im Projektordner ${workDir.current} mit den Werkzeugen, die du hast. Lies Dateien, bevor du sie änderst, und prüfe deine Arbeit (z. B. Tests).${permsRef.current.web !== "aus" ? " Für Webseiten, die man bedienen muss, nimmst du die browser_-Werkzeuge; der Nutzer sieht zu. Passwörter und Zahlungen überlässt du ihm." : ""}${wissenOn() ? " Das persönliche Wissen des Nutzers (Wiki, Tickets, Roadmap, Kontakte) erreichst du mit den wissen_-Werkzeugen. Neue Aufgaben legst du dort als Ticket an, wenn der Nutzer das möchte." : ""} Antworte kurz und klar.${mode === "plan" ? " Modus «Nur planen»: lies und plane, ändere nichts." : ""}`;
     try {
@@ -770,11 +841,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
           apiAsk.current.set(a.requestId, resolve);
           setApprovals((list) => [...list, a]);
           remoteIds.current.add(a.requestId);
-          announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
+          announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: chatKey }, (allow) => respond(a, allow));
         })),
         onText: (t) => { if (!run.stopped) { push({ kind: "assistant", text: t }); lastAnswer.current = t; } },
         onTool: (call, result, ok) => {
           if (run.stopped) return;
+          resumes.current = 0;
           const label = `${call.name}  ${short(call.input)}${ok ? "" : `  ${t("(nicht ausgeführt)")}`}`;
           const v = permissionView(call), i = call.input;
           pushStep(label, apiStep(call), v.tool, { ...i, ...v.input });
@@ -793,10 +865,13 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       finishTurn(true);
     } catch (err) {
       if (run.stopped) return;
-      push({ kind: "error", text: String(err instanceof Error ? err.message : err) });
+      const text = String(err instanceof Error ? err.message : err);
+      if (isNetError(text) && pauseForNet()) { paused = true; return; }
+      push({ kind: "error", text });
+      lastAnswer.current ||= text;
       finishTurn(false);
     } finally {
-      if (!run.stopped) { setBusy(false); onDoneRef.current(); }
+      if (!run.stopped && !paused) { setBusy(false); onDoneRef.current(); }
     }
   };
 
@@ -845,14 +920,38 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   useEffect(() => { if (fixedProfile) chooseProfile(fixedProfile); }, [fixedProfile]);
   const stop = () => {
     if (sid.current === null && !busy) return;
+    wasBusy.current = false; // gestoppt ist nicht «fertig»
+    turnOpen.current = false;
+    offline.current = false;
     runN.current++;
     setGen((g) => g + 1);
+    // Auch was erst wartete, meldet sich zurück, sonst hinge eine Karte oder ein Plan für immer
+    for (const q of queued) if (q.from && q.task && q.from !== currentTask.current?.from) onTaskDoneRef.current?.({ from: q.from, task: q.task, result: "Der Nutzer hat die Arbeit gestoppt.", ok: false });
     setQueued([]);
     setTimeout(() => void loadChanges(), 800);
     if (currentTask.current) { onTaskDoneRef.current?.({ ...currentTask.current, result: "Der Nutzer hat die Arbeit gestoppt.", ok: false }); currentTask.current = null; }
     push({ kind: "tool", text: t("Gestoppt. Mit der nächsten Nachricht geht es hier weiter."), aside: true });
     log("gestoppt", "Arbeit gestoppt");
   };
+  // Ein Auftrag geht an jemand anderen (Loslegen): nur er endet hier, alles andere in der Warteschlange kommt weiter dran
+  const cancelled = useRef(new Set<string>());
+  useEffect(() => {
+    if (!cancelRequest) return;
+    const { from, moved } = cancelRequest;
+    cancelled.current.add(from);
+    setQueued((q) => q.filter((x) => x.from !== from));
+    if (currentTask.current?.from !== from) return;
+    currentTask.current = null;
+    push({ kind: "tool", text: moved ? t("Gestoppt, der Auftrag geht an jemand anderen.") : t("Gestoppt, der Plan ist beendet."), aside: true });
+    log("gestoppt", moved ? "Auftrag geht an jemand anderen" : "Plan beendet");
+    if (!busy) return;
+    wasBusy.current = false; // gestoppt ist nicht «fertig»
+    turnOpen.current = false;
+    offline.current = false;
+    runN.current++;
+    setGen((g) => g + 1);
+    setTimeout(() => void loadChanges(), 800);
+  }, [cancelRequest?.n]);
   const firstStop = useRef(stopRequest);
   useEffect(() => { if (stopRequest !== firstStop.current) stop(); }, [stopRequest]);
 
@@ -862,7 +961,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     for (const text of askTexts.current) {
       const id = crypto.randomUUID();
       openQuestions.current.push(id);
-      announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: agentKey(), project: projectName(), root, text, restored: true });
+      announceQuestion({ id, agent: profileRef.current?.name ?? "Allgemein", agentId: chatKey, project: projectName(), root, text, restored: true });
     }
   };
   const withdrawAsks = () => { for (const id of openQuestions.current) closeQuestion(id); openQuestions.current = []; };
@@ -933,6 +1032,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   useEffect(() => {
     const resetSession = () => {
       turnError.current = false;
+      codexLost.current = "";
+      if (offline.current) { offline.current = false; runN.current++; }
       briefed.current = false;
       setBusy(false);
       setApprovals([]);
@@ -989,7 +1090,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       // Prozess beendet: beim nächsten Auftrag startet er neu
       else if (p.closed) {
         id = 0; starting = null; sid.current = IDLE;
-        if (lostSession.current) resendRef.current(); else setBusy(false);
+        // Ohne Netz endet auch der Prozess: der Auftrag wartet weiter
+        if (lostSession.current) resendRef.current(); else if (!offline.current) setBusy(false);
       }
       else if (p.err) { if (agent === "codex" && /no rollout found/i.test(p.err)) lostSession.current = true; console.warn(`${agent}:`, p.err); }
     });
@@ -1074,9 +1176,71 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     await loadChanges();
     setUndoing(false);
   };
+  // ---- Übernehmen, Verwerfen, Angleichen: von der Karte (CopyCard.tsx) oder vom Handy (phone.ts) ----
+  const afterTake = (n: number, phone = false) => {
+    proof.clear(); setChanges(null);
+    void loadTaken().then((id) => push({ kind: "note", text: phone ? t("{files} vom Handy aus ins Projekt übernommen. Committen kannst du unter Git.", { files: filesLabel(n) }) : t("{files} ins Projekt übernommen. Committen kannst du unter Git.", { files: filesLabel(n) }), ...(id ? { taken: id } : {}) }));
+    log("erlaubt", `${t("{files} aus der Arbeitskopie übernommen", { files: filesLabel(n) })}${phone ? " (Handy)" : ""}`);
+    announceSettled(root, chatKey);
+    onDoneRef.current(); onTakenRef.current?.();
+  };
+  const afterDiscard = (phone = false) => {
+    proof.clear(); setChanges(null); onDiscardedRef.current?.();
+    announceSettled(root, chatKey);
+    push({ kind: "note", text: phone ? t("Änderungen vom Handy aus verworfen. Dein Projekt ist unverändert.") : t("Änderungen verworfen. Dein Projekt ist unverändert.") });
+    log("abgelehnt", `${t("Änderungen in der Arbeitskopie verworfen")}${phone ? " (Handy)" : ""}`);
+  };
+  const afterCatchUp = (files: string[]) => { setChanges(null); return send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); };
+  /** Nur genau der Stand, den die Nachricht zeigte, und nur wenn niemand mehr daran arbeitet */
+  const guarded = async (tree: string, fn: (c: CopyChanges) => Promise<Taken>): Promise<Taken> => {
+    const works = () => stateRef.current.busy || queued.length > 0;
+    if (works()) return { state: "arbeitet" };
+    const c = fixedProfile ? await copyChanges(root, fixedProfile) : null;
+    if (!c?.files.length) return { state: "weg" };
+    return works() ? { state: "arbeitet" } : c.tree !== tree ? { state: "alt" } : fn(c);
+  };
+  const phoneLink = useRef<ChatLink>(null!);
+  phoneLink.current = {
+    changes: async () => (fixedProfile ? copyChanges(root, fixedProfile) : null),
+    take: (tree) => guarded(tree, async (c) => {
+      const files = await takeCopy(root, fixedProfile!, tree);
+      if (files.length) return { state: "konflikt", files };
+      afterTake(c.files.length, true);
+      return { state: "ok", files: c.files.length };
+    }),
+    discard: (tree) => guarded(tree, async (c) => { await discardCopy(root, fixedProfile!); afterDiscard(true); return { state: "ok", files: c.files.length }; }),
+    catchUp: async () => {
+      if (!fixedProfile || busy || queued.length || !loaded || locked || budgetHit()) return false;
+      return afterCatchUp(await catchUpCopy(root, fixedProfile));
+    },
+    checkAsks: (tree) => (proof.kept.proof?.tree === tree && proof.kept.proof.state === "fragen" ? proof.kept.proof.check ?? null : null),
+    allowCheck: async (tree, key, always) => {
+      const c = fixedProfile ? await copyChanges(root, fixedProfile) : null;
+      if (c?.tree !== tree || proof.kept.proof?.tree !== tree || proof.kept.proof.check?.key !== key) return null;
+      const p = await proof.allow(c, always);
+      return p && { title: proofText(p).title, red: p.state === "rot", good: passed(p), why: p.state === "rot" ? reason(p.output ?? "") : "" };
+    },
+    recent: () => {
+      const list = itemsRef.current, from = list.map((x) => x.kind).lastIndexOf("user") + 1;
+      return rowsOf(list, list.map((_, i) => i).slice(from), linksOf(list)).flatMap((r) => (r.type === "step" ? [rowTitle(r)] : [])).slice(-3);
+    },
+    live: () => {
+      const list = itemsRef.current, from = list.map((x) => x.kind).lastIndexOf("user") + 1;
+      return liveRows(list, list.map((_, i) => i).slice(from), linksOf(list, approvals.map((a) => a.step)));
+    },
+  };
+  // Erst anmelden, wenn der gespeicherte Chat da ist
+  useEffect(() => {
+    if (!loaded) return;
+    const l = phoneLink;
+    return linkChat(root, fixedProfile ?? "", {
+      changes: () => l.current.changes(), take: (x) => l.current.take(x), discard: (x) => l.current.discard(x), catchUp: () => l.current.catchUp(),
+      checkAsks: (x) => l.current.checkAsks(x), allowCheck: (a, b, c) => l.current.allowCheck(a, b, c), recent: () => l.current.recent(), live: () => l.current.live(),
+    });
+  }, [root, fixedProfile, loaded]);
   const renderItem = (it: Item, i: number) => (
           <div key={i} className="msg-wrap">
-            {it.from && <span className="msg-from">{it.from === "Du" ? t("Deine Antwort") : it.from === "Dashboard" ? t("Dein Auftrag vom Dashboard") : t("Auftrag von {name}", { name: it.from })}</span>}
+            {it.from && it.from !== START_NAME && <span className="msg-from">{it.from === "Du" ? t("Deine Antwort") : it.from === "Dashboard" ? t("Dein Auftrag vom Dashboard") : it.from === PHONE_NAME ? t("Dein Auftrag vom Handy") : it.from === "Handy" ? t("Deine Nachricht vom Handy") : t("Auftrag von {name}", { name: it.from })}</span>}
             {it.kind === "search" && it.search
               ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
               : it.kind === "assistant"
@@ -1268,9 +1432,12 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       openQuestions.current = [];
       askTexts.current = [];
     }
-    fromYou.current = answersQuestion(req?.fromName) || req?.fromName === "Dashboard";
+    fromYou.current = answersQuestion(req?.fromName) || (!!req?.fromName && FROM_YOU.includes(req.fromName));
     if (req?.fromName !== "Lenzo") proof.newTask();
     routineRun.current = req?.fromName === "Routine";
+    turnOpen.current = true;
+    resumes.current = 0;
+    if (req?.fromName !== "Lenzo") firstReport.current = null;
     talkTurn.current = !!talk && answersQuestion(req?.fromName);
     log("auftrag", req?.fromName ? `${t("von {name}", { name: req.fromName })}: ${req.shown ?? text}` : text);
     if (req?.from && req.task) currentTask.current = { from: req.from, task: req.task };
@@ -1289,7 +1456,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
     if (isApi(agent) && !(model || defaultModel(agent))) { setBusy(false); push({ kind: "error", text: t("Bitte zuerst ein Modell wählen (oben auf den Agenten klicken).") }); return false; }
-    void dispatch(async () => compose(await withTalk(withEffort), items, known, learn));
+    void dispatch(async () => {
+      // Aufgabe aus einem Plan: sie baut auf übernommener Arbeit auf. Liegt hier noch Älteres, holt prepareWork den neuen Stand nicht, also jetzt.
+      const clash = req?.from?.startsWith(START_FROM) && fixedProfile && workDir.current !== root ? await catchUpCopy(root, fixedProfile) : [];
+      return compose(await withTalk(clash.length ? `${conflictPrompt(clash)}\n\nDanach kommt dein Auftrag:\n\n${withEffort}` : withEffort), items, known, learn);
+    });
     return true;
   };
 
@@ -1301,6 +1472,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   const wasBusy = useRef(false);
   useEffect(() => {
     if (wasBusy.current && !busy && !visible) setUnseen(true);
+    // Der Agent konnte gar nicht starten oder ist abgestürzt: der Auftrag gilt als gescheitert, statt für immer zu laufen
+    const lost = currentTask.current;
+    if (wasBusy.current && !busy && lost && keepsTask(lost.from) && !askTexts.current.length) { currentTask.current = null; onTaskDoneRef.current?.({ ...lost, result: "Der Agent konnte nicht arbeiten.", ok: false }); }
+    // Wer den Auftrag vom Handy gab, soll das auch erfahren
+    if (wasBusy.current && !busy && turnOpen.current) {
+      const err = itemsRef.current[itemsRef.current.length - 1];
+      announceDone({ ...doneBase(), ok: false, text: err?.kind === "error" ? err.text : t("Der Agent wurde beendet, bevor er fertig war.") });
+    }
+    if (!busy) turnOpen.current = false;
     wasBusy.current = busy;
   }, [busy]);
   useEffect(() => { if (visible) setUnseen(false); }, [visible]);
@@ -1437,9 +1617,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
           task={items.filter((it) => it.kind === "user" && it.from !== "Lenzo").slice(-3).map((it) => it.text.slice(0, 4000)).join("\n\n")}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
           onNotes={(text, shown) => send(`${text}\n\n${lessonReminder}`, { text: "", n: 0, shown })}
-          onTaken={(n) => { proof.clear(); setChanges(null); void loadTaken().then((id) => push({ kind: "note", text: t("{files} ins Projekt übernommen. Committen kannst du unter Git.", { files: filesLabel(n) }), ...(id ? { taken: id } : {}) })); log("erlaubt", t("{files} aus der Arbeitskopie übernommen", { files: filesLabel(n) })); onDoneRef.current(); onTakenRef.current?.(); }}
-          onDiscarded={() => { proof.clear(); setChanges(null); push({ kind: "note", text: t("Änderungen verworfen. Dein Projekt ist unverändert.") }); log("abgelehnt", t("Änderungen in der Arbeitskopie verworfen")); }}
-          onCaughtUp={(files) => { setChanges(null); send(conflictPrompt(files), { text: "", n: 0, fromName: "Lenzo" }); }} />}
+          onTaken={(n) => afterTake(n)}
+          onDiscarded={() => afterDiscard()}
+          onCaughtUp={(files) => void afterCatchUp(files)} />}
         {queued.length > 0 && <div className="msg muted waiting">{t("{n} Auftrag/Aufträge warten, bis {name} frei ist.", { n: queued.length, name: profile?.name ?? agentLabel })}</div>}
         {approvals.map((a) => (
           <div key={a.requestId} className={`approval ${a.critical ? "critical" : ""}`} role="alertdialog" aria-label={`Freigabe: ${a.title}`}>

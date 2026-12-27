@@ -17,9 +17,9 @@ pub fn pick(de: &'static str, en: &'static str, zh: &'static str) -> &'static st
 /// Begrüssung, wenn Telegram, Discord oder Slack mit Lenzo gekoppelt wurde
 pub fn welcome() -> &'static str {
     pick(
-        "Verbunden mit Lenzo. Ich schicke dir hier Freigaben und Ergebnisse. Schreib mir einen Auftrag, und dein Buddy übernimmt. /status zeigt, wer gerade arbeitet.",
-        "Connected to Lenzo. I'll send you approvals and results here. Write me a task and your buddy takes it on. /status shows who is working right now.",
-        "已连接 Lenzo。我会在这里给你发送审批请求和结果。给我发一个任务，你的 Buddy 会接手。/status 显示谁正在工作。",
+        "Verbunden mit Lenzo. Ich schicke dir hier Freigaben und Ergebnisse. Schreib mir einen Auftrag, und Lenzo wählt, wer ihn macht. /status zeigt, wer woran arbeitet.",
+        "Connected to Lenzo. I'll send you approvals and results here. Write me a task and Lenzo picks who does it. /status shows who is working on what.",
+        "已连接 Lenzo。我会在这里给你发送审批请求和结果。给我发一个任务，Lenzo 会选择由谁来做。/status 显示谁在做什么。",
     )
 }
 

@@ -9,7 +9,7 @@ import { readTest, type TestRun } from "./tester";
 import { t as tr } from "./i18n";
 
 export interface Clue { name: string; hash: string; text: string | null }
-interface Clues { now: Clue[]; before: Clue[] }
+interface Clues { now: Clue[]; before: Clue[]; /** Seite, die sich ohne Startbefehl ansehen lässt (phonePicture.ts) */ page?: string | null }
 interface CheckRun { code: number | null; timed_out: boolean; stdout: string; stderr: string; seconds: number }
 
 /** tests = echte Tests; typen und bauen sind ein Ersatz, wenn es keine gibt; eigen = von dir eingetragen */
@@ -91,8 +91,8 @@ export function packagesChanged({ now, before }: Clues): boolean {
 // ---- Erlaubnis und eigener Befehl, pro Projekt ----
 type Store = Pick<Storage, "getItem" | "setItem">;
 interface Rule { own: string; allowed: string }
-/** check = Tests ausführen, start = die App starten (preview.ts) */
-type RuleFor = "check" | "start";
+/** check = Tests ausführen, start = die App starten (preview.ts), seite = eine einfache Seite fürs Handybild öffnen (phonePicture.ts) */
+type RuleFor = "check" | "start" | "seite";
 const ruleKey = (root: string, what: RuleFor) => `lenzo.${what}:${root}`;
 export function loadRule(root: string, s: Pick<Storage, "getItem"> = localStorage, what: RuleFor = "check"): Rule {
   try { const r = JSON.parse(s.getItem(ruleKey(root, what)) ?? "{}"); return { own: typeof r?.own === "string" ? r.own : "", allowed: typeof r?.allowed === "string" ? r.allowed : "" }; } catch { return { own: "", allowed: "" }; }
@@ -149,6 +149,8 @@ export function judge(run: CheckRun): Pick<Proof, "state" | "passed" | "failed" 
 export const ran = (p: Proof) => ["gut", "rot", "vorher"].includes(p.state) || (p.state === "unklar" && p.seconds !== undefined);
 
 const tests = (n: number) => (n === 1 ? tr("1 Test") : tr("{n} Tests", { n }));
+/** Wirklich etwas geprüft und bestanden. «Nicht getestet» ist nicht rot, aber auch nicht gut. */
+export const passed = (p: Proof) => p.state === "gut" && p.passed !== 0;
 /** Überschrift und Zusatz für die Karte */
 export function proofText(p: Proof): { title: string; note: string } {
   const by = p.check ? tr("Von Lenzo ausgeführt: {command}", { command: p.check.command }) : "";

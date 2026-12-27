@@ -8,7 +8,6 @@ import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, 
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
-import { STATUS_LABEL } from "./Chat";
 import { AgentsView } from "./AgentsView";
 import { Settings, SECTIONS } from "./Settings";
 import { Sidebar, type SideProject } from "./Sidebar";
@@ -290,7 +289,7 @@ export function App() {
     setProfiles(next);
   };
   /** Chat eines Agenten in einem bestimmten Projekt öffnen ("" = allgemeiner Chat) */
-  const openPerson = (p: OpenProject, id: string) => { activate(p); if (id) handles.current[p.id]?.openChat(id); else handles.current[p.id]?.showGeneral(); };
+  const openPerson = (p: OpenProject, id: string) => { activate(p); if (id) handles.current[p.id]?.openChat(id); else handles.current[p.id]?.showStart(); };
   const agentMenu = (id: string, project: OpenProject | null): MenuItem[] => {
     const h = project ? handles.current[project.id] : null;
     const isOpen = !!project && !!snaps[project.id]?.chats.includes(id);
@@ -361,29 +360,18 @@ export function App() {
     return () => removeEventListener("keydown", key, true);
   }, []);
 
-  // Lenzo vom Handy: Aufträge gehen an deinen Buddy im aktiven Projekt (sonst an den allgemeinen Chat)
-  const tgRef = useRef({ projects, activeId, snaps, profiles });
-  tgRef.current = { projects, activeId, snaps, profiles };
+  // Lenzo vom Handy (phone.ts): was offen ist und wer gerade was tut
+  const tgRef = useRef({ projects, activeId, snaps, profiles, inbox });
+  tgRef.current = { projects, activeId, snaps, profiles, inbox };
   useTelegram({
-    ask: (text) => {
-      const { projects: list, activeId: cur, profiles: ps } = tgRef.current;
-      const p = list.find((x) => x.id === cur) ?? list[list.length - 1];
-      if (!p) return null;
-      // Der Manager des Projekts übernimmt (ohne eigenen Manager der Buddy)
-      const lead = ps.find((x) => x.id === managerOf(p.root, ps, loadTeam(p.root)));
-      handles.current[p.id]?.ask(lead?.id ?? "", text, "Handy");
-      return t("{agent} in {project}", { agent: lead?.name ?? t("Der allgemeine Chat"), project: tgRef.current.snaps[p.id]?.name ?? folderName(p.root) });
-    },
-    status: () => {
-      const { projects: list, snaps: s, profiles: ps } = tgRef.current;
-      if (!list.length) return t("Kein Projekt offen.");
-      const name = (id: string) => (id ? ps.find((x) => x.id === id)?.name ?? t("Agent") : t("Allgemein"));
-      return list.map((p) => {
-        const sn = s[p.id];
-        const rows = (sn?.chats ?? [""]).map((c) => `  - ${name(c)}: ${STATUS_LABEL[sn?.statuses[c] ?? "bereit"]}`);
-        return `${sn?.name ?? folderName(p.root)}\n${rows.join("\n")}`;
-      }).join("\n\n");
-    },
+    inbox: () => tgRef.current.inbox,
+    projects: () => tgRef.current.projects.flatMap((p) => {
+      const handle = handles.current[p.id], sn = tgRef.current.snaps[p.id];
+      return handle ? [{
+        root: p.root, name: sn?.name ?? folderName(p.root), active: p.id === tgRef.current.activeId, locked: !!sn?.locked, handle,
+        agents: [{ id: "", name: "" }, ...tgRef.current.profiles].map((a) => ({ id: a.id, name: a.name, status: sn?.statuses[a.id] ?? ("bereit" as const) })),
+      }] : [];
+    }),
   });
 
   const openRoots = new Set(projects.map((p) => p.root));
@@ -452,7 +440,7 @@ export function App() {
         const from = sn?.workingFor[id];
         const on = Object.entries(sn?.workingFor ?? {}).filter(([, f]) => f === id).map(([a]) => chatName(a));
         return {
-          id, name: chatName(id), title: profiles.find((x) => x.id === id)?.title, status: sn?.statuses[id], asks: mine.filter((x) => x.agentId === id).length,
+          id, name: id ? chatName(id) : t("Loslegen"), title: profiles.find((x) => x.id === id)?.title, status: sn?.statuses[id], asks: mine.filter((x) => x.agentId === id).length,
           manager: !!id && id === boss, open: !!sn?.chats.includes(id), note: from ? t("für {name}", { name: chatName(from) }) : on.length ? t("wartet auf {names}", { names: on.join(", ") }) : undefined,
         };
       }),
@@ -493,6 +481,7 @@ export function App() {
       list.push({ id: "close", group: t("Projekt"), label: t("Projekt schliessen"), detail: snap?.name, icon: X, run: () => closeProject(active.id) });
     }
     for (const p of profiles) list.push({ id: `ag:${p.id}`, group: t("Agenten"), label: t("Chat mit {name}", { name: p.name }), detail: p.personal ? t("Dein Buddy") : p.title, icon: MessageSquare, run: () => pickAgent(p.id) });
+    if (active) list.push({ id: "start", group: t("Agenten"), label: t("Loslegen"), icon: Sparkles, run: () => { setPage("project"); handle()?.showStart(); } });
     if (active) list.push({ id: "general", group: t("Agenten"), label: t("Allgemeiner Chat"), icon: MessageSquare, run: () => { setPage("project"); handle()?.showGeneral(); } });
     if (active) list.push({ id: "intro", group: t("Projekt"), label: t("Projekt kennenlernen"), detail: t("Übersicht und Gedächtnis anlegen lassen"), icon: Sparkles, words: "einlesen verstehen memory gedächtnis übersicht", run: () => { setPage("project"); handle()?.introduce(); } });
     list.push(
@@ -614,6 +603,7 @@ export function App() {
           <ProjectView ref={(h) => { handles.current[p.id] = h; }}
             root={p.root} active={p.id === activeId && leftPage === "project"} initialAgent={p.initialAgent}
             profiles={profiles} profilesVersion={profilesVersion} team={teams[p.root] ?? []} manager={managerFor(p.root)} onJoinTeam={(ids) => setTeams((t) => { let list = t[p.root] ?? []; for (const id of ids) list = addToTeam(p.root, id); return { ...t, [p.root]: list }; })} theme={resolved} usage={usage}
+            asks={inbox.filter((x) => x.root === p.root).map((x) => x.agentId ?? "")}
             onSnapshot={(s) => setSnaps((m) => ({ ...m, [p.id]: s }))}
             onMenu={(x, y, id) => setMenu({ x, y, project: p.id, id })} onClose={() => closeProject(p.id)} onNewProject={() => void newProject()}
             onMoved={(r) => moved(p.id, r)} onError={setError} onOpenSettings={openSettings} />

@@ -11,6 +11,7 @@ export const questionBrief = () => [
   "Schreib sie dafür am Ende deiner Antwort in genau diesen Block und hör danach auf, bis ich antworte:",
   "```lenzo-frage",
   "<deine Frage, kurz und so, dass ich sie ohne den ganzen Chat verstehe>",
+  "- <mögliche Antwort, nur wenn es klare Möglichkeiten gibt: zwei bis vier, kurz, jede auf einer eigenen Zeile>",
   "```",
   "Frag nur, wenn es wirklich nötig ist. Kleinigkeiten entscheidest du selbst und erwähnst sie.",
 ].join("\n");
@@ -25,6 +26,18 @@ export function parseQuestions(text: string): { text: string; questions: string[
   });
   return { text: clean.replace(/\n{3,}/g, "\n\n").trim(), questions };
 }
+
+/** Möglichkeiten am Ende der Frage. Auf dem Handy werden daraus Knöpfe. */
+export function optionsOf(question: string): string[] {
+  const lines = question.trim().split("\n");
+  let at = lines.length;
+  while (at > 0 && /^\s*[-*] \S/.test(lines[at - 1])) at--;
+  const out = lines.slice(at).map((l) => l.replace(/^\s*[-*] /, "").trim());
+  return at > 0 && out.length >= 2 && out.length <= 4 && out.every((o) => o.length <= 60) ? out : [];
+}
+
+/** Die Frage allein, wenn die Möglichkeiten schon als Knöpfe dastehen */
+export const withoutOptions = (question: string) => question.trim().split("\n").slice(0, -optionsOf(question).length || undefined).join("\n").trim();
 
 /** Absender im Posteingang und in der Benachrichtigung: «Projekt · Manager» */
 export const senderLine = (project: string, manager: string | null | undefined) => (manager ? `${project} · ${manager}` : project);

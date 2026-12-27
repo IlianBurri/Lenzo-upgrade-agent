@@ -14,7 +14,8 @@ import { QuickTask } from "./QuickTask";
 import { markOf } from "./sideModel";
 import { loadUser } from "./teammate";
 import { WeekChart } from "./WeekChart";
-import { copyChanges, filesLabel } from "./workCopy";
+import { useReady, type Ready } from "./useReady";
+import { filesLabel } from "./workCopy";
 import type { Visit, WorldAsk, WorldPerson } from "./world/model";
 import { t, locale } from "./i18n";
 
@@ -36,34 +37,10 @@ export interface TodayProject {
 }
 
 const usd = (n: number) => (n === 0 ? "$0" : n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
-const BUSY: ChatStatus[] = ["denkt", "schreibt", "arbeitet", "wartet", "freigabe"];
 const STATE_LABEL = { frage: t("braucht dich"), problem: t("Fehler"), arbeitet: t("arbeitet"), fertig: t("fertig"), ruhig: "" };
 
-interface Ready { project: string; root: string; projectName: string; id: string; name: string; tree: string; files: number; added: number; removed: number }
 /** Erst beim Anzeigen gelesen: die Prüfung wird oft später fertig als der Agent */
 const proofOf = (r: Ready): Proof | null => { const { proof } = loadKept(r.root, r.id); return proof?.tree === r.tree ? proof : null; };
-
-/** Fertige Arbeit, die noch nicht im Projekt ist. Wer gerade arbeitet, zählt nicht. Neu gelesen, wenn sich bei den Agenten etwas tut. */
-function useReady(projects: TodayProject[]): Ready[] {
-  const [list, setList] = useState<Ready[]>([]);
-  const sig = JSON.stringify(projects.map((p) => [p.id, p.root, p.name, p.people.filter((x) => x.id && !BUSY.includes(x.status)).map((x) => [x.id, x.name, x.status])]));
-  useEffect(() => {
-    let gone = false;
-    void (async () => {
-      const out: Ready[] = [];
-      for (const [project, root, projectName, people] of JSON.parse(sig) as [string, string, string, [string, string, string][]][]) for (const [id, name] of people) {
-        const c = await copyChanges(root, id).catch(() => null);
-        if (gone) return;
-        if (!c?.files.length) continue;
-        const total = (k: "added" | "removed") => c.files.reduce((n, f) => n + (f[k] ?? 0), 0);
-        out.push({ project, root, projectName, id, name, tree: c.tree, files: c.files.length, added: total("added"), removed: total("removed") });
-      }
-      setList(out);
-    })();
-    return () => { gone = true; };
-  }, [sig]);
-  return list;
-}
 
 export function Today({ projects, inbox, managerName, start, onAnswer, onDecide, onOpenItem, onOpen, onOpenAgent, onManager, onTask }: {
   projects: TodayProject[];

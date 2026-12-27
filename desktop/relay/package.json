@@ -2,7 +2,7 @@
   "name": "lenzo-relay",
   "version": "0.1.0",
   "private": true,
-  "description": "Leitet verschlüsselte Nachrichten zwischen den Mitgliedern eines Lenzo-Live-Teams weiter. Speichert nichts.",
+  "description": "Leitet verschlüsselte Nachrichten weiter: zwischen den Mitgliedern eines Lenzo-Live-Teams und zwischen Handy und Laptop.",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {

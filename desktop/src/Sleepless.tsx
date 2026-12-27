@@ -5,6 +5,7 @@ import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { notify } from "./notify";
+import { announceNote } from "./remote";
 
 const KEY = "lenzo.sleepless";
 const HOTSPOT = "lenzo.hotspot";
@@ -23,6 +24,8 @@ export const applySleepless = () => {
 /** Meldet jeden Wechsel als Mitteilung des Systems, auch bei zugeklapptem Laptop sieht man es danach */
 export const watchNetSwitch = () => listen<{ to: string; hotspot: boolean; ok: boolean; bluetooth?: boolean }>("net-switch", (e) => {
   const { to, hotspot, ok, bluetooth } = e.payload;
+  // Unterwegs steht es auch auf dem Handy, sobald die Verbindung steht
+  if (ok) announceNote(hotspot ? t("Das WLAN war weg. Lenzo arbeitet jetzt über «{name}» weiter.", { name: to }) : t("Lenzo arbeitet wieder über «{name}». Der Hotspot ist frei.", { name: to }));
   if (hotspot) void notify(ok ? t("Mit Hotspot verbunden") : t("Hotspot nicht erreichbar"), ok && bluetooth ? t("Das WLAN war weg. Lenzo arbeitet jetzt über Bluetooth mit «{name}» weiter, etwas langsamer.", { name: to }) : ok ? t("Das WLAN war weg. Lenzo arbeitet jetzt über «{name}» weiter.", { name: to }) : t("Lenzo konnte «{name}» nicht verbinden. Ist der Hotspot am Handy an?", { name: to }));
   else void notify(t("Zurück im WLAN"), t("Lenzo arbeitet wieder über «{name}». Der Hotspot ist frei.", { name: to }));
 });
