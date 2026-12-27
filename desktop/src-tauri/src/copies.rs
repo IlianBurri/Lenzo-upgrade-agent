@@ -102,6 +102,20 @@ fn commit(dir: &Path, tree: &str, parent: &str, message: &str) -> Result<String,
 fn project_commit(project: &Path) -> Result<String, String> { commit(project, &snapshot(project)?, "HEAD", "Lenzo: Stand des Projekts") }
 fn tree_of(dir: &Path, rev: &str) -> Result<String, String> { git(dir, &["rev-parse", &format!("{rev}^{{tree}}")]) }
 
+/// Geänderte Dateien zwischen zwei Ständen, mit der Zahl der Zeilen
+fn compare(dir: &Path, base: &str, tree: &str) -> Result<Vec<Change>, String> {
+    let status = run(dir, &["diff", "--no-renames", "--name-status", "-z", base, tree], None, None)?;
+    let count = run(dir, &["diff", "--no-renames", "--numstat", "-z", base, tree], None, None)?;
+    let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+    let counts: Vec<String> = text(&count).split('\0').filter(|s| !s.is_empty()).map(String::from).collect();
+    let parts: Vec<String> = text(&status).split('\0').filter(|s| !s.is_empty()).map(String::from).collect();
+    Ok(parts.chunks(2).filter(|c| c.len() == 2).map(|c| {
+        let mut n = counts.iter().find(|l| l.splitn(3, '\t').nth(2) == Some(&c[1])).map(|l| l.split('\t')).into_iter().flatten();
+        let num = |s: Option<&str>| s.and_then(|x| x.parse().ok());
+        Change { path: c[1].clone(), status: match c[0].as_str() { "A" => "neu", "D" => "gelöscht", _ => "geändert" }.into(), added: num(n.next()), removed: num(n.next()) }
+    }).collect())
+}
+
 pub(crate) struct Copy { pub(crate) project: PathBuf, path: PathBuf, agent: String }
 
 impl Copy {
@@ -227,16 +241,7 @@ impl Copy {
         self.docs_out();
         let Some(tree) = self.pending()? else { return Ok(None) };
         let base = self.base()?;
-        let status = run(&self.project, &["diff", "--no-renames", "--name-status", "-z", &base, &tree], None, None)?;
-        let count = run(&self.project, &["diff", "--no-renames", "--numstat", "-z", &base, &tree], None, None)?;
-        let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
-        let counts: Vec<String> = text(&count).split('\0').filter(|s| !s.is_empty()).map(String::from).collect();
-        let parts: Vec<String> = text(&status).split('\0').filter(|s| !s.is_empty()).map(String::from).collect();
-        let files = parts.chunks(2).filter(|c| c.len() == 2).map(|c| {
-            let mut n = counts.iter().find(|l| l.splitn(3, '\t').nth(2) == Some(&c[1])).map(|l| l.split('\t')).into_iter().flatten();
-            let num = |s: Option<&str>| s.and_then(|x| x.parse().ok());
-            Change { path: c[1].clone(), status: match c[0].as_str() { "A" => "neu", "D" => "gelöscht", _ => "geändert" }.into(), added: num(n.next()), removed: num(n.next()) }
-        }).collect();
+        let files = compare(&self.project, &base, &tree)?;
         Ok(Some(Changes { tree, files }))
     }
 
@@ -535,6 +540,41 @@ pub fn copy_clues(app: AppHandle, root: State<Root>, dir: String, agent: String,
     valid_tree(&tree)?;
     let c = copy_of(&app, &root, &dir, &agent)?;
     Ok(Clues { page: PAGES.iter().find(|p| git(&c.project, &["cat-file", "-e", &format!("{tree}:{p}")]).is_ok()).map(|p| p.to_string()), now: c.clues(&tree)?, before: c.clues(&tree_of(&c.project, &c.base()?)?)? })
+}
+
+/// Der Ordner des Projekts selbst, als wäre er die Kopie eines Agenten: so lässt er sich fürs Handy genauso ansehen (phonePicture.ts)
+pub(crate) const PROJECT: &str = "projekt";
+/// Leerer Stand in git: für Projekte, in denen noch nie gespeichert wurde
+const EMPTY: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+#[derive(Serialize)]
+pub struct Unsaved { /** Kennung des genauen Stands: gespeichert wird nur, was das Handy zeigte */ tree: String, files: Vec<Change>, diff: String, cut: bool }
+
+fn unsaved(dir: &Path) -> Result<Unsaved, String> {
+    let tree = snapshot(dir)?;
+    // Den leeren Stand kennt git nur, wenn er einmal angelegt wurde
+    let base = match tree_of(dir, "HEAD") { Ok(t) => t, Err(_) => { run(dir, &["mktree"], None, Some(b""))?; EMPTY.into() } };
+    let files = compare(dir, &base, &tree)?;
+    let mut diff = git(dir, &["diff", "--no-renames", "--no-ext-diff", "--no-color", &base, &tree])?;
+    let cut = diff.len() > 400_000;
+    diff.truncate(diff.floor_char_boundary(400_000));
+    Ok(Unsaved { tree, files, diff, cut })
+}
+
+/// Was im Projekt noch nicht gespeichert (committet) ist, fürs Handy. Ohne .lenzo.
+#[tauri::command(async)]
+pub fn project_changes(root: State<Root>, dir: String) -> Result<Unsaved, String> { unsaved(&root.project(&dir)?) }
+
+#[derive(Serialize)]
+pub struct Shown { tree: String, clues: Clues }
+/// Der jetzige Stand des Projekts und womit er sich ansehen lässt
+#[tauri::command(async)]
+pub fn project_clues(app: AppHandle, root: State<Root>, dir: String) -> Result<Shown, String> {
+    let c = copy_of(&app, &root, &dir, PROJECT)?;
+    available(&c.project)?;
+    let tree = snapshot(&c.project)?;
+    c.set_base(&git(&c.project, &["rev-parse", "HEAD"])?)?;
+    let page = PAGES.iter().find(|p| git(&c.project, &["cat-file", "-e", &format!("{tree}:{p}")]).is_ok()).map(|p| p.to_string());
+    Ok(Shown { clues: Clues { page, now: c.clues(&tree)?, before: c.clues(&tree)? }, tree })
 }
 
 /// Einen Befehl in der Prüf-Kopie ausführen, genau auf dem Stand `tree` (`before`: auf dem Ausgangsstand ohne die Änderungen).
@@ -957,5 +997,24 @@ mod tests {
         Copy::unlink_modules(&c.path, 0);
         assert!(!c.path.join("node_modules").exists());
         assert_eq!(r(&c.project, "node_modules/x/i.js"), "1\n");
+    }
+
+    #[test]
+    fn unsaved_work_of_the_project() {
+        let (_d, c) = setup("ungespeichert");
+        let u = unsaved(&c.project).unwrap();
+        let names: Vec<_> = u.files.iter().map(|f| (f.path.as_str(), f.status.as_str(), f.added)).collect();
+        assert!(names.contains(&("a.txt", "geändert", Some(1))) && names.contains(&("neu bei mir.txt", "neu", Some(1))), "{names:?}");
+        assert!(u.diff.contains("+ACHT") && u.diff.contains("+unversioniert") && !u.diff.contains("GEHEIM"));
+        // Gleicher Stand, gleiche Kennung; eine Änderung, eine andere
+        assert_eq!(unsaved(&c.project).unwrap().tree, u.tree);
+        w(&c.project, "a.txt", "anders\n");
+        assert_ne!(unsaved(&c.project).unwrap().tree, u.tree);
+        // Noch nie gespeichert: alles ist neu
+        let fresh = c.project.parent().unwrap().join("frisch");
+        fs::create_dir_all(&fresh).unwrap();
+        git(&fresh, &["init", "-q", "-b", "main"]).unwrap();
+        w(&fresh, "x.txt", "eins\n");
+        assert_eq!(unsaved(&fresh).unwrap().files.len(), 1);
     }
 }

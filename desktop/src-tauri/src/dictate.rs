@@ -154,6 +154,23 @@ pub async fn dictate_stop(app: AppHandle, lang: String) -> Result<String, String
     tauri::async_runtime::spawn_blocking(move || transcribe(&a, &audio, &lang)).await.map_err(|e| e.to_string())?
 }
 
+/// Diktat vom Handy: 16 kHz mono, ein Byte pro Wert (µ-law, wie beim Telefon), als Base64
+#[tauri::command]
+pub async fn dictate_phone(app: AppHandle, audio: String) -> Result<String, String> {
+    if audio.len() > RATE as usize * 65 * 4 / 3 { return Err("Die Aufnahme ist zu lang.".into()); }
+    if !model_path(&app)?.exists() { return Err("Das Sprachmodell fehlt noch. Klick am Laptop einmal auf das Mikrofon, dann lädt Lenzo es.".into()); }
+    let audio: Vec<f32> = crate::wiki::b64_decode(&audio)?.into_iter().map(loud).collect();
+    if audio.len() < RATE as usize / 2 || rms(&audio) < SILENCE { return Ok(String::new()); }
+    tauri::async_runtime::spawn_blocking(move || transcribe(&app, &audio, "auto")).await.map_err(|e| e.to_string())?
+}
+
+/// Ein µ-law-Byte als Lautstärke zwischen -1 und 1 (ITU-T G.711)
+fn loud(b: u8) -> f32 {
+    let u = !b;
+    let v = ((((u & 0x0f) as i32) << 3) + 0x84) << ((u & 0x70) >> 4);
+    (if u & 0x80 != 0 { 0x84 - v } else { v - 0x84 }) as f32 / 32768.0
+}
+
 fn transcribe(app: &AppHandle, audio: &[f32], lang: &str) -> Result<String, String> {
     let state = app.state::<Dictate>();
     let mut model = state.model.lock().map_err(|e| e.to_string())?;
@@ -266,5 +283,11 @@ mod tests {
         assert!(rms(&vec![0.0; 16_000]) < SILENCE);
         assert!(rms(&vec![0.1; 16_000]) > SILENCE);
         assert_eq!(rms(&[]), 0.0);
+    }
+
+    #[test]
+    fn telefon_ton() {
+        assert_eq!((loud(0xff), loud(0x7f)), (0.0, 0.0));
+        assert!(loud(0x80) > 0.97 && loud(0x00) < -0.97);
     }
 }

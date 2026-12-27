@@ -5,7 +5,7 @@ import { useState } from "react";
 import { t } from "./i18n";
 
 interface EffortLevel { id: string; label: string; note: string }
-const EFFORT_LEVELS: EffortLevel[] = [
+export const EFFORT_LEVELS: EffortLevel[] = [
   { id: "low", label: t("Niedrig"), note: t("Schnell und günstig, für kleine Aufgaben") },
   { id: "medium", label: t("Mittel"), note: t("Ausgewogen für den Alltag") },
   { id: "high", label: t("Hoch"), note: t("Gründlicher, dauert etwas länger") },

@@ -3,13 +3,16 @@ import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, 
 import { test } from "node:test";
 import { mailboxes } from "../desktop/relay/mailbox.mjs";
 import { createHub, fit, isLocal, readPage, type HubDeps } from "../desktop/src/phoneHub.ts";
-import { boxOf, markSeen, newCode, readCode, type Cmd, type Connect, type Stand } from "../desktop/src/phoneLine.ts";
+import { askKey, boxOf, markSeen, MAX_PHOTO, pageSlot, textIn, newCode, readCode, type Ask, type Cmd, type Connect, type Sight, type Stand } from "../desktop/src/phoneLine.ts";
 import { createPhone, type PhoneDeps, type PhoneHandle, type PhoneProject } from "../desktop/src/phone.ts";
 import { pushFor } from "../desktop/src/webPush.ts";
+import { createViews, openDiff, safePath } from "../desktop/src/phoneViews.ts";
+import { parseJobs, serializeJobs } from "../desktop/src/job-store.ts";
 import { qr } from "../desktop/src/qr.ts";
 import { redact } from "../desktop/src/redact.ts";
 import { newPlan, setStep, type Plan } from "../desktop/src/start.ts";
 import { createClient, type Client } from "../desktop/handy/client.ts";
+import { muLaw, to16k } from "../desktop/handy/sound.ts";
 import type { InboxItem } from "../desktop/src/inbox.ts";
 
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -45,16 +48,39 @@ const plan = () => newPlan("Reservationen", [{ agent: "mia", title: "Formular", 
 function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map<string, string>()) {
   const asked: string[] = [], orders: string[] = [], taken: string[] = [], approved: string[] = [], pushed: { endpoint: string }[] = [];
   const st = { plan: null as Plan | null, tree: "t1" as string | null, inbox: [] as InboxItem[], status: "bereit", open: new Set<string>(), pushStatus: 201, slow: 0 };
+  const board: Record<string, string> = {}, disk: Record<string, string> = { "src/app.ts": "const a = 1;\n", ".env": "KEY=geheim" };
+  const git = { branch: "main", ahead: 0, tree: "s1", files: [{ path: "src/app.ts", status: "geändert", added: 1, removed: 0 }], done: [] as string[] };
+  const photos: string[] = [];
+  const invoke = async (cmd: string, a: Record<string, any> = {}): Promise<any> => {
+    const at = String(a.path ?? "").replace("/p/", "");
+    if (cmd === "read_file") { if (disk[at] === undefined) throw "fehlt"; return disk[at]; }
+    if (cmd === "write_file") { disk[at] = a.content; return; }
+    if (cmd === "list_dir") return [{ name: "src", dir: true }, { name: ".git", dir: true }, { name: ".env", dir: false }, { name: "server.key", dir: false }, { name: "a.md", dir: false }];
+    if (cmd === "search_files") return [{ path: "src/app.ts", line: 1, text: "const a = 1;" }, { path: ".env", line: 1, text: "KEY=geheim" }];
+    if (cmd === "board_read") return board;
+    if (cmd === "phone_photo") { photos.push(a.data); return `.lenzo/anhaenge/handy-${photos.length}.jpg`; }
+    if (cmd === "git_status") return { isRepo: true, branch: git.branch, upstream: null, ahead: git.ahead, behind: 0, files: git.files, remote: "x" };
+    if (cmd === "project_changes") return { tree: git.tree, files: git.files, diff: "diff --git a/src/app.ts b/src/app.ts\n+const a = 1;\ndiff --git a/server.key b/server.key\n+PRIVAT\n", cut: false };
+    if (cmd === "git_branches") return ["main", "lenzo/neue-farbe"];
+    if (cmd === "ai_suggest") return "Neue Farbe";
+    if (cmd === "dictate_phone") return ` ${a.audio.length} Zeichen `;
+    if (cmd.startsWith("git_") || cmd === "gh_create_pr") { git.done.push(`${cmd} ${a.name ?? a.message ?? ""}`.trim()); if (cmd === "git_switch") git.branch = a.name; if (cmd === "git_commit") { git.files = []; git.ahead = 1; git.tree = "s2"; } return "https://github.com/x/pull/1"; }
+    throw `unbekannt: ${cmd}`;
+  };
   const handle: PhoneHandle = {
     ask: (a, x) => void asked.push(`${a}|${x}`), stop: (id) => void asked.push(`stopp ${id}`), wake: () => {},
     order: async (x) => { orders.push(x); if (st.slow) await wait(st.slow); return st.plan ? { kind: "plan", plan: st.plan } : { kind: "agent", id: "mia", name: "Mia", by: "lenzo", behind: false }; },
     give: (id) => ({ kind: "agent", id, name: id, by: "du", behind: false }), plan: () => st.plan,
     planAct: (id, what) => { if (st.plan?.id !== id) return false; st.plan = what === "ende" ? null : setStep({ ...st.plan, started: true }, 0, { state: "laeuft" }); return true; },
     planChange: async () => (st.plan = plan()),
+    board: async (change) => (Object.assign(board, change(board)), board), giveCard: (name, who) => void asked.push(`karte ${name} ${who}`),
+    jobs: async (change) => { const next = change(parseJobs(disk[".lenzo/jobs.json"] ?? "")); disk[".lenzo/jobs.json"] = serializeJobs(next); return next; }, runJob: async (j) => void asked.push(`zeitplan ${j.title}`),
   };
   const projects = (): PhoneProject[] => [{ root: "/p", name: "restaurant", active: true, locked: false, handle, agents: [{ id: "", name: "", status: "bereit" }, { id: "mia", name: "Mia", status: st.status as "bereit" }, { id: "ben", name: "Ben", status: "bereit" }] }];
   const files = [{ path: "formular.html", status: "neu", added: 38, removed: 0 }];
-  const link = { changes: async () => (st.tree ? { tree: st.tree, files } as never : null), take: async (tree: string) => { if (tree !== st.tree) return { state: "alt" as const }; taken.push(tree); st.tree = null; hub.withdraw("fertig:mia:/p"); return { state: "ok" as const, files: 1 }; }, discard: async () => ({ state: "ok" as const, files: 1 }), catchUp: async () => true, checkAsks: () => null, allowCheck: async () => null, recent: () => ["Projekt angeschaut", "formular.html geändert"], live: () => [{ key: "1", type: "step" as const, title: "formular.html geändert", meta: "", state: "ok", why: "", peek: "", lines: "+<b onclick=x>", out: "", command: "", added: 1, removed: 0 }] };
+  const link = { history: () => ({ rows: [{ key: "0", type: "me" as const, title: "Früher gefragt", meta: "", state: "ok" as const, why: "", peek: "", lines: "", out: "", command: "", added: 0, removed: 0 }], more: false }), last: () => null,
+    settings: () => ({ model: "", models: [{ id: "opus", label: "Opus" }], effort: "", efforts: [], plan: false, perms: [], busy: st.status === "arbeitet" }), set: (v: { model?: string }) => { if (st.status === "arbeitet") return "Das geht, sobald Mia fertig ist."; asked.push(`modell ${v.model}`); return ""; },
+    changes: async () => (st.tree ? { tree: st.tree, files } as never : null), take: async (tree: string) => { if (tree !== st.tree) return { state: "alt" as const }; taken.push(tree); st.tree = null; hub.withdraw("fertig:mia:/p"); return { state: "ok" as const, files: 1 }; }, discard: async () => ({ state: "ok" as const, files: 1 }), catchUp: async () => true, checkAsks: () => null, allowCheck: async () => null, recent: () => ["Projekt angeschaut", "formular.html geändert"], live: () => [{ key: "1", type: "step" as const, title: "formular.html geändert", meta: "", state: "ok", why: "", peek: "", lines: "+<b onclick=x>", out: "", command: "", added: 1, removed: 0 }] };
   const deps: PhoneDeps = {
     send: (o) => hub.take(o), withdraw: (k) => hub.withdraw(k), projects, inbox: () => st.inbox, link: async (_r, a) => (a === "mia" ? link : null),
     diff: async () => "diff --git a/formular.html b/formular.html\n+<label>Datum</label>\n", shot: async (_a, _c, to) => { await hub.picture(to, "data:image/jpeg;base64,AAAA"); return "geschickt"; }, canShoot: async () => "ja", store, page: () => hub.linked(),
@@ -64,11 +90,12 @@ function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map
     store, phone, projects, connect: r.connect, clean: redact, saw: () => {}, lang: () => "de", face: (n) => ({ seed: n, color: "#fff" }), battery: () => ({ percent: 82, discharging: true }),
     secret: { get: async (k) => secrets.get(k) ?? null, save: async (k, v) => void secrets.set(k, v), drop: async (k) => void secrets.delete(k) },
     approve: (data) => { const m = /^(ok|no):(.+)$/.exec(data); if (!m) return null; if (!st.open.delete(m[2])) return "Schon entschieden oder abgelaufen."; approved.push(data); hub.withdraw(m[2]); return "Erlaubt"; },
+    last: async () => ({ text: "Fertig.", at: 5 }), views: createViews({ invoke, projects, link: async (_r, a) => (a === "mia" ? link : null), page: { state: async () => ({ state: "bereit" }), shoot: async (root) => { await hub.picture(pageSlot(root), "data:image/jpeg;base64,BBBB"); return ""; } }, clean: redact }),
     recent: async () => link.recent(), live: async () => link.live(), post: async (p) => { pushed.push(p); return st.pushStatus; },
   };
   const hub = createHub(hd);
   hub.setPage("https://handy.example");
-  return { hub, phone, st, asked, orders, taken, approved, pushed, store, secrets };
+  return { board, disk, git, photos, hub, phone, st, asked, orders, taken, approved, pushed, store, secrets };
 }
 const phoneOf = (r: ReturnType<typeof relay>, store = memory()) => createClient({ store, relay: "wss://handy.example", connect: r.connect, device: "iPhone" });
 async function paired() {
@@ -272,3 +299,114 @@ test("Kleine Helfer: Code, Adresse, Gedächtnis, Kürzen, QR-Grösse", async () 
   assert.equal(await box.open("handy", "stand", x), null); assert.equal(await box.open("laptop", "live", x), null);
 });
 void (null as unknown as Cmd | Stand);
+
+const see = async <K extends Sight["k"]>(c: Client, a: Ask, _k: K): Promise<Extract<Sight, { k: K }>> => { c.ask(a); await until(() => c.state().sights[askKey(a)], a.k); return c.state().sights[askKey(a)] as never; };
+
+test("Ansichten: nur was gefragt ist, nie Verstecktes oder Schlüssel, nie ausserhalb", async () => {
+  const { r, l, c } = await paired();
+  assert.deepEqual((await see(c, { k: "ordner", root: "/p", path: "" }, "ordner")).list.map((x) => x.name), ["src", "a.md"]);
+  assert.equal((await see(c, { k: "datei", root: "/p", path: "src/app.ts" }, "datei")).text, "const a = 1;\n");
+  assert.deepEqual((await see(c, { k: "suche", root: "/p", text: "a" }, "suche")).hits.map((x) => x.path), ["src/app.ts"]);
+  for (const path of [".env", "../x", "/etc/passwd", "src/../../x", "server.key", "a\\b", "~/x", "src/.git/config"]) { assert.equal(safePath(path), null, path); assert.equal((await see(c, { k: "datei", root: "/p", path }, "fehler")).k, "fehler", path); }
+  assert.equal((await see(c, { k: "ordner", root: "/fremd", path: "" }, "fehler")).k, "fehler");
+  const chat = await see(c, { k: "chat", root: "/p", agent: "mia", back: 40 }, "chat");
+  assert.equal(chat.rows[0].title, "Früher gefragt"); assert.equal(chat.set!.models[0].id, "opus");
+  assert.ok(!r.seen.some((x) => x.includes("const a")));
+  assert.ok(!openDiff("diff --git a/x/.env.local b/x/.env.local\n+KEY\n").includes("KEY"));
+  end(c, l.hub);
+});
+
+test("Speichern und Hochladen: nur genau der gezeigte Stand, und nie direkt auf main", async () => {
+  const { l, c } = await paired();
+  const g = await see(c, { k: "git", root: "/p" }, "git");
+  assert.equal(g.main, true); assert.ok(g.text.includes("const a") && !g.text.includes("PRIVAT"));
+  l.git.tree = "s1b";
+  const git = (state: string, what: "speichern" | "hochladen" | "pr") => c.answer(c.send({ k: "git", root: "/p", do: what, state, message: "Neue Farbe", branch: "lenzo/neue-farbe" }), 3000);
+  assert.match((await git(g.state, "hochladen"))!, /geändert/);
+  assert.deepEqual(l.git.done, []);
+  // Den Branch gibt es schon: der neue heisst anders
+  assert.equal(await git("s1b", "hochladen"), "Hochgeladen auf lenzo/neue-farbe-2.");
+  assert.deepEqual(l.git.done, ["git_switch lenzo/neue-farbe-2", "git_commit Neue Farbe", "git_push"]);
+  assert.match((await git("s2", "pr"))!, /pull\/1/);
+  const id = c.send({ k: "vorschlag", root: "/p", state: "s2" });
+  assert.equal(textIn((await c.answer(id, 3000))!), "Neue Farbe");
+  end(c, l.hub);
+});
+
+test("Aufgaben, Zeitpläne, Gedächtnis und Einstellungen vom Handy", async () => {
+  const { l, c } = await paired();
+  const say = (cmd: Cmd) => c.answer(c.send(cmd), 3000);
+  await say({ k: "karte", root: "/p", do: "neu", text: "Logo tauschen\nDas neue liegt im Ordner", agent: "ben" });
+  const [name] = Object.keys(l.board);
+  assert.deepEqual(l.asked, [`karte ${name} Ben`]);
+  await say({ k: "karte", root: "/p", do: "status", name, status: "erledigt" });
+  const v = await see(c, { k: "aufgaben", root: "/p" }, "aufgaben");
+  assert.equal(v.cards[0].title, "Logo tauschen"); assert.equal(v.cards[0].status, "erledigt"); assert.match(v.cards[0].body, /Ordner/);
+  assert.equal(await say({ k: "karte", root: "/p", do: "status", name: "gibt-es-nicht.md", status: "offen" }), "Diese Aufgabe gibt es nicht mehr.");
+  await say({ k: "zeitplan", root: "/p", do: "neu", text: "Tests laufen lassen", schedule: "täglich", time: "08:00", weekday: 1, agent: "mia" });
+  await until(() => (c.state().sights[askKey({ k: "aufgaben", root: "/p" })] as typeof v).jobs.length === 1, "Zeitplan");
+  const job = (c.state().sights[askKey({ k: "aufgaben", root: "/p" })] as typeof v).jobs[0];
+  assert.equal(job.agent, "Mia"); assert.ok(job.next > Date.now());
+  assert.match((await say({ k: "zeitplan", root: "/p", do: "neu", text: "x", schedule: "täglich", time: "25:00", weekday: 1, agent: "" }))!, /nicht geklappt/);
+  await say({ k: "zeitplan", root: "/p", do: "weg", id: job.id });
+  assert.equal(parseJobs(l.disk[".lenzo/jobs.json"]).length, 0);
+  await say({ k: "merken", root: "/p", do: "neu", text: "Farben immer aus dem Logo" });
+  const m = await see(c, { k: "gedaechtnis", root: "/p" }, "gedaechtnis");
+  assert.equal(m.list[0].text, "Farben immer aus dem Logo");
+  await say({ k: "merken", root: "/p", do: "weg", id: m.list[0].id });
+  l.disk[".lenzo/gedaechtnis.json"] = "{kaputt";
+  assert.match((await say({ k: "merken", root: "/p", do: "neu", text: "x" }))!, /nicht geklappt/);
+  assert.equal(l.disk[".lenzo/gedaechtnis.json"], "{kaputt");
+  assert.equal(await say({ k: "einstellen", root: "/p", agent: "mia", model: "opus" }), "");
+  assert.ok(l.asked.includes("modell opus"));
+  l.st.status = "arbeitet";
+  assert.match((await say({ k: "einstellen", root: "/p", agent: "mia", model: "opus" }))!, /sobald/);
+  end(c, l.hub);
+});
+
+test("Fotos und Diktat: passen durch den Vermittler, zu Grosses kommt gar nicht erst in die Warteschlange", async () => {
+  const { l, c } = await paired();
+  await until(() => !c.state().outbox.length);
+  const photo = `data:image/jpeg;base64,${"A".repeat(MAX_PHOTO - 30)}`;
+  assert.equal(c.send({ k: "auftrag", root: "/p", text: "zu gross", photos: [photo, photo] }), "");
+  assert.equal(c.state().outbox.length, 0);
+  // Drei grosse hintereinander: einzeln, sonst wäre beim Vermittler kein Platz
+  for (const n of [1, 2, 3]) c.send({ k: "auftrag", root: "/p", text: `Foto ${n}`, photos: [photo] });
+  await until(() => l.orders.length === 3 && !c.state().outbox.length, "Fotos", 8000);
+  assert.match(l.orders[2], /Foto 3[\s\S]*\/p\/\.lenzo\/anhaenge\/handy-3\.jpg/);
+  assert.deepEqual(await c.dictate("A".repeat(320_040), 8000), { text: "320040 Zeichen" });
+  assert.equal(c.state().outbox.length, 0);
+  c.send({ k: "seite", root: "/p" });
+  await until(() => c.state().pictures[pageSlot("/p")], "Bild der Seite");
+  assert.ok(c.state().pictureAt[pageSlot("/p")] > 0);
+  end(c, l.hub);
+});
+
+test("Ein älterer gespeicherter Stand ohne die neuen Felder geht weiter", async () => {
+  const { r, l, c } = await paired();
+  const store = memory();
+  store.setItem("lenzo.stand", JSON.stringify({ n: 1, v: { lang: "de", here: "/p", at: 1, battery: null, projects: [], agents: [], plans: [], cards: [], log: [], done: [], push: "", pushOn: false } }));
+  store.setItem("lenzo.link", JSON.stringify({ room: "x".repeat(22), key: "AAAA", relay: "wss://handy.example" }));
+  const old = createClient({ store, relay: "wss://handy.example", connect: r.connect, device: "x" });
+  assert.equal(old.state().stand!.can, undefined); assert.deepEqual(old.state().sights, {});
+  assert.equal(c.state().stand!.can, 1);
+  end(old, c, l.hub);
+});
+
+test("Ton vom Handy: auf 16 kHz gebracht und leise wie laut erkennbar", () => {
+  const wave = Float32Array.from({ length: 48_000 }, (_, i) => Math.sin((i / 48_000) * 2 * Math.PI * 440) * 0.5), out = to16k(wave, 48_000);
+  assert.equal(out.length, 16_000);
+  assert.ok(Math.max(...out) > 0.45 && Math.max(...out) < 0.52);
+  assert.equal(to16k(wave.slice(0, 44_100), 44_100).length, 16_000);
+  // Zurückgerechnet wie in dictate.rs
+  const loud = (b: number) => { const u = ~b & 255, v = (((u & 15) << 3) + 0x84) << ((u & 0x70) >> 4); return (u & 0x80 ? 0x84 - v : v - 0x84) / 32768; };
+  for (const v of [0, 0.004, -0.004, 0.1, -0.5, 1, -1]) assert.ok(Math.abs(loud(muLaw(v)) - v) < 0.002 + Math.abs(v) * 0.05, `${v} → ${loud(muLaw(v))}`);
+});
+
+test("Aufgaben am Handy zeigen das Ergebnis ohne die Hinweise für den Auftraggeber", async () => {
+  const { forPeople } = await import("../desktop/src/phoneViews");
+  const { pendingNote } = await import("../desktop/src/workCopy");
+  const note = pendingNote("Tom", { files: [{ path: "a.html", status: "neu", added: 1, removed: 0 }] } as never);
+  assert.ok(note);
+  assert.equal(forPeople(`## Ergebnis von Tom\n\nDas Impressum steht.${note}\n\n(Prüfung durch Lenzo: Nicht getestet.)\n`), "## Ergebnis von Tom\n\nDas Impressum steht.");
+});

@@ -3,8 +3,9 @@
 import { invoke } from "./invoke";
 import type { Shot } from "./phone";
 import { findStart, previewStatus, startPreview, stopPreview } from "./preview";
-import { copyClues, loadRule, packagesChanged, saveRule } from "./proof";
+import { copyClues, loadRule, packagesChanged, saveRule, type Clues } from "./proof";
 import { copyChanges } from "./workCopy";
+import { pageSlot, type PageState } from "./phoneLine";
 import { t } from "./i18n";
 
 export interface ShotOf { root: string; agent: string; tree: string }
@@ -20,8 +21,8 @@ export const reason = (output: string) => output.split("\n").filter((l) => l.tri
 const START_MAX = 90_000;
 
 interface Way { key: string; command: string; what: "start" | "seite"; page?: string; run?: string; allowed: boolean }
-async function wayOf(a: ShotOf): Promise<Way | null> {
-  const clues = await copyClues(a.root, a.agent, a.tree), rule = loadRule(a.root, undefined, "start");
+async function wayOf(a: ShotOf, known?: Clues): Promise<Way | null> {
+  const clues = known ?? await copyClues(a.root, a.agent, a.tree), rule = loadRule(a.root, undefined, "start");
   const cmd = findStart(clues.now, rule.own);
   if (cmd) return { key: cmd.key, what: "start", run: cmd.command, command: `${cmd.command}${cmd.scripts.map(([n, s]) => `\n  ${n}: ${s}`).join("")}`, allowed: rule.allowed === cmd.key && !packagesChanged(clues) };
   if (!clues.page) return null;
@@ -40,8 +41,23 @@ export async function canShoot(a: ShotOf): Promise<"ja" | "fragen" | "nein"> {
   } catch { return "nein"; }
 }
 
-export async function shoot(a: ShotOf, caption: string, to: string, allow?: { key: string; always: boolean }): Promise<Shot> {
-  const w = await wayOf(a);
+/** Das Projekt selbst, wie ein Agent mit diesem Namen (copies.rs) */
+const PROJECT = "projekt";
+const projectNow = (root: string) => invoke<{ tree: string; clues: Clues }>("project_clues", { dir: root });
+/** «Seite ansehen» am Handy: geht es, und darf Lenzo die App dafür schon starten? */
+export async function pageState(root: string): Promise<PageState> {
+  const p = await projectNow(root).catch(() => null), w = p && await wayOf({ root, agent: PROJECT, tree: p.tree }, p.clues);
+  return !w ? { state: "nichts" } : w.allowed ? { state: "bereit" } : { state: "frage", key: w.key, command: w.command };
+}
+/** Bild vom jetzigen Stand des Projekts. Leerer Text: es ist da. */
+export async function shootPage(root: string, allow?: string): Promise<string> {
+  const p = await projectNow(root), a = { root, agent: PROJECT, tree: p.tree };
+  const r = await shoot(a, "", pageSlot(root), allow ? { key: allow, always: true } : undefined, p.clues);
+  return r === "geschickt" ? "" : r === "nein" ? t("Hier gibt es noch keine Seite zum Ansehen.") : r === "belegt" ? t("Am Laptop läuft gerade schon eine App. Versuch es gleich nochmals.") : "frage" in r ? t("Zuerst braucht Lenzo deine Erlaubnis.") : `${t("Das Bild ging nicht:")} ${r.fehler}`;
+}
+
+export async function shoot(a: ShotOf, caption: string, to: string, allow?: { key: string; always: boolean }, clues?: Clues): Promise<Shot> {
+  const w = await wayOf(a, clues);
   if (!w) return "nein";
   // Erlaubt ist genau der Befehl, der auf dem Handy stand
   if (!w.allowed && allow?.key !== w.key) return { frage: { key: w.key, command: w.command } };

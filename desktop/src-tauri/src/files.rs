@@ -173,6 +173,30 @@ fn attach(root: &Root, path: &str) -> Result<Attached, String> {
     rel(&target)
 }
 
+/// Grösstes Foto vom Handy (die Seite verkleinert es vorher)
+const MAX_PHOTO: usize = 2_000_000;
+
+/// Ein Foto vom Handy nach .lenzo/anhaenge legen. Nur echte JPEG- und PNG-Bilder, der Name kommt von Lenzo.
+#[tauri::command(async)]
+pub fn phone_photo(root: State<Root>, dir: String, data: String) -> Result<String, String> { photo(&root.project(&dir)?, &data) }
+
+fn photo(project: &std::path::Path, data: &str) -> Result<String, String> {
+    if data.len() > MAX_PHOTO * 4 / 3 + 100 { return Err("Das Foto ist zu gross.".into()); }
+    let bytes = crate::wiki::b64_decode(data)?;
+    let ext = if bytes.starts_with(&[0xff, 0xd8, 0xff]) { "jpg" } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { "png" } else { return Err("Das ist kein Foto.".into()); };
+    let dir = project.join(".lenzo").join("anhaenge");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // Im Projekt könnte jemand eine Verknüpfung nach aussen angelegt haben
+    if dir.canonicalize().map_err(|e| e.to_string())? != project.canonicalize().map_err(|e| e.to_string())?.join(".lenzo").join("anhaenge") { return Err("Der Ordner für Anhänge zeigt aus dem Projekt hinaus.".into()); }
+    let mut id = [0u8; 6];
+    getrandom::getrandom(&mut id).map_err(|e| e.to_string())?;
+    let name = format!("handy-{}.{ext}", id.iter().map(|b| format!("{b:02x}")).collect::<String>());
+    fs::write(dir.join(&name), bytes).map_err(|e| e.to_string())?;
+    // Persönliche Fotos sollen nicht aus Versehen mit gespeichert und hochgeladen werden
+    crate::board::exclude(project, ".lenzo/anhaenge/handy-*", "Fotos vom Handy");
+    Ok(format!(".lenzo/anhaenge/{name}"))
+}
+
 /// Grösse, ab der ein Protokoll in eine .old-Datei wandert und neu beginnt
 const MAX_LOG: u64 = 5_000_000;
 
@@ -228,5 +252,19 @@ mod tests {
         assert_eq!(attach(&root, &at("projekt/src")).unwrap(), Attached { path: "src".into(), dir: true });
         assert!(attach(&root, &at("projekt")).is_err());
         fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn photo_from_the_phone() {
+        let tmp = std::env::temp_dir().join(format!("lenzo-foto-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let jpg = crate::git::b64(&[0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+        let path = photo(&tmp, &format!("data:image/jpeg;base64,{jpg}")).unwrap();
+        assert!(path.starts_with(".lenzo/anhaenge/handy-") && path.ends_with(".jpg"));
+        assert_eq!(fs::read(tmp.join(&path)).unwrap(), [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+        assert!(photo(&tmp, &crate::git::b64(b"#!/bin/sh")).is_err());
+        assert!(photo(&tmp, &"A".repeat(MAX_PHOTO * 2)).is_err());
+        let _ = fs::remove_dir_all(&tmp);
     }
 }
