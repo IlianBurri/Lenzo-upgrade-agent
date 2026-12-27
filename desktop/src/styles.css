@@ -1378,6 +1378,41 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 .work-body { display: grid; gap: 6px; margin-left: 11px; padding-left: 12px; border-left: 1px solid var(--line); }
 .work-body .msg.assistant { color: var(--muted); font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .work-caret { transition: none; } }
+.work-asides .msg.tool, .step-note .msg.tool { border: 0; padding: 0; font: inherit; font-size: 12.5px; color: var(--muted); }
+/* Schritte zum Mitverfolgen (StepList.tsx) */
+.step-list { margin: 0; padding: 0; list-style: none; font-size: 13px; border-bottom: 1px solid var(--line); }
+.step-list > li { border-top: 1px solid var(--line); min-width: 0; }
+.step-note { padding: 8px 6px 8px 30px; color: var(--muted); font-size: 12.5px; }
+.step-head { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 8px 6px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font-size: 13px; line-height: 1.4; text-align: left; }
+.step-head:hover { background: var(--hover); }
+.step-head > svg { flex: none; margin-top: 2px; color: var(--muted); }
+.step-row.is-ok > .step-head > svg:first-child { color: var(--ok); }
+.step-row.is-rot > .step-head > svg:first-child, .step-row.is-abgelehnt > .step-head > svg:first-child, .step-row.is-gesperrt > .step-head > svg:first-child { color: var(--danger); }
+.step-row.is-vorher > .step-head > svg:first-child, .step-row.is-wartet > .step-head > svg:first-child { color: var(--warn-text); }
+.step-main { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.step-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.step-title b { flex: none; max-width: 100%; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-title code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); color: var(--muted); }
+.step-said { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+.step-meta { flex: none; max-width: 45%; font-size: 12px; line-height: 18px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.step-caret { transition: transform .15s; }
+.step-head[aria-expanded="true"] .step-caret { transform: rotate(90deg); }
+.step-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 2px 6px 12px 30px; font-size: 12.5px; color: var(--muted); }
+.step-why { font-size: 12.5px; color: var(--muted); }
+.step-why > :first-child { margin-top: 0; } .step-why > :last-child { margin-bottom: 0; }
+.step-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.step-detail p { margin: 0; overflow-wrap: anywhere; }
+.step-detail pre { margin: 0; padding: 8px 10px; max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--hover); color: var(--text); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.step-detail .step-out { color: var(--muted); }
+.step-diff span { display: block; }
+.step-diff .plus { color: var(--ok); } .step-diff .minus { color: var(--danger); }
+.step-files { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.step-files li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.step-files code { font: 12px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.step-files button, .step-more { font-size: 12px; }
+.step-more { width: 100%; padding: 7px 6px 7px 30px; border: 0; background: transparent; color: var(--muted); text-align: left; }
+.step-more:hover { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .step-caret { transition: none; } }
 .work .dots i { width: 4px; height: 4px; background: var(--busy); }
 /* Skills-Import: alle auswählen */
 .mcp-form-foot:has(.import-all) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

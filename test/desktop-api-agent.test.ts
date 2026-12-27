@@ -55,15 +55,18 @@ test("Schleife: Werkzeug, Freigabe abgelehnt, Ende", async () => {
     { content: [{ type: "tool_use", id: "a", name: "read_file", input: { path: "x" } }, { type: "tool_use", id: "b", name: "run_command", input: { command: "rm -rf /" } }] },
     { content: [{ type: "text", text: "Fertig." }] },
   ];
-  const ran: string[] = [];
+  const ran: string[] = [], asked: unknown[] = [], ended: unknown[] = [];
   const r = await runTurn({
     provider: "anthropic", model: "m", system: "s", history: [{ role: "user", content: "los" }],
     llm: async () => answers.shift(),
     exec: async (c) => { ran.push(c.name); return "Inhalt"; },
-    decide: (v) => (v.tool === "Read" ? "allow" : "ask"),
+    decide: (v, call) => { asked.push(call); return v.tool === "Read" ? "allow" : "ask"; },
     ask: async () => false,
+    onTool: (call) => { ended.push(call); },
   });
   assert.deepEqual(ran, ["read_file"]);
+  // Der Chat verbindet Entscheid und Schritt über genau dieses Objekt
+  assert.ok(ended.length === 2 && ended.every((c, i) => c === asked[i]));
   assert.equal(r.text, "Fertig.");
   assert.equal(r.steps, 2);
   const results = r.history.filter((m) => m.role === "tool");

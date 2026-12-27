@@ -145,6 +145,9 @@ export function judge(run: CheckRun): Pick<Proof, "state" | "passed" | "failed" 
   return { ...base, ...counts, state: run.code === 0 ? "gut" : "rot" };
 }
 
+/** Lief wirklich etwas? Nur dann steht «Von Lenzo geprüft» im Verlauf. */
+export const ran = (p: Proof) => ["gut", "rot", "vorher"].includes(p.state) || (p.state === "unklar" && p.seconds !== undefined);
+
 const tests = (n: number) => (n === 1 ? tr("1 Test") : tr("{n} Tests", { n }));
 /** Überschrift und Zusatz für die Karte */
 export function proofText(p: Proof): { title: string; note: string } {

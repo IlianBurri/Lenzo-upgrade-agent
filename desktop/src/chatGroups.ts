@@ -1,11 +1,11 @@
 // Chat-Verlauf wie bei Claude: Zwischentexte und Werkzeug-Schritte eines Auftrags werden zu einem aufklappbaren
 // Block zusammengefasst. Sichtbar bleiben deine Nachrichten, die Antwort am Ende, Fehler und Karten mit Knöpfen.
 
-export interface GroupItem { kind: string; open?: boolean; hasCard?: boolean }
+export interface GroupItem { kind: string; open?: boolean; hasCard?: boolean; /** Hinweis von Lenzo: kein Schritt des Agenten */ aside?: boolean }
 type Segment = { type: "item"; index: number } | { type: "work"; key: number; indices: number[]; running: boolean };
 
 /** Immer sichtbar, nie im Block */
-const visible = (it: GroupItem) => it.kind === "user" || it.kind === "error" || it.kind === "note" || !!it.hasCard;
+const visible = (it: GroupItem) => it.kind === "user" || it.kind === "error" || it.kind === "note" || it.kind === "check" || !!it.hasCard;
 
 /** Verlauf in Abschnitte teilen. `busy`: der letzte Auftrag läuft noch (dann bleibt nur der Text sichtbar, der gerade entsteht). */
 export function groupItems(items: GroupItem[], busy: boolean): Segment[] {
@@ -20,7 +20,7 @@ export function groupItems(items: GroupItem[], busy: boolean): Segment[] {
     for (let k = turn.length - 1; k >= 0; k--) {
       const it = items[turn[k]];
       if (it.kind === "assistant") { if (!running || it.open) answer = turn[k]; break; }
-      if (!visible(it) && it.kind !== "memory") break;
+      if (!visible(it) && it.kind !== "memory" && !it.aside) break;
     }
     let work: number[] = [];
     const flush = () => { if (work.length) out.push({ type: "work", key: work[0], indices: work, running: false }); work = []; };

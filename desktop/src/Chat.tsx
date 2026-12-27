@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { parseLimits, rememberLimits } from "./limits";
 import { content, eligible, loadAutoReview, parseVerdict, reviewPrompt } from "./autoReview";
@@ -20,19 +20,21 @@ import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
 import { installSkills } from "./skillInstall";
 import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, saveProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
-import { TOOLS, WEB_TOOLS, WISSEN_TOOLS, applyEdit, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
+import { TOOLS, WEB_TOOLS, WISSEN_TOOLS, applyEdit, permissionView, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
 import { wissenOn } from "./wissenFlag";
 import { BROWSER, blockedTools, browserCritical, classify, codexFull, codexSandbox, decide, describe, permsOf } from "./permissions";
-import { readAsk, ruleSummary, toExecEvent, type CodexRule } from "./codexApprovals";
+import { readAsk, ruleSummary, toExecEvent, unwrapShell, type CodexRule } from "./codexApprovals";
 import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
 import { serversFor, type McpServer } from "./mcp";
 import { agenda } from "./calendar";
 import { announceApproval, announceDone, announceQuestion, closeQuestion, withdrawApproval } from "./remote";
-import { openBrief, parseOpen, proofNote, proofText, repairPrompt, repairShown } from "./proof";
+import { openBrief, parseOpen, proofNote, proofText, repairPrompt, repairShown, type Proof } from "./proof";
 import { useProof } from "./useProof";
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { groupItems, workLabel } from "./chatGroups";
+import { closeSteps, finishStep, linksOf, rowsOf, rowTitle, stepOf, type StepData, type StepLink, type Verdict } from "./steps";
+import { CheckRow, StepList } from "./StepList";
 import { FluidOrb } from "./rare/FluidOrb";
 import { loadEffort, saveEffort } from "./EffortSlider";
 import { AiStatus, stateOfStep } from "./rare/AiStatus";
@@ -76,13 +78,13 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note"; text: string; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Vorschläge für neue Karten auf dem Board */ offers?: CardOffer[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number; /** Rohtext einer offenen Antwort (nur zum Schwärzen, nicht angezeigt) */ raw?: string };
+export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note" | "check"; text: string; /** Werkzeug als Schritt zum Mitverfolgen (steps.ts); `text` bleibt für Protokoll und Live-Team */ step?: StepData; /** Entscheid zu einem Schritt */ link?: StepLink; /** Hinweis von Lenzo, kein Schritt des Agenten */ aside?: boolean; /** Prüfung durch Lenzo */ check?: Proof; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Vorschläge für neue Karten auf dem Board */ offers?: CardOffer[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number; /** Rohtext einer offenen Antwort (nur zum Schwärzen, nicht angezeigt) */ raw?: string };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 /** Die neueste Übung im Gespräch, -1 ohne */
 const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
-type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean; reason?: string; once?: boolean; attached?: boolean; codex?: { sid: number; id: string } };
+type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean; reason?: string; once?: boolean; attached?: boolean; /** Kennung des Schritts, zu dem die Frage gehört */ step?: string; codex?: { sid: number; id: string } };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
 export type { ChatStatus } from "./chatStatus";
 export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: t("Bereit"), denkt: t("Denkt nach"), schreibt: t("Schreibt"), arbeitet: t("Arbeitet"), wartet: t("Wartet"), freigabe: t("Wartet auf dich"), fertig: t("Fertig"), fehler: t("Fehler") };
@@ -94,6 +96,7 @@ const MODES: [Mode, string][] = [
 ];
 
 
+const str1 = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const short = (v: unknown) => {
   const s = redact(typeof v === "string" ? v : JSON.stringify(v));
   return s.length > 200 ? s.slice(0, 200) + "…" : s;
@@ -209,7 +212,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     void loadTaken();
     try { const c = await copyChanges(root, fixedProfile); setChanges(c); return c; } catch (err) { console.warn("Arbeitskopie:", err); return null; }
   };
-  const proof = useProof(root, fixedProfile ?? "", fixed?.name ?? "Der Agent", team ?? []);
+  const proof = useProof(root, fixedProfile ?? "", fixed?.name ?? "Der Agent", team ?? [],
+    (p) => push({ kind: "check", text: `${t("Von Lenzo geprüft")}: ${proofText(p).title}`, check: { ...p, output: p.output && redact(p.output).slice(-1500) } }));
   // Von Claude Code seit dem Start des Prozesses gemeldete Kosten
   const processCost = useRef(0);
   // Token dieser Sitzung (tokens.ts): neu gezählt, aus dem Cache, Antwort
@@ -235,6 +239,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
 
   // Schlüssel in dem, was Agenten schreiben, werden geschwärzt (redact.ts); was du selbst schreibst, bleibt wie es ist
   const push = (it: Item) => setItems((p) => [...p, { at: Date.now(), ...it, text: it.kind === "user" ? it.text : redact(it.text) }]);
+  /** Schritt eines Agenten: `text` wie bisher, dazu die Tatsachen für die Anzeige */
+  const pushStep = (text: string, id: unknown, tool: string, input: unknown, state?: StepData["state"]) => push({ kind: "tool", text, step: stepOf(String(id ?? crypto.randomUUID()), tool, input, [workDir.current, root], state) });
+  const link = (id: string | undefined, how: Verdict) => (id ? { link: { id, how } } : {});
   // Protokoll: jede Aktion als Zeile in .lenzo/protokoll.jsonl (Fehler beim Schreiben stören den Chat nicht)
   const agentKey = () => fixedProfile ?? profileRef.current?.id ?? "";
   const log = (kind: LogKind, text: string, cost?: number) => {
@@ -251,6 +258,13 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   // Codex zählt seine Fragen in jeder Runde neu: beantwortet wird nur, was in dieser Runde noch offen ist
   const codexOpen = useRef(new Map<string, string>());
   const codexFiles = useRef(new Map<string, unknown>());
+  // Codex zählt auch seine Schritte in jeder Runde neu (item_0, item_1 …)
+  const codexSeen = useRef(new Set<string>());
+  const codexRound = useRef<string>(crypto.randomUUID());
+  const codexStep = (id: unknown) => `${codexRound.current}-${id}`;
+  // Lokale Modelle geben ihren Aufrufen keine eigene Kennung: jeder Aufruf bekommt hier eine
+  const apiIds = useRef(new WeakMap<ToolCall, string>());
+  const apiStep = (call: ToolCall) => { let id = apiIds.current.get(call); if (!id) apiIds.current.set(call, id = crypto.randomUUID()); return id; };
   /** Antwort an den laufenden Agenten (Claude Code oder Codex) */
   const answer = (a: Approval, allow: boolean, message = "") => {
     if (a.codex && !codexOpen.current.delete(a.requestId)) return;
@@ -264,7 +278,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     remoteIds.current.delete(a.requestId);
     if (always && !a.critical && !a.once) sessionAllowed.current.add(a.tool);
     setApprovals((list) => list.filter((x) => x.requestId !== a.requestId));
-    push({ kind: allow ? "granted" : "denied", text: `${allow ? t("Erlaubt") : t("Abgelehnt")}${always && !a.critical ? ` ${t("(für diese Sitzung)")}` : ""}: ${a.title}  ${a.detail}` });
+    push({ kind: allow ? "granted" : "denied", text: `${allow ? t("Erlaubt") : t("Abgelehnt")}${always && !a.critical ? ` ${t("(für diese Sitzung)")}` : ""}: ${a.title}  ${a.detail}`, ...link(a.step, !allow ? "abgelehnt" : always && !a.critical ? "sitzung" : "du") });
     log(allow ? "erlaubt" : "abgelehnt", `${a.title}: ${a.detail}${always && !a.critical ? ` ${t("(für diese Sitzung)")}` : ""} · ${t("von dir")}`);
     if (allow && a.tool === "WebFetch" && typeof (a.input as { url?: unknown })?.url === "string") onBrowseRef.current?.((a.input as { url: string }).url);
     const waiting = apiAsk.current.get(a.requestId);
@@ -280,7 +294,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     return { ...input, _label: el?.label, _critical: browserCritical(name, el, !!input?.submit) };
   };
   /** Auto Review: Grund, wenn der Prüfer den Schritt für harmlos hält, sonst null (dann fragt Lenzo wie gewohnt) */
-  const autoReview = async (tool: string, view: any): Promise<string | null> => {
+  const autoReview = async (tool: string, view: any, step?: string): Promise<string | null> => {
     if (!loadAutoReview() || !eligible(tool, view, workDir.current)) return null;
     const a = describe(tool, view);
     try {
@@ -290,7 +304,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       ]);
       const v = parseVerdict(out);
       if (!v.safe) return null;
-      push({ kind: "tool", text: `Auto Review: erlaubt, ${a.title}  ${a.detail}${v.reason ? ` (${v.reason})` : ""}` });
+      push({ kind: "tool", text: `Auto Review: erlaubt, ${a.title}  ${a.detail}${v.reason ? ` (${v.reason})` : ""}`, aside: true, ...link(step, "pruefer") });
       log("erlaubt", `${a.title}: ${a.detail} · Auto Review${v.reason ? `: ${v.reason}` : ""}`);
       return v.reason || "harmlos";
     } catch { return null; }
@@ -300,7 +314,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const tool = String(req.tool_name ?? "");
     // Zurück an Claude Code geht die Eingabe unverändert, die Prüfung sieht die ergänzte
     const view = await enrichBrowser(tool, req.input ?? {});
-    const a: Approval = { requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, view), critical: classify(tool, view) === "kritisch" };
+    const a: Approval = { step: str1(req.tool_use_id), requestId: String(e.request_id), tool, input: req.input ?? {}, ...describe(tool, view), critical: classify(tool, view) === "kritisch" };
     let d = sessionAllowed.current.has(tool) && !a.critical ? "allow" as const : decide(permsRef.current, tool, view);
     // Angehängte Ordner sind zum Lesen da: eine Änderung darin entscheidest immer du
     if (d !== "deny" && changesAttached(tool, req.input, itemsRef.current.flatMap((x) => (x.kind === "user" ? foldersIn(x.text) : [])))) { a.critical = true; a.attached = true; d = "ask"; }
@@ -314,7 +328,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     if (ask.tool === "Bash" && permsRef.current.dateien === "aus") ask.force = true;
     const id = JSON.stringify(m.id);
     const a: Approval = {
-      requestId: `codex-${sid.current}-${id}-${crypto.randomUUID()}`, codex: { sid: sid.current, id }, tool: ask.tool, input: ask.input, ...describe(ask.tool, ask.input),
+      requestId: `codex-${sid.current}-${id}-${crypto.randomUUID()}`, step: m.params?.itemId ? codexStep(m.params.itemId) : undefined, codex: { sid: sid.current, id }, tool: ask.tool, input: ask.input, ...describe(ask.tool, ask.input),
       critical: classify(ask.tool, ask.input) === "kritisch", reason: ask.reason && redact(ask.reason), once: ask.force,
     };
     codexOpen.current.set(a.requestId, id);
@@ -328,7 +342,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   /** Entscheid umsetzen: antworten, vorher den Prüfer fragen oder dir die Karte zeigen */
   const settle = async (a: Approval, d: "allow" | "deny" | "ask", view: any) => {
     const tool = a.tool;
-    if (d === "ask" && !a.critical && !a.once && await autoReview(tool, view)) { answer(a, true); return; }
+    if (d === "ask" && !a.critical && !a.once && await autoReview(tool, view, a.step)) { answer(a, true); return; }
     // Während der Prüfung gestoppt oder abgestürzt
     if (a.codex && !codexOpen.current.has(a.requestId)) return;
     if (d === "ask") {
@@ -337,7 +351,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       announceApproval({ id: a.requestId, agent: profileRef.current?.name ?? "Allgemein", project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
     }
     else {
-      if (d === "deny") push({ kind: "denied", text: `${t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}` });
+      if (d === "deny") push({ kind: "denied", text: `${t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}`, ...link(a.step, "gesperrt") });
       log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(tool) ? t("für diese Sitzung erlaubt") : t("nach den Rechten")}`);
       answer(a, d === "allow", d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "");
     }
@@ -391,7 +405,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       closeText();
       for (const b of e.message?.content ?? []) {
         if (b.type !== "tool_use") continue;
-        push({ kind: "tool", text: `${b.name}  ${short(b.input)}` });
+        pushStep(`${b.name}  ${short(b.input)}`, b.id, String(b.name), b.input);
         log("werkzeug", `${b.name} ${short(b.input)}`);
         // Ruft der Agent eine Webseite ab, zeigt der Browser-Reiter sie mit
         if ((b.name === "WebFetch" || /browser_(navigate|open)$/.test(b.name)) && typeof b.input?.url === "string") onBrowseRef.current?.(b.input.url);
@@ -401,7 +415,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       }
     } else if (e.type === "user") {
       // Ergebnisse der Werkzeuge: Quellen einer Websuche eintragen
-      for (const c of e.message?.content ?? []) if (c?.type === "tool_result") finishSearch(String(c.tool_use_id), resultText(c.content));
+      for (const c of e.message?.content ?? []) if (c?.type === "tool_result") {
+        const id = String(c.tool_use_id), out = resultText(c.content);
+        finishSearch(id, out);
+        setItems((list) => finishStep(list, id, !c.is_error, out));
+      }
     } else if (e.type === "result") {
       closeText();
       setBusy(false);
@@ -606,7 +624,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       // Hat das leichte Modell gearbeitet, bessert das Standardmodell nach (die Sitzung läuft mit ihm weiter)
       if (autoModel.current === LIGHT_MODEL) {
         autoModel.current = "";
-        push({ kind: "tool", text: t("Die Prüfung ist rot: Lenzo nimmt für die Nachbesserung das Standardmodell.") });
+        push({ kind: "tool", text: t("Die Prüfung ist rot: Lenzo nimmt für die Nachbesserung das Standardmodell."), aside: true });
       }
       setQueued((q) => [...q, { text: repairPrompt(p), shown: repairShown(p), n: 0, fromName: "Lenzo", from: task?.from, task: task?.task }]);
       return;
@@ -638,13 +656,25 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     }
     const item = e.item;
     if (e.type === "thread.started" && typeof e.thread_id === "string") session.current = { provider: "codex", profile: profileIdRef.current, id: e.thread_id };
-    if (e.type === "item.started") {
+    // Ein altes Codex meldet Änderungen an Dateien erst am Schluss
+    const ends = e.type === "item.completed" && item?.id && ["command_execution", "file_change", "mcp_tool_call"].includes(item.type);
+    if (e.type === "item.started" || (ends && item.type === "file_change" && !codexSeen.current.has(String(item.id)))) {
+      if (item?.id) codexSeen.current.add(String(item.id));
       const label =
         item?.type === "command_execution" ? `Bash  ${short(item.command)}` :
         item?.type === "file_change" ? `Edit  ${short((item.changes ?? []).map((c: any) => c.path).join(", "))}` :
         item?.type === "mcp_tool_call" ? `${item.server}.${item.tool}  ${short(item.arguments)}` :
         item?.type === "web_search" ? `WebSearch  ${short(item.query)}` : "";
-      if (label) { push({ kind: "tool", text: label }); log("werkzeug", label); }
+      const [tool, input] =
+        item?.type === "command_execution" ? ["Bash", { command: unwrapShell(String(item.command ?? "")).cmd }] :
+        item?.type === "file_change" ? ["Edit", { files: (item.changes ?? []).map((c: any) => ({ ...c, neu: c.neu ?? c.kind === "add", weg: c.weg ?? c.kind === "delete" })) }] :
+        item?.type === "mcp_tool_call" ? [`mcp__${item.server}__${item.tool}`, item.arguments] : ["WebSearch", { query: item?.query }];
+      if (label) { pushStep(label, item.id && codexStep(item.id), tool as string, input, item.type === "web_search" ? "ok" : undefined); log("werkzeug", label); }
+    }
+    if (ends) {
+      const ok = item.status === "completed" && !item.error && !item.exit_code;
+      const id = codexStep(item.id);
+      setItems((list) => finishStep(list, id, ok, String(item.error?.message ?? item.aggregated_output ?? ""), typeof item.exit_code === "number" ? item.exit_code : undefined));
     } else if (e.type === "item.completed" && item?.type === "agent_message" && item.text?.trim()) {
       push({ kind: "assistant", text: item.text });
       lastAnswer.current = item.text;
@@ -664,6 +694,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   const codexTurnEnd = (ok: boolean) => {
     closeCodexAsks();
     codexFiles.current.clear();
+    codexSeen.current.clear();
+    codexRound.current = crypto.randomUUID();
     setBusy(false);
     finishTurn(ok);
     if (!ok && !turnError.current) push({ kind: "error", text: t("Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?") });
@@ -721,30 +753,34 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
         llm: (p, body) => invoke("llm_request", { provider: p, body }),
         exec: execTool,
         tools: TOOLS.map((t) => t.name).filter((n) => (permsRef.current.web !== "aus" || !WEB_TOOLS.includes(n)) && (wissenOn() || !WISSEN_TOOLS.includes(n))),
-        decide: async (raw) => {
+        decide: async (raw, call) => {
           const v = { ...raw, input: await enrichBrowser(raw.tool, raw.input) };
           const a = describe(v.tool, v.input);
           const critical = classify(v.tool, v.input) === "kritisch";
           let d = sessionAllowed.current.has(v.tool) && !critical ? "allow" as const : decide(permsRef.current, v.tool, v.input);
           if (mode === "plan" && v.tool !== "Read" && v.tool !== "Grep" && v.tool !== `${BROWSER}browser_read`) d = "deny";
-          if (d === "ask" && !critical && await autoReview(v.tool, v.input)) return "allow";
-          if (d === "deny") push({ kind: "denied", text: `${mode === "plan" ? t("Gesperrt (nur planen)") : t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}` });
+          if (d === "ask" && !critical && await autoReview(v.tool, v.input, apiStep(call))) return "allow";
+          if (d === "deny") push({ kind: "denied", text: `${mode === "plan" ? t("Gesperrt (nur planen)") : t("Gesperrt durch die Rechte")}: ${a.title}  ${a.detail}`, ...link(apiStep(call), "gesperrt") });
           if (d !== "ask") log(d === "deny" ? "gesperrt" : "erlaubt", `${a.title}: ${a.detail} · ${sessionAllowed.current.has(v.tool) ? t("für diese Sitzung erlaubt") : t("nach den Rechten")}`);
           return d;
         },
         ask: (call, raw) => enrichBrowser(raw.tool, raw.input).then((input) => ({ ...raw, input })).then((v) => new Promise<boolean>((resolve) => {
           if (run.stopped) return resolve(false);
-          const a: Approval = { requestId: `api-${call.id}-${Date.now()}`, tool: v.tool, input: v.input, ...describe(v.tool, v.input), critical: classify(v.tool, v.input) === "kritisch" };
+          const a: Approval = { step: apiStep(call), requestId: `api-${call.id}-${Date.now()}`, tool: v.tool, input: v.input, ...describe(v.tool, v.input), critical: classify(v.tool, v.input) === "kritisch" };
           apiAsk.current.set(a.requestId, resolve);
           setApprovals((list) => [...list, a]);
           remoteIds.current.add(a.requestId);
           announceApproval({ id: a.requestId, agent: name, project: projectName(), title: a.title, detail: a.detail, critical: a.critical, root, agentId: agentKey() }, (allow) => respond(a, allow));
         })),
         onText: (t) => { if (!run.stopped) { push({ kind: "assistant", text: t }); lastAnswer.current = t; } },
-        onTool: (call, _result, ok) => {
+        onTool: (call, result, ok) => {
           if (run.stopped) return;
           const label = `${call.name}  ${short(call.input)}${ok ? "" : `  ${t("(nicht ausgeführt)")}`}`;
-          push({ kind: "tool", text: label });
+          const v = permissionView(call), i = call.input;
+          pushStep(label, apiStep(call), v.tool, { ...i, ...v.input });
+          // run_command gibt den Exit-Code im Text zurück
+          const code = call.name === "run_command" ? /^Exit-Code (\d+)/.exec(result)?.[1] : undefined;
+          setItems((list) => finishStep(list, apiStep(call), ok && !Number(code ?? 0), result, code === undefined ? undefined : Number(code)));
           log("werkzeug", label);
         },
         stopped: () => run.stopped,
@@ -753,7 +789,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       apiHistory.current = r.history;
       session.current = { provider: agent, profile: profileIdRef.current, id: "api" };
       lastAnswer.current = r.text;
-      if (r.usage.input + r.usage.output > 0) push({ kind: "tool", text: t("{steps} Schritt(e) · {in} Token rein, {out} raus", { steps: r.steps, in: num(r.usage.input), out: num(r.usage.output) }) });
+      if (r.usage.input + r.usage.output > 0) push({ kind: "tool", text: t("{steps} Schritt(e) · {in} Token rein, {out} raus", { steps: r.steps, in: num(r.usage.input), out: num(r.usage.output) }), aside: true });
       finishTurn(true);
     } catch (err) {
       if (run.stopped) return;
@@ -802,7 +838,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     setModel(p.model);
     if (!fixedProfile) { localStorage.setItem("lenzo.agent", a); localStorage.setItem(`lenzo.model.${a}`, p.model); }
     // Skills des Agenten ins Projekt legen, damit Claude Code sie lädt
-    installSkills(root, p).then((n) => { if (n && !itemsRef.current.some((x) => x.kind === "user")) push({ kind: "tool", text: t("{n} Skill(s) für «{name}» ins Projekt gelegt (.claude/skills)", { n, name: p.name }) }); },
+    installSkills(root, p).then((n) => { if (n && !itemsRef.current.some((x) => x.kind === "user")) push({ kind: "tool", text: t("{n} Skill(s) für «{name}» ins Projekt gelegt (.claude/skills)", { n, name: p.name }), aside: true }); },
       (err) => push({ kind: "error", text: t("Skills konnten nicht geschrieben werden: {err}", { err: String(err) }) }));
   };
   // Fenster eines Agenten: beim Öffnen die Skills ins Projekt legen
@@ -814,7 +850,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     setQueued([]);
     setTimeout(() => void loadChanges(), 800);
     if (currentTask.current) { onTaskDoneRef.current?.({ ...currentTask.current, result: "Der Nutzer hat die Arbeit gestoppt.", ok: false }); currentTask.current = null; }
-    push({ kind: "tool", text: t("Gestoppt. Mit der nächsten Nachricht geht es hier weiter.") });
+    push({ kind: "tool", text: t("Gestoppt. Mit der nächsten Nachricht geht es hier weiter."), aside: true });
     log("gestoppt", "Arbeit gestoppt");
   };
   const firstStop = useRef(stopRequest);
@@ -906,6 +942,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       sessionAllowed.current.clear();
       codexOpen.current.clear();
       codexFiles.current.clear();
+      codexSeen.current.clear();
+      codexRound.current = crypto.randomUUID();
     };
     void Promise.allSettled([
       invoke<string>("read_file", { path: `${root}/${MEMORY_PATH}` }).then((t) => { memoryRef.current = parseMemory(t); }, () => { memoryRef.current = []; }),
@@ -1076,7 +1114,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   // Fluid Orb (Rare UI): denkt in der Farbe des Agenten, im allgemeinen Chat in Blau
   const orbColor = profile ? resolveAvatar(profile.name, profile.avatar).color : "#7fb1f0";
   // Aufgeklappte Arbeitsblöcke (Schlüssel aus chatGroups.ts)
-  const [openWork, setOpenWork] = useState<Set<number>>(new Set());
+  const [openWork, setOpenWork] = useState<Map<number, boolean>>(new Map());
+  const links = useMemo(() => linksOf(items, approvals.map((a) => a.step)), [items, approvals]);
+  const lastUser = items.map((x) => x.kind).lastIndexOf("user");
+  // «Ganze Änderung ansehen» öffnet die Datei auf der Karte zum Übernehmen
+  const [showFile, setShowFile] = useState<{ path: string; n: number } | null>(null);
 
   // Kalender verbunden? Dann gibt es in der Eingabe einen Knopf, der die Termine der nächsten 7 Tage einfügt
   const [hasCalendar, setHasCalendar] = useState(false);
@@ -1242,7 +1284,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     // Neue Sitzung mit «Standard»: einfache, kurze Aufträge bekommen das leichte Modell (route.ts)
     if (agent === "claude" && !model && !known) {
       autoModel.current = pickModel({ text: typed, manager: isManager(), repair: req?.fromName === "Lenzo" });
-      if (autoModel.current) push({ kind: "tool", text: t("Einfacher Auftrag: Lenzo nimmt Sonnet und spart damit Token. Ist die Prüfung danach rot, bessert das Standardmodell nach.") });
+      if (autoModel.current) push({ kind: "tool", text: t("Einfacher Auftrag: Lenzo nimmt Sonnet und spart damit Token. Ist die Prüfung danach rot, bessert das Standardmodell nach."), aside: true });
     }
     pending.current = { text: withEffort, prior: items, learn };
     briefed.current = true;
@@ -1250,6 +1292,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     void dispatch(async () => compose(await withTalk(withEffort), items, known, learn));
     return true;
   };
+
+  // Gestoppt, abgestürzt oder fertig: kein Schritt läuft mehr
+  useEffect(() => { if (!busy) setItems(closeSteps); }, [busy]);
 
   // «Fertig» bleibt stehen, bis der Chat angesehen wird oder die nächste Nachricht kommt
   const [unseen, setUnseen] = useState(false);
@@ -1353,12 +1398,16 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
         {items.length === 0 && !busy && (profile
           ? <div className="chat-hello"><FluidOrb size={72} color={orbColor} title={profile.name} /><p>{greeting(profile, loadUser())}</p></div>
           : <div className="chat-empty muted">{t("Schreib einen Auftrag. Für einen bestimmten Teamkollegen klick links auf seinen Namen.")}</div>)}
-        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, hasCard: !!it.team || !!it.exercise || !!it.lessons?.length || !!it.offers?.length || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
-          if (seg.type === "item") return renderItem(items[seg.index], seg.index);
+        {groupItems(items.map((it) => ({ kind: it.kind, open: it.open, aside: it.aside, hasCard: !!it.team || !!it.exercise || !!it.lessons?.length || !!it.offers?.length || !!it.proposals?.length || !!it.search })), busy).map((seg) => {
+          if (seg.type === "item") return items[seg.index].check ? <CheckRow key={`c${seg.index}`} proof={items[seg.index].check!} /> : renderItem(items[seg.index], seg.index);
           // Arbeitsschritte wie bei Claude: zugeklappt, Klick zeigt alle Zwischentexte und Werkzeuge.
           // Die Zeile ist ein Inline-Status (rare/AiStatus.tsx): was der Agent gerade tut, der letzte Schritt und die Zeit.
-          const shown = openWork.has(seg.key);
+          // Der neueste Auftrag zeigt seine Schritte offen (steps.ts), ältere zugeklappt.
           const steps = seg.indices.map((i) => items[i]);
+          const rows = rowsOf(items, seg.indices, links), named = rows.filter((r) => r.type === "step");
+          // Nur Hinweise von Lenzo, zum Beispiel «Gestoppt»: keine Arbeit, die man aufklappt
+          if (!seg.running && !named.length && steps.every((x) => x.aside || x.link)) return rows.length ? <div key={`w${seg.key}`} className="work-asides">{rows.map((r) => renderItem(items[r.key], r.key))}</div> : null;
+          const shown = openWork.get(seg.key) ?? (named.length > 0 && (seg.indices[0] ?? items.length) > lastUser);
           const lastStep = [...steps].reverse().find((x) => x.kind === "tool");
           // Beginn: deine Nachricht vor dem Block
           const first = seg.indices[0] ?? items.length;
@@ -1366,21 +1415,25 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
           for (let k = first - 1; k >= 0; k--) if (items[k].kind === "user") { begun = items[k].at; break; }
           const ended = steps.length ? steps[steps.length - 1].at : undefined;
           const state = seg.running ? (status === "schreibt" ? "writing" : stateOfStep(lastStep?.text)) : "done";
-          const detail = seg.running ? lastStep?.text.replace(/\s+/g, " ").slice(0, 80) : workLabel(steps.map((x) => x.kind), false);
+          const lastNamed = named[named.length - 1];
+          const detail = seg.running ? (lastNamed ? (shown ? undefined : rowTitle(lastNamed)) : lastStep?.text.replace(/\s+/g, " ").slice(0, 80))
+            : named.length ? (named.length === 1 ? t("1 Schritt") : t("{n} Schritte", { n: named.length })) : workLabel(steps.map((x) => x.kind), false);
           return (
             <div key={`w${seg.key}`} className={`work${seg.running ? " running" : ""}${shown ? " shown" : ""}`}>
               <button className="work-head" aria-expanded={shown} disabled={seg.indices.length === 0}
-                onClick={() => setOpenWork((o) => { const n = new Set(o); if (n.has(seg.key)) n.delete(seg.key); else n.add(seg.key); return n; })}>
+                onClick={() => setOpenWork((o) => new Map(o).set(seg.key, !shown))}>
                 <AiStatus state={state} detail={detail} start={seg.running ? begun ?? Date.now() : undefined}
                   elapsed={!seg.running && begun && ended ? Math.round((ended - begun) / 1000) : undefined} />
                 {seg.indices.length > 0 && <ChevronRight size={14} className="work-caret" aria-hidden="true" />}
               </button>
-              {shown && <div className="work-body">{seg.indices.map((i) => renderItem(items[i], i))}</div>}
+              {shown && (named.length
+                ? <StepList rows={rows} textOf={(i) => items[i].text} render={(i) => renderItem(items[i], i)} inCopy={(path) => !busy && !!fixedProfile && !!changes?.files.some((f) => f.path === path)} onShow={(path) => setShowFile({ path, n: Date.now() })} />
+                : <div className="work-body">{seg.indices.map((i) => renderItem(items[i], i))}</div>)}
             </div>
           );
         })}
         {openExercise >= 0 && exerciseCard(openExercise)}
-        {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} reload={loadChanges}
+        {changes && fixedProfile && !busy && <CopyCard root={root} agent={fixedProfile} name={profile?.name ?? "Agent"} changes={changes} show={showFile} onShown={() => setShowFile(null)} reload={loadChanges}
           task={items.filter((it) => it.kind === "user" && it.from !== "Lenzo").slice(-3).map((it) => it.text.slice(0, 4000)).join("\n\n")}
           proof={proof} working={busy || queued.length > 0} onAsk={(text, shown) => send(text, { text: "", n: 0, fromName: "Lenzo", shown })}
           onNotes={(text, shown) => send(`${text}\n\n${lessonReminder}`, { text: "", n: 0, shown })}

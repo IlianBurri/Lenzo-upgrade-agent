@@ -80,7 +80,7 @@ test("Codex: Meldungen des app-server werden zu den bekannten", () => {
   assert.deepEqual(toExecEvent(m("item/completed", { type: "agentMessage", text: "Fertig" }), "t"), { type: "item.completed", item: { type: "agent_message", text: "Fertig" } });
   assert.equal(toExecEvent(m("item/completed", { type: "agentMessage", text: "Hilfsagent" }, "u"), "t"), null);
   assert.equal(toExecEvent(m("item/started", { type: "commandExecution", command: "/usr/bin/bash -lc 'npm test'" }), "t").item.command, "npm test");
-  assert.equal(toExecEvent(m("item/completed", { type: "commandExecution", command: "x" }), "t"), null);
+  assert.equal(toExecEvent(m("item/completed", { type: "commandExecution", command: "x", status: "completed" }), "t").type, "item.completed");
   assert.equal(toExecEvent(m("item/completed", { type: "webSearch", query: "vite" }), "t").item.query, "vite");
   assert.equal(toExecEvent({ method: "turn/started", params: {} }, "t"), null);
   assert.deepEqual(changedFiles([{ path: "a", rel: "a", outside: false, kind: { type: "delete" } }]).files, [{ path: "a", weg: true }]);

@@ -135,11 +135,16 @@ export function toExecEvent(m: any, thread: string | undefined): any | null {
   if (!i || (!done && m?.method !== "item/started")) return null;
   if (i.type === "agentMessage") return done && (!thread || m.params.threadId === thread) ? { type: "item.completed", item: { type: "agent_message", text: i.text } } : null;
   // Der Suchbegriff steht erst am Schluss fest
-  if (i.type === "webSearch") return done ? { type: "item.started", item: { type: "web_search", query: i.query } } : null;
-  if (done) return null;
-  if (i.type === "commandExecution") return { type: "item.started", item: { type: "command_execution", command: unwrapShell(String(i.command ?? "")).cmd } };
-  if (i.type === "fileChange") return { type: "item.started", item: { type: "file_change", changes: changedFiles(i.changes).files } };
-  if (i.type === "mcpToolCall") return { type: "item.started", item: { type: "mcp_tool_call", server: i.server, tool: i.tool, arguments: i.arguments } };
+  if (i.type === "webSearch") return done ? { type: "item.started", item: { type: "web_search", id: i.id, query: i.query } } : null;
+  // Kennung und Ergebnis gehen mit, damit der Chat jeden Schritt abschliessen kann (steps.ts)
+  const type = done ? "item.completed" : "item.started";
+  const end = done ? { status: i.status } : {};
+  if (i.type === "commandExecution") return { type, item: { type: "command_execution", id: i.id, command: unwrapShell(String(i.command ?? "")).cmd, ...end, ...(done ? { aggregated_output: i.aggregatedOutput, exit_code: i.exitCode } : {}) } };
+  if (i.type === "fileChange") {
+    const { files } = changedFiles(i.changes);
+    return { type, item: { type: "file_change", id: i.id, changes: files.map((f, k) => ({ ...f, diff: i.changes[k]?.diff })), ...end } };
+  }
+  if (i.type === "mcpToolCall") return { type, item: { type: "mcp_tool_call", id: i.id, server: i.server, tool: i.tool, arguments: i.arguments, ...end, ...(done ? { error: i.error } : {}) } };
   return null;
 }
 

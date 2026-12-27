@@ -4,14 +4,16 @@ import { invoke } from "./invoke";
 import { loadProfiles } from "./agentProfiles";
 import { pickTester, type TestRun } from "./tester";
 import { copyDiff, type CopyChanges } from "./workCopy";
-import { alteredSince, copyCheck, copyClues, diffTooLong, findCheck, judge, loadKept, loadRule, packagesChanged, parseReview, pickReviewer, reviewPrompt, saveKept, saveRule, type Kept, type Proof, type Review } from "./proof";
+import { ran, alteredSince, copyCheck, copyClues, diffTooLong, findCheck, judge, loadKept, loadRule, packagesChanged, parseReview, pickReviewer, reviewPrompt, saveKept, saveRule, type Kept, type Proof, type Review } from "./proof";
 
-export function useProof(root: string, agent: string, author: string, team: string[]) {
+export function useProof(root: string, agent: string, author: string, team: string[], /** Lenzo hat den Befehl ausgeführt: gehört als Schritt in den Verlauf */ onRun?: (p: Proof) => void) {
   const [kept, setKept] = useState<Kept>(() => loadKept(root, agent));
   const now = useRef(kept);
   const put = (part: Partial<Kept>) => { now.current = { ...now.current, ...part }; saveKept(root, agent, now.current); setKept(now.current); };
   // Ein neuer Lauf oder ein neuer Stand macht ältere Läufe ungültig
   const run = useRef(0), reading = useRef(0);
+  const onRunRef = useRef(onRun);
+  onRunRef.current = onRun;
   const repaired = useRef(!!kept.proof?.repaired);
 
   /** Prüfen, wenn es erlaubt ist. `approved`: der Befehl, den der Nutzer eben gesehen und einmal erlaubt hat. */
@@ -21,6 +23,7 @@ export function useProof(root: string, agent: string, author: string, team: stri
       if (n !== run.current) return null;
       const proof: Proof = { ...p, tree: c.tree, repaired: repaired.current };
       put({ proof });
+      if (ran(proof)) onRunRef.current?.(proof);
       return proof;
     };
     let found: Proof["check"];
