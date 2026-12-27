@@ -149,6 +149,8 @@ export function judge(run: CheckRun): Pick<Proof, "state" | "passed" | "failed" 
 export const ran = (p: Proof) => ["gut", "rot", "vorher"].includes(p.state) || (p.state === "unklar" && p.seconds !== undefined);
 
 const tests = (n: number) => (n === 1 ? tr("1 Test") : tr("{n} Tests", { n }));
+/** Wirklich etwas geprüft und bestanden. «Nicht getestet» ist nicht rot, aber auch nicht gut. */
+export const passed = (p: Proof) => p.state === "gut" && p.passed !== 0;
 /** Überschrift und Zusatz für die Karte */
 export function proofText(p: Proof): { title: string; note: string } {
   const by = p.check ? tr("Von Lenzo ausgeführt: {command}", { command: p.check.command }) : "";

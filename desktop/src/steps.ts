@@ -4,6 +4,7 @@
 import { plainRead } from "./codexApprovals";
 import { classify } from "./permissions";
 import { redact } from "./redact";
+import type { LiveRow } from "./phoneLine";
 import { locale, t } from "./i18n";
 
 export interface StepFile { path: string; neu?: boolean; weg?: boolean }
@@ -53,7 +54,8 @@ const tail = (s: string, max: number) => { const r = redact(s.replace(/\u001b\[[
 
 /** Zwei Fassungen derselben Stelle: gleicher Anfang und gleiches Ende fallen weg */
 function changed(before: string, after: string): string[] {
-  const a = before ? before.split("\n") : [], b = after ? after.split("\n") : [];
+  // Der Zeilenumbruch am Ende ist keine eigene Zeile
+  const of = (s: string) => (s ? s.replace(/\n$/, "").split("\n") : []), a = of(before), b = of(after);
   while (a.length && b.length && a[0] === b[0]) { a.shift(); b.shift(); }
   while (a.length && b.length && a[a.length - 1] === b[b.length - 1]) { a.pop(); b.pop(); }
   return [...a.map((l) => `-${l}`), ...b.map((l) => `+${l}`)];
@@ -210,6 +212,16 @@ export function rowTitle(r: StepRow): string {
     case "hilfe": return run ? t("Ein Hilfs-Agent arbeitet") : t("Hilfs-Agent");
     default: { const app = appOf(r.steps[0].tool); return done && !run ? t("{app} benutzt", { app }) : app; }
   }
+}
+
+/** Die letzten Zeilen fürs Handy, mit allem, was dort beim Antippen aufgeht */
+export function liveRows(items: RowItem[], indices: number[], links: Links, max = 40): LiveRow[] {
+  return rowsOf(items, indices, links).filter((r) => r.type !== "eintrag").slice(-max).map((r) => {
+    if (r.type !== "step") return { key: String(r.key), type: "text", title: items[r.key].text.trim().slice(0, 3000), meta: "", state: "ok", why: "", peek: "", lines: "", out: "", command: "", added: 0, removed: 0 };
+    const pick = (k: "lines" | "out" | "command", max: number) => r.steps.map((s) => s[k] ?? "").filter(Boolean).join("\n").slice(0, max);
+    const lines = pick("lines", 5000), n = (c: string) => lines.split("\n").filter((l) => l.startsWith(c)).length;
+    return { key: String(r.key), type: "step", title: rowTitle(r), meta: rowMeta(r), state: rowState(r), why: r.why.slice(0, 600), peek: rowPeek(r).slice(0, 200), lines, out: pick("out", 1500), command: pick("command", 1500), added: n("+"), removed: n("-") };
+  });
 }
 
 const clock = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });

@@ -8,6 +8,9 @@ import { copyChanges } from "./workCopy";
 import { t } from "./i18n";
 
 export interface ShotOf { root: string; agent: string; tree: string }
+/** Die eigene Seite (phoneHub.ts), sobald sie läuft: dorthin geht das Bild auch */
+let page: { linked(): boolean; picture(act: string, png: string): Promise<void> } | null = null;
+export const showOn = (p: typeof page) => { page = p; };
 /** Nur bei Dateien, die man auf einer Seite sieht: für eine Änderung an der README braucht es kein Bild */
 const WEB = /\.(html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|svg|png|jpe?g|webp|gif|mdx)$|(^|\/)(public|static|src)\/.*\.(js|ts|mjs)$/i;
 export const showsOnPage = (files: { path: string }[]) => files.some((f) => WEB.test(f.path));
@@ -28,7 +31,7 @@ async function wayOf(a: ShotOf): Promise<Way | null> {
 
 export async function canShoot(a: ShotOf): Promise<"ja" | "fragen" | "nein"> {
   try {
-    if (!(await invoke<boolean>("tg_ready"))) return "nein";
+    if (!page?.linked() && !(await invoke<boolean>("tg_ready"))) return "nein";
     const c = await copyChanges(a.root, a.agent);
     if (c?.tree !== a.tree || !showsOnPage(c.files)) return "nein";
     const w = await wayOf(a);
@@ -44,7 +47,11 @@ export async function shoot(a: ShotOf, caption: string, to: string, allow?: { ke
   if (!w.allowed && allow?.key !== w.key) return { frage: { key: w.key, command: w.command } };
   if (await invoke<boolean>("phone_busy")) return "belegt";
   if (allow?.always) saveRule(a.root, { ...loadRule(a.root, undefined, w.what), allowed: w.key }, undefined, w.what);
-  const picture = (page: string | null) => invoke<boolean>("phone_shot", { dir: a.root, agent: a.agent, tree: a.tree, page, caption, rows: [], to, key: "" });
+  const picture = async (file: string | null) => {
+    const png = await invoke<string | null>("phone_shot", { dir: a.root, agent: a.agent, tree: a.tree, page: file, caption, rows: [], to, key: "" });
+    if (png && page?.linked()) await page.picture(to, png);
+    return !!png;
+  };
   try {
     if (w.page) return (await picture(w.page)) ? "geschickt" : "belegt";
     await startPreview(a.root, a.agent, a.tree, w.run!);

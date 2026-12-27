@@ -2347,3 +2347,16 @@ button.bp-head:hover:not(:disabled) { background: none; text-decoration: underli
 .given-note small { display: block; font-size: 12.5px; }
 @container talk (max-width: 520px) { .start-rows li, .start-plan li { flex-wrap: wrap; } .start-what { flex: 1 1 60%; } }
 .start-head .spacer { flex: 1; }
+
+/* Einstellungen → Handy: die eigene Seite (PhoneConnect.tsx) */
+.pc { margin-bottom: 14px; }
+.pc h4 { margin: 0; font-size: 15px; }
+.pc .pc-other { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); font-weight: 500; }
+.pc-code { display: grid; justify-items: center; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); text-align: center; }
+.pc-qr { width: 220px; height: 220px; border-radius: 10px; }
+.pc-typed { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; }
+.pc-typed code { font: 600 17px var(--mono); letter-spacing: .06em; }
+.pc-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.pc-row > div { flex: 1; min-width: 0; }
+.pc-row b, .pc-row small { display: block; }
+.pc-on { color: var(--ok); }

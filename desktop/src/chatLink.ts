@@ -2,10 +2,11 @@
 // er geladen ist, und führt es genauso aus wie ein Klick auf seine Karte: gleiche Nacharbeit, gleiche Einträge im Verlauf.
 import type { CopyChanges } from "./workCopy";
 import type { Check } from "./proof";
+import type { LiveRow } from "./phoneLine";
 
 export type Taken = { state: "ok"; files: number } | { state: "alt" | "weg" | "arbeitet" } | { state: "konflikt"; files: string[] };
 /** Ergebnis einer Prüfung in Worten. `why`: was der Befehl bei einem Rot gemeldet hat. */
-export interface Checked { title: string; red: boolean; why: string }
+export interface Checked { title: string; red: boolean; good?: boolean; why: string }
 export interface ChatLink {
   changes(): Promise<CopyChanges | null>;
   /** Nur genau diesen Stand übernehmen oder verwerfen */
@@ -18,6 +19,8 @@ export interface ChatLink {
   allowCheck(tree: string, key: string, always: boolean): Promise<Checked | null>;
   /** Die letzten Schritte in Worten */
   recent(): string[];
+  /** Alle Schritte seit deinem letzten Auftrag, fürs Handy */
+  live(): LiveRow[];
 }
 const links = new Map<string, ChatLink>();
 const key = (root: string, agent: string) => `${agent}\n${root}`;

@@ -14,7 +14,7 @@ interface RemoteQuestion { id: string; agent: string; agentId: string; project: 
 }
 /** Kommt nach der Prüfung: `changes` liegt zum Übernehmen bereit, `check` sagt in Worten, was die Prüfung ergab */
 export interface RemoteDone { agent: string; project: string; text: string; ok: boolean; visible: boolean; /** Ergebnis einer Routine, z. B. Morgenbericht */ routine?: boolean;
-  root?: string; agentId?: string; changes?: CopyChanges | null; check?: { title: string; red: boolean; asks: boolean }; open?: string[]; /** Der Schritt aus deinem Plan, zu dem das gehört */ step?: { plan: string; at: number } }
+  root?: string; agentId?: string; changes?: CopyChanges | null; check?: { title: string; red: boolean; good?: boolean; asks: boolean }; open?: string[]; /** Der Schritt aus deinem Plan, zu dem das gehört */ step?: { plan: string; at: number } }
 export type RemoteEvent =
   | { type: "approval"; approval: RemoteApproval }
   | { type: "question"; question: RemoteQuestion }

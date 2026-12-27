@@ -185,17 +185,17 @@ fn picture(app: &AppHandle, url: &Url) -> Result<Vec<u8>, String> {
     png
 }
 
-/// Bild machen und ans Handy schicken. `page`: eine einfache Seite wie index.html, sonst muss die App für diesen Stand laufen.
+/// Bild machen und ans Handy schicken: über Telegram, wenn es verbunden ist, und zurück an die Oberfläche für die eigene
+/// Seite (phoneHub.ts). `None`: gerade läuft schon eine App. `page`: eine einfache Seite wie index.html, sonst muss die App für diesen Stand laufen.
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
-pub fn phone_shot(app: AppHandle, root: State<Root>, dir: String, agent: String, tree: String, page: Option<String>, caption: String, rows: Rows, to: String, key: String) -> Result<bool, String> {
+pub fn phone_shot(app: AppHandle, root: State<Root>, dir: String, agent: String, tree: String, page: Option<String>, caption: String, rows: Rows, to: String, key: String) -> Result<Option<String>, String> {
     let c = copy_of(&app, &root, &dir, &agent)?;
-    if !telegram::tg_ready() { return Ok(false); }
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let served;
     let url = match page {
         Some(p) => {
-            if phone_busy(app.clone()) { return Ok(false); }
+            if phone_busy(app.clone()) { return Ok(None); }
             if !crate::copies::PAGES.contains(&p.as_str()) { return Err("Diese Seite kennt Lenzo nicht.".into()); }
             let (path, _) = c.prepare_preview(&tree)?;
             served = serve(path.join(p).parent().ok_or("Diese Seite kennt Lenzo nicht.")?.to_path_buf())?;
@@ -204,13 +204,16 @@ pub fn phone_shot(app: AppHandle, root: State<Root>, dir: String, agent: String,
         None => Url::parse(&preview::running(&app, &c.project, &agent, &tree).ok_or("Die App läuft nicht mehr.")?).map_err(|e| e.to_string())?,
     };
     let png = picture(&app, &url)?;
+    let shown = crate::git::b64(&png);
+    if !telegram::tg_ready() { return Ok(Some(shown)); }
     let folder = app.path().app_data_dir().map_err(|e| e.to_string())?.join("Handybilder");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let mut id = [0u8; 8];
     getrandom::getrandom(&mut id).map_err(|e| e.to_string())?;
     let file = folder.join(format!("{}.png", id.iter().map(|b| format!("{b:02x}")).collect::<String>()));
     fs::write(&file, png).map_err(|e| e.to_string())?;
-    Ok(telegram::queue(&app, Out { kind: Kind::Photo, text: caption, rows, to, key, file: file.to_string_lossy().into(), ..Default::default() }))
+    telegram::queue(&app, Out { kind: Kind::Photo, text: caption, rows, to, key, file: file.to_string_lossy().into(), ..Default::default() });
+    Ok(Some(shown))
 }
 
 #[cfg(test)]

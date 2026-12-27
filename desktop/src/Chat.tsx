@@ -34,12 +34,12 @@ import { announceApproval, announceDone, announceNote, announceQuestion, announc
 import { MAX_RESUMES, isNetError, isReconnect, resumePrompt, waitOnline } from "./net";
 import { reason } from "./phonePicture";
 import { linkChat, type ChatLink, type Taken } from "./chatLink";
-import { openBrief, parseOpen, proofNote, proofText, repairPrompt, repairShown, type Proof } from "./proof";
+import { openBrief, parseOpen, proofNote, proofText, passed, repairPrompt, repairShown, type Proof } from "./proof";
 import { FROM_YOU, PHONE_NAME, START_FROM, START_NAME, keepsTask, readFrom } from "./start";
 import { useProof } from "./useProof";
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { groupItems, workLabel } from "./chatGroups";
-import { closeSteps, finishStep, linksOf, rowsOf, rowTitle, stepOf, type StepData, type StepLink, type Verdict } from "./steps";
+import { closeSteps, finishStep, linksOf, liveRows, rowsOf, rowTitle, stepOf, type StepData, type StepLink, type Verdict } from "./steps";
 import { CheckRow, StepList } from "./StepList";
 import { FluidOrb } from "./rare/FluidOrb";
 import { loadEffort, saveEffort } from "./EffortSlider";
@@ -688,7 +688,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     // Arbeitet er schon am Nächsten, liegt dieser Stand nicht mehr zum Übernehmen bereit
     const ready = c?.files.length && !stateRef.current.busy ? c : null;
     announceDone({ ...report, ok, step: readFrom(task?.from ?? "") ?? undefined, text: first?.text || report.text, open: ready ? (first?.open.length ? first.open : open) : [], changes: ready,
-      check: ready && p ? { title: proofText(p).title, red: p.state === "rot", asks: p.state === "fragen" } : undefined });
+      check: ready && p ? { title: proofText(p).title, red: p.state === "rot", good: passed(p), asks: p.state === "fragen" } : undefined });
   };
   const decideTeam = (itemIndex: number, take: boolean) => {
     const card = items[itemIndex]?.team;
@@ -1218,11 +1218,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       const c = fixedProfile ? await copyChanges(root, fixedProfile) : null;
       if (c?.tree !== tree || proof.kept.proof?.tree !== tree || proof.kept.proof.check?.key !== key) return null;
       const p = await proof.allow(c, always);
-      return p && { title: proofText(p).title, red: p.state === "rot", why: p.state === "rot" ? reason(p.output ?? "") : "" };
+      return p && { title: proofText(p).title, red: p.state === "rot", good: passed(p), why: p.state === "rot" ? reason(p.output ?? "") : "" };
     },
     recent: () => {
       const list = itemsRef.current, from = list.map((x) => x.kind).lastIndexOf("user") + 1;
       return rowsOf(list, list.map((_, i) => i).slice(from), linksOf(list)).flatMap((r) => (r.type === "step" ? [rowTitle(r)] : [])).slice(-3);
+    },
+    live: () => {
+      const list = itemsRef.current, from = list.map((x) => x.kind).lastIndexOf("user") + 1;
+      return liveRows(list, list.map((_, i) => i).slice(from), linksOf(list, approvals.map((a) => a.step)));
     },
   };
   // Erst anmelden, wenn der gespeicherte Chat da ist
@@ -1231,7 +1235,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const l = phoneLink;
     return linkChat(root, fixedProfile ?? "", {
       changes: () => l.current.changes(), take: (x) => l.current.take(x), discard: (x) => l.current.discard(x), catchUp: () => l.current.catchUp(),
-      checkAsks: (x) => l.current.checkAsks(x), allowCheck: (a, b, c) => l.current.allowCheck(a, b, c), recent: () => l.current.recent(),
+      checkAsks: (x) => l.current.checkAsks(x), allowCheck: (a, b, c) => l.current.allowCheck(a, b, c), recent: () => l.current.recent(), live: () => l.current.live(),
     });
   }, [root, fixedProfile, loaded]);
   const renderItem = (it: Item, i: number) => (
