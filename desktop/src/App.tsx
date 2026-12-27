@@ -8,7 +8,6 @@ import { Bot, Crown, Earth, Github, Folder, FolderOpen, History, MessageSquare, 
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { TeammateWizard } from "./TeammateWizard";
 import { isOnboarded, setOnboarded } from "./teammate";
-import { STATUS_LABEL } from "./Chat";
 import { AgentsView } from "./AgentsView";
 import { Settings, SECTIONS } from "./Settings";
 import { Sidebar, type SideProject } from "./Sidebar";
@@ -361,29 +360,18 @@ export function App() {
     return () => removeEventListener("keydown", key, true);
   }, []);
 
-  // Lenzo vom Handy: Aufträge gehen an deinen Buddy im aktiven Projekt (sonst an den allgemeinen Chat)
-  const tgRef = useRef({ projects, activeId, snaps, profiles });
-  tgRef.current = { projects, activeId, snaps, profiles };
+  // Lenzo vom Handy (phone.ts): was offen ist und wer gerade was tut
+  const tgRef = useRef({ projects, activeId, snaps, profiles, inbox });
+  tgRef.current = { projects, activeId, snaps, profiles, inbox };
   useTelegram({
-    ask: (text) => {
-      const { projects: list, activeId: cur, profiles: ps } = tgRef.current;
-      const p = list.find((x) => x.id === cur) ?? list[list.length - 1];
-      if (!p) return null;
-      // Der Manager des Projekts übernimmt (ohne eigenen Manager der Buddy)
-      const lead = ps.find((x) => x.id === managerOf(p.root, ps, loadTeam(p.root)));
-      handles.current[p.id]?.ask(lead?.id ?? "", text, "Handy");
-      return t("{agent} in {project}", { agent: lead?.name ?? t("Der allgemeine Chat"), project: tgRef.current.snaps[p.id]?.name ?? folderName(p.root) });
-    },
-    status: () => {
-      const { projects: list, snaps: s, profiles: ps } = tgRef.current;
-      if (!list.length) return t("Kein Projekt offen.");
-      const name = (id: string) => (id ? ps.find((x) => x.id === id)?.name ?? t("Agent") : t("Allgemein"));
-      return list.map((p) => {
-        const sn = s[p.id];
-        const rows = (sn?.chats ?? [""]).map((c) => `  - ${name(c)}: ${STATUS_LABEL[sn?.statuses[c] ?? "bereit"]}`);
-        return `${sn?.name ?? folderName(p.root)}\n${rows.join("\n")}`;
-      }).join("\n\n");
-    },
+    inbox: () => tgRef.current.inbox,
+    projects: () => tgRef.current.projects.flatMap((p) => {
+      const handle = handles.current[p.id], sn = tgRef.current.snaps[p.id];
+      return handle ? [{
+        root: p.root, name: sn?.name ?? folderName(p.root), active: p.id === tgRef.current.activeId, locked: !!sn?.locked, handle,
+        agents: [{ id: "", name: "" }, ...tgRef.current.profiles].map((a) => ({ id: a.id, name: a.name, status: sn?.statuses[a.id] ?? ("bereit" as const) })),
+      }] : [];
+    }),
   });
 
   const openRoots = new Set(projects.map((p) => p.root));

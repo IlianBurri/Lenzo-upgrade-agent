@@ -48,11 +48,11 @@ export function useProof(root: string, agent: string, author: string, team: stri
   return {
     kept, check,
     /** Befehl erlauben, den die Karte zeigt: für immer in diesem Projekt oder nur dieses Mal */
-    allow: (c: CopyChanges, always: boolean) => {
+    allow: async (c: CopyChanges, always: boolean) => {
       const key = now.current.proof?.check?.key;
-      if (!key) return;
+      if (!key) return null;
       if (always) saveRule(root, { ...loadRule(root), allowed: key });
-      void check(c, key);
+      return check(c, key);
     },
     /** Eigener Befehl. Startet er Skripte aus dem Projekt, zeigt die Karte sie vor dem ersten Lauf. Leer = wieder von selbst erkennen. */
     setCommand: (c: CopyChanges, command: string) => {

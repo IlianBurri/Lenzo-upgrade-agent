@@ -32,6 +32,8 @@ mod routine;
 mod wiki;
 mod pairing;
 mod telegram;
+mod outbox;
+mod phone;
 mod term;
 mod discord;
 mod slack;
@@ -47,6 +49,10 @@ mod board;
 pub fn mcp_stdio(provider: &str) {
     match provider { "browser" => browsectl::run_stdio(browsectl::tools), "tester" => browsectl::run_stdio(tester::tools), "wissen" => wissen_tools::run_stdio(), "obsidian" => obsidian::run_stdio(), p => wstools::run_stdio(p) }
 }
+
+/// Hilfsprozess für ein Bild der Seite fürs Handy (phone.rs)
+#[cfg(target_os = "linux")]
+pub use phone::shot_process;
 
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -217,6 +223,11 @@ pub fn run() {
             telegram::tg_status,
             telegram::tg_pair_start,
             telegram::tg_send,
+            telegram::tg_queue,
+            telegram::tg_withdraw,
+            telegram::tg_ready,
+            phone::phone_busy,
+            phone::phone_shot,
             telegram::tg_answer,
             telegram::tg_clear,
             telegram::tg_resume,
@@ -236,6 +247,8 @@ pub fn run() {
             slack::sl_resume,
             slack::sl_manifest,
             power::awake_set,
+            power::battery_status,
+            net::net_online,
             net::wifi_saved,
             net::net_watch_set,
             net::hotspot_bluetooth,

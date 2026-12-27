@@ -163,8 +163,58 @@ fn awake_windows(app: &AppHandle, state: &State<Awake>) -> Result<(), String> {
     Ok(())
 }
 
+/// Ladestand in Prozent, und ob der Laptop gerade vom Akku lebt
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct Battery { percent: u8, discharging: bool }
+
+/// None ohne Akku (oder wo Lenzo ihn nicht lesen kann)
+#[tauri::command(async)]
+pub fn battery_status() -> Option<Battery> {
+    #[cfg(debug_assertions)]
+    if let Ok(dir) = std::env::var("LENZO_TEST_BATTERY") { return battery_in(std::path::Path::new(&dir)); }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+        if unsafe { GetSystemPowerStatus(&mut s) } == 0 { return None; }
+        // 128 heisst «kein Akku», 255 «unbekannt»
+        if s.BatteryFlag & 128 != 0 || s.BatteryLifePercent > 100 { return None; }
+        return Some(Battery { percent: s.BatteryLifePercent, discharging: s.ACLineStatus == 0 });
+    }
+    #[allow(unreachable_code)]
+    battery_in(std::path::Path::new("/sys/class/power_supply"))
+}
+
+/// Alle Akkus des Laptops zusammen. Maus und Kopfhörer melden sich dort auch, zählen aber nicht.
+fn battery_in(dir: &std::path::Path) -> Option<Battery> {
+    let (mut sum, mut n, mut discharging) = (0u32, 0u32, false);
+    for e in fs::read_dir(dir).ok()?.flatten() {
+        let read = |f: &str| fs::read_to_string(e.path().join(f)).map(|s| s.trim().to_string()).unwrap_or_default();
+        if read("type") != "Battery" || read("scope") == "Device" { continue; }
+        let Ok(p) = read("capacity").parse::<u32>() else { continue };
+        sum += p.min(100);
+        n += 1;
+        discharging |= read("status") == "Discharging";
+    }
+    (n > 0).then(|| Battery { percent: (sum / n) as u8, discharging })
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn battery_of_the_laptop_only() {
+        let dir = std::env::temp_dir().join(format!("lenzo-akku-{}", std::process::id()));
+        let put = |name: &str, files: &[(&str, &str)]| { let d = dir.join(name); std::fs::create_dir_all(&d).unwrap(); for (f, t) in files { std::fs::write(d.join(f), t).unwrap(); } };
+        put("AC", &[("type", "Mains\n")]);
+        put("maus", &[("type", "Battery\n"), ("scope", "Device\n"), ("capacity", "3\n"), ("status", "Discharging\n")]);
+        assert_eq!(super::battery_in(&dir), None);
+        put("BAT0", &[("type", "Battery\n"), ("capacity", "18\n"), ("status", "Discharging\n")]);
+        assert_eq!(super::battery_in(&dir), Some(super::Battery { percent: 18, discharging: true }));
+        put("BAT0", &[("status", "Charging\n")]);
+        assert_eq!(super::battery_in(&dir), Some(super::Battery { percent: 18, discharging: false }));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn reads_reg_output() {
         let out = "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\...\r\n    ACSettingIndex    REG_DWORD    0x1\r\n";
