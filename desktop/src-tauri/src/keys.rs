@@ -50,8 +50,17 @@ fn team_entry(room: &str) -> Result<Entry, String> {
     entry(&format!("team-{}", room.to_ascii_lowercase()))
 }
 
+/// Nur für Tests an der App: ein Ordner statt des Schlüsselbunds, den es dort nicht gibt. In der fertigen App gibt es das nicht.
+#[cfg(debug_assertions)]
+fn test_file(room: &str) -> Option<std::path::PathBuf> {
+    team_entry(room).ok()?;
+    std::env::var("LENZO_TEST_KEYS").ok().map(|d| std::path::Path::new(&d).join(room))
+}
+
 #[tauri::command]
 pub fn team_secret_get(room: String) -> Result<Option<String>, String> {
+    #[cfg(debug_assertions)]
+    if let Some(f) = test_file(&room) { return Ok(std::fs::read_to_string(f).ok()); }
     match team_entry(&room)?.get_password() {
         Ok(v) => Ok(Some(v)),
         Err(keyring::Error::NoEntry) => Ok(None),
@@ -62,11 +71,15 @@ pub fn team_secret_get(room: String) -> Result<Option<String>, String> {
 #[tauri::command]
 pub fn team_secret_save(room: String, value: String) -> Result<(), String> {
     if value.len() > 64_000 { return Err("Zu gross.".into()); }
+    #[cfg(debug_assertions)]
+    if let Some(f) = test_file(&room) { return std::fs::write(f, value).map_err(|e| e.to_string()); }
     team_entry(&room)?.set_password(&value).map_err(|e| format!("Konnte nicht gespeichert werden: {e}"))
 }
 
 #[tauri::command]
 pub fn team_secret_delete(room: String) -> Result<(), String> {
+    #[cfg(debug_assertions)]
+    if let Some(f) = test_file(&room) { let _ = std::fs::remove_file(f); return Ok(()); }
     match team_entry(&room)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(e) => Err(e.to_string()),

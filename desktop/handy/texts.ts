@@ -1,0 +1,77 @@
+// Texte der Handy-Seite in den drei Sprachen von Lenzo. Eigene kleine Liste statt der grossen der Desktop-App, damit die
+// Seite unterwegs schnell lädt. Fehlt eine Übersetzung, meldet es die Typprüfung.
+const de = {
+  connect: "Mit deinem Laptop verbinden", codeHelp: "In Lenzo am Laptop: Einstellungen, Handy, «Code anzeigen». Scanne den Code mit der Kamera oder tipp ihn hier ein.",
+  code: "Code", go: "Verbinden", connecting: "Verbinde…",
+  falsch: "Der Code hat zwölf Zeichen, zum Beispiel ABCD-EFGH-JKLM.", vorbei: "Dieser Code ist schon benutzt oder abgelaufen. Zeig in Lenzo einen neuen an.",
+  niemand: "Lenzo antwortet nicht. Ist der Code noch offen und der Laptop online?", netz: "Keine Verbindung. Hat dein Handy Netz?",
+  homeTitle: "Zuerst auf den Startbildschirm", homeWhy: "So geht Lenzo auf wie eine App und kann dir Mitteilungen schicken.",
+  home1: "Tippe unten auf «Teilen».", home2: "Wähle «Zum Home-Bildschirm».", home3: "Öffne Lenzo dort und gib diesen Code ein:", homeSkip: "Ohne Startbildschirm verbinden", copy: "Kopieren", copied: "Kopiert",
+  gone: "Dieses Handy ist getrennt", goneHelp: "Zum Verbinden zeig in Lenzo einen neuen Code an.",
+  on: "Laptop verbunden", battery: "Akku {n} %", off: "Laptop gerade nicht erreichbar", noNet: "Dein Handy hat kein Netz", noLine: "Gerade keine Verbindung",
+  lastSeen: "Zuletzt gesehen um {time}", offBusy: "Sobald der Laptop wieder Netz hat, machen {names} von selbst weiter.", offIdle: "Was du jetzt schreibst, kommt an, sobald der Laptop wieder da ist.", and: "und",
+  needs: "Braucht dich", works: "Arbeitet gerade", feed: "Verlauf", team: "Alle Agenten", plan: "Plan", nothing: "Gerade ist nichts offen. Schreib unten, was du erledigen möchtest.", noProject: "In Lenzo ist gerade kein Projekt offen.",
+  what: "Was möchtest du erledigen?", writeTo: "{name} schreiben", send: "Schicken", waiting: "Wird nachgeschickt", sending: "Wird geschickt",
+  asks: "{name} fragt", answer: "Deine Antwort", more: "Mehr dazu", wants: "{name} möchte: {title}", critical: "Wichtiger Schritt",
+  done: "{name} ist fertig", failed: "Bei {name} hat etwas nicht geklappt", look: "Ansehen", ok: "Gesehen", file1: "1 Datei", files: "{n} Dateien",
+  planReady: "Dein Plan ist bereit", planTitle: "Dein Plan", tasks1: "Das ist eine Aufgabe", tasks: "Das sind {n} Aufgaben", tasksWord: "zwei,drei,vier,fünf,sechs,sieben,acht", now: "{name}, beginnt sofort", after: "{name}, nach Aufgabe {n}",
+  start: "Loslegen", planChange: "Plan ändern", cancel: "Abbrechen", planWish: "Was soll am Plan anders sein?", offen: "wartet", laeuft: "läuft", bereit: "fertig, noch nicht übernommen", red: "Prüfung rot, noch nicht übernommen", fertig: "erledigt", stopp: "angehalten",
+  since: "arbeitet seit {time}", justNow: "eben", min: "{n} Min.", hours: "{h} Std. {m} Min.", idle: "bereit", waitsYou: "wartet auf dich", stop: "Stoppen", stopAsk: "{name} stoppen? Was schon gebaut ist, bleibt erhalten.", yesStop: "Ja, stoppen",
+  noSteps: "Hier erscheint jeder Schritt, sobald {name} arbeitet.", loadSteps: "Lade die Schritte…", offSteps: "Die Schritte siehst du wieder, sobald der Laptop da ist.",
+  changed1: "1 Datei geändert", changed: "{n} Dateien geändert", take: "Übernehmen", adapt: "Etwas anpassen", adaptWish: "Was soll {name} anders machen?", discard: "Verwerfen", discardAsk: "Die Änderungen von {name} verwerfen? Dein Projekt bleibt, wie es ist.", yesDiscard: "Ja, verwerfen", no: "Nein",
+  picture: "Bild zeigen", check: "Prüfen lassen", working: "Einen Moment…", stillOpen: "Noch offen", changes: "Änderungen", loading: "Lade…", cut: "Der Rest ist zu lang fürs Handy. Du siehst ihn am Laptop.", noText: "Hier gibt es keinen lesbaren Text.", neu: "neu", geloescht: "gelöscht",
+  pushTitle: "Mitteilungen einschalten?", pushText: "Dann meldet sich Lenzo, wenn dich jemand braucht, auch bei gesperrtem Handy.", pushOn: "Einschalten", later: "Später", pushNo: "Dein Handy erlaubt keine Mitteilungen. Du kannst es in den Einstellungen des Handys ändern.",
+  leave: "Dieses Handy trennen", leaveAsk: "Dieses Handy trennen? Zum Verbinden brauchst du danach einen neuen Code.", yesLeave: "Ja, trennen", back: "Zurück", project: "Projekt", locked: "braucht zuerst einen Plan am Laptop", general: "Allgemeiner Chat",
+};
+export type Texts = typeof de;
+const en: Texts = {
+  connect: "Connect to your laptop", codeHelp: "In Lenzo on your laptop: Settings, Phone, “Show code”. Scan the code with your camera or type it here.",
+  code: "Code", go: "Connect", connecting: "Connecting…",
+  falsch: "The code has twelve characters, for example ABCD-EFGH-JKLM.", vorbei: "This code was already used or has expired. Show a new one in Lenzo.",
+  niemand: "Lenzo does not answer. Is the code still open and the laptop online?", netz: "No connection. Does your phone have a network?",
+  homeTitle: "Add to your home screen first", homeWhy: "Lenzo then opens like an app and can send you notifications.",
+  home1: "Tap “Share” below.", home2: "Choose “Add to Home Screen”.", home3: "Open Lenzo there and enter this code:", homeSkip: "Connect without the home screen", copy: "Copy", copied: "Copied",
+  gone: "This phone is disconnected", goneHelp: "To connect, show a new code in Lenzo.",
+  on: "Laptop connected", battery: "battery {n}%", off: "Laptop not reachable right now", noNet: "Your phone has no network", noLine: "No connection right now",
+  lastSeen: "Last seen at {time}", offBusy: "As soon as the laptop is back online, {names} will carry on by themselves.", offIdle: "What you write now arrives as soon as the laptop is back.", and: "and",
+  needs: "Needs you", works: "Working now", feed: "History", team: "All agents", plan: "Plan", nothing: "Nothing is open right now. Write below what you want done.", noProject: "No project is open in Lenzo right now.",
+  what: "What would you like done?", writeTo: "Write to {name}", send: "Send", waiting: "Will be sent later", sending: "Sending",
+  asks: "{name} asks", answer: "Your answer", more: "More about this", wants: "{name} wants to: {title}", critical: "Important step",
+  done: "{name} is done", failed: "Something went wrong for {name}", look: "View", ok: "Seen", file1: "1 file", files: "{n} files",
+  planReady: "Your plan is ready", planTitle: "Your plan", tasks1: "This is one task", tasks: "These are {n} tasks", tasksWord: "two,three,four,five,six,seven,eight", now: "{name}, starts right away", after: "{name}, after task {n}",
+  start: "Start", planChange: "Change plan", cancel: "Cancel", planWish: "What should be different about the plan?", offen: "waiting", laeuft: "running", bereit: "done, not accepted yet", red: "check failed, not accepted yet", fertig: "done", stopp: "stopped",
+  since: "working for {time}", justNow: "a moment", min: "{n} min", hours: "{h} h {m} min", idle: "ready", waitsYou: "waiting for you", stop: "Stop", stopAsk: "Stop {name}? What has been built so far is kept.", yesStop: "Yes, stop",
+  noSteps: "Every step appears here as soon as {name} is working.", loadSteps: "Loading the steps…", offSteps: "You will see the steps again as soon as the laptop is back.",
+  changed1: "1 file changed", changed: "{n} files changed", take: "Accept", adapt: "Adjust something", adaptWish: "What should {name} do differently?", discard: "Discard", discardAsk: "Discard the changes by {name}? Your project stays as it is.", yesDiscard: "Yes, discard", no: "No",
+  picture: "Show picture", check: "Run the check", working: "One moment…", stillOpen: "Still open", changes: "Changes", loading: "Loading…", cut: "The rest is too long for the phone. You can see it on your laptop.", noText: "There is no readable text here.", neu: "new", geloescht: "deleted",
+  pushTitle: "Turn on notifications?", pushText: "Lenzo then lets you know when someone needs you, even when your phone is locked.", pushOn: "Turn on", later: "Later", pushNo: "Your phone does not allow notifications. You can change this in the phone settings.",
+  leave: "Disconnect this phone", leaveAsk: "Disconnect this phone? You will need a new code to connect again.", yesLeave: "Yes, disconnect", back: "Back", project: "Project", locked: "needs a plan on the laptop first", general: "General chat",
+};
+const zh: Texts = {
+  connect: "连接到你的电脑", codeHelp: "在电脑上的 Lenzo 中：设置、手机、“显示二维码”。用相机扫描，或在此输入代码。",
+  code: "代码", go: "连接", connecting: "正在连接…",
+  falsch: "代码共十二位，例如 ABCD-EFGH-JKLM。", vorbei: "此代码已使用或已过期。请在 Lenzo 中显示新代码。",
+  niemand: "Lenzo 没有响应。代码是否仍显示，电脑是否在线？", netz: "无法连接。你的手机有网络吗？",
+  homeTitle: "请先添加到主屏幕", homeWhy: "这样 Lenzo 就像应用一样打开，并能向你发送通知。",
+  home1: "点按下方的“共享”。", home2: "选择“添加到主屏幕”。", home3: "从主屏幕打开 Lenzo 并输入此代码：", homeSkip: "不添加，直接连接", copy: "复制", copied: "已复制",
+  gone: "此手机已断开", goneHelp: "如需连接，请在 Lenzo 中显示新代码。",
+  on: "电脑已连接", battery: "电量 {n}%", off: "暂时无法连接电脑", noNet: "你的手机没有网络", noLine: "暂时没有连接",
+  lastSeen: "最后在线时间 {time}", offBusy: "电脑恢复网络后，{names} 会自动继续。", offIdle: "你现在写的内容会在电脑恢复后送达。", and: "和",
+  needs: "需要你", works: "正在工作", feed: "记录", team: "所有智能体", plan: "计划", nothing: "目前没有待处理事项。在下方写下你想完成的事。", noProject: "Lenzo 中目前没有打开的项目。",
+  what: "你想完成什么？", writeTo: "写给 {name}", send: "发送", waiting: "稍后发送", sending: "正在发送",
+  asks: "{name} 提问", answer: "你的回答", more: "更多信息", wants: "{name} 想要：{title}", critical: "重要步骤",
+  done: "{name} 已完成", failed: "{name} 遇到了问题", look: "查看", ok: "知道了", file1: "1 个文件", files: "{n} 个文件",
+  planReady: "你的计划已准备好", planTitle: "你的计划", tasks1: "共一项任务", tasks: "共 {n} 项任务", tasksWord: "2,3,4,5,6,7,8", now: "{name}，立即开始", after: "{name}，在任务 {n} 之后",
+  start: "开始", planChange: "修改计划", cancel: "取消", planWish: "计划要怎么改？", offen: "等待中", laeuft: "进行中", bereit: "已完成，尚未采纳", red: "检查未通过，尚未采纳", fertig: "已完成", stopp: "已停止",
+  since: "已工作 {time}", justNow: "片刻", min: "{n} 分钟", hours: "{h} 小时 {m} 分钟", idle: "就绪", waitsYou: "等待你", stop: "停止", stopAsk: "停止 {name}？已完成的内容会保留。", yesStop: "是，停止",
+  noSteps: "{name} 开始工作后，每一步都会显示在这里。", loadSteps: "正在加载步骤…", offSteps: "电脑恢复后即可再次看到步骤。",
+  changed1: "已更改 1 个文件", changed: "已更改 {n} 个文件", take: "采纳", adapt: "调整一下", adaptWish: "{name} 应该怎么改？", discard: "放弃", discardAsk: "放弃 {name} 的更改？你的项目保持不变。", yesDiscard: "是，放弃", no: "否",
+  picture: "显示图片", check: "运行检查", working: "请稍候…", stillOpen: "尚未完成", changes: "更改", loading: "正在加载…", cut: "其余内容太长，请在电脑上查看。", noText: "这里没有可读文本。", neu: "新建", geloescht: "已删除",
+  pushTitle: "开启通知？", pushText: "有人需要你时，即使手机锁屏，Lenzo 也会通知你。", pushOn: "开启", later: "稍后", pushNo: "你的手机不允许通知。可在手机设置中更改。",
+  leave: "断开此手机", leaveAsk: "断开此手机？之后需要新代码才能再次连接。", yesLeave: "是，断开", back: "返回", project: "项目", locked: "需要先在电脑上制定计划", general: "通用聊天",
+};
+const ALL: Record<string, Texts> = { de, en, zh };
+export const langOf = (l: string | undefined) => (ALL[(l ?? "").slice(0, 2)] ? l!.slice(0, 2) : "en");
+export const textsOf = (l: string) => ALL[l] ?? en;
+/** «{name} fragt» → «Ben fragt» */
+export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m));

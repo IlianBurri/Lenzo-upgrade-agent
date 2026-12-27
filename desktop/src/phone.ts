@@ -1,5 +1,5 @@
 // Lenzo vom Handy bedienen: was ankommt, was die Knöpfe tun und was zurückgeht. Ohne Netz und Fenster, damit es sich prüfen lässt.
-// Den Transport macht useTelegram.ts, die Arbeit das Projekt (ProjectView.tsx) und der Chat (chatLink.ts).
+// Den Transport macht useTelegram.ts (Telegram, Discord, Slack) und phoneHub.ts (die eigene Seite), die Arbeit das Projekt (ProjectView.tsx) und der Chat (chatLink.ts).
 //
 // - Jede Nachricht mit Knöpfen hat eine Kennung. Dahinter steht, worum es geht: welches Projekt, welcher Agent, welcher Stand.
 //   Ein alter Knopf tut nichts mehr, statt etwas Falsches zu tun.
@@ -12,10 +12,13 @@ import type { InboxItem } from "./inbox";
 import { optionsOf, withoutOptions } from "./question";
 import { parseCommand, type RemoteDone, type RemoteEvent } from "./remote";
 import { planDone, type By, type Plan } from "./start";
+import type { FileLine, View } from "./phoneLine";
 import { t } from "./i18n";
 
 export type Rows = [string, string][][];
-export interface Out { text: string; rows?: Rows; to?: string; key?: string; /** Antwortfeld gleich öffnen */ reply?: boolean; /** Gilt nur, solange Lenzo läuft */ brief?: boolean }
+export interface Out { text: string; rows?: Rows; to?: string; key?: string; /** Antwortfeld gleich öffnen */ reply?: boolean; /** Gilt nur, solange Lenzo läuft */ brief?: boolean;
+  /** Du sitzt davor: steht auf der Seite, aber nichts klingelt */ quiet?: boolean;
+  /** Dasselbe als Karte für die eigene Seite */ view?: View; root?: string; agent?: string }
 
 export type Ordered =
   | { kind: "agent"; id: string; name: string; by: By; behind: boolean }
@@ -50,6 +53,8 @@ export interface PhoneDeps {
   /** Gibt es überhaupt etwas zu sehen, und darf Lenzo es schon? */
   canShoot(a: { root: string; agent: string; tree: string }): Promise<"ja" | "fragen" | "nein">;
   store: Pick<Storage, "getItem" | "setItem">;
+  /** Ist die eigene Seite verbunden? Dann gehört auch dorthin, was gerade nicht klingeln soll. */
+  page?(): boolean;
 }
 
 interface Who { root: string; agent: string; name: string; project: string }
@@ -61,7 +66,7 @@ type Act =
   | { k: "wohin"; root: string; text: string; to: { label: string; act?: string; single?: boolean }[] }
   | { k: "wer"; root: string; text: string; people: { id: string; name: string }[] }
   | { k: "projekt"; roots: string[] }
-  | ({ k: "bild"; tree: string; key: string } & Who)
+  | ({ k: "bild"; tree: string; key: string; /** Die Fertig-Meldung, zu der es gehört */ of?: string } & Who)
   | ({ k: "pruefen"; tree: string; key: string } & Who)
   | { k: "freigabe" };
 
@@ -165,9 +170,10 @@ export function createPhone(d: PhoneDeps) {
   };
 
   // ---- Aufträge ----
-  const showPlan = (p: PhoneProject, plan: Plan) => {
+  const showPlan = (p: PhoneProject, plan: Plan, quiet = false) => {
     const id = remember({ k: "plan", root: p.root, plan: plan.id });
-    say(planText(plan, (a) => nameIn(p, a), p.name), { to: id, key: planKey(plan.id), rows: [[btn(t("Loslegen"), id, "start")], [btn(t("Plan ändern"), id, "anders"), btn(t("Abbrechen"), id, "ende")]] });
+    const view: View = { k: "plan", project: p.name, order: short(plan.text, 1500), steps: plan.steps.map((s) => ({ name: nameIn(p, s.agent), title: s.title, after: s.after })) };
+    say(planText(plan, (a) => nameIn(p, a), p.name), { view, quiet, root: p.root, to: id, key: planKey(plan.id), rows: [[btn(t("Loslegen"), id, "start")], [btn(t("Plan ändern"), id, "anders"), btn(t("Abbrechen"), id, "ende")]] });
   };
   const told = (p: PhoneProject, r: Ordered, text: string) => {
     if (r.kind === "plan") { showPlan(p, r.plan); return; }
@@ -274,6 +280,10 @@ export function createPhone(d: PhoneDeps) {
   const useProject = (p: PhoneProject) => { try { d.store.setItem(ROOT, p.root); } catch { /* egal */ } say(t("Deine Aufträge gehen jetzt an {project}.", { project: p.name })); };
 
   // ---- Ergebnis ----
+  const doneView = (w: Who, c: { files: FileLine[] } | null, more: Partial<Extract<View, { k: "fertig" }>> = {}): { view: View; root: string; agent: string } => ({
+    root: w.root, agent: w.agent,
+    view: { k: "fertig", name: w.name, project: w.project, ok: true, text: "", files: (c?.files ?? []).slice(0, 60).map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed })), check: null, task: "", open: [], warn: "", next: "", ...more },
+  });
   const doneRows = (id: string, a: { tree?: string; files: number; step?: unknown }, o: { red: boolean; check: boolean; shot: boolean }): Rows => {
     const rows: Rows = [];
     if (a.tree) rows.push([btn(o.red ? t("Trotzdem übernehmen") : t("Übernehmen"), id, "nimm"), btn(t("Verwerfen"), id, "weg")], [btn(t("Änderungen zeigen"), id, "zeig"), btn(t("Etwas anpassen"), id, "schreiben")]);
@@ -294,14 +304,14 @@ export function createPhone(d: PhoneDeps) {
     const shot = await d.canShoot(it), marks = await markers(it), key = doneKey(w.root, w.agent);
     d.withdraw(key);
     say([`${t("Geprüft")}: ${t("{agent} in {project}", { agent: w.name, project: w.project })}`, r.title, r.red && r.why && short(r.why, 800), `${t("{files} geändert", { files: files(c.files.length) })}, ${t("noch nicht im Projekt")}:\n${filesText(c)}`, marks].filter(Boolean).join("\n\n"),
-      { to: id, key, rows: doneRows(id, a, { red: r.red || !!marks, check: false, shot: shot !== "nein" }) });
+      { to: id, key, rows: doneRows(id, a, { red: r.red || !!marks, check: false, shot: shot !== "nein" }), ...doneView(w, c, { check: { title: r.title, red: r.red, good: r.good, asks: false }, text: r.red ? short(r.why, 800) : "", warn: marks }) });
   };
-  const done = async (r: RemoteDone) => {
+  const done = async (r: RemoteDone, quiet = false) => {
     const where = t("{agent} in {project}", { agent: r.agent, project: r.project });
     const text = r.text.trim() || t("(keine Antwort)");
-    if (r.routine) { say(`${r.ok ? "" : `${t("Problem")}: `}${where}\n\n${short(text, 3500)}`); return; }
+    if (r.routine) { say(`${r.ok ? "" : `${t("Problem")}: `}${where}\n\n${short(text, 3500)}`, { quiet }); return; }
     const head = `${r.ok ? t("Fertig") : t("Problem")}: ${where}`;
-    if (r.root === undefined || r.agentId === undefined) { say(`${head}\n\n${short(text, 3500)}`); return; }
+    if (r.root === undefined || r.agentId === undefined) { say(`${head}\n\n${short(text, 3500)}`, { quiet }); return; }
     const p = project(r.root), plan = p?.handle.plan(), c = r.changes?.files.length ? r.changes : null;
     const at = !plan?.started ? -1 : r.step?.plan === plan.id && plan.steps[r.step.at] ? r.step.at : plan.steps.findIndex((s) => s.agent === r.agentId && (s.state === "bereit" || s.state === "stopp"));
     // Ohne Änderungen gibt es nichts zu übernehmen: der Schritt ist schon abgehakt, und der nächste läuft
@@ -323,17 +333,19 @@ export function createPhone(d: PhoneDeps) {
     // Ältere Knöpfe zu diesem Agenten meinen einen früheren Stand
     const key = doneKey(r.root, r.agentId);
     d.withdraw(key);
-    say(parts.filter(Boolean).join("\n\n"), { to: id, key, rows: doneRows(id, a, { red: !!r.check?.red || !!marks, check: !!r.check?.asks, shot: shot === "fragen" }) });
-    if (it && shot === "ja") await picture({ ...who, tree: it.tree }, id, undefined, true);
+    say(parts.filter(Boolean).join("\n\n"), { to: id, key, quiet, rows: doneRows(id, a, { red: !!r.check?.red || !!marks, check: !!r.check?.asks, shot: shot === "fragen" || (quiet && shot === "ja") }),
+      ...doneView(who, c, { ok: r.ok, text: short(text, 6000), check: r.check && c ? { title: r.check.title, red: r.check.red, good: r.check.good, asks: r.check.asks } : null, task: at >= 0 ? `${t("Aufgabe {n} von {all}", { n: at + 1, all: plan!.steps.length })}: ${plan!.steps[at].title}` : "", open: (r.open ?? []).slice(0, 6).map((o) => line(o, 200)), warn: marks, next }) });
+    // Sitzt du davor, startet Lenzo nicht von selbst eine App für ein Bild
+    if (it && shot === "ja" && !quiet) await picture({ ...who, tree: it.tree }, id, undefined, true);
   };
   const picture = async (a: Who & { tree: string }, to: string, allow?: { key: string; always: boolean }, quiet = false) => {
     const r = await d.shot(a, `${a.name} · ${a.project}`, to, allow);
     if (r === "geschickt" || (quiet && (typeof r === "string" || "fehler" in r))) return;
     if (typeof r === "string") { say(r === "belegt" ? t("Am Laptop läuft gerade eine App zum Ausprobieren. Danach geht es wieder.") : t("Dafür gibt es hier nichts zu sehen.")); return; }
     if ("fehler" in r) { say(`${t("Das Bild hat nicht geklappt.")}\n${short(r.fehler, 500)}`); return; }
-    const id = remember({ k: "bild", root: a.root, agent: a.agent, name: a.name, project: a.project, tree: a.tree, key: r.frage.key });
+    const id = remember({ k: "bild", root: a.root, agent: a.agent, name: a.name, project: a.project, tree: a.tree, key: r.frage.key, of: to });
     say(`${t("Für das Bild muss Lenzo die App starten. Dabei läuft auf deinem Laptop auch Code, den der Agent geschrieben hat.")}\n\n${short(r.frage.command, 1500)}`,
-      { key: `bild:${id}`, rows: [[btn(t("Einmal erlauben"), id, "einmal"), btn(t("In diesem Projekt erlauben"), id, "immer")], [btn(t("Nein"), id, "nein")]] });
+      { key: `bild:${id}`, to, root: a.root, agent: a.agent, rows: [[btn(t("Einmal erlauben"), id, "einmal"), btn(t("In diesem Projekt erlauben"), id, "immer")], [btn(t("Nein"), id, "nein")]] });
   };
   const takeOver = async (a: Extract<Act, { k: "fertig" }>, id: string) => {
     const p = project(a.root), l = p && await linkOf(p, a.agent);
@@ -430,7 +442,7 @@ export function createPhone(d: PhoneDeps) {
           const c = l.checkAsks(a.tree);
           d.withdraw(doneKey(a.root, a.agent));
           say(`${a.name} · ${a.project}\n${t("{files} geändert", { files: files(now.files.length) })}, ${t("noch nicht im Projekt")}:\n${filesText(now, 20)}`,
-            { to: id, key: doneKey(a.root, a.agent), rows: doneRows(id, a, { red: false, check: !!c, shot: (await d.canShoot({ root: a.root, agent: a.agent, tree: a.tree })) !== "nein" }) });
+            { to: id, key: doneKey(a.root, a.agent), rows: doneRows(id, a, { red: false, check: !!c, shot: (await d.canShoot({ root: a.root, agent: a.agent, tree: a.tree })) !== "nein" }), ...doneView(a, now) });
           return "";
         }
         if (verb === "zeig") {
@@ -445,7 +457,7 @@ export function createPhone(d: PhoneDeps) {
           if (!c) return t("Hier wartet keine Prüfung mehr auf dich.");
           const q = remember({ k: "pruefen", root: a.root, agent: a.agent, name: a.name, project: a.project, tree: a.tree, key: c.key });
           say(`${t("Darf Lenzo das zum Prüfen ausführen? Dabei läuft auf deinem Laptop auch Code, den der Agent geschrieben hat.")}\n\n${short(`${c.command}${c.scripts.map(([n, s]) => `\n  ${n}: ${s}`).join("")}`, 1500)}`,
-            { key: `pruefen:${q}`, rows: [[btn(t("Einmal erlauben"), q, "einmal"), btn(t("In diesem Projekt erlauben"), q, "immer")], [btn(t("Nein"), q, "nein")]] });
+            { key: `pruefen:${q}`, to: id, root: a.root, agent: a.agent, rows: [[btn(t("Einmal erlauben"), q, "einmal"), btn(t("In diesem Projekt erlauben"), q, "immer")], [btn(t("Nein"), q, "nein")]] });
           return "";
         }
         return expired();
@@ -456,7 +468,7 @@ export function createPhone(d: PhoneDeps) {
         const p = project(a.root), always = verb === "immer";
         if (!p) return closed(a.project);
         if (a.k === "bild") {
-          const to = remember({ k: "fertig", root: a.root, agent: a.agent, name: a.name, project: a.project, tree: a.tree, files: 0 });
+          const to = a.of && recall(a.of) ? a.of : remember({ k: "fertig", root: a.root, agent: a.agent, name: a.name, project: a.project, tree: a.tree, files: 0 });
           say(t("Lenzo startet die App und macht ein Bild. Das dauert einen Moment.")); await picture(a, to, { key: a.key, always });
           return "";
         }
@@ -473,6 +485,8 @@ export function createPhone(d: PhoneDeps) {
   // Eins nach dem andern: zwei Aufträge kurz nacheinander sollen sich nicht überholen
   let line1: Promise<unknown> = Promise.resolve();
   const inOrder = <T>(fn: () => Promise<T>): Promise<T> => { const r = line1.then(fn); line1 = r.catch(() => {}); return r; };
+
+  const tried = async (fn: () => Promise<unknown>) => { try { await fn(); } catch (e) { say(`${t("Das hat nicht geklappt.")}\n${short(String(e), 500)}`); } };
 
   return {
     /** Text vom Handy. `to`: die Nachricht, auf die geantwortet wurde. */
@@ -504,16 +518,60 @@ export function createPhone(d: PhoneDeps) {
       if (e.type === "approval") {
         const a = e.approval;
         say(`${a.critical ? `${t("Wichtiger Schritt.")} ` : ""}${t("{agent} ({project}) möchte: {title}", { agent: a.agent, project: a.project, title: a.title })}${a.detail ? `\n${short(a.detail, 1500)}` : ""}`,
-          { rows: [[[t("Erlauben"), buttonData(true, a.id)], [t("Ablehnen"), buttonData(false, a.id)]]], key: a.id, brief: true, to: remember({ k: "freigabe" }) });
-      } else if (e.type === "question" && !e.question.restored) {
+          { rows: [[[t("Erlauben"), buttonData(true, a.id)], [t("Ablehnen"), buttonData(false, a.id)]]], key: a.id, brief: true, to: remember({ k: "freigabe" }), root: a.root, agent: a.agentId,
+            view: { k: "freigabe", name: a.agent, project: a.project, title: a.title, detail: short(a.detail, 4000), critical: a.critical } });
+      } else if (e.type === "question" && (!e.question.restored || d.page?.())) {
         const q = e.question, options = optionsOf(q.text);
         const id = remember({ k: "frage", root: q.root, agent: q.agentId, name: q.agent, project: q.project, text: q.text, options });
         say([`${t("{agent} in {project}", { agent: q.agent, project: q.project })}: ${t("Frage an dich")}`, q.context && short(q.context, 1200), short(options.length ? withoutOptions(q.text) : q.text, 2000), !options.length && t("Antworte auf diese Nachricht.")].filter(Boolean).join("\n\n"),
-          { to: id, key: q.id, reply: !options.length, rows: options.map((o, i) => [btn(o, id, String(i))]) });
+          { to: id, key: q.id, reply: !options.length, rows: options.map((o, i) => [btn(o, id, String(i))]), quiet: !!q.restored, root: q.root, agent: q.agentId,
+            view: { k: "frage", name: q.agent, project: q.project, text: options.length ? withoutOptions(q.text) : q.text, context: short(q.context ?? "", 4000) } });
       } else if (e.type === "closed") d.withdraw(e.id);
       else if (e.type === "settled") d.withdraw(doneKey(e.root, e.agentId));
-      else if (e.type === "note") { if (!quiet) say(e.text); }
-      else if (e.type === "done" && !quiet) await done(e.done);
+      else if (e.type === "note") { if (!quiet || d.page?.()) say(e.text, { quiet }); }
+      else if (e.type === "done" && (!quiet || d.page?.())) await done(e.done, quiet);
+    },
+    // ---- Nur für die eigene Seite: dort ist klar, wofür ein Text ist, darum ohne Nachfrage ----
+    /** Neuer Auftrag im gewählten Projekt. Wartet schon ein Plan auf dich, geht dieser hier ungeteilt an einen Agenten. */
+    order: (root: string, text: string) => inOrder(() => tried(() => { const p = project(root)?.handle.plan(); return order(root, text, !!p && !p.started); })),
+    write: (root: string, agent: string, text: string) => inOrder(() => tried(async () => {
+      const p = project(root);
+      if (!p) { say(expired()); return; }
+      const w = { root, agent, name: nameIn(p, agent), project: p.name }, q = openAsk(w);
+      toAgent(w, text, q ? t("Deine Antwort geht an {name}.", { name: w.name }) : t("Geht an {name}.", { name: w.name }));
+    })),
+    stop: (root: string, agent: string) => { const p = project(root); if (!p) return; p.handle.stop(agent); say(t("{name} ist gestoppt. Was schon gebaut ist, bleibt erhalten.", { name: nameIn(p, agent) })); },
+    use: (root: string) => { const p = project(root); if (p) try { d.store.setItem(ROOT, p.root); } catch { /* egal */ } },
+    here: () => project()?.root ?? "",
+    /** Der ganze Unterschied zu einem Ergebnis */
+    changes: async (act: string): Promise<string | null> => { const a = recall(act); return a?.k === "fertig" && a.tree ? d.diff(a.root, a.agent, a.tree) : null; },
+    /** Gilt die Karte zu diesem Ergebnis noch? null: der Chat ist noch nicht geladen, dann weiss es Lenzo nicht. */
+    current: async (act: string): Promise<boolean | null> => {
+      const a = recall(act);
+      if (a?.k !== "fertig") return false;
+      if (!a.tree) return true;
+      const l = await d.link(a.root, a.agent);
+      return l ? (await l.changes())?.tree === a.tree : null;
+    },
+    /** Eben verbunden: was schon offen ist, gehört auf die Seite. `has`: dazu gibt es schon eine Karte. */
+    fill: async (has: (key: string) => boolean) => {
+      for (const p of d.projects()) {
+        const plan = p.handle.plan();
+        if (plan && !plan.started && !has(planKey(plan.id))) showPlan(p, plan, true);
+        for (const x of p.agents) {
+          if (!x.id || has(doneKey(p.root, x.id)) || ["denkt", "schreibt", "arbeitet"].includes(x.status)) continue;
+          const l = await d.link(p.root, x.id), c = await l?.changes().catch(() => null);
+          if (!l || !c?.files.length) continue;
+          const w = { root: p.root, agent: x.id, name: x.name, project: p.name }, a = { k: "fertig" as const, ...w, tree: c.tree, files: c.files.length }, id = remember(a);
+          say(t("{name}: {files} bereit zum Übernehmen", { name: x.name, files: files(c.files.length) }), { to: id, key: doneKey(p.root, x.id), quiet: true, ...doneView(w, c),
+            rows: doneRows(id, a, { red: false, check: !!l.checkAsks(c.tree), shot: (await d.canShoot({ root: p.root, agent: x.id, tree: c.tree })) !== "nein" }) });
+        }
+      }
+      for (const q of d.inbox()) {
+        if (q.kind !== "frage" || has(q.id)) continue;
+        const options = optionsOf(q.text), id = remember({ k: "frage", root: q.root, agent: q.agentId, name: q.agent, project: q.project, text: q.text, options });
+        say(q.text, { to: id, key: q.id, quiet: true, root: q.root, agent: q.agentId, rows: options.map((o, i) => [btn(o, id, String(i))]), view: { k: "frage", name: q.agent, project: q.project, text: options.length ? withoutOptions(q.text) : q.text, context: "" } });
+      }
     },
   };
 }
@@ -527,3 +585,5 @@ export const help = () => [
   t("- Freigaben kommen mit Knöpfen. Wichtige Schritte (Pushen, Löschen) fragen immer."),
   t("Lenzo muss dafür auf deinem Rechner offen sein."),
 ].join("\n");
+
+export type Phone = ReturnType<typeof createPhone>;

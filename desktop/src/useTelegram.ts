@@ -1,11 +1,16 @@
-// Brücke zum Handy (Telegram, telegram.rs, Discord, discord.rs, und Slack, slack.rs): der Transport. Was die Nachrichten
+// Brücke zum Handy: die eigene Seite (phoneHub.ts), Telegram (telegram.rs), Discord (discord.rs) und Slack (slack.rs). Was die Nachrichten
 // bedeuten, steht in phone.ts. Läuft, solange die App offen ist.
 import { useEffect, useRef } from "react";
 import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { announceNote, buttonData, onRemote, parseButton, resolveRemote } from "./remote";
 import { createPhone, pieces, type PhoneDeps, type PhoneProject } from "./phone";
-import { canShoot, shoot } from "./phonePicture";
+import { canShoot, shoot, showOn } from "./phonePicture";
+import { createHub, type Hub } from "./phoneHub";
+import { hubNow, setHub } from "./hubStore";
+import { smaller } from "./shrink";
+import { profileByName } from "./agentProfiles";
+import { resolveAvatar } from "./avatar";
 import { chatLink } from "./chatLink";
 import { copyDiff } from "./workCopy";
 import { atLaptop, sawPhone, watchInput } from "./presence";
@@ -32,6 +37,8 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     // An alle gekoppelten Messenger. Ist einer nicht gekoppelt, tut sein Befehl nichts. Telegram wartet ohne Netz und kommt später an.
     const rest: Record<string, Promise<void>> = {};
     const send: PhoneDeps["send"] = (o) => {
+      hub.take(o);
+      if (o.quiet) return;
       const text = redact(o.text), rows = o.rows ?? [];
       void invoke("tg_queue", { text, rows, to: o.to ?? "", key: o.key ?? "", reply: !!o.reply, brief: !!o.brief }).catch((e) => console.warn("Handy:", e));
       // Discord und Slack nehmen nur kürzere Nachrichten an: darum in Stücken, die Knöpfe am letzten
@@ -44,14 +51,36 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     };
     const phone = createPhone({
       send,
-      withdraw: (key) => void invoke("tg_withdraw", { key }).catch(() => {}),
+      withdraw: (key) => { hub.withdraw(key); void invoke("tg_withdraw", { key }).catch(() => {}); },
       projects: () => ref.current.projects(),
       inbox: () => ref.current.inbox(),
       link: chatLink,
       diff: (root, agent, tree) => copyDiff(root, agent, tree, "."),
       shot: shoot, canShoot,
       store: localStorage,
+      page: () => hub.linked(),
     });
+    const approve = (data: string) => { const b = parseButton(data); return b && (!resolveRemote(b.id, b.allow) ? t("Schon entschieden oder abgelaufen.") : b.allow ? t("Erlaubt") : t("Abgelehnt")); };
+    let power: Battery | null = null;
+    const hub: Hub = createHub({
+      store: localStorage, phone, approve,
+      secret: { get: (room) => invoke("team_secret_get", { room }), save: (room, value) => invoke("team_secret_save", { room, value }), drop: (room) => invoke("team_secret_delete", { room }) },
+      projects: () => ref.current.projects(),
+      recent: async (root, agent) => (await chatLink(root, agent))?.recent() ?? [],
+      live: async (root, agent) => (await chatLink(root, agent))?.live() ?? [],
+      battery: () => power,
+      face: (name) => { const c = profileByName(name)?.avatar; return { seed: `${name}|${c?.icon ?? ""}`, color: resolveAvatar(name, c).color }; },
+      lang: getLang,
+      post: (p) => invoke("push_send", { ...p }),
+      saw: sawPhone,
+      clean: redact,
+    });
+    setHub(hub);
+    showOn({ linked: hub.linked, picture: async (act, png) => hub.picture(act, await smaller(png)) });
+    void hub.start();
+    // Gespeicherte Chats melden sich erst nach und nach an
+    const fills = [setTimeout(() => void hub.fill(), 5000), setTimeout(() => void hub.fill(), 20_000)];
+    addEventListener("online", hub.nudge);
     const offInput = watchInput();
     // Freigaben, Fragen und Ergebnisse aus den Chats
     const off = onRemote((e) => {
@@ -68,8 +97,8 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
       else if (p.kind === "text" && p.text) void phone.text(p.text, p.to);
       else if (p.kind === "button" && p.data && p.callbackId) {
         const answer = (text: string) => void invoke(answerCmd, { callbackId: p.callbackId, text: text || "OK" }).catch(() => {});
-        const b = parseButton(p.data);
-        if (b) { answer(!resolveRemote(b.id, b.allow) ? t("Schon entschieden oder abgelaufen.") : b.allow ? t("Erlaubt") : t("Abgelehnt")); return; }
+        const said = approve(p.data);
+        if (said) { answer(said); return; }
         let late = false;
         const timer = setTimeout(() => { late = true; answer(""); }, PRESS_MAX);
         void phone.button(p.data).then((text) => {
@@ -87,6 +116,7 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     let warned = 100;
     const battery = async () => {
       const b = await invoke<Battery | null>("battery_status").catch(() => null);
+      power = b;
       const s = batteryStep(warned, b);
       warned = s.warned;
       if (!s.warn || !b) return;
@@ -96,6 +126,6 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     };
     void battery();
     const beat = setInterval(() => void battery(), 60_000);
-    return () => { off(); offInput(); clearInterval(beat); for (const un of uns) void un.then((f) => f()); };
+    return () => { off(); offInput(); clearInterval(beat); fills.forEach(clearTimeout); removeEventListener("online", hub.nudge); hub.stop(); showOn(null); if (hubNow() === hub) setHub(null); for (const un of uns) void un.then((f) => f()); };
   }, []);
 }

@@ -34,6 +34,7 @@ mod pairing;
 mod telegram;
 mod outbox;
 mod phone;
+mod push;
 mod term;
 mod discord;
 mod slack;
@@ -228,6 +229,7 @@ pub fn run() {
             telegram::tg_ready,
             phone::phone_busy,
             phone::phone_shot,
+            push::push_send,
             telegram::tg_answer,
             telegram::tg_clear,
             telegram::tg_resume,

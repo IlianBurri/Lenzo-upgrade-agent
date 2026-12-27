@@ -32,7 +32,7 @@ function setup(over: Partial<PhoneDeps> = {}, store = new Map<string, string>())
     changes: async () => (st.tree ? { tree: st.tree, files: [{ path: "a.html", status: "geändert", added: 3, removed: 1 }] } : null),
     take: async (t) => { taken.push(t); if (t !== st.tree) return { state: "alt" }; if (st.take.state === "ok") { st.tree = null; if (st.plan) st.plan = setStep(setStep(st.plan, 0, { state: "fertig" }), 1, { state: "laeuft" }); } return st.take; },
     discard: async (t) => { taken.push(`weg ${t}`); return { state: "ok", files: 1 }; },
-    catchUp: async () => true, checkAsks: () => null, allowCheck: async () => null, recent: () => ["index.html geändert"],
+    catchUp: async () => true, checkAsks: () => null, allowCheck: async () => null, recent: () => ["index.html geändert"], live: () => [],
   };
   const proj: PhoneProject = { root: "/p", name: "Bistro", active: true, locked: false, handle, agents: [{ id: "mia", name: "Mia", status: "bereit" }, { id: "ben", name: "Ben", status: "arbeitet" }] };
   const projects = [proj, { ...proj, root: "/q", name: "Shop", active: false }];

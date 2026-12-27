@@ -21,7 +21,7 @@ pub fn raw_email(to: &str, subject: &str, body: &str) -> String {
     format!("To: {to}\r\nSubject: {}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{}", encode_header(subject), crate::git::b64(body.as_bytes()))
 }
 
-fn b64url_decode(s: &str) -> Vec<u8> {
+pub fn b64url_decode(s: &str) -> Vec<u8> {
     let val = |c: u8| match c { b'A'..=b'Z' => Some(c - b'A'), b'a'..=b'z' => Some(c - b'a' + 26), b'0'..=b'9' => Some(c - b'0' + 52), b'-' | b'+' => Some(62), b'_' | b'/' => Some(63), _ => None };
     let bits: Vec<u8> = s.bytes().filter_map(val).collect();
     let mut out = Vec::with_capacity(bits.len() * 3 / 4);

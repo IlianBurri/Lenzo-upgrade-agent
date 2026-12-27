@@ -6,6 +6,7 @@ import { BookOpen, Gauge, Github, Info, Link2, Search, Smartphone, Keyboard, Pal
 import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
+import { PhoneConnect } from "./PhoneConnect";
 import { TelegramSettings } from "./TelegramSettings";
 import { DiscordSettings } from "./DiscordSettings";
 import { SlackSettings } from "./SlackSettings";
@@ -110,7 +111,7 @@ export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Ap
         {section === "allgemein" && <General onWelcome={onWelcome} usage={usage} onUsage={onUsage} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "abo" && <AboLimits />}
-        {section === "handy" && <><TelegramSettings /><DiscordSettings /><SlackSettings /></>}
+        {section === "handy" && <><PhoneConnect /><TelegramSettings /><DiscordSettings /><SlackSettings /></>}
         {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
         {section === "github" && (
           <div className="settings-stack">
