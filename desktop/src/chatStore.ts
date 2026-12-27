@@ -5,6 +5,7 @@ import type { Msg } from "./apiAgent";
 import type { Item } from "./Chat";
 import type { Known } from "./memory";
 import { redact } from "./redact";
+import { packStep } from "./steps";
 
 /** Sitzung des CLI zum Fortsetzen. Gilt nur für denselben Anbieter und dieselbe Rolle. */
 export interface ChatSession { provider: string; profile: string; id: string }
@@ -44,6 +45,8 @@ export const packItems = (items: Item[]): Item[] => items.slice(-MAX_ITEMS).map(
   ...it,
   // Der Rohtext (Chat.tsx) wird nie gespeichert, und was Agenten schrieben, nur geschwärzt
   text: (t => (t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT)}…` : t))(it.kind === "user" ? it.text : redact(it.text)),
+  ...(it.step ? { step: packStep(it.step) } : {}),
+  ...(it.check?.output ? { check: { ...it.check, output: redact(it.check.output) } } : {}),
   ...(it.search ? { search: { ...it.search, searching: false } } : {}),
 }));
 

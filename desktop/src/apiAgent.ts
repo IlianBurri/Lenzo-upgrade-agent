@@ -155,7 +155,7 @@ interface TurnOptions {
   /** Werkzeug ausführen, gibt Text zurück oder wirft einen Fehler */
   exec: (call: ToolCall) => Promise<string>;
   /** Rechte: erlauben, sperren oder fragen */
-  decide: (view: { tool: string; input: Record<string, unknown> }) => "allow" | "deny" | "ask" | Promise<"allow" | "deny" | "ask">;
+  decide: (view: { tool: string; input: Record<string, unknown> }, call: ToolCall) => "allow" | "deny" | "ask" | Promise<"allow" | "deny" | "ask">;
   /** Nur diese Werkzeuge anbieten (Standard: alle) */
   tools?: string[];
   /** Freigabe-Karte zeigen und auf deine Entscheidung warten */
@@ -185,7 +185,7 @@ export async function runTurn(o: TurnOptions): Promise<{ history: Msg[]; text: s
     for (const call of p.calls) {
       if (o.stopped?.()) { history.push({ role: "tool", id: call.id, name: call.name, content: "Vom Nutzer gestoppt.", isError: true }); continue; }
       const view = permissionView(call);
-      const d = await o.decide(view);
+      const d = await o.decide(view, call);
       const allowed = d === "allow" || (d === "ask" && await o.ask(call, view));
       if (!allowed) {
         const msg = d === "deny" ? "Das ist für diesen Agenten gesperrt (Rechte in Lenzo). Mach ohne das weiter oder frag den Nutzer." : "Der Nutzer hat das abgelehnt. Frag nach, wie du weitermachen sollst.";

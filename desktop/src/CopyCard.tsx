@@ -19,7 +19,7 @@ const SHOWN = 6;
 const kept = new Map<string, { tree: string; notes: LineNote[] }>();
 const keptNotes = (root: string, agent: string, tree: string) => { const k = kept.get(`${root}:${agent}`); return k?.tree === tree ? k.notes : []; };
 
-export function CopyCard({ root, agent, name, changes, task, proof, working, onAsk, onNotes, onTaken, onDiscarded, onCaughtUp, reload }: {
+export function CopyCard({ root, agent, name, changes, task, proof, working, onAsk, onNotes, onTaken, onDiscarded, onCaughtUp, reload, show, onShown }: {
   root: string; agent: string; name: string; changes: CopyChanges;
   /** Deine letzten Aufträge an den Agenten */
   task: string;
@@ -33,6 +33,10 @@ export function CopyCard({ root, agent, name, changes, task, proof, working, onA
   /** Der neue Stand liegt in der Kopie: jetzt soll der Agent angleichen */
   onCaughtUp: (conflicts: string[]) => void;
   reload: () => Promise<unknown>;
+  /** Diese Datei öffnen (Klick bei den Schritten im Chat) */
+  show?: { path: string; n: number } | null;
+  /** Erledigt: sonst spränge die Karte nach jedem Auftrag wieder dorthin */
+  onShown?: () => void;
 }) {
   const [open, setOpen] = useState("");
   const [diff, setDiff] = useState("");
@@ -53,6 +57,14 @@ export function CopyCard({ root, agent, name, changes, task, proof, working, onA
   }, [open, changes.tree]);
   const box = useRef<HTMLElement>(null);
   useEffect(() => { if (conflicts.length) box.current?.scrollIntoView({ block: "nearest" }); }, [conflicts]);
+  useEffect(() => {
+    if (!show) return;
+    onShown?.();
+    if (!changes.files.some((f) => f.path === show.path)) return;
+    setOpen(show.path);
+    if (changes.files.findIndex((f) => f.path === show.path) >= SHOWN) setAll(true);
+    requestAnimationFrame(() => [...box.current?.querySelectorAll<HTMLElement>(".copy-file") ?? []].find((e) => e.title === show.path)?.scrollIntoView({ block: "start" }));
+  }, [show]);
   const act = async (what: string, fn: () => Promise<void>) => {
     setBusy(what); setError("");
     try { await fn(); } catch (e) { setError(String(e)); await reload(); }
