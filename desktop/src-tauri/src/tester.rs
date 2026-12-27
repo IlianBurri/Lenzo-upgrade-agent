@@ -155,12 +155,14 @@ fn claude_args(model: &str, config: &Path) -> Vec<String> {
 /// Text für die Einstellungen von Codex (TOML). Einfache Anführungszeichen, weil Windows doppelte in Argumenten schlecht verträgt.
 fn toml(s: &str) -> String { if s.contains('\'') { json!(s).to_string() } else { format!("'{s}'") } }
 
+/// Was Codex abgeschaltet bekommt, wenn es nur antworten soll (auch in ai.rs)
+pub(crate) const CODEX_OFF: [&str; 10] = ["shell_tool", "unified_exec", "view_image", "apps", "plugins", "hooks", "image_generation", "multi_agent", "browser_use", "computer_use"];
 fn codex_args(model: &str, exe: &str) -> Vec<String> {
     let mut a: Vec<String> = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-s", "read-only"].map(String::from).into();
     let mut c = |v: String| a.extend(["-c".to_string(), v]);
     c("approval_policy=never".into());
     c("web_search='disabled'".into());
-    for f in ["shell_tool", "unified_exec", "view_image", "apps", "plugins", "hooks", "image_generation", "multi_agent", "browser_use", "computer_use"] { c(format!("features.{f}=false")); }
+    for f in CODEX_OFF { c(format!("features.{f}=false")); }
     c(format!("mcp_servers.{SERVER}.command={}", toml(exe)));
     c(format!("mcp_servers.{SERVER}.args=['--mcp','tester']"));
     // Der Schlüssel geht über die Umgebung, in den Argumenten könnte ihn jedes Programm lesen
