@@ -27,10 +27,13 @@ fn api(method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value
     Err(format!("GitHub: {msg}"))
 }
 
-/// Client-ID der OAuth-App «Lenzo» auf GitHub (mit «Enable Device Flow»). Sie ist öffentlich und kommt beim Bauen
-/// aus LENZO_GITHUB_CLIENT_ID. Ein geheimer App-Schlüssel ist für den Gerätecode nicht nötig, darum braucht die
-/// Anmeldung keinen Lenzo-Server.
-const CLIENT_ID: Option<&str> = option_env!("LENZO_GITHUB_CLIENT_ID");
+/// Client-ID der OAuth-App «Lenzo» auf GitHub (mit «Enable Device Flow»). Sie ist öffentlich und steht darum hier.
+/// Wer Lenzo mit einer eigenen App baut, setzt LENZO_GITHUB_CLIENT_ID. Ein geheimer App-Schlüssel ist für den
+/// Gerätecode nicht nötig, darum braucht die Anmeldung keinen Lenzo-Server.
+const CLIENT_ID: &str = match option_env!("LENZO_GITHUB_CLIENT_ID") {
+    Some(id) if !id.is_empty() => id,
+    _ => "Ov23lijrR5wMew6cEx6p",
+};
 
 /// Gerätecode, auf den gerade gewartet wird (nur einer gleichzeitig)
 static PENDING: Mutex<Option<(String, u64)>> = Mutex::new(None);
@@ -47,10 +50,9 @@ pub struct DeviceCode { user_code: String, verification_uri: String }
 /// Die Seite öffnet sich im Browser. Danach wartet gh_login_wait, bis du bestätigt hast.
 #[tauri::command]
 pub async fn gh_login_start() -> Result<DeviceCode, String> {
-    let id = CLIENT_ID.filter(|s| !s.is_empty()).ok_or("Diese Version von Lenzo wurde ohne GitHub-Client-ID gebaut (LENZO_GITHUB_CLIENT_ID).")?;
     tauri::async_runtime::spawn_blocking(move || {
         let v: Value = http()?.post("https://github.com/login/device/code").header("Accept", "application/json")
-            .form(&[("client_id", id), ("scope", "repo read:user")]).send().map_err(|e| format!("GitHub nicht erreichbar: {e}"))?
+            .form(&[("client_id", CLIENT_ID), ("scope", "repo read:user")]).send().map_err(|e| format!("GitHub nicht erreichbar: {e}"))?
             .json().map_err(|e| e.to_string())?;
         let code = v["device_code"].as_str().ok_or_else(|| v["error_description"].as_str().unwrap_or("GitHub hat keinen Code geschickt.").to_string())?;
         *PENDING.lock().map_err(|e| e.to_string())? = Some((code.to_string(), v["interval"].as_u64().unwrap_or(5)));
@@ -67,7 +69,6 @@ pub async fn gh_login_start() -> Result<DeviceCode, String> {
 /// Der Schlüssel kommt in den Schlüsselbund, zurück kommt der Login-Name.
 #[tauri::command]
 pub async fn gh_login_wait() -> Result<String, String> {
-    let id = CLIENT_ID.filter(|s| !s.is_empty()).ok_or("Keine GitHub-Client-ID.")?;
     let (code, mut every) = PENDING.lock().map_err(|e| e.to_string())?.clone().ok_or("Zuerst den Code holen.")?;
     tauri::async_runtime::spawn_blocking(move || {
         let http = http()?;
@@ -77,7 +78,7 @@ pub async fn gh_login_wait() -> Result<String, String> {
             // Abgebrochen oder neu gestartet: dieser Durchlauf hört auf
             if PENDING.lock().map_err(|e| e.to_string())?.as_ref().map(|p| &p.0) != Some(&code) { return Err("Abgebrochen.".into()); }
             let v: Value = http.post("https://github.com/login/oauth/access_token").header("Accept", "application/json")
-                .form(&[("client_id", id), ("device_code", code.as_str()), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code")])
+                .form(&[("client_id", CLIENT_ID), ("device_code", code.as_str()), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code")])
                 .send().map_err(|e| format!("GitHub nicht erreichbar: {e}"))?.json().map_err(|e| e.to_string())?;
             if let Some(token) = v["access_token"].as_str() {
                 *PENDING.lock().map_err(|e| e.to_string())? = None;
