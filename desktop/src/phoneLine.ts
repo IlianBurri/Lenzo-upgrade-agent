@@ -163,7 +163,9 @@ export interface Stand {
   done: [string, string][];
   /** Öffentlicher Schlüssel für Mitteilungen, und ob sie eingerichtet sind */
   push: string; pushOn: boolean;
-  /** Was dieses Lenzo fürs Handy kann. Fehlt es, ist Lenzo älter als die Seite: dann gibt es nur Start und Chats. */
+  /** Zuletzt offene Projekte, die gerade zu sind. `at` fehlt bei Einträgen von früher. */
+  recent?: { path: string; name: string; at?: number }[];
+  /** Was dieses Lenzo fürs Handy kann. Fehlt es, ist Lenzo älter als die Seite: dann gibt es nur Start und Chats. Ab 2 öffnet es auch Projekte. */
   can?: number;
 }
 export interface LiveRow { key: string; type: "step" | "text"; title: string; meta: string; state: string; why: string; peek: string; lines: string; out: string; command: string; added: number; removed: number }
@@ -220,6 +222,8 @@ export type Cmd =
   | { k: "knopf"; data: string }
   | { k: "stopp"; root: string; agent: string }
   | { k: "projekt"; root: string }
+  /** Ein Projekt aus `recent` auf dem Laptop öffnen */
+  | { k: "oeffnen"; path: string }
   | { k: "gesehen"; card: string }
   | { k: "diff"; act: string }
   | { k: "push"; sub: { endpoint: string; p256dh: string; auth: string } | null }

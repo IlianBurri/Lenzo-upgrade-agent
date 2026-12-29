@@ -1629,6 +1629,8 @@ export const ZH: Record<string, string> = {
   "Hier wartet keine Prüfung mehr auf dich.": "这里没有等待你的检查了。",
   "Darf Lenzo das zum Prüfen ausführen? Dabei läuft auf deinem Laptop auch Code, den der Agent geschrieben hat.": "Lenzo 可以运行它来检查吗？这也会在你的电脑上运行代理编写的代码。",
   "Lenzo startet die App und macht ein Bild. Das dauert einen Moment.": "Lenzo 正在启动应用并截图，需要一点时间。",
+  "Dieses Projekt kennt Lenzo nicht mehr. Öffne es am Laptop.": "Lenzo 已不再记得这个项目。请在电脑上打开它。",
+  "Dieses Projekt liess sich nicht öffnen. Vielleicht wurde der Ordner verschoben.": "无法打开这个项目，文件夹可能已被移动。",
   "Das hat nicht geklappt.": "没有成功。",
   "Läuft schon.": "已在进行中。",
   "Antworte auf diese Nachricht.": "请回复这条消息。",

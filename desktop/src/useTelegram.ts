@@ -31,7 +31,7 @@ interface Incoming { kind: string; text?: string; to?: string; data?: string; ca
 /** So lange wartet Telegram auf die Antwort zu einem Knopf, dann dreht er sich nicht mehr */
 const PRESS_MAX = 2500;
 
-export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => InboxItem[] }) {
+export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => InboxItem[]; known: () => { path: string; name: string; at?: number }[]; open: (path: string) => Promise<string> }) {
   const ref = useRef(h);
   ref.current = h;
 
@@ -79,6 +79,7 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
       store: localStorage, phone, approve,
       secret: { get: (room) => invoke("team_secret_get", { room }), save: (room, value) => invoke("team_secret_save", { room, value }), drop: (room) => invoke("team_secret_delete", { room }) },
       projects: () => ref.current.projects(),
+      known: () => ref.current.known(), open: (path) => ref.current.open(path),
       recent: async (root, agent) => (await chatLink(root, agent))?.recent() ?? [],
       live: async (root, agent) => (await chatLink(root, agent))?.live() ?? [],
       last,

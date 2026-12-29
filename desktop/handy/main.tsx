@@ -7,10 +7,11 @@ import { unb64, b64 } from "../src/liveTeam";
 import { askKey, LATER as SOON, type Card, type Cmd } from "../src/phoneLine";
 import { client, ios, Shared, standalone, useClient, useCtx, type Ctx, type Question, type Tab, type Where } from "./app";
 import { CardBox, CardDiff, Plan, rank, Result, sinceOf, titleOf } from "./cards";
-import { AgentRow, Chat, Chats } from "./chat";
+import { AgentRow, Chat, Chats, Thinking } from "./chat";
 import type { Paired } from "./client";
 import { Composer } from "./composer";
-import { clock, countFiles, Empty, Head, Icon, Prose, Sheet, span } from "./parts";
+import { Loading, NoProject } from "./open";
+import { clock, countFiles, Head, Icon, Idle, Line, Logo, Prose, Sheet, span } from "./parts";
 import { Docs, File, Folder, Git, Log, MemoryList, Page, Project } from "./project";
 import { NewJob, Task, Tasks, useTasks } from "./tasks";
 import { fill, langOf, textsOf, type Texts } from "./texts";
@@ -32,6 +33,16 @@ if (linked && !installFirst) history.replaceState(null, "", location.pathname);
 const SENT = "lenzo.sent";
 interface Mine { id: string; at: number; text: string }
 const loadSent = (): Mine[] => { try { const v = JSON.parse(localStorage.getItem(SENT) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+/**
+ * Vom Startbildschirm aus zählt das iPhone die Statusleiste nicht zur Höhe, obwohl die Seite darunter beginnt. Unten bliebe
+ * so ein leerer Streifen. Dann gilt die Höhe des Bildschirms. 0: die Höhe stimmt schon, oder Lenzo hat nicht den ganzen Bildschirm.
+ */
+function fullHeight(): number {
+  if (!ios || !standalone) return 0;
+  const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), upright = matchMedia("(orientation: portrait)").matches;
+  const tall = upright ? long : short, gap = tall - innerHeight;
+  return innerWidth === (upright ? short : long) && gap > 0 && gap <= 70 ? tall : 0;
+}
 function App() {
   const s = useClient();
   const lang = langOf(s.stand?.lang ?? navigator.language), x = textsOf(lang);
@@ -40,9 +51,14 @@ function App() {
   useEffect(() => {
     const vv = window.visualViewport, root = document.documentElement;
     if (!vv) return;
-    const fit = () => { const keys = innerHeight - vv.height > 120; root.style.setProperty("--vh", keys ? `${vv.height}px` : "100dvh"); root.classList.toggle("keys", keys); if (keys) scrollTo(0, 0); };
-    fit(); vv.addEventListener("resize", fit);
-    return () => vv.removeEventListener("resize", fit);
+    const fit = () => {
+      const keys = innerHeight - vv.height > 120, full = keys ? 0 : fullHeight();
+      root.style.setProperty("--vh", keys ? `${vv.height}px` : full ? `${full}px` : "100dvh");
+      root.classList.toggle("keys", keys); root.classList.toggle("full", full > 0);
+      if (keys) scrollTo(0, 0);
+    };
+    fit(); vv.addEventListener("resize", fit); addEventListener("resize", fit); addEventListener("pageshow", fit);
+    return () => { vv.removeEventListener("resize", fit); removeEventListener("resize", fit); removeEventListener("pageshow", fit); };
   }, []);
   // Im Hintergrund zu: dann weiss Lenzo, dass es eine Mitteilung braucht
   useEffect(() => {
@@ -134,7 +150,7 @@ function Lenzo({ x, lang }: { x: Texts; lang: string }) {
   if (at?.v === "chat") {
     const a = st?.agents.find((q) => q.root === at.root && q.id === at.id), name = a?.name || x.general, busy = !!a?.since;
     view = detail(name, a ? (busy ? (a.status === "freigabe" || a.status === "wartet" ? x.waitsYou : young(a.since) ? x.busyNow : fill(x.since, { time: span(Date.now() - a.since, x) })) : x.idle) : "", <Chat key={`${at.root}\n${at.id}`} at={at} a={a} name={name} away={away} />, {
-      head: <Head face={a?.face} name={name} size={30} mood={busy ? "arbeitet" : "ruhig"} />,
+      head: <Head face={a?.face} name={name} size={40} mood={busy ? "arbeitet" : "ruhig"} />,
       end: busy && <button type="button" className="ic" aria-label={x.stop} onClick={() => setAsk({ text: fill(x.stopAsk, { name }), yes: x.yesStop, do: () => ctx.act({ k: "stopp", root: at.root, agent: at.id }) })}><Icon n="stop" /></button>,
     });
   } else if (at && "key" in at) {
@@ -158,9 +174,9 @@ function Lenzo({ x, lang }: { x: Texts; lang: string }) {
       ? <label className="proj"><span className="sr">{x.project}</span><select value={here} onChange={(e) => client.send({ k: "projekt", root: e.target.value })}>{st.projects.map((p) => <option key={p.root} value={p.root}>{p.name}</option>)}</select><span aria-hidden="true"><span>{project?.name}</span>{st.projects.length > 1 && <Icon n="down" />}</span></label> : "Lenzo";
     const agents = [all === 1 ? x.agents1 : fill(x.agentsN, { n: all }), works === 1 ? x.working1 : works ? fill(x.workingN, { n: works }) : ""].filter(Boolean).join(", ");
     const tabs: [Tab, string, "home" | "chat" | "task" | "folder", number][] = [["start", x.start0, "home", asks], ["chats", x.chats, "chat", 0], ...(can ? [["aufgaben", x.tasksTab, "task", 0], ["projekt", x.project, "folder", 0]] as [Tab, string, "task" | "folder", number][] : [])];
-    const order = <footer className="cmp"><Composer hint={x.what2} onSend={(text, photos) => { plansNow(); return ctx.say(text, { k: "auftrag", root: here, text, photos }); }} /></footer>;
+    const order = here && <footer className="cmp"><Composer hint={x.what2} onSend={(text, photos) => { plansNow(); return ctx.say(text, { k: "auftrag", root: here, text, photos }); }} /></footer>;
     view = <>
-      <header className="top"><div><h1>{title}</h1><small className="sub" role="status">{(tab === "start" || offline) && <i className={`dot ${s.laptop ? "ok" : away ? "off" : ""}`} />}{offline || tab === "start" ? line : tab === "chats" ? agents : tab === "projekt" ? project?.name : <TaskCount />}</small></div><button type="button" className="ic" aria-label={x.settings} onClick={() => go({ v: "mehr" })}><Icon n="set" /></button></header>
+      <header className="top"><Logo size={38} /><div><h1>{title}</h1><small className="sub" role="status">{(tab === "start" || offline) && <i className={`dot ${s.laptop ? "ok" : away ? "off" : ""}`} />}{offline || tab === "start" ? line : tab === "chats" ? agents : tab === "projekt" ? project?.name : <TaskCount />}</small></div><button type="button" className="ic" aria-label={x.settings} onClick={() => go({ v: "mehr" })}><Icon n="set" /></button></header>
       {tab === "chats" ? <><Chats />{order}</> : tab === "aufgaben" && can ? <Tasks /> : tab === "projekt" && can ? <Project /> : <><Start sent={sent} away={away} line={line} />{order}</>}
       <nav className="tab">{tabs.map(([id, label, icon, n]) => <button type="button" key={id} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><Icon n={icon} />{label}{n > 0 && <em aria-label={`${n} ${x.needs}`}>{n}</em>}</button>)}</nav>
     </>;
@@ -193,18 +209,32 @@ function Start({ sent, away, line }: { sent: Mine[]; away: boolean; line: string
   const end = useRef<HTMLDivElement>(null), mine = sent[sent.length - 1]?.id, first = useRef(mine);
   // Eben Geschriebenes soll man sehen
   useEffect(() => { if (mine !== first.current) { first.current = mine; end.current?.scrollIntoView({ block: "end" }); } }, [mine]);
-  return <main>
+  const sorted = [...cards].sort((a, b) => rank(a) - rank(b) || b.at - a.at), plans = sorted.filter((c) => c.view?.k === "plan"), done = sorted.filter((c) => c.view?.k === "fertig"), asks = sorted.filter((c) => !plans.includes(c) && !done.includes(c));
+  const calm = !cards.length && !works.length && !st?.plans.length && !thinks && !waiting.length;
+  if (!st) return away ? <main className="calm"><Idle title={line} text={x.offIdle} /></main> : <Loading error="" />;
+  if (!st.projects.length) return <NoProject />;
+  return <main className={calm && !feed.length ? "calm" : ""}>
     {away && <div className="note"><b>{s.seen ? fill(x.lastSeen, { time: clock(s.seen, lang) }) : line}</b><small>{who ? fill(x.offBusy, { names: who }) : x.offIdle}</small></div>}
     <PushCard />
     {project?.locked && <div className="note"><b>{project.name}</b><small>{x.locked}</small></div>}
-    {cards.length > 0 && <><h2>{x.needs}</h2>{[...cards].sort((a, b) => rank(a) - rank(b) || b.at - a.at).map((c) => <CardBox key={c.id} c={c} />)}</>}
-    {works.length > 0 && <><h2>{x.works}</h2>{works.map((a) => <AgentRow key={`${a.root}${a.id}`} a={a} note={[!young(a.since) && fill(x.sinceShort, { time: span(Date.now() - a.since, x) }), a.step].filter(Boolean).join(", ") || x.working} end={s.laptop && <i className="spin" />} />)}</>}
+    {asks.map((c) => <CardBox key={c.id} c={c} />)}
+    {plans.length > 0 && <div className="grp">{plans.map((c) => <CardBox key={c.id} c={c} />)}</div>}
+    {calm && <Next root={here} locked={!!project?.locked} />}
+    {works.length > 0 && <><h2>{x.works}</h2><div className="grp">{works.map((a) => <AgentRow key={`${a.root}${a.id}`} a={a} note={[!young(a.since) && fill(x.sinceShort, { time: span(Date.now() - a.since, x) }), a.step].filter(Boolean).join(", ") || x.working} end={s.laptop && <Logo size={30} think />} />)}</div></>}
+    {done.length > 0 && <><h2>{x.finished}</h2><div className="grp">{done.map((c) => <CardBox key={c.id} c={c} />)}</div></>}
     {st?.plans.map((p) => <section key={p.id}><h2>{x.plan}{p.root !== here && `, ${st.projects.find((q) => q.root === p.root)?.name}`}</h2><ol className="tasks">{p.steps.map((t, i) => <li key={i}><i className={`mark ${t.state}${t.red ? " red" : ""}`} aria-hidden="true">{t.state === "fertig" ? "✓" : t.state === "laeuft" ? "" : i + 1}</i><div><b>{t.title}</b><small>{t.name}, {t.red ? x.red : x[t.state as "offen"] ?? ""}</small></div></li>)}</ol></section>)}
-    {st && !cards.length && !works.length && !feed.length && <Empty>{st.projects.length ? x.nothing : x.noProject}</Empty>}
-    {!st && <Empty busy={!away}>{away ? x.offIdle : x.connecting}</Empty>}
-    {feed.length > 0 && <><h2>{x.recent}</h2>{feed.map((m) => (m.me ? <div key={m.id} className="me">{m.text}{waiting.some((w) => w.id === m.id) && <small>{s.laptop ? x.sending : x.waiting}</small>}</div> : <div key={m.id} className="said soft"><Prose text={m.text} /></div>))}{thinks && <div className="st"><i className="spin" /><span>{x.working}</span></div>}</>}
+    {feed.length > 0 && <><h2>{x.recent}</h2>{feed.map((m) => (m.me ? <div key={m.id} className="me">{m.text}{waiting.some((w) => w.id === m.id) && <small>{s.laptop ? x.sending : x.waiting}</small>}</div> : <div key={m.id} className="said soft"><Prose text={m.text} /></div>))}{thinks && <Thinking text={x.thinks} />}</>}
     <div ref={end} />
   </main>;
+}
+
+/** Nichts offen: drei Dinge zum Antippen, damit niemand vor einem leeren Feld sitzt */
+function Next({ root, locked }: { root: string; locked: boolean }) {
+  const { x, can, go, say, plansNow } = useCtx();
+  return <Idle title={x.nextTitle} text={locked ? undefined : x.nextText}>{can && !locked && <div className="lst">
+    <Line icon="clock" title={x.sugToday} end={<Icon n="right" />} onClick={() => go({ v: "verlauf", root })} />
+    <Line icon="home" title={x.sugPage} end={<Icon n="right" />} onClick={() => go({ v: "seite", root })} />
+    <Line icon="ok" title={x.sugTest} end={<Icon n="up" />} onClick={() => { plansNow(); say(x.sugTestOrder, { k: "auftrag", root, text: x.sugTestOrder }); }} /></div>}</Idle>;
 }
 
 function More() {

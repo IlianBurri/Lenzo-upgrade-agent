@@ -19,6 +19,10 @@ export interface HubDeps {
   /** Knöpfe einer Freigabe (ok:… oder no:…). null: nicht für mich. */
   approve(data: string): string | null;
   projects(): PhoneProject[];
+  /** Zuletzt offene Projekte, die gerade zu sind */
+  known(): { path: string; name: string; at?: number }[];
+  /** Eines davon öffnen. Gibt den Ordner zurück, unter dem es läuft, oder wirft. */
+  open(path: string): Promise<string>;
   recent(root: string, agent: string): Promise<string[]>;
   live(root: string, agent: string): Promise<LiveRow[]>;
   /** Letzte Nachricht im Chat eines Agenten */
@@ -159,7 +163,7 @@ export function createHub(d: HubDeps) {
       }
     }
     const b = d.battery();
-    return { ...clean({ agents, plans }), lang: d.lang(), here: d.phone.here(), battery: b && { percent: b.percent, discharging: b.discharging }, projects: list.map((p) => ({ root: p.root, name: p.name, locked: p.locked })), cards: newest(cards), log };
+    return { ...clean({ agents, plans }), lang: d.lang(), here: d.phone.here(), battery: b && { percent: b.percent, discharging: b.discharging }, projects: list.map((p) => ({ root: p.root, name: p.name, locked: p.locked })), cards: newest(cards), log, recent: d.known().slice(0, 8).map((p) => ({ ...p, name: d.clean(p.name) })) };
   };
   let busy = false, again = false;
   /** Stand neu rechnen und schicken, was sich geändert hat */
@@ -170,7 +174,7 @@ export function createHub(d: HubDeps) {
     try {
       const b = await base();
       for (const h of handys.values()) {
-        const stand = { ...b, done: h.done, push: h.secret.vapid.pub, pushOn: !!h.secret.sub, can: 1 }, text = JSON.stringify(stand);
+        const stand = { ...b, done: h.done, push: h.secret.vapid.pub, pushOn: !!h.secret.sub, can: 2 }, text = JSON.stringify(stand);
         if (h.last.stand !== text) { h.last.stand = text; await put(h, "stand", { ...stand, at: Date.now() } satisfies Stand); }
         if (h.look && h.online && Date.now() < h.look.until) {
           const { root, agent } = h.look, live = { root, agent, rows: clean(await d.live(root, agent)) }, s = JSON.stringify(live);
@@ -206,6 +210,16 @@ export function createHub(d: HubDeps) {
       case "knopf": return d.approve(c.data) ?? await d.phone.button(c.data) ?? t("Schon entschieden oder abgelaufen.");
       case "stopp": d.phone.stop(c.root, c.agent); return "";
       case "projekt": d.phone.use(c.root); return "";
+      case "oeffnen": {
+        // Nur was Lenzo selbst schon kennt, nie ein beliebiger Ordner vom Handy
+        if (!d.known().some((p) => p.path === c.path)) return t("Dieses Projekt kennt Lenzo nicht mehr. Öffne es am Laptop.");
+        let root: string;
+        try { root = await d.open(c.path); } catch { return t("Dieses Projekt liess sich nicht öffnen. Vielleicht wurde der Ordner verschoben."); }
+        // Bis das Fenster das Projekt aufgebaut hat, kennt es die Liste noch nicht
+        for (let i = 0; i < 100 && !stopped && !d.projects().some((p) => p.root === root); i++) await new Promise((r) => setTimeout(r, 50));
+        d.phone.use(root);
+        return "";
+      }
       case "gesehen": cards = cards.filter((x) => x.id !== c.card); keep(); return "";
       case "diff": {
         const slot = `diff:${c.act}`;

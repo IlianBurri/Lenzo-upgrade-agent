@@ -2,15 +2,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatSettings, LiveRow, StandAgent } from "../src/phoneLine";
 import { client, useCtx, useSight, type Where } from "./app";
-import { CardBox } from "./cards";
+import { CardBox, rank } from "./cards";
 import { Composer } from "./composer";
-import { Counts, Empty, Head, Icon, Lines, Prose, Sheet, when } from "./parts";
+import { Counts, Empty, Head, Icon, Lines, Logo, Prose, Sheet, when } from "./parts";
+import { NoProject } from "./open";
 import { fill, type Texts } from "./texts";
 
 const plain = (t: string) => t.replace(/```[\s\S]*?(```|$)/g, " ").replace(/[*`#]/g, "").replace(/\s+/g, " ").trim();
 export function AgentRow({ a, note, end }: { a: StandAgent; note: string; end?: React.ReactNode }) {
   const { go } = useCtx();
-  return <button type="button" className="r" onClick={() => go({ v: "chat", root: a.root, id: a.id })}><Head face={a.face} name={a.name} mood={a.since ? "arbeitet" : "ruhig"} /><div><b>{a.name}</b><small>{note}</small></div>{end}</button>;
+  return <button type="button" className="r" onClick={() => go({ v: "chat", root: a.root, id: a.id })}><Head face={a.face} name={a.name} size={46} mood={a.since ? "arbeitet" : "ruhig"} /><div><b>{a.name}</b><small>{note}</small></div>{end}</button>;
 }
 
 export function Chats() {
@@ -22,11 +23,14 @@ export function Chats() {
   const row = (a: StandAgent) => {
     const k = asks(a), ask = cards.find((c) => c.root === a.root && c.agent === a.id && c.view?.k === "frage")?.view;
     return <AgentRow key={a.id} a={a} note={ask?.k === "frage" ? plain(ask.text) : a.since ? a.step || x.working : a.last ? plain(a.last.text) : x.notYet}
-      end={k.includes("freigabe") ? <span className="pill w">{x.approval}</span> : k.includes("frage") ? <span className="pill w">{x.question}</span> : a.since ? s.laptop && <i className="spin" /> : k.includes("fertig") ? <span className="pill g">{x.finished}</span> : <time>{when(a.last?.at ?? 0, lang, x)}</time>} />;
+      end={k.includes("freigabe") ? <span className="pill w">{x.approval}</span> : k.includes("frage") ? <span className="pill w">{x.question}</span> : a.since ? s.laptop && <Logo size={30} think /> : k.includes("fertig") ? <span className="pill g">{x.finished}</span> : <time>{when(a.last?.at ?? 0, lang, x)}</time>} />;
   };
   const now = sorted.filter((a) => urgent(a) || (a.last?.at ?? 0) >= today), old = sorted.filter((a) => !now.includes(a));
-  return <main>{now.map(row)}{old.length > 0 && <>{now.length > 0 && <h2>{x.earlier}</h2>}{old.map(row)}</>}{!list.length && <Empty>{st ? x.noProject : x.connecting}</Empty>}</main>;
+  if (!list.length) return st && here ? <main><Empty>{x.noAgents}</Empty></main> : <NoProject />;
+  return <main>{now.length > 0 && <div className="grp">{now.map(row)}</div>}{old.length > 0 && <>{now.length > 0 && <h2>{x.earlier}</h2>}<div className="grp">{old.map(row)}</div></>}</main>;
 }
+
+export const Thinking = ({ text }: { text: string }) => <div className="thinking" role="status"><Logo size={54} think /><b>{text}</b></div>;
 
 type Row = LiveRow | (Omit<LiveRow, "type"> & { type: "me" });
 export function Chat({ at, a, name, away }: { at: Extract<Where, { v: "chat" }>; a?: StandAgent; name: string; away: boolean }) {
@@ -50,10 +54,10 @@ export function Chat({ at, a, name, away }: { at: Extract<Where, { v: "chat" }>;
       {kept.current?.more && back < 400 && <button type="button" className="quiet" onClick={() => { stick.current = false; setBack((n) => n + 60); }}>{x.older}</button>}
       {past.map((r) => <Row key={`p${r.key}`} r={r} />)}
       {rows.map((r) => <Row key={r.key} r={r} />)}
-      {busy && !waits && !rows.some((r) => ["laeuft", "wartet"].includes(r.state)) && <div className="st"><i className="spin" /><span>{x.working}</span></div>}
-      {!past.length && !rows.length && !mine.length && <Empty busy={!away && !s.live}>{away ? x.offSteps : !s.live ? x.loadSteps : fill(x.noSteps, { name })}</Empty>}
+            {!past.length && !rows.length && !mine.length && <Empty busy={!away && !s.live}>{away ? x.offSteps : !s.live ? x.loadSteps : fill(x.noSteps, { name })}</Empty>}
       {mine.map((w) => <div key={w.id} className="me">{(w.cmd as { text: string }).text}<small>{s.laptop ? x.sending : x.waiting}</small></div>)}
-      {cards.map((c) => <CardBox key={c.id} c={c} />)}
+      {busy && !waits && s.laptop && (past.length > 0 || rows.length > 0) && <Thinking text={rows.some((r) => r.state === "laeuft") ? x.worksOn : x.thinks} />}
+      {cards.map((c) => (rank(c) < 2 || !c.view ? <CardBox key={c.id} c={c} /> : <div key={c.id} className="grp"><CardBox c={c} /></div>))}
     </main>
     {kept.current?.set && <div className="opt"><Chips v={kept.current.set} x={x} open={setSet} /></div>}
     <footer className="cmp"><Composer hint={fill(x.writeTo, { name })} onSend={(text, photos) => { stick.current = true; return ctx.say(text, { k: "agent", root: at.root, agent: at.id, text, photos }); }} /></footer>
@@ -61,8 +65,10 @@ export function Chat({ at, a, name, away }: { at: Extract<Where, { v: "chat" }>;
   </>;
 }
 function Chips({ v, x, open }: { v: ChatSettings; x: Texts; open: (w: "modell" | "staerke" | "weise" | "rechte") => void }) {
-  return <><button type="button" onClick={() => open("modell")}>{x.model}: {v.models.find((m) => m.id === v.model)?.label ?? v.model}</button>
-    {v.efforts.length > 0 && <button type="button" onClick={() => open("staerke")}>{x.effort}: {v.efforts.find((e) => e.id === v.effort)?.label ?? x.effortAuto}</button>}
+  // Auf dem Knopf nur der Wert. Steht dort «Standard» oder «Automatisch», braucht es das Wort davor.
+  const model = v.models.find((m) => m.id === v.model)?.label ?? v.model, effort = v.efforts.find((e) => e.id === v.effort)?.label ?? x.effortAuto;
+  return <><button type="button" aria-label={`${x.model}: ${model}`} onClick={() => open("modell")}>{v.model ? model : `${x.model}: ${model}`}</button>
+    {v.efforts.length > 0 && <button type="button" aria-label={`${x.effort}: ${effort}`} onClick={() => open("staerke")}>{x.effort}: {effort}</button>}
     <button type="button" onClick={() => open("weise")}>{v.plan ? x.modePlan : x.modeWork}</button><button type="button" onClick={() => open("rechte")}>{x.perms}</button></>;
 }
 function Settings({ which, v, at, onClose }: { which: string; v: ChatSettings; at: { root: string; id: string }; onClose: () => void }) {
@@ -78,7 +84,7 @@ function Row({ r }: { r: Row }) {
   if (r.type === "me") return <div className="me">{r.title}</div>;
   if (r.type === "text") return <div className="said"><Prose text={r.title} /></div>;
   const more = !!(r.lines || r.out || r.command || r.why), now = r.state === "laeuft" || r.state === "wartet", bad = ["fehler", "abgelehnt", "gesperrt"].includes(r.state);
-  const head = <>{now ? <i className="spin" /> : <i className={`k ${bad ? "del" : r.state === "unterbrochen" ? "" : "add"}`} aria-hidden="true">{bad ? "✕" : r.state === "unterbrochen" ? "‖" : "✓"}</i>}<span>{r.title}{r.peek && <small>{r.peek}</small>}</span>{r.meta ? <em>{r.meta}</em> : (r.added > 0 || r.removed > 0) && <Counts added={r.added} removed={r.removed} />}</>;
+  const head = <>{now ? <i className="k"><i className="now" /></i> : <i className={`k ${bad ? "del" : r.state === "unterbrochen" ? "" : "add"}`} aria-hidden="true">{bad ? "✕" : r.state === "unterbrochen" ? "‖" : "✓"}</i>}<span>{r.title}{r.peek && <small>{r.peek}</small>}</span>{r.meta ? <em>{r.meta}</em> : (r.added > 0 || r.removed > 0) && <Counts added={r.added} removed={r.removed} />}</>;
   if (!more) return <div className="st">{head}</div>;
   return <details className="stw"><summary className="st">{head}</summary>{r.why && <div className="said"><Prose text={r.why} /></div>}{r.command && <pre className="code">{r.command}</pre>}{r.lines && <Lines text={r.lines} />}{r.out && <pre className="code out">{r.out}</pre>}</details>;
 }

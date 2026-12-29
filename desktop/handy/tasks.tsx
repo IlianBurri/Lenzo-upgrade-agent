@@ -3,7 +3,8 @@ import { useState } from "react";
 import type { TaskCard, TaskJob } from "../src/phoneLine";
 import { useCtx, useSight } from "./app";
 import { Composer } from "./composer";
-import { clock, Empty, Head, Icon, Prose, Seg, Sheet, weekday } from "./parts";
+import { clock, Empty, Head, Icon, Logo, Prose, Seg, Sheet, weekday } from "./parts";
+import { Loading, NoProject } from "./open";
 import { fill, type Texts } from "./texts";
 
 type Part = "offen" | "in-arbeit" | "erledigt";
@@ -17,14 +18,15 @@ const plan = (j: TaskJob, x: Texts, lang: string) => (j.schedule === "täglich" 
 export function Tasks() {
   const ctx = useCtx(), { x, here, lang, s } = ctx, { v, error } = useTasks(here), [part, setPart] = useState<Part>(last), [job, setJob] = useState("");
   const pick = (p: Part) => { last = p; setPart(p); };
-  if (!v) return <main><Empty busy={!error && s.laptop}>{error || (s.laptop ? x.loading : x.needLaptop)}</Empty></main>;
+  if (!here) return <NoProject />;
+  if (!v) return <Loading error={error} />;
   const list = v.cards.filter((c) => partOf(c) === part), open = v.jobs.find((j) => j.id === job);
   return <>
     <main>
       <Seg value={part} onChange={pick} list={[["offen", x.tOpen], ["in-arbeit", x.tDoing], ["erledigt", x.tDone]]} />
       {list.map((c) => <button type="button" key={c.name} className="tk" onClick={() => ctx.go({ v: "aufgabe", root: here, name: c.name })}><b>{c.title}</b>
         <div>{c.who ? <><Head name={c.who} face={s.stand?.agents.find((a) => a.name === c.who)?.face} size={22} /><span>{c.who}</span></> : <span>{x.nobody}</span>}
-          {c.stand === "wartet" || c.stand === "frage" ? <span className="pill w">{x.taskWaits}</span> : c.stand === "arbeitet" ? <i className="spin" /> : c.idea ? <span>{x.idea}</span> : c.priority === "hoch" ? <span className="pill">{x.high}</span> : c.status === "backlog" ? <span>{x.tLater}</span> : null}</div></button>)}
+          {c.stand === "wartet" || c.stand === "frage" ? <span className="pill w">{x.taskWaits}</span> : c.stand === "arbeitet" ? <Logo size={26} think /> : c.idea ? <span>{x.idea}</span> : c.priority === "hoch" ? <span className="pill">{x.high}</span> : c.status === "backlog" ? <span>{x.tLater}</span> : null}</div></button>)}
       {!list.length && <Empty>{x.noTasks}</Empty>}
       <h2>{x.selfRun}</h2>
       <div className="lst">{v.jobs.map((j) => <button type="button" key={j.id} className="ln" onClick={() => setJob(j.id)}><Icon n="clock" /><span>{j.title}<small>{plan(j, x, lang)}, {j.agent}</small></span>{j.paused && <span className="pill">{x.paused}</span>}</button>)}
@@ -41,13 +43,13 @@ export function Tasks() {
 
 export function Task({ root, name }: { root: string; name: string }) {
   const ctx = useCtx(), { x, s } = ctx, { v, error } = useTasks(root), [give, setGive] = useState(false), c = v?.cards.find((q) => q.name === name);
-  if (!c) return <main><Empty busy={!v && !error && s.laptop}>{error || (v ? x.searchNone : s.laptop ? x.loading : x.needLaptop)}</Empty></main>;
+  if (!c) return v ? <main><Empty>{x.searchNone}</Empty></main> : <Loading error={error} />;
   const who = s.stand?.agents.find((a) => a.root === root && a.name === c.who), move = (status: string) => ctx.act({ k: "karte", root, do: "status", name, status });
   return <>
     <main>
       <h1 className="big">{c.title}</h1>
       {c.body && <div className="said"><Prose text={c.body} /></div>}
-      {c.who && <button type="button" className="r" disabled={!who} onClick={() => who && ctx.go({ v: "chat", root, id: who.id })}><Head name={c.who} face={who?.face} /><div><b>{c.who}</b><small>{c.stand === "arbeitet" ? fill(x.taskWorks, { name: c.who }) : c.stand ? x.taskWaits : who ? fill(x.openChat, { name: c.who }) : ""}</small></div>{c.stand === "arbeitet" ? <i className="spin" /> : who && <Icon n="right" />}</button>}
+      {c.who && <div className="grp"><button type="button" className="r" disabled={!who} onClick={() => who && ctx.go({ v: "chat", root, id: who.id })}><Head name={c.who} face={who?.face} /><div><b>{c.who}</b><small>{c.stand === "arbeitet" ? fill(x.taskWorks, { name: c.who }) : c.stand ? x.taskWaits : who ? fill(x.openChat, { name: c.who }) : ""}</small></div>{c.stand === "arbeitet" ? <Logo size={30} think /> : who && <Icon n="right" />}</button></div>}
       <h2>{x.moveTo}</h2>
       <Seg value={c.status} onChange={(to) => { if (to !== c.status) move(to); }} list={[["backlog", x.tLater], ["offen", x.tOpen], ["in-arbeit", x.tDoing], ["erledigt", x.tDone]]} />
     </main>

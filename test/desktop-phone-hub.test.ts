@@ -51,6 +51,8 @@ function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map
   const board: Record<string, string> = {}, disk: Record<string, string> = { "src/app.ts": "const a = 1;\n", ".env": "KEY=geheim" };
   const git = { branch: "main", ahead: 0, tree: "s1", files: [{ path: "src/app.ts", status: "geändert", added: 1, removed: 0 }], done: [] as string[] };
   const photos: string[] = [];
+  // Zu bis jemand sie öffnet
+  const opened: string[] = [], shut = new Set(["/zwei"]), recents = [{ path: "/zwei", name: "Lernkarten", at: 5 }, { path: "/weg", name: "Alt" }];
   const invoke = async (cmd: string, a: Record<string, any> = {}): Promise<any> => {
     const at = String(a.path ?? "").replace("/p/", "");
     if (cmd === "read_file") { if (disk[at] === undefined) throw "fehlt"; return disk[at]; }
@@ -76,7 +78,8 @@ function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map
     board: async (change) => (Object.assign(board, change(board)), board), giveCard: (name, who) => void asked.push(`karte ${name} ${who}`),
     jobs: async (change) => { const next = change(parseJobs(disk[".lenzo/jobs.json"] ?? "")); disk[".lenzo/jobs.json"] = serializeJobs(next); return next; }, runJob: async (j) => void asked.push(`zeitplan ${j.title}`),
   };
-  const projects = (): PhoneProject[] => [{ root: "/p", name: "restaurant", active: true, locked: false, handle, agents: [{ id: "", name: "", status: "bereit" }, { id: "mia", name: "Mia", status: st.status as "bereit" }, { id: "ben", name: "Ben", status: "bereit" }] }];
+  const projects = (): PhoneProject[] => [{ root: "/p", name: "restaurant", active: true, locked: false, handle, agents: [{ id: "", name: "", status: "bereit" }, { id: "mia", name: "Mia", status: st.status as "bereit" }, { id: "ben", name: "Ben", status: "bereit" }] },
+    ...(shut.has("/zwei") ? [] : [{ root: "/zwei", name: "Lernkarten", active: false, locked: false, handle, agents: [] }])];
   const files = [{ path: "formular.html", status: "neu", added: 38, removed: 0 }];
   const link = { history: () => ({ rows: [{ key: "0", type: "me" as const, title: "Früher gefragt", meta: "", state: "ok" as const, why: "", peek: "", lines: "", out: "", command: "", added: 0, removed: 0 }], more: false }), last: () => null,
     settings: () => ({ model: "", models: [{ id: "opus", label: "Opus" }], effort: "", efforts: [], plan: false, perms: [], busy: st.status === "arbeitet" }), set: (v: { model?: string }) => { if (st.status === "arbeitet") return "Das geht, sobald Mia fertig ist."; asked.push(`modell ${v.model}`); return ""; },
@@ -90,12 +93,12 @@ function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map
     store, phone, projects, connect: r.connect, clean: redact, saw: () => {}, lang: () => "de", face: (n) => ({ seed: n, color: "#fff" }), battery: () => ({ percent: 82, discharging: true }),
     secret: { get: async (k) => secrets.get(k) ?? null, save: async (k, v) => void secrets.set(k, v), drop: async (k) => void secrets.delete(k) },
     approve: (data) => { const m = /^(ok|no):(.+)$/.exec(data); if (!m) return null; if (!st.open.delete(m[2])) return "Schon entschieden oder abgelaufen."; approved.push(data); hub.withdraw(m[2]); return "Erlaubt"; },
-    last: async () => ({ text: "Fertig.", at: 5 }), views: createViews({ invoke, projects, link: async (_r, a) => (a === "mia" ? link : null), page: { state: async () => ({ state: "bereit" }), shoot: async (root) => { await hub.picture(pageSlot(root), "data:image/jpeg;base64,BBBB"); return ""; } }, clean: redact }),
+    known: () => recents, open: async (path) => { if (path === "/weg") throw "fehlt"; opened.push(path); setTimeout(() => shut.delete(path), 80); return path; }, last: async () => ({ text: "Fertig.", at: 5 }), views: createViews({ invoke, projects, link: async (_r, a) => (a === "mia" ? link : null), page: { state: async () => ({ state: "bereit" }), shoot: async (root) => { await hub.picture(pageSlot(root), "data:image/jpeg;base64,BBBB"); return ""; } }, clean: redact }),
     recent: async () => link.recent(), live: async () => link.live(), post: async (p) => { pushed.push(p); return st.pushStatus; },
   };
   const hub = createHub(hd);
   hub.setPage("https://handy.example");
-  return { board, disk, git, photos, hub, phone, st, asked, orders, taken, approved, pushed, store, secrets };
+  return { board, disk, git, photos, opened, hub, phone, st, asked, orders, taken, approved, pushed, store, secrets };
 }
 const phoneOf = (r: ReturnType<typeof relay>, store = memory()) => createClient({ store, relay: "wss://handy.example", connect: r.connect, device: "iPhone" });
 async function paired() {
@@ -364,6 +367,20 @@ test("Aufgaben, Zeitpläne, Gedächtnis und Einstellungen vom Handy", async () =
   end(c, l.hub);
 });
 
+test("Projekt vom Handy öffnen: nur eines, das Lenzo kennt, und danach ist es ausgewählt", async () => {
+  const { l, c } = await paired();
+  assert.equal(c.state().stand!.can, 2);
+  assert.deepEqual(c.state().stand!.recent!.map((p) => p.name), ["Lernkarten", "Alt"]);
+  const open = (path: string) => c.answer(c.send({ k: "oeffnen", path }), 4000);
+  assert.match(await open("/home/geheim") ?? "", /kennt Lenzo nicht mehr/);
+  assert.match(await open("/weg") ?? "", /liess sich nicht öffnen/);
+  assert.deepEqual(l.opened, []);
+  assert.equal(await open("/zwei"), "");
+  assert.deepEqual(l.opened, ["/zwei"]);
+  await until(() => c.state().stand!.here === "/zwei", "ausgewählt");
+  end(l.hub, c);
+});
+
 test("Fotos und Diktat: passen durch den Vermittler, zu Grosses kommt gar nicht erst in die Warteschlange", async () => {
   const { l, c } = await paired();
   await until(() => !c.state().outbox.length);
@@ -389,7 +406,7 @@ test("Ein älterer gespeicherter Stand ohne die neuen Felder geht weiter", async
   store.setItem("lenzo.link", JSON.stringify({ room: "x".repeat(22), key: "AAAA", relay: "wss://handy.example" }));
   const old = createClient({ store, relay: "wss://handy.example", connect: r.connect, device: "x" });
   assert.equal(old.state().stand!.can, undefined); assert.deepEqual(old.state().sights, {});
-  assert.equal(c.state().stand!.can, 1);
+  assert.equal(c.state().stand!.can, 2);
   end(old, c, l.hub);
 });
 

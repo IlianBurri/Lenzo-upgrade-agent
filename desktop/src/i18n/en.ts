@@ -1629,6 +1629,8 @@ export const EN: Record<string, string> = {
   "Hier wartet keine Prüfung mehr auf dich.": "No check is waiting for you here anymore.",
   "Darf Lenzo das zum Prüfen ausführen? Dabei läuft auf deinem Laptop auch Code, den der Agent geschrieben hat.": "May Lenzo run this for the check? This also runs code on your laptop that the agent wrote.",
   "Lenzo startet die App und macht ein Bild. Das dauert einen Moment.": "Lenzo is starting the app and taking a picture. This takes a moment.",
+  "Dieses Projekt kennt Lenzo nicht mehr. Öffne es am Laptop.": "Lenzo no longer knows this project. Open it on your laptop.",
+  "Dieses Projekt liess sich nicht öffnen. Vielleicht wurde der Ordner verschoben.": "This project couldn't be opened. The folder may have been moved.",
   "Das hat nicht geklappt.": "That didn't work.",
   "Läuft schon.": "Already running.",
   "Antworte auf diese Nachricht.": "Reply to this message.",

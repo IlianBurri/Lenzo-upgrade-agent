@@ -5,38 +5,47 @@ import { pageSlot, textIn, type PageState } from "../src/phoneLine";
 import { client, useClient, useCtx, useLater, useRunning, useSight } from "./app";
 import { Diffs } from "./cards";
 import { Composer } from "./composer";
-import { clock, countFiles, Counts, Empty, Icon, Line, Prose, Seg, when } from "./parts";
+import { Loading, NoProject } from "./open";
+import { clock, countFiles, Counts, Empty, Icon, Line, Logo, Prose, Seg, when } from "./parts";
 import { fill } from "./texts";
 
-/** Was beim Laden steht, bis Lenzo geantwortet hat */
-function Loading({ error }: { error: string }) { const { x, s } = useCtx(); return <main><Empty busy={!error && s.laptop}>{error || (s.laptop ? x.loading : x.needLaptop)}</Empty></main>; }
+/** Ein Bild der Seite machen. Beim ersten Mal fragt Lenzo, ob es dafür Code aus dem Projekt starten darf. */
+function useShoot(root: string) {
+  const { x, setAsk } = useCtx(), [bad, setBad] = useState(""), [busy, setBusy] = useState(false);
+  const shoot = async (allow?: string) => { setBad(""); setBusy(true); const r = await client.answer(client.send({ k: "seite", root, allow })); setBusy(false); if (r !== "") setBad(r ?? x.micLost); };
+  const take = (p: PageState) => { if (p.state === "bereit") void shoot(); else if (p.state === "frage") setAsk({ text: x.pageAsk, note: p.command, yes: x.yesAllow, calm: true, do: () => void shoot(p.key) }); else setBad(x.noPage); };
+  return { bad, busy, take };
+}
 
 export function Project() {
-  const { x, here, go, lang, s } = useCtx(), { v, error } = useSight(here ? { k: "projekt", root: here } : null, "projekt"), pic = s.pictures[pageSlot(here)];
+  const { x, here, go, lang, s, toast } = useCtx(), { v, error } = useSight(here ? { k: "projekt", root: here } : null, "projekt"), slot = pageSlot(here), pic = s.pictures[slot], { bad, busy, take } = useShoot(here);
+  useEffect(() => { if (bad) toast(bad); }, [bad]);
+  if (!here) return <NoProject />;
   if (!v) return <Loading error={error} />;
-  const g = v.git, files = (n: number) => countFiles(n, x);
+  const g = v.git, right = <Icon n="right" />, page = () => go({ v: "seite", root: here }), git = () => go({ v: "git", root: here });
   return <main>
-    {(v.page.state !== "nichts" || pic) && <button type="button" className="live" onClick={() => go({ v: "seite", root: here })}>{pic ? <img className="th" src={pic} alt="" /> : <span className="th none"><Icon n="home" /></span>}<div><b>{x.seePage}</b><small>{pic ? fill(x.pictureFrom, { time: clock(s.pictureAt[pageSlot(here)] ?? 0, lang) }) : x.seePageNote}</small></div></button>}
+    {pic ? <section className="hero"><button type="button" className="see" aria-label={x.seePage} onClick={page}><img src={pic} alt="" /></button>
+      <div className="bar"><div><b>{x.looksSo}</b><small>{busy ? x.shooting : fill(x.pictureFrom, { time: clock(s.pictureAt[slot] ?? 0, lang) })}</small></div><button type="button" className="ic" aria-label={x.newPicture} disabled={busy || !s.laptop} onClick={() => take(v.page)}>{busy ? <Logo size={26} think /> : <Icon n="re" />}</button></div></section>
+      : v.page.state !== "nichts" && <button type="button" className="live" onClick={page}><span className="th none"><Icon n="home" /></span><div><b>{x.seePage}</b><small>{x.seePageNote}</small></div>{right}</button>}
+    {g && g.files > 0 && <section className="box chg"><div><h3>{fill(x.unsaved, { files: countFiles(g.files, x) })}</h3><Counts added={g.added} removed={g.removed} /></div><button type="button" className="btn p" onClick={git}>{x.lookSave}</button></section>}
     <div className="lst">
-      <Line icon="git" title={x.changes} note={!g ? x.noGit : g.files ? fill(x.unsaved, { files: files(g.files) }) : x.allSaved} end={g && <Counts added={g.added} removed={g.removed} />} onClick={() => go({ v: "git", root: here })} />
-      <Line icon="file" title={x.filesTab} note={x.filesNote} onClick={() => go({ v: "ordner", root: here, path: "" })} />
-      <Line icon="plan" title={x.docs} note={[v.plan && x.planOnly, v.business && x.business].filter(Boolean).join(", ") || x.docsNone} onClick={() => go({ v: "plan", root: here })} />
-      <Line icon="book" title={x.memory} note={!v.memory ? x.memory0 : v.memory === 1 ? x.memory1 : fill(x.memoryN, { n: v.memory })} onClick={() => go({ v: "gedaechtnis", root: here })} />
-      <Line icon="clock" title={x.history} note={x.historyNote} end={v.log > 0 && <em>{when(v.log, lang, x)}</em>} onClick={() => go({ v: "verlauf", root: here })} />
+      {!(g && g.files > 0) && <Line icon="git" title={g ? x.allSaved : x.noGit} end={right} onClick={git} />}
+      <Line icon="file" title={x.filesTab} end={right} onClick={() => go({ v: "ordner", root: here, path: "" })} />
+      <Line icon="plan" title={x.docs} end={right} onClick={() => go({ v: "plan", root: here })} />
+      <Line icon="book" title={x.memory} end={<>{v.memory > 0 && <em>{v.memory}</em>}{right}</>} onClick={() => go({ v: "gedaechtnis", root: here })} />
+      <Line icon="clock" title={x.history} end={<>{v.log > 0 && <em>{when(v.log, lang, x)}</em>}{right}</>} onClick={() => go({ v: "verlauf", root: here })} />
     </div></main>;
 }
 
 export function Page({ root }: { root: string }) {
-  const ctx = useCtx(), { x, lang } = ctx, s = useClient(), { v, error } = useSight({ k: "projekt", root }, "projekt"), slot = pageSlot(root), pic = s.pictures[slot], [bad, setBad] = useState(""), [busy, setBusy] = useState(false), asked = useRef(false);
-  const shoot = async (allow?: string) => { setBad(""); setBusy(true); const r = await client.answer(client.send({ k: "seite", root, allow })); setBusy(false); if (r !== "") setBad(r ?? x.micLost); };
-  const take = (p: PageState) => { if (p.state === "bereit") void shoot(); else if (p.state === "frage") ctx.setAsk({ text: x.pageAsk, note: p.command, yes: x.yesAllow, calm: true, do: () => void shoot(p.key) }); else setBad(x.noPage); };
+  const { x, lang } = useCtx(), s = useClient(), { v, error } = useSight({ k: "projekt", root }, "projekt"), slot = pageSlot(root), pic = s.pictures[slot], { bad, busy, take } = useShoot(root), asked = useRef(false);
   // Beim ersten Öffnen gleich ein Bild machen, danach nur auf Wunsch
   useEffect(() => { if (v && !pic && !asked.current) { asked.current = true; take(v.page); } }, [v, pic]);
   if (!v && !pic) return <Loading error={error} />;
   return <><main>
     {pic && <><img className="shot" src={pic} alt={x.seePage} /><p className="muted">{fill(x.pictureFrom, { time: clock(s.pictureAt[slot] ?? 0, lang) })}</p></>}
     {bad && <div className="note"><small>{bad}</small></div>}
-    {busy && <Empty busy>{s.laptop ? x.shooting : x.needLaptop}</Empty>}
+    {busy && <div className="thinking" role="status"><Logo size={54} think={s.laptop} /><b>{s.laptop ? x.shooting : x.needLaptop}</b></div>}
   </main><footer className="ft"><button type="button" className="btn p" disabled={busy || !v} onClick={() => v && take(v.page)}>{x.newPicture}</button></footer></>;
 }
 
@@ -109,8 +118,8 @@ export function Docs({ root }: { root: string }) {
 export function MemoryList({ root }: { root: string }) {
   const ctx = useCtx(), { x, lang } = ctx, { v, error } = useSight({ k: "gedaechtnis", root }, "gedaechtnis");
   if (!v) return <Loading error={error} />;
-  return <><main>{v.list.map((m) => <div key={m.id} className="mem"><div><Prose text={m.text} /><small>{[m.by && fill(x.onlyFor, { name: m.by }), m.at && when(Date.parse(m.at), lang, x)].filter(Boolean).join(", ")}</small></div>
-    <button type="button" className="ic" aria-label={x.remove} onClick={() => ctx.setAsk({ text: x.memoryAsk, note: m.text.slice(0, 300), yes: x.yesRemove, do: () => ctx.act({ k: "merken", root, do: "weg", id: m.id }) })}><Icon n="bin" /></button></div>)}{!v.list.length && <Empty>{x.memory0}</Empty>}</main>
+  return <><main>{v.list.length > 0 && <div className="grp">{v.list.map((m) => <div key={m.id} className="mem"><div><Prose text={m.text} /><small>{[m.by && fill(x.onlyFor, { name: m.by }), m.at && when(Date.parse(m.at), lang, x)].filter(Boolean).join(", ")}</small></div>
+    <button type="button" className="ic" aria-label={x.remove} onClick={() => ctx.setAsk({ text: x.memoryAsk, note: m.text.slice(0, 300), yes: x.yesRemove, do: () => ctx.act({ k: "merken", root, do: "weg", id: m.id }) })}><Icon n="bin" /></button></div>)}</div>}{!v.list.length && <Empty>{x.memory0}</Empty>}</main>
     <footer className="cmp"><Composer photos={false} hint={x.memoryNew} onSend={(text) => !!ctx.act({ k: "merken", root, do: "neu", text })} /></footer></>;
 }
 
