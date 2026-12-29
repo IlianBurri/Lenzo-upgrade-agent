@@ -121,7 +121,7 @@ pub fn trash(base: &Path, rel: &str) -> Result<PathBuf, String> {
 #[tauri::command]
 pub fn wiki_trash(app: AppHandle, path: String) -> Result<(), String> { trash(&root(&app)?, &path).map(|_| ()) }
 
-fn b64_decode(s: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn b64_decode(s: &str) -> Result<Vec<u8>, String> {
     let s = s.split_once(',').map(|(head, rest)| if head.contains("base64") { rest } else { s }).unwrap_or(s);
     let val = |c: u8| -> Option<u32> { Some(match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' | b'-' => 62, b'/' | b'_' => 63, _ => return None } as u32) };
     let bytes: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=').collect();

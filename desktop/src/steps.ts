@@ -4,7 +4,7 @@
 import { plainRead } from "./codexApprovals";
 import { classify } from "./permissions";
 import { redact } from "./redact";
-import type { LiveRow } from "./phoneLine";
+import type { LiveRow, Sight } from "./phoneLine";
 import { locale, t } from "./i18n";
 
 export interface StepFile { path: string; neu?: boolean; weg?: boolean }
@@ -222,6 +222,22 @@ export function liveRows(items: RowItem[], indices: number[], links: Links, max 
     const lines = pick("lines", 5000), n = (c: string) => lines.split("\n").filter((l) => l.startsWith(c)).length;
     return { key: String(r.key), type: "step", title: rowTitle(r), meta: rowMeta(r), state: rowState(r), why: r.why.slice(0, 600), peek: rowPeek(r).slice(0, 200), lines, out: pick("out", 1500), command: pick("command", 1500), added: n("+"), removed: n("-") };
   });
+}
+
+/** Was vor deinem letzten Auftrag war, fürs Handy: deine Nachrichten und die Schritte dazwischen, so viele Zeilen wie verlangt */
+export function pastRows(items: RowItem[], back: number): Pick<Extract<Sight, { k: "chat" }>, "rows" | "more"> {
+  const end = items.map((x) => x.kind).lastIndexOf("user") + 1, links = linksOf(items), rows: Extract<Sight, { k: "chat" }>["rows"] = [];
+  let part: number[] = [];
+  const flush = () => { if (part.length) rows.push(...liveRows(items, part, links, 200).map((r) => ({ ...r, lines: r.lines.slice(0, 1200), out: r.out.slice(-600), command: r.command.slice(0, 600) }))); part = []; };
+  // Von hinten: ein langer Chat soll nicht ganz gerechnet werden, um die letzten Zeilen zu zeigen
+  let from = end;
+  for (let seen = 0; from > 0 && seen <= back * 4; from--) if (items[from - 1].kind !== "error") seen++;
+  for (let i = from; i < end; i++) {
+    if (items[i].kind !== "user") { part.push(i); continue; }
+    flush();
+    rows.push({ key: String(i), type: "me", title: items[i].text.slice(0, 3000), meta: "", state: "ok", why: "", peek: "", lines: "", out: "", command: "", added: 0, removed: 0 });
+  }
+  return { rows: rows.slice(-back), more: from > 0 || rows.length > back };
 }
 
 const clock = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });

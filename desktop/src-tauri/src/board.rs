@@ -26,17 +26,18 @@ fn valid(name: &str) -> bool {
 fn board_dir(dir: &Path) -> PathBuf { dir.join(DIR) }
 fn is_repo(dir: &Path) -> bool { git(dir, &["rev-parse", "--is-inside-work-tree"], None).is_ok() }
 
-/// .lenzo/board/ lokal von git ausnehmen (info/exclude, wird nicht committet)
-fn exclude(dir: &Path) {
+/// Etwas lokal von git ausnehmen (info/exclude, wird nicht committet)
+pub(crate) fn exclude(dir: &Path, what: &str, why: &str) {
     if !is_repo(dir) { return; }
     let Ok(rel) = git(dir, &["rev-parse", "--git-path", "info/exclude"], None) else { return };
     let path = dir.join(rel.trim());
     let text = fs::read_to_string(&path).unwrap_or_default();
-    if text.lines().any(|l| l.trim() == ".lenzo/board/") { return; }
+    if text.lines().any(|l| l.trim() == what) { return; }
     if let Some(parent) = path.parent() { let _ = fs::create_dir_all(parent); }
     let sep = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
-    let _ = fs::write(&path, format!("{text}{sep}# Board von Lenzo (wird über refs/lenzo/board geteilt)\n.lenzo/board/\n"));
+    let _ = fs::write(&path, format!("{text}{sep}# {why}\n{what}\n"));
 }
+fn exclude_board(dir: &Path) { exclude(dir, ".lenzo/board/", "Board von Lenzo (wird über refs/lenzo/board geteilt)"); }
 
 #[tauri::command]
 pub fn board_read(root: State<Root>, dir: String) -> Result<HashMap<String, String>, String> {
@@ -57,7 +58,7 @@ pub fn board_write(root: State<Root>, dir: String, name: String, content: String
     if !valid(&name) { return Err("Ungültiger Name für ein Ticket.".into()); }
     if content.len() > MAX_FILE { return Err("Das Ticket ist zu gross.".into()); }
     fs::create_dir_all(board_dir(&dir)).map_err(|e| e.to_string())?;
-    exclude(&dir);
+    exclude_board(&dir);
     fs::write(board_dir(&dir).join(name), content).map_err(|e| e.to_string())
 }
 
@@ -208,7 +209,7 @@ mod tests {
         // Kein Branch auf origin, Arbeitsordner unverändert
         assert_eq!(git(&a, &["ls-remote", "--heads", "origin"], None).unwrap().trim(), "");
         assert_eq!(git(&a, &["status", "--porcelain"], None).unwrap().trim(), "?? app.txt");
-        exclude(&a);
+        exclude_board(&a);
         fs::create_dir_all(a.join(DIR)).unwrap();
         fs::write(a.join(DIR).join("T-1.md"), "x").unwrap();
         assert_eq!(git(&a, &["status", "--porcelain", "-uall"], None).unwrap().trim(), "?? app.txt");

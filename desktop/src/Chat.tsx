@@ -11,7 +11,7 @@ import { pickPaths } from "./pick";
 import { ContextMenu } from "./ContextMenu";
 import { absolute, changesAttached, foldersIn, withAttachments, type Attached } from "./attachments";
 import { BAUPLAN_PATH } from "./bauplan";
-import { ModelPicker } from "./ModelPicker";
+import { ModelPicker, pickerEntries } from "./ModelPicker";
 import { NO_TOKENS, addTokens, formatTokens, turnTokens, type Tokens } from "./tokens";
 import { LIGHT_MODEL, pickModel } from "./route";
 import { leanOn } from "./leanFlag";
@@ -24,7 +24,7 @@ import { installSkills } from "./skillInstall";
 import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, saveProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
 import { TOOLS, WEB_TOOLS, WISSEN_TOOLS, applyEdit, permissionView, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
 import { wissenOn } from "./wissenFlag";
-import { BROWSER, blockedTools, browserCritical, classify, codexFull, codexSandbox, decide, describe, permsOf } from "./permissions";
+import { AREAS, BROWSER, LEVELS as PERM_LEVELS, blockedTools, browserCritical, classify, codexFull, codexSandbox, decide, describe, permsOf } from "./permissions";
 import { readAsk, ruleSummary, toExecEvent, unwrapShell, type CodexRule } from "./codexApprovals";
 import { PermsChips } from "./PermsEditor";
 import { greeting, loadUser, teammateBrief } from "./teammate";
@@ -39,10 +39,10 @@ import { FROM_YOU, PHONE_NAME, START_FROM, START_NAME, keepsTask, readFrom } fro
 import { useProof } from "./useProof";
 import { answersQuestion, parseQuestions, questionBrief } from "./question";
 import { groupItems, workLabel } from "./chatGroups";
-import { closeSteps, finishStep, linksOf, liveRows, rowsOf, rowTitle, stepOf, type StepData, type StepLink, type Verdict } from "./steps";
+import { closeSteps, finishStep, linksOf, liveRows, pastRows, rowsOf, rowTitle, stepOf, type StepData, type StepLink, type Verdict } from "./steps";
 import { CheckRow, StepList } from "./StepList";
 import { FluidOrb } from "./rare/FluidOrb";
-import { loadEffort, saveEffort } from "./EffortSlider";
+import { EFFORT_LEVELS, loadEffort, saveEffort } from "./EffortSlider";
 import { AiStatus, stateOfStep } from "./rare/AiStatus";
 import { WebSearch } from "./rare/WebSearch";
 import { hostOf, parseSearchLinks, resultText, type WebSource } from "./rare/webSources";
@@ -1228,6 +1228,21 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       const list = itemsRef.current, from = list.map((x) => x.kind).lastIndexOf("user") + 1;
       return liveRows(list, list.map((_, i) => i).slice(from), linksOf(list, approvals.map((a) => a.step)));
     },
+    history: (back) => pastRows(itemsRef.current, back),
+    last: () => { const x = [...itemsRef.current].reverse().find((i) => (i.kind === "assistant" || i.kind === "user") && i.text.trim()); return x ? { text: x.text, at: x.at ?? 0 } : null; },
+    settings: () => ({
+      model, models: pickerEntries(agent, model, "").map((m) => ({ id: m.id, label: m.label, note: m.note })), busy,
+      effort, efforts: isApi(agent) ? [] : EFFORT_LEVELS.map((l) => ({ id: l.id, label: l.label, note: l.note })), plan: mode === "plan",
+      perms: AREAS.map((a) => ({ label: a.label, level: PERM_LEVELS.find((l) => l.id === perms[a.id])?.label ?? "" })),
+    }),
+    // Wechselt das Modell, beginnt der Prozess neu: das bräche laufende Arbeit ab
+    set: (v) => {
+      if (stateRef.current.busy || queued.length) return t("Das geht, sobald {name} fertig ist.", { name: profileRef.current?.name ?? t("Der allgemeine Chat") });
+      if (v.model !== undefined && pickerEntries(agent, model, "").some((m) => m.id === v.model)) { setModel(v.model); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v.model); }
+      if (v.effort !== undefined && (!v.effort || EFFORT_LEVELS.some((l) => l.id === v.effort))) { setEffort(v.effort); saveEffort(effortKey, v.effort); }
+      if (v.plan !== undefined) setMode(v.plan ? "plan" : "default");
+      return "";
+    },
   };
   // Erst anmelden, wenn der gespeicherte Chat da ist
   useEffect(() => {
@@ -1236,6 +1251,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     return linkChat(root, fixedProfile ?? "", {
       changes: () => l.current.changes(), take: (x) => l.current.take(x), discard: (x) => l.current.discard(x), catchUp: () => l.current.catchUp(),
       checkAsks: (x) => l.current.checkAsks(x), allowCheck: (a, b, c) => l.current.allowCheck(a, b, c), recent: () => l.current.recent(), live: () => l.current.live(),
+      history: (n) => l.current.history(n), last: () => l.current.last(), settings: () => l.current.settings(), set: (v) => l.current.set(v),
     });
   }, [root, fixedProfile, loaded]);
   const renderItem = (it: Item, i: number) => (

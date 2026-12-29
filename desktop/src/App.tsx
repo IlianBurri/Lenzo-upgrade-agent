@@ -51,7 +51,7 @@ import { newId } from "./id";
 // Die 3D-Welt ist gross und wird erst geladen, wenn man sie öffnet
 const WorldView = lazy(() => import("./world/WorldView"));
 
-interface Recent { path: string; name: string; draft?: boolean }
+interface Recent { path: string; name: string; draft?: boolean; /** Zuletzt geöffnet */ at?: number }
 interface OpenProject { id: string; root: string; initialAgent?: string }
 type Page = "project" | "agenten" | "wissen" | "heute" | "welt";
 
@@ -159,36 +159,36 @@ export function App() {
   const handle = () => (activeId ? handles.current[activeId] : null);
 
   const remember = (r: string, isDraft: boolean) => {
-    const next = [{ path: r, name: isDraft ? "Neues Projekt" : folderName(r), draft: isDraft }, ...loadRecent().filter((x) => x.path !== r)].slice(0, 10);
+    const next = [{ path: r, name: isDraft ? "Neues Projekt" : folderName(r), draft: isDraft, at: Date.now() }, ...loadRecent().filter((x) => x.path !== r)].slice(0, 10);
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
     setRecent(next);
   };
   const persistOpen = (list: OpenProject[]) => saveOpenProjects(list.map((p) => p.root));
 
-  /** Projekt öffnen oder, wenn es schon offen ist, nach vorne holen */
-  const openPath = async (dir: string, newProject: boolean, wanted = "") => {
+  /** Projekt öffnen oder, wenn es schon offen ist, nach vorne holen. Gibt den Ordner zurück, oder wirft. */
+  const openRoot = async (dir: string, newProject: boolean, wanted = ""): Promise<string> => {
     // Wurde vorher ein Agent angeklickt (ohne offenes Projekt), öffnet sich sein Chat im gewählten Projekt
     const agent = wanted || pendingAgent;
     setPendingAgent("");
-    try {
-      const r = await invoke<string>("set_root", { path: dir });
-      if (newProject) localStorage.setItem(`lenzo.new:${r}`, "1");
-      const isDraft = await invoke<boolean>("is_draft", { path: r }).catch(() => false);
-      remember(r, isDraft);
-      setTeams((t) => ({ ...t, [r]: loadTeam(r) }));
-      const existing = projects.find((p) => p.root === r);
-      if (existing) {
-        setActiveId(existing.id);
-        if (agent) handles.current[existing.id]?.openChat(agent);
-      } else {
-        const p = { id: newId(), root: r, initialAgent: agent || undefined };
-        setProjects((list) => { const next = [...list, p]; persistOpen(next); return next; });
-        setActiveId(p.id);
-      }
-      setPage("project");
-      setError("");
-    } catch (e) { fail(e); }
+    const r = await invoke<string>("set_root", { path: dir });
+    if (newProject) localStorage.setItem(`lenzo.new:${r}`, "1");
+    const isDraft = await invoke<boolean>("is_draft", { path: r }).catch(() => false);
+    remember(r, isDraft);
+    setTeams((t) => ({ ...t, [r]: loadTeam(r) }));
+    const existing = projects.find((p) => p.root === r);
+    if (existing) {
+      setActiveId(existing.id);
+      if (agent) handles.current[existing.id]?.openChat(agent);
+    } else {
+      const p = { id: newId(), root: r, initialAgent: agent || undefined };
+      setProjects((list) => { const next = [...list, p]; persistOpen(next); return next; });
+      setActiveId(p.id);
+    }
+    setPage("project");
+    setError("");
+    return r;
   };
+  const openPath = async (dir: string, newProject: boolean, wanted = "") => { try { await openRoot(dir, newProject, wanted); } catch (e) { fail(e); } };
   const activate = (p: OpenProject) => {
     setActiveId(p.id);
     setPage("project");
@@ -365,6 +365,8 @@ export function App() {
   tgRef.current = { projects, activeId, snaps, profiles, inbox };
   useTelegram({
     inbox: () => tgRef.current.inbox,
+    known: () => recent.filter((r) => !projects.some((p) => p.root === r.path)).map((r) => ({ path: r.path, name: r.draft ? t("Neues Projekt") : r.name, at: r.at })),
+    open: (path) => openRoot(path, false),
     projects: () => tgRef.current.projects.flatMap((p) => {
       const handle = handles.current[p.id], sn = tgRef.current.snaps[p.id];
       return handle ? [{

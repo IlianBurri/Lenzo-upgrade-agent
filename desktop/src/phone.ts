@@ -7,8 +7,10 @@
 // - Ist unklar, ob ein Text eine Antwort oder ein neuer Auftrag ist, fragt Lenzo nach, statt zu raten.
 // - Übernommen wird nur mit deinem Knopfdruck, und nur genau der Stand, den die Nachricht zeigte.
 import type { ChatLink, Checked } from "./chatLink";
+import type { Files } from "./board";
 import type { ChatStatus } from "./chatStatus";
 import type { InboxItem } from "./inbox";
+import type { Job } from "./job-store";
 import { optionsOf, withoutOptions } from "./question";
 import { parseCommand, type RemoteDone, type RemoteEvent } from "./remote";
 import { planDone, type By, type Plan } from "./start";
@@ -36,6 +38,12 @@ export interface PhoneHandle {
   planChange(id: string, wish: string): Promise<Plan | "alt" | null>;
   /** Chat eines Agenten laden, ohne ihn zu zeigen */
   wake(agentId: string): void;
+  /** Board ändern (gibt danach alle Karten zurück) und eine Karte an einen Agenten geben */
+  board(change: (files: Files) => Files): Promise<Files>;
+  giveCard(name: string, agentName: string): void;
+  /** Zeitpläne ändern, und einen gleich laufen lassen */
+  jobs(change: (jobs: Job[]) => Job[]): Promise<Job[]>;
+  runJob(job: Job): Promise<void>;
 }
 export interface PhoneProject { root: string; name: string; active: boolean; locked: boolean; agents: { id: string; name: string; status: ChatStatus }[]; handle: PhoneHandle }
 

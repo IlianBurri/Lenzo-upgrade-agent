@@ -9,7 +9,7 @@ import { readTest, type TestRun } from "./tester";
 import { t as tr } from "./i18n";
 
 export interface Clue { name: string; hash: string; text: string | null }
-interface Clues { now: Clue[]; before: Clue[]; /** Seite, die sich ohne Startbefehl ansehen lässt (phonePicture.ts) */ page?: string | null }
+export interface Clues { now: Clue[]; before: Clue[]; /** Seite, die sich ohne Startbefehl ansehen lässt (phonePicture.ts) */ page?: string | null }
 interface CheckRun { code: number | null; timed_out: boolean; stdout: string; stderr: string; seconds: number }
 
 /** tests = echte Tests; typen und bauen sind ein Ersatz, wenn es keine gibt; eigen = von dir eingetragen */

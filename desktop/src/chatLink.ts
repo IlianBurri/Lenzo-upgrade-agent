@@ -2,7 +2,7 @@
 // er geladen ist, und führt es genauso aus wie ein Klick auf seine Karte: gleiche Nacharbeit, gleiche Einträge im Verlauf.
 import type { CopyChanges } from "./workCopy";
 import type { Check } from "./proof";
-import type { LiveRow } from "./phoneLine";
+import type { ChatSettings, LiveRow, Sight } from "./phoneLine";
 
 export type Taken = { state: "ok"; files: number } | { state: "alt" | "weg" | "arbeitet" } | { state: "konflikt"; files: string[] };
 /** Ergebnis einer Prüfung in Worten. `why`: was der Befehl bei einem Rot gemeldet hat. */
@@ -21,6 +21,12 @@ export interface ChatLink {
   recent(): string[];
   /** Alle Schritte seit deinem letzten Auftrag, fürs Handy */
   live(): LiveRow[];
+  /** Was davor war, das Neuste zuletzt */
+  history(back: number): Pick<Extract<Sight, { k: "chat" }>, "rows" | "more">;
+  last(): { text: string; at: number } | null;
+  settings(): ChatSettings;
+  /** Leerer Text: gemacht. Sonst der Grund, warum nicht. */
+  set(v: { model?: string; effort?: string; plan?: boolean }): string;
 }
 const links = new Map<string, ChatLink>();
 const key = (root: string, agent: string) => `${agent}\n${root}`;

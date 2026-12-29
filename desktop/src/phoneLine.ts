@@ -152,7 +152,8 @@ export type View =
   | { k: "plan"; project: string; order: string; steps: { name: string; title: string; after: number[] }[] }
   | { k: "fertig"; name: string; project: string; ok: boolean; text: string; files: FileLine[]; check: { title: string; red: boolean; good?: boolean; asks: boolean } | null; task: string; open: string[]; warn: string; next: string };
 export interface Card { id: string; at: number; key: string; to: string; root: string; agent: string; text: string; rows: [string, string][][]; view: View | null }
-export interface StandAgent { root: string; id: string; name: string; face: Face; status: string; step: string; since: number }
+export interface StandAgent { root: string; id: string; name: string; face: Face; status: string; step: string; since: number;
+  /** Letzte Nachricht im Chat. Fehlt bei einem älteren Lenzo. */ last?: { text: string; at: number } | null }
 export interface StandPlan { root: string; id: string; started: boolean; steps: { name: string; title: string; after: number[]; state: string; red: boolean }[] }
 export interface Stand {
   lang: string; here: string; at: number; battery: { percent: number; discharging: boolean } | null;
@@ -162,6 +163,10 @@ export interface Stand {
   done: [string, string][];
   /** Öffentlicher Schlüssel für Mitteilungen, und ob sie eingerichtet sind */
   push: string; pushOn: boolean;
+  /** Zuletzt offene Projekte, die gerade zu sind. `at` fehlt bei Einträgen von früher. */
+  recent?: { path: string; name: string; at?: number }[];
+  /** Was dieses Lenzo fürs Handy kann. Fehlt es, ist Lenzo älter als die Seite: dann gibt es nur Start und Chats. Ab 2 öffnet es auch Projekte. */
+  can?: number;
 }
 export interface LiveRow { key: string; type: "step" | "text"; title: string; meta: string; state: string; why: string; peek: string; lines: string; out: string; command: string; added: number; removed: number }
 export interface Live { root: string; agent: string; rows: LiveRow[]; at: number }
@@ -169,16 +174,72 @@ export interface DiffView { text: string; cut: boolean; error?: string }
 /** Fach-Inhalt mit laufender Nummer: ein alter Stand kann einen neueren nicht ersetzen */
 export interface Numbered<T> { n: number; v: T }
 
+// ---------- Ansichten ----------
+/** Was das Handy gerade zeigen will. Lenzo antwortet in einem einzigen Fach («sicht») und hält es frisch, solange jemand hinschaut. */
+export type Ask =
+  | { k: "chat"; root: string; agent: string; /** So viele Zeilen vor deinem letzten Auftrag */ back: number }
+  | { k: "aufgaben" | "projekt" | "git" | "plan" | "gedaechtnis" | "verlauf"; root: string }
+  | { k: "ordner" | "datei"; root: string; path: string }
+  | { k: "suche"; root: string; text: string };
+export interface Choice { id: string; label: string; note?: string }
+export interface ChatSettings { model: string; models: Choice[]; effort: string; efforts: Choice[]; plan: boolean; perms: { label: string; level: string }[]; busy: boolean }
+export interface TaskCard { name: string; id: string; title: string; status: string; priority: string; who: string; idea: boolean; stand: string; body: string; /** Darf sie nach «Erledigt»? */ done: boolean }
+export interface TaskJob { id: string; title: string; prompt: string; schedule: string; time: string; weekday: number; agent: string; paused: boolean; next: number }
+/** Bild der Projektseite. frage: dieser Befehl braucht zuerst deine Erlaubnis. */
+export type PageState = { state: "bereit" | "nichts" } | { state: "frage"; key: string; command: string };
+export type Sight =
+  | { k: "chat"; rows: (LiveRow | (Omit<LiveRow, "type"> & { type: "me" }))[]; more: boolean; set: ChatSettings | null }
+  | { k: "aufgaben"; cards: TaskCard[]; jobs: TaskJob[]; agents: { id: string; name: string }[] }
+  | { k: "projekt"; git: { files: number; added: number; removed: number; branch: string } | null; page: PageState; plan: boolean; business: boolean; memory: number; log: number }
+  | { k: "git"; repo: boolean; state: string; branch: string; /** Hier lädt Lenzo nie direkt hoch, es legt zuerst einen Branch an */ main: boolean; remote: boolean; ahead: number; files: FileLine[]; own: number; secret: string[]; text: string; cut: boolean }
+  | { k: "ordner"; list: { name: string; dir: boolean }[] }
+  | { k: "datei"; text: string; cut: boolean }
+  | { k: "suche"; hits: { path: string; line: number; text: string }[]; cut: boolean }
+  | { k: "plan"; plan: string; business: string }
+  | { k: "gedaechtnis"; list: { id: string; text: string; by: string; at: string; fix: boolean }[] }
+  | { k: "verlauf"; list: { at: string; name: string; what: string; kind: string; text: string }[] }
+  | { k: "fehler"; text: string };
+export const askKey = (a: Ask) => JSON.stringify(Object.entries(a).sort(([x], [y]) => (x < y ? -1 : 1)));
+
+/** Manche Antworten sind Text zum Einsetzen (Diktat, Vorschlag) und keine Meldung. Das Zeichen davor kommt in keinem Text vor. */
+const TEXT = "\u0002";
+export const asText = (text: string) => TEXT + text;
+export const textIn = (answer: string) => (answer.startsWith(TEXT) ? answer.slice(1) : null);
+/** Antwort auf etwas, das länger dauert: angekommen, das Ergebnis folgt */
+export const LATER = "\u0003";
+/** Fach für das Bild der Projektseite: kurz und nur aus Zeichen, die der Vermittler erlaubt */
+export function pageSlot(root: string): string { let h = 2166136261; for (const c of root) h = Math.imul(h ^ c.codePointAt(0)!, 16777619); return `seite-${(h >>> 0).toString(36)}`; }
+/** Grösstes Foto als Text (Data-URL), damit es versiegelt noch durch den Vermittler passt */
+export const MAX_PHOTO = 150_000;
+/** Grösster versiegelter Auftrag. Der Vermittler schliesst bei 256 KB die Verbindung. */
+export const MAX_CMD = 250_000;
+
 export type Cmd =
   | { k: "hallo"; name: string }
-  | { k: "auftrag"; root: string; text: string }
-  | { k: "agent"; root: string; agent: string; text: string }
-  | { k: "antwort"; to: string; text: string }
+  | { k: "auftrag"; root: string; text: string; photos?: string[] }
+  | { k: "agent"; root: string; agent: string; text: string; photos?: string[] }
+  | { k: "antwort"; to: string; text: string; /** Nur mit Fotos nötig */ root?: string; photos?: string[] }
   | { k: "knopf"; data: string }
   | { k: "stopp"; root: string; agent: string }
   | { k: "projekt"; root: string }
+  /** Ein Projekt aus `recent` auf dem Laptop öffnen */
+  | { k: "oeffnen"; path: string }
   | { k: "gesehen"; card: string }
   | { k: "diff"; act: string }
   | { k: "push"; sub: { endpoint: string; p256dh: string; auth: string } | null }
+  | { k: "karte"; root: string; do: "neu"; text: string; agent: string }
+  | { k: "karte"; root: string; do: "status"; name: string; status: string }
+  | { k: "karte"; root: string; do: "geben"; name: string; agent: string }
+  | { k: "zeitplan"; root: string; do: "neu"; text: string; schedule: "täglich" | "wöchentlich"; time: string; weekday: number; agent: string }
+  | { k: "zeitplan"; root: string; do: "start" | "pause" | "weiter" | "weg"; id: string }
+  | { k: "merken"; root: string; do: "neu"; text: string }
+  | { k: "merken"; root: string; do: "weg"; id: string }
+  | { k: "einstellen"; root: string; agent: string; model?: string; effort?: string; plan?: boolean }
+  /** Nur genau der Stand, den das Handy zeigte. `branch`: so heisst der neue, wenn das Projekt auf main ist. */
+  | { k: "git"; root: string; do: "speichern" | "hochladen" | "pr"; state: string; message: string; branch: string }
+  | { k: "vorschlag"; root: string; state: string }
+  | { k: "seite"; root: string; allow?: string }
+  /** Diktat in Stücken, nie gespeichert. µ-law, 16 kHz, Base64. */
+  | { k: "sprache"; id: string; i: number; of: number; data: string }
   | { k: "weg" };
-export interface Hey { look: { root: string; agent: string } | null }
+export interface Hey { look: { root: string; agent: string } | null; ask?: Ask | null }

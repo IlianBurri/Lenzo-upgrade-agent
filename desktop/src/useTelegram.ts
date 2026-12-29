@@ -5,7 +5,9 @@ import { invoke } from "./invoke";
 import { listen } from "@tauri-apps/api/event";
 import { announceNote, buttonData, onRemote, parseButton, resolveRemote } from "./remote";
 import { createPhone, pieces, type PhoneDeps, type PhoneProject } from "./phone";
-import { canShoot, shoot, showOn } from "./phonePicture";
+import { canShoot, pageState, shoot, shootPage, showOn } from "./phonePicture";
+import { createViews } from "./phoneViews";
+import { listChats } from "./chatStore";
 import { createHub, type Hub } from "./phoneHub";
 import { hubNow, setHub } from "./hubStore";
 import { smaller } from "./shrink";
@@ -29,7 +31,7 @@ interface Incoming { kind: string; text?: string; to?: string; data?: string; ca
 /** So lange wartet Telegram auf die Antwort zu einem Knopf, dann dreht er sich nicht mehr */
 const PRESS_MAX = 2500;
 
-export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => InboxItem[] }) {
+export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => InboxItem[]; known: () => { path: string; name: string; at?: number }[]; open: (path: string) => Promise<string> }) {
   const ref = useRef(h);
   ref.current = h;
 
@@ -62,12 +64,26 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     });
     const approve = (data: string) => { const b = parseButton(data); return b && (!resolveRemote(b.id, b.allow) ? t("Schon entschieden oder abgelaufen.") : b.allow ? t("Erlaubt") : t("Abgelehnt")); };
     let power: Battery | null = null;
+    // Chats, die gerade nicht geladen sind: wenigstens Titel und Zeit, ab und zu nachgeschaut
+    const old = new Map<string, { until: number; v: { text: string; at: number } | null }>();
+    const last = async (root: string, agent: string) => {
+      const l = (await chatLink(root, agent))?.last();
+      if (l) return l;
+      const key = `${agent}\n${root}`, kept = old.get(key);
+      if (kept && kept.until > Date.now()) return kept.v;
+      const c = (await listChats(root, agent).catch(() => []))[0], v = c ? { text: c.title, at: c.at } : null;
+      old.set(key, { until: Date.now() + 60_000, v });
+      return v;
+    };
     const hub: Hub = createHub({
       store: localStorage, phone, approve,
       secret: { get: (room) => invoke("team_secret_get", { room }), save: (room, value) => invoke("team_secret_save", { room, value }), drop: (room) => invoke("team_secret_delete", { room }) },
       projects: () => ref.current.projects(),
+      known: () => ref.current.known(), open: (path) => ref.current.open(path),
       recent: async (root, agent) => (await chatLink(root, agent))?.recent() ?? [],
       live: async (root, agent) => (await chatLink(root, agent))?.live() ?? [],
+      last,
+      views: createViews({ invoke, projects: () => ref.current.projects(), link: chatLink, page: { state: pageState, shoot: shootPage }, clean: redact }),
       battery: () => power,
       face: (name) => { const c = profileByName(name)?.avatar; return { seed: `${name}|${c?.icon ?? ""}`, color: resolveAvatar(name, c).color }; },
       lang: getLang,
