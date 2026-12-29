@@ -62,7 +62,9 @@ function Datenschutz() {
       <ul>
         <li>dein KI-Anbieter, etwa Claude Code (Anthropic) oder Codex (OpenAI), mit deinem eigenen Konto,</li>
         <li>GitHub, wenn du dich dort anmeldest, und GitHub Releases für Updates der Desktop-App,</li>
-        <li>Telegram, Discord, Slack und andere Werkzeuge, wenn du sie verbindest.</li>
+        <li>Telegram, Discord, Slack und andere Werkzeuge, wenn du sie verbindest,</li>
+        <li>die Adresse für dein Handy, wenn du eines verbindest. Die Inhalte sind zwischen Handy und Rechner verschlüsselt.
+          Wer den Server unter dieser Adresse betreibt, sieht nur, dass sich zwei Geräte verbinden, wann, wie viel und von welcher IP-Adresse.</li>
       </ul>
       <p>Dabei gelten die Datenschutzbestimmungen dieser Dienste. Lenzo sieht davon nichts.</p>
 

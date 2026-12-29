@@ -1,9 +1,10 @@
 // Bausteine der Startseite: Logo und Linien-Symbole.
 
 /** Lenzo-Zeichen: Gedanke und Bausteine in Textfarbe, der fliegende Baustein blau */
-export function Mark({ size = 22 }: { size?: number }) {
+/** `think`: die Bausteine fallen einzeln an ihren Platz, wie in der App, solange ein Agent arbeitet */
+export function Mark({ size = 22, think = false }: { size?: number; think?: boolean }) {
   return (
-    <svg className="lz-mark" width={size} height={size} viewBox="7 5 50 50" aria-hidden="true">
+    <svg className={`lz-mark${think ? " is-thinking" : ""}`} width={size} height={size} viewBox="7 5 50 50" aria-hidden="true">
       <path d="M30.5 47H21C9.5 47 8.5 31 17.5 29 15.5 17.5 29.5 12.5 30.5 21.5Z" fill="currentColor" />
       <rect x="34" y="22" width="7" height="7" rx="1.54" fill="currentColor" />
       <rect x="42" y="22" width="7" height="7" rx="1.54" fill="currentColor" />

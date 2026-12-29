@@ -26,6 +26,12 @@ Läuft mit deinem eigenen Abo von Claude Code oder Codex. Lenzo speichert keine 
 - **Jeder Agent in eigener Arbeitskopie.** Agenten arbeiten in eigenen Git-Worktrees und überschreiben sich
   nichts. Du siehst den Vergleich und übernimmst ganz oder gar nicht. Bei einem Konflikt bleibt dein Projekt unberührt.
 - **Geprüftes Ergebnis.** Ist ein Agent fertig, führt Lenzo die Tests selbst aus, statt dem Agenten zu glauben.
+- **Ein Feld, jeder Schritt sichtbar.** In der Desktop-App schreibst du, was du willst. Lenzo wählt den Agenten oder
+  schlägt einen Plan vor, und jeden Schritt kannst du öffnen und nachlesen.
+- **Ausprobieren vor dem Übernehmen.** Starte die App aus der Kopie des Agenten, oder lass einen anderen Agenten
+  sie durchklicken, mit einem Bild zu jedem Schritt.
+- **Vom Handy aus weiterbauen.** Eine Seite im Browser verbindet dein Handy verschlüsselt mit Lenzo auf dem Laptop. Den
+  kleinen Vermittler dafür betreibst du im Moment selbst: [so geht es](desktop/relay/README.md#handy-seite).
 - **Skills und Gedächtnis.** Anleitungen im offenen Format `SKILL.md` und Notizen pro Projekt gehen in jede
   Sitzung. Agenten schlagen neue Skills vor, gespeichert wird erst nach deinem OK.
 - **Dein Abo, deine Daten.** Claude Code und Codex laufen mit deinem eigenen Konto auf deinem Rechner.

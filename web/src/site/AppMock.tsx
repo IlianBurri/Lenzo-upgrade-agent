@@ -3,7 +3,7 @@
 // Projekt, Agenten und Auftrag sind ein Beispiel. Die Ausschnitte in den Karten spielen kleine Szenen ab (useScene).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Copy, MockKind } from "./copy";
-import { Icon } from "./mock";
+import { Icon, Mark as Logo } from "./mock";
 
 type Ui = Copy["ui"];
 
@@ -204,9 +204,106 @@ function Inbox({ ui }: { ui: Ui }) {
   );
 }
 
+/** Das Handy: eine Frage kommt, du tippst auf eine Antwort, Mila macht weiter */
+function Phone({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(5, 1, 1700);
+  return (
+    <div className="mk-phone" aria-hidden="true" ref={ref}>
+      <div className="mk-phone__top"><Logo size={26} /><span><b>shop</b><small><i />{ui.pOn}</small></span></div>
+      {step < 3
+        ? <div className="mk-phone__ask"><span className="mk-who"><Avatar name="Mila" size={22} />{ui.pAsk}</span><p>{ui.pQ}</p><b className={step === 2 ? "is-pressed" : ""}>{ui.pA1}</b><b>{ui.pA2}</b></div>
+        : <div className="mk-phone__sent"><Logo size={44} think /><p>{ui.pSent}</p></div>}
+      <small className="mk-phone__label">{ui.pBusy}</small>
+      <div className="mk-phone__row"><Avatar name="Tom" size={26} /><span><b>Tom</b><small>{ui.pTest}</small></span><Logo size={22} think /></div>
+      <div className="mk-phone__foot"><Icon name="plus" size={16} /><span>{ui.pField}</span><span className="mk-send"><Icon name="up" size={14} /></span></div>
+    </div>
+  );
+}
+
+/** Ein Satz wird zu drei Aufgaben, du startest den Plan */
+function Plan({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(6, 3);
+  return (
+    <div className="mk-part" aria-hidden="true" ref={ref}>
+      <p className="mk-ask"><span key={step >= 1 ? "a" : "b"} className={step === 1 ? "mk-type" : step === 0 ? "mk-type is-empty" : ""}>{ui.planAsk}</span></p>
+      <div className={`mk-list mk-step${show(step >= 2)}`}>
+        <b className="mk-list__head">{ui.planHead}</b>
+        {([["Mila", ui.plan1, ui.planNow], ["Tom", ui.plan2, ui.planAfter.replace("{n}", "1")], ["Rita", ui.plan3, ui.planAfter.replace("{n}", "2")]] as const).map(([who, title, when]) => (
+          <div key={who} className="mk-list__row"><Avatar name={who} size={22} /><span><b>{title}</b><small>{who}, {when}</small></span></div>
+        ))}
+        <div className="mk-change__actions">
+          {step >= 5 ? <span className="mk-allowed"><Icon name="check" size={13} />{ui.planRuns}</span>
+            : <span className={`mk-btn mk-btn--primary${step === 3 ? " is-cue" : ""}${step === 4 ? " is-pressed" : ""}`}>{ui.planGo}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Schritte eines Agenten, der letzte ist offen und zeigt die Ausgabe */
+function Steps({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(6, 4, 1300);
+  const row = (at: number, title: string, note: ReactNode) => (
+    <div className={`mk-list__row mk-step${show(step >= at)}`}><Icon name="check" size={14} /><span>{title}</span><small>{note}</small></div>
+  );
+  return (
+    <div className="mk-part" aria-hidden="true" ref={ref}>
+      <div className="mk-list mk-list--steps">
+        <span className="mk-who"><Avatar name="Mila" />Mila</span>
+        {row(1, ui.s1, ui.s1n)}
+        {row(2, ui.s2, <><ins>+3</ins> <del>−0</del></>)}
+        {row(3, ui.s3, ui.s3n)}
+        <pre className={`mk-diff mk-step${show(step >= 4)}`}><span>$ npm test</span>{"\n"}{ui.s3out}</pre>
+      </div>
+    </div>
+  );
+}
+
+/** Ein anderer Agent testet: Schritt für Schritt mit kleinem Bild, der Fehler geht zurück an Mila */
+function Test({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(6, 4, 1300);
+  return (
+    <div className="mk-part" aria-hidden="true" ref={ref}>
+      <div className="mk-list mk-list--test">
+        <span className="mk-who"><Avatar name="Tom" />{ui.tWho}</span>
+        {([[1, ui.t1, "", true], [2, ui.t2, ui.t2n, false], [3, ui.t3, "", true]] as const).map(([at, title, note, ok]) => (
+          <div key={at} className={`mk-list__row mk-step${show(step >= at)}`}>
+            <i className={`mk-shot${ok ? "" : " is-blank"}${at === 3 ? " is-small" : ""}`} /><span><b>{title}</b>{note && <small>{note}</small>}</span>
+            <em className={`mk-mark mk-mark--${ok ? "fertig" : "fehler"}`}><i />{ok ? ui.tOk : ui.tBad}</em>
+          </div>
+        ))}
+        <div className={`mk-change__actions mk-step${show(step >= 4)}`}><span className={`mk-btn${step === 5 ? " mk-btn--primary is-pressed" : ""}`}>{ui.tFix}</span></div>
+      </div>
+    </div>
+  );
+}
+
+/** Businessplan: Punkte füllen sich, eine Annahme wird auf dem Board getestet */
+function Business({ ui }: { ui: Ui }) {
+  const [ref, step] = useScene(5, 3);
+  const n = Math.min(7 + step, 9);
+  return (
+    <div className="mk-part" aria-hidden="true" ref={ref}>
+      <div className="mk-list">
+        <b className="mk-list__head">{ui.bTitle}<small>{ui.bCount.replace("{n}", String(n))}</small></b>
+        <span className="mk-meter"><i style={{ width: `${n * 10}%` }} /></span>
+        {([[ui.b1, ui.bOk, "fertig"], [ui.b2, step >= 1 ? ui.bOk : "…", "fertig"], [ui.b3, step >= 4 ? ui.bTested : ui.bBoard, step >= 4 ? "fertig" : "frage"]] as const).map(([name, state, kind]) => (
+          <div key={name} className="mk-list__row"><span><b>{name}</b></span><em className={`mk-mark mk-mark--${kind}`}><i />{state}</em></div>
+        ))}
+        <div className="mk-change__actions"><span className="mk-btn">{ui.bPdf}</span></div>
+      </div>
+    </div>
+  );
+}
+
 export function MockPart({ kind, ui }: { kind: MockKind; ui: Ui }) {
   if (kind === "handover") return <Handover ui={ui} />;
   if (kind === "approval") return <Approval ui={ui} />;
   if (kind === "copy") return <Copy ui={ui} />;
+  if (kind === "phone") return <Phone ui={ui} />;
+  if (kind === "plan") return <Plan ui={ui} />;
+  if (kind === "steps") return <Steps ui={ui} />;
+  if (kind === "test") return <Test ui={ui} />;
+  if (kind === "business") return <Business ui={ui} />;
   return <Inbox ui={ui} />;
 }

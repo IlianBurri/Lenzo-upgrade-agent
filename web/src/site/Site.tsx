@@ -1,5 +1,5 @@
 // Die Startseite von Lenzo. Englisch unter /, Deutsch unter /de, Chinesisch unter /zh. Schlicht wie DeepSeek Harness:
-// Leiste, Titel links mit App-Fenster rechts, vier Karten, Was ist Lenzo, Loslegen, Fragen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
+// Leiste, Titel links mit App-Fenster rechts, vier Karten, Handy mit vier Karten, Was ist Lenzo, Loslegen, Fragen, Open Source. Texte aus copy.ts, die App-Ausschnitte sind
 // gebaut (AppMock.tsx), nicht fotografiert. Dunkel ist Standard. Licht nur hinter dem Titel, Glas in der Leiste und im App-Fenster davor.
 import { useEffect, useState } from "react";
 import { AppWindow, MockPart } from "./AppMock";
@@ -133,6 +133,29 @@ export function Site({ lang }: { lang: Lang }) {
             <h2 id="lz-features-title" className="lz-title" data-reveal>{c.features.title}</h2>
             <div className="lz-cards">
               {c.features.items.map((f) => (
+                <article key={f.title} className="lz-card" data-reveal>
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                  <div className="lz-card__shot"><MockPart kind={f.ui} ui={c.ui} /></div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lz-section lz-more" aria-labelledby="lz-more-title">
+          <div className="lz-wrap">
+            <h2 id="lz-more-title" className="lz-title" data-reveal>{c.more.title}</h2>
+            <div className="lz-cards">
+              <article className="lz-card lz-card--phone" data-reveal>
+                <div>
+                  <h3>{c.more.phone.title}</h3>
+                  <p>{c.more.phone.text}</p>
+                  <p className="lz-card__note">{c.more.phone.note}</p>
+                </div>
+                <MockPart kind="phone" ui={c.ui} />
+              </article>
+              {c.more.items.map((f) => (
                 <article key={f.title} className="lz-card" data-reveal>
                   <h3>{f.title}</h3>
                   <p>{f.text}</p>

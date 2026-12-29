@@ -10,4 +10,4 @@ export const OPERATOR = {
 };
 
 /** Stand der Texte, bei Änderungen anpassen */
-export const LEGAL_DATE = "23. Dezember 2026";
+export const LEGAL_DATE = "29. Dezember 2026";
