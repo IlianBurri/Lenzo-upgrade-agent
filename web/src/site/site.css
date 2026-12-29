@@ -1245,6 +1245,320 @@ body {
   margin-top: 8px;
 }
 
+/* Das Handy: breite Karte, links der Text, rechts das Gerät, unten angeschnitten */
+.lz-card--phone {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.lz-card--phone > div:first-child {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  max-width: 440px;
+  padding-bottom: 32px;
+}
+
+.lz-card--phone h3 {
+  font-size: clamp(22px, 2.6vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.lz-card .lz-card__note {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+
+.mk-phone {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  justify-self: center;
+  width: min(100%, 310px);
+  height: 460px;
+  padding: 24px 14px 0;
+  overflow: hidden;
+  border: 1px solid var(--lz-line-strong);
+  border-bottom: 0;
+  border-radius: 40px 40px 0 0;
+  background: var(--lz-bg);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.mk-phone__top,
+.mk-phone__row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.mk-phone__top {
+  padding: 0 6px 4px;
+}
+
+.mk-phone__top b {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mk-phone__top span,
+.mk-phone__row span:not(.mk-avatar) {
+  display: grid;
+  flex: 1;
+}
+
+.mk-phone small {
+  color: var(--lz-muted);
+  font-size: 12px;
+}
+
+.mk-phone__top small i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--lz-ok);
+}
+
+.mk-phone__ask,
+.mk-phone__sent {
+  display: grid;
+  gap: 8px;
+  height: 214px;
+  padding: 14px;
+  border-radius: 24px;
+}
+
+/* Die Frage ist wie in der App hell auf dunkel, und umgekehrt */
+.mk-phone__ask {
+  align-content: start;
+  background: var(--lz-button);
+  color: var(--lz-on-button);
+}
+
+.mk-phone__ask .mk-who {
+  color: inherit;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.lz-card .mk-phone__ask p {
+  min-height: 48px;
+  color: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.mk-phone__ask > b {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--lz-on-button) 8%, transparent);
+  font-weight: 510;
+  transition: background 200ms;
+}
+
+.mk-phone__ask > b.is-pressed {
+  background: color-mix(in oklab, var(--lz-on-button) 24%, transparent);
+}
+
+.mk-phone__sent {
+  place-content: center;
+  justify-items: center;
+  background: var(--lz-surface);
+}
+
+.lz-card .mk-phone__sent p {
+  color: var(--lz-text);
+  font-weight: 510;
+}
+
+.mk-phone__label {
+  padding: 2px 8px 0;
+}
+
+.mk-phone__row {
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: var(--lz-surface-2);
+}
+
+.mk-phone__row b {
+  font-weight: 600;
+}
+
+.mk-phone__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 7px 7px 14px;
+  border-radius: 24px;
+  background: var(--lz-surface-2);
+  color: var(--lz-muted);
+}
+
+.mk-phone__foot span:first-of-type {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Denken: die Bausteine des Zeichens fallen einzeln an ihren Platz */
+.lz-mark.is-thinking {
+  flex: none;
+  overflow: visible;
+}
+
+.is-thinking rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mk-fall 2.6s cubic-bezier(0.2, 0.9, 0.3, 1) infinite both;
+}
+
+.is-thinking rect:nth-of-type(2) { animation-delay: 0.13s; }
+.is-thinking rect:nth-of-type(3) { animation-delay: 0.26s; }
+.is-thinking rect:nth-of-type(4) { animation-delay: 0.39s; }
+.is-thinking rect:nth-of-type(5) { animation-delay: 0.52s; }
+.is-thinking rect:nth-of-type(6) { animation-delay: 0.65s; }
+.is-thinking rect:nth-of-type(7) { animation-delay: 0.78s; }
+.is-thinking rect:nth-of-type(8) { animation-delay: 0.91s; }
+
+@keyframes mk-fall {
+  0% { opacity: 0; translate: 7px -13px; scale: 0.6; }
+  16%, 66% { opacity: 1; translate: none; scale: none; }
+  84%, 100% { opacity: 0; translate: 3px 3px; scale: 0.5; }
+}
+
+/* Listen in den Karten: Plan, Schritte, Test, Businessplan */
+.lz-card .mk-ask {
+  padding: 10px 14px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 999px;
+  color: var(--lz-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mk-list {
+  overflow: hidden;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 10px;
+  background: var(--lz-bg);
+}
+
+.mk-list > .mk-who,
+.mk-list__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--lz-text);
+  font-weight: 510;
+}
+
+.mk-list__head small {
+  margin-left: auto;
+}
+
+.mk-list small {
+  color: var(--lz-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.mk-list__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--lz-line);
+}
+
+.mk-list__row > span:not(.mk-avatar) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  color: var(--lz-text-2);
+}
+
+.mk-list__row b {
+  color: var(--lz-text);
+  font-weight: 510;
+}
+
+.mk-list__row > svg,
+.mk-list ins {
+  flex: none;
+  color: #3fb27f;
+  text-decoration: none;
+}
+
+.mk-list del {
+  color: #e5655f;
+  text-decoration: none;
+}
+
+.mk-mark--fehler {
+  color: #e5655f;
+}
+
+.mk-mark--fehler i {
+  background: currentColor;
+}
+
+/* Das kleine Bild zu jedem Testschritt */
+.mk-shot {
+  flex: none;
+  width: 40px;
+  height: 28px;
+  border: 1px solid var(--lz-line-strong);
+  border-radius: 5px;
+  background:
+    linear-gradient(var(--lz-text-2) 0 0) 6px 6px / 14px 3px no-repeat,
+    linear-gradient(var(--lz-muted) 0 0) 6px 12px / 26px 2px no-repeat,
+    linear-gradient(var(--lz-spark) 0 0) 6px 18px / 12px 4px no-repeat,
+    var(--lz-surface-2);
+}
+
+.mk-shot.is-blank {
+  background: var(--lz-surface-2);
+}
+
+.mk-shot.is-small {
+  width: 18px;
+  margin: 0 11px;
+  background:
+    linear-gradient(var(--lz-text-2) 0 0) 3px 5px / 8px 3px no-repeat,
+    linear-gradient(var(--lz-spark) 0 0) 3px 18px / 10px 4px no-repeat,
+    var(--lz-surface-2);
+}
+
+.mk-meter {
+  display: block;
+  height: 4px;
+  margin: 0 12px 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--lz-surface-2);
+}
+
+.mk-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lz-ok);
+  transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* Einzeiler zum Installieren: Mono auf einer ruhigen Fläche, rechts der Knopf zum Kopieren */
 .lz-install {
   grid-template-columns: minmax(0, 1fr);
@@ -1570,6 +1884,11 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .lz-card--phone {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
   .lz-hero {
     padding: 80px 0 64px;
   }
@@ -1622,6 +1941,10 @@ body {
     padding: 24px 20px;
   }
 
+  .lz-card--phone {
+    padding-bottom: 0;
+  }
+
   /* Der Installationsbefehl bricht um, damit man ihn ganz liest und nicht seitwärts schieben muss */
   .lz-install__line code {
     overflow-x: visible;
@@ -1640,6 +1963,7 @@ body {
   .mk-dots,
   .mk-type,
   .mk-count,
+  .is-thinking rect,
   .mk-mark--arbeitet i {
     animation: none;
   }

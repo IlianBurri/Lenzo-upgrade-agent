@@ -26,6 +26,12 @@ Runs on your own Claude Code or Codex subscription. Lenzo stores no keys.
 - **Each agent in its own working copy.** Agents work in their own Git worktrees and never overwrite each other.
   You see the diff and take all of it or nothing. If there is a conflict, your project stays untouched.
 - **Checked results.** When an agent is done, Lenzo runs the tests itself instead of taking the agent's word for it.
+- **One field, every step in view.** In the desktop app you write what you want. Lenzo picks the agent or suggests a plan,
+  and you can open and read every step.
+- **Try it before you take it over.** Start the app from the agent's copy, or let another agent click through it, with a
+  picture for every step.
+- **Keep building from your phone.** A page in the browser connects your phone to Lenzo on your laptop, encrypted. For now
+  you run the small relay yourself: [how it works (German)](desktop/relay/README.md#handy-seite).
 - **Skills and memory.** Instructions in the open `SKILL.md` format and notes per project go into every
   session. Agents suggest new skills, which are only saved after your OK.
 - **Your subscription, your data.** Claude Code and Codex run with your own account on your own machine.

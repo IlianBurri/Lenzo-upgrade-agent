@@ -1,5 +1,5 @@
 // Texte der Startseite von Lenzo: Englisch unter /, Deutsch unter /de, Chinesisch (vereinfacht) unter /zh.
-// Aufbau schlicht wie bei DeepSeek Harness: Leiste, Titel mit App-Fenster, vier Karten, Loslegen, Open Source.
+// Aufbau schlicht wie bei DeepSeek Harness: Leiste, Titel mit App-Fenster, vier Karten, Handy mit vier Karten, Loslegen, Open Source.
 // Die App-Ausschnitte sind gebaut, nicht fotografiert (AppMock.tsx): ihre Texte stehen hier unter «ui», damit jede
 // Sprache ohne neue Screenshots auskommt.
 // Regeln: nichts erfinden (keine Kundenlogos, Zitate, Zahlen, Preise, keine Aussagen über andere Produkte), nur zeigen,
@@ -14,7 +14,7 @@ export const LANGS: { id: Lang; label: string; href: string }[] = [
 
 interface Faq { q: string; a: string }
 
-export type MockKind = "handover" | "approval" | "copy" | "inbox";
+export type MockKind = "handover" | "approval" | "copy" | "inbox" | "phone" | "plan" | "steps" | "test" | "business";
 export interface Feature { title: string; text: string; ui: MockKind }
 
 const en = {
@@ -42,6 +42,16 @@ const en = {
       { title: "One place for every question", text: "Questions and approvals from all projects land on one page. Answer them there, or from your phone.", ui: "inbox" },
     ] as Feature[],
   },
+  more: {
+    title: "One message. Every step in view",
+    phone: { title: "Keep building from your phone", text: "Your agents work on your laptop, you write to them from wherever you are. Answer questions, approve plans, look at the result and take it over.", note: "Runs in the browser, with no app from a store. Phone and laptop encrypt everything between them. You need your own https address for it.", ui: "phone" } as Feature & { note: string },
+    items: [
+      { title: "One field for every task", text: "Write what you want. Lenzo picks the right agent or splits the work into a plan. A plan starts only when you say so.", ui: "plan" },
+      { title: "Follow every step", text: "Files read, lines changed, commands run and who allowed them. Open any step to see the details.", ui: "steps" },
+      { title: "Tested before you take it over", text: "Try the app from the agent’s copy yourself, or let another agent click through it. Every step comes with a picture.", ui: "test" },
+      { title: "From the idea to the business plan", text: "An agent asks, you answer, the plan fills in. Open assumptions go on the board, the finished plan is saved as a PDF.", ui: "business" },
+    ] as Feature[],
+  },
   ui: {
     newSession: "New session", skills: "Skills", automations: "Automations", projects: "Projects", you: "You",
     general: "General", manager: "Manager", needsYou: "needs you", working: "working",
@@ -59,6 +69,11 @@ const en = {
     done: "done", question: "Question", branch: "main", search: "Search", searchKey: "Ctrl K", learn: "Learn", statusDone: "Done",
     q1: "Should the limit apply to signed-in customers too?", q2: "May I update the lock file for the new test library?",
     answer: "Your answer", reply1: "Yes, for everyone.", send: "Send",
+    pAsk: "Mila asks", pQ: "Where should the orders go?", pA1: "By email", pA2: "Into a database", pBusy: "Working now", pTest: "Running the tests", pField: "What should Lenzo do?", pOn: "Laptop connected", pSent: "Mila keeps going",
+    planAsk: "Build a booking page", planHead: "These are three tasks", plan1: "Save bookings", plan2: "Build the form", plan3: "Test everything once", planNow: "starts right away", planAfter: "after task {n}", planGo: "Get started", planRuns: "The plan is running",
+    s1: "Looked at the project", s1n: "4 files", s2: "checkout.ts changed", s3: "Ran a command", s3n: "allowed by you", s3out: "12 tests passed",
+    t1: "Fill in the form", t2: "Send without a name", t2n: "The page stays blank", t3: "Open it on a small screen", tOk: "Works", tBad: "Error", tFix: "Have Mila fix it", tWho: "Tom is testing the app",
+    bTitle: "Business plan", bCount: "{n} of 10 points", b1: "Problem", b2: "Customers", b3: "Price", bOk: "confirmed", bBoard: "assumption, on the board", bTested: "tested and confirmed", bPdf: "Save as PDF",
   },
   dl: {
     forOs: "Download for {os}", pick: "Choose another system", busy: "One moment …", all: "All downloads", preview: "preview", started: "Download started",
@@ -81,7 +96,8 @@ const en = {
       { q: "Which AI coding agents does Lenzo work with?", a: "Lenzo runs Claude Code and Codex with your own subscription. Lenzo is not a model and does not sell one: you bring the agent, Lenzo organizes the team around it." },
       { q: "Is Lenzo free?", a: "Yes. Lenzo is free and open source under the Apache 2.0 license, with no account and no paid plan. You only pay for your own Claude Code or Codex subscription." },
       { q: "How does Lenzo keep agents from breaking my code?", a: "Each agent works in its own git copy of your project, so agents never overwrite each other or your files. You see every changed line and take it over or throw it away. The desktop app can also run your project’s tests before you take changes over." },
-      { q: "Does Lenzo send my code or data anywhere?", a: "No. Lenzo runs on your machine, has no account and collects no data. Your agents talk to their provider the same way Claude Code or Codex would on their own. Lenzo also hides API keys and passwords in what it shows, saves and passes between agents." },
+      { q: "Can I use Lenzo from my phone?", a: "Yes. A page in your phone’s browser connects to Lenzo on your computer, which has to be on with Lenzo open. A small relay server connects the two and cannot read the messages. There is no public relay yet: you run it yourself, and it needs an https address. Telegram, Discord and Slack work as well." },
+      { q: "Does Lenzo send my code or data anywhere?", a: "No. Lenzo runs on your machine, has no account and collects no data. Your agents talk to their provider the same way Claude Code or Codex would on their own. If you connect your phone, that content is encrypted between your two devices. Lenzo also hides API keys and passwords in what it shows, saves and passes between agents." },
       { q: "Which systems does Lenzo run on?", a: "The desktop app is built for Windows and Linux. The terminal version runs on Linux and macOS with Node 20 and installs with one command. With lenzo web it also opens in your browser, on your computer only." },
       { q: "How is Lenzo different from using Claude Code or Codex directly?", a: "Lenzo adds what a single agent session lacks: a team with roles and a manager, one copy of the project per agent, three approval levels, one inbox for all questions, plus skills and memory that carry over between sessions." },
     ] as Faq[],
@@ -127,6 +143,16 @@ const de: Copy = {
       { title: "Alle Fragen an einem Ort", text: "Fragen und Freigaben aus allen Projekten landen auf einer Seite. Du beantwortest sie dort oder vom Handy aus.", ui: "inbox" },
     ],
   },
+  more: {
+    title: "Ein Auftrag. Jeder Schritt sichtbar",
+    phone: { title: "Bau vom Handy aus weiter", text: "Deine Agenten arbeiten auf dem Laptop, du schreibst ihnen von überall. Beantworte Fragen, gib Pläne frei, sieh dir das Ergebnis an und übernimm es.", note: "Läuft im Browser, ohne App aus dem Store. Handy und Laptop verschlüsseln alles untereinander. Du brauchst dafür eine eigene https-Adresse.", ui: "phone" },
+    items: [
+      { title: "Ein Feld für jeden Auftrag", text: "Schreib, was du willst. Lenzo wählt den passenden Agenten oder macht einen Plan daraus. Ein Plan startet erst, wenn du es sagst.", ui: "plan" },
+      { title: "Jeden Schritt mitverfolgen", text: "Gelesene Dateien, geänderte Zeilen, Befehle und wer sie erlaubt hat. Öffne einen Schritt, und du siehst die Details.", ui: "steps" },
+      { title: "Getestet, bevor du übernimmst", text: "Probier die App aus der Kopie des Agenten selbst aus, oder lass einen anderen Agenten durchklicken. Zu jedem Schritt gibt es ein Bild.", ui: "test" },
+      { title: "Von der Idee zum Businessplan", text: "Ein Agent fragt, du antwortest, der Plan füllt sich. Offene Annahmen kommen aufs Board, den fertigen Plan speicherst du als PDF.", ui: "business" },
+    ],
+  },
   ui: {
     newSession: "Neue Sitzung", skills: "Skills", automations: "Automationen", projects: "Projekte", you: "Du",
     general: "Allgemein", manager: "Manager", needsYou: "braucht dich", working: "arbeitet",
@@ -144,6 +170,11 @@ const de: Copy = {
     done: "fertig", question: "Frage", branch: "main", search: "Suchen", searchKey: "Strg K", learn: "Lernen", statusDone: "Fertig",
     q1: "Soll das Limit auch für angemeldete Kunden gelten?", q2: "Darf ich die Lock-Datei für die neue Test-Bibliothek aktualisieren?",
     answer: "Deine Antwort", reply1: "Ja, für alle.", send: "Senden",
+    pAsk: "Mila fragt", pQ: "Wohin sollen die Bestellungen gehen?", pA1: "Per E-Mail", pA2: "In eine Datenbank", pBusy: "Arbeitet gerade", pTest: "Tests laufen", pField: "Was soll Lenzo machen?", pOn: "Laptop verbunden", pSent: "Mila macht weiter",
+    planAsk: "Bau eine Seite für Reservationen", planHead: "Das sind drei Aufgaben", plan1: "Reservationen speichern", plan2: "Formular bauen", plan3: "Alles einmal testen", planNow: "beginnt sofort", planAfter: "nach Aufgabe {n}", planGo: "Loslegen", planRuns: "Der Plan läuft",
+    s1: "Projekt angeschaut", s1n: "4 Dateien", s2: "checkout.ts geändert", s3: "Befehl ausgeführt", s3n: "von dir erlaubt", s3out: "12 Tests bestanden",
+    t1: "Formular ausfüllen", t2: "Ohne Namen abschicken", t2n: "Die Seite bleibt leer", t3: "Auf kleinem Bildschirm öffnen", tOk: "Klappt", tBad: "Fehler", tFix: "Mila beheben lassen", tWho: "Tom testet die App",
+    bTitle: "Businessplan", bCount: "{n} von 10 Punkten", b1: "Problem", b2: "Kunden", b3: "Preis", bOk: "belegt", bBoard: "Annahme, auf dem Board", bTested: "getestet und bestätigt", bPdf: "Als PDF speichern",
   },
   dl: {
     forOs: "Herunterladen für {os}", pick: "Anderes System wählen", busy: "Einen Moment …", all: "Alle Downloads", preview: "Vorschau", started: "Download gestartet",
@@ -166,7 +197,8 @@ const de: Copy = {
       { q: "Mit welchen KI-Coding-Agenten funktioniert Lenzo?", a: "Lenzo startet Claude Code und Codex mit deinem eigenen Abo. Lenzo ist kein Modell und verkauft auch keines: Du bringst den Agenten mit, Lenzo organisiert das Team drumherum." },
       { q: "Ist Lenzo kostenlos?", a: "Ja. Lenzo ist kostenlos und Open Source unter der Apache-2.0-Lizenz, ohne Konto und ohne Bezahlplan. Du zahlst nur dein eigenes Abo für Claude Code oder Codex." },
       { q: "Wie verhindert Lenzo, dass Agenten meinen Code kaputt machen?", a: "Jeder Agent arbeitet in seiner eigenen Git-Kopie deines Projekts, also überschreiben sich Agenten nie gegenseitig und nicht deine Dateien. Du siehst jede geänderte Zeile und übernimmst sie oder verwirfst sie. Die Desktop-App kann außerdem die Tests deines Projekts laufen lassen, bevor du Änderungen übernimmst." },
-      { q: "Schickt Lenzo meinen Code oder meine Daten irgendwohin?", a: "Nein. Lenzo läuft auf deinem Rechner, hat kein Konto und sammelt keine Daten. Deine Agenten sprechen mit ihrem Anbieter so, wie Claude Code oder Codex es allein auch täten. Lenzo verbirgt außerdem API-Schlüssel und Passwörter in dem, was es anzeigt, speichert und zwischen Agenten weitergibt." },
+      { q: "Kann ich Lenzo vom Handy aus benutzen?", a: "Ja. Eine Seite im Browser deines Handys verbindet sich mit Lenzo auf deinem Computer. Er muss an sein und Lenzo offen. Dazwischen steht ein kleiner Vermittler-Server, der die Nachrichten nicht lesen kann. Einen öffentlichen Vermittler gibt es noch nicht: Du betreibst ihn selbst, und er braucht eine https-Adresse. Telegram, Discord und Slack gehen auch." },
+      { q: "Schickt Lenzo meinen Code oder meine Daten irgendwohin?", a: "Nein. Lenzo läuft auf deinem Rechner, hat kein Konto und sammelt keine Daten. Deine Agenten sprechen mit ihrem Anbieter so, wie Claude Code oder Codex es allein auch täten. Verbindest du dein Handy, sind die Inhalte zwischen deinen beiden Geräten verschlüsselt. Lenzo verbirgt außerdem API-Schlüssel und Passwörter in dem, was es anzeigt, speichert und zwischen Agenten weitergibt." },
       { q: "Auf welchen Systemen läuft Lenzo?", a: "Die Desktop-App gibt es für Windows und Linux. Die Terminal-Version läuft auf Linux und macOS mit Node 20 und wird mit einem Befehl installiert. Mit lenzo web öffnet sie sich auch im Browser, nur auf deinem Rechner." },
       { q: "Was ist der Unterschied zu Claude Code oder Codex pur?", a: "Lenzo ergänzt, was eine einzelne Agenten-Sitzung nicht hat: ein Team mit Rollen und einem Manager, eine Kopie des Projekts pro Agent, drei Freigabe-Stufen, einen Eingang für alle Fragen sowie Skills und Gedächtnis, die zwischen Sitzungen bleiben." },
     ],
@@ -210,6 +242,16 @@ const zh: Copy = {
       { title: "所有问题集中一处", text: "所有项目的问题和审批都汇集在一个页面。你可以在那里回答，也可以用手机回答。", ui: "inbox" },
     ],
   },
+  more: {
+    title: "一条消息，每一步都看得见",
+    phone: { title: "用手机继续开发", text: "智能体在你的笔记本电脑上工作，你在任何地方都能给它们写消息。回答问题、批准计划、查看结果并采纳。", note: "在浏览器中运行，无需从应用商店安装。手机与电脑之间的内容全部加密。你需要准备自己的 https 地址。", ui: "phone" },
+    items: [
+      { title: "一个输入框，处理所有任务", text: "写下你想要的。Lenzo 会选择合适的智能体，或把工作拆成计划。计划在你确认之后才会开始。", ui: "plan" },
+      { title: "跟踪每一个步骤", text: "读取的文件、修改的代码行、执行的命令，以及是谁允许的。打开任意步骤即可查看详情。", ui: "steps" },
+      { title: "采纳之前先测试", text: "你可以从智能体的副本中亲自试用应用，也可以让另一个智能体逐步操作。每一步都附有截图。", ui: "test" },
+      { title: "从想法到商业计划", text: "智能体提问，你来回答，计划逐步填好。未验证的假设会放到看板上，完成的计划可保存为 PDF。", ui: "business" },
+    ],
+  },
   ui: {
     newSession: "新会话", skills: "技能", automations: "自动化", projects: "项目", you: "你",
     general: "通用", manager: "经理", needsYou: "需要你", working: "工作中",
@@ -227,6 +269,11 @@ const zh: Copy = {
     done: "完成", question: "问题", branch: "main", search: "搜索", searchKey: "Ctrl K", learn: "学习", statusDone: "完成",
     q1: "限流是否也适用于已登录的客户？", q2: "我可以为新的测试库更新锁文件吗？",
     answer: "你的回答", reply1: "是的，对所有人。", send: "发送",
+    pAsk: "Mila 提问", pQ: "订单应该发送到哪里？", pA1: "发送电子邮件", pA2: "存入数据库", pBusy: "正在工作", pTest: "正在运行测试", pField: "让 Lenzo 做什么？", pOn: "电脑已连接", pSent: "Mila 继续工作",
+    planAsk: "做一个预订页面", planHead: "这是三项任务", plan1: "保存预订", plan2: "制作表单", plan3: "完整测试一遍", planNow: "立即开始", planAfter: "在任务 {n} 之后", planGo: "开始", planRuns: "计划正在执行",
+    s1: "已查看项目", s1n: "4 个文件", s2: "已修改 checkout.ts", s3: "已执行命令", s3n: "已由你允许", s3out: "12 个测试通过",
+    t1: "填写表单", t2: "不填姓名直接提交", t2n: "页面一片空白", t3: "在小屏幕上打开", tOk: "正常", tBad: "错误", tFix: "让 Mila 修复", tWho: "Tom 正在测试应用",
+    bTitle: "商业计划", bCount: "10 项中已完成 {n} 项", b1: "问题", b2: "客户", b3: "价格", bOk: "已证实", bBoard: "假设，已在看板上", bTested: "已测试并证实", bPdf: "保存为 PDF",
   },
   dl: {
     forOs: "下载 {os} 版", pick: "选择其他系统", busy: "请稍候 …", all: "所有下载", preview: "预览版", started: "已开始下载",
@@ -249,7 +296,8 @@ const zh: Copy = {
       { q: "Lenzo 支持哪些 AI 编程智能体？", a: "Lenzo 使用你自己的订阅来运行 Claude Code 和 Codex。Lenzo 本身不是模型，也不出售模型：智能体由你自带，Lenzo 负责组织它周围的团队。" },
       { q: "Lenzo 免费吗？", a: "免费。Lenzo 免费开源，采用 Apache 2.0 许可证，无需账号，也没有付费方案。你只需要为自己的 Claude Code 或 Codex 订阅付费。" },
       { q: "Lenzo 如何避免智能体搞坏我的代码？", a: "每个智能体都在你项目的独立 Git 副本中工作，所以智能体之间、以及对你的文件，都不会互相覆盖。你能看到每一行改动，并选择采纳或丢弃。桌面应用还可以在你采纳改动之前运行项目的测试。" },
-      { q: "Lenzo 会把我的代码或数据发送到别处吗？", a: "不会。Lenzo 在你的电脑上运行，没有账号，也不收集数据。你的智能体与其服务商的通信方式，与单独使用 Claude Code 或 Codex 时相同。Lenzo 还会在它显示、保存以及在智能体之间传递的内容中隐藏 API 密钥和密码。" },
+      { q: "可以用手机使用 Lenzo 吗？", a: "可以。手机浏览器中的页面会连接到你电脑上的 Lenzo，电脑需要开机并打开 Lenzo。两者之间有一个小型中继服务器，它无法读取消息内容。目前还没有公共中继：你需要自己运行，并且需要一个 https 地址。也可以使用 Telegram、Discord 和 Slack。" },
+      { q: "Lenzo 会把我的代码或数据发送到别处吗？", a: "不会。Lenzo 在你的电脑上运行，没有账号，也不收集数据。你的智能体与其服务商的通信方式，与单独使用 Claude Code 或 Codex 时相同。连接手机后，内容在你的两台设备之间加密传输。Lenzo 还会在它显示、保存以及在智能体之间传递的内容中隐藏 API 密钥和密码。" },
       { q: "Lenzo 可以在哪些系统上运行？", a: "桌面应用适用于 Windows 和 Linux。终端版本在 Linux 和 macOS 上运行，需要 Node 20，一条命令即可安装。使用 lenzo web，也可以在浏览器中打开，仅限你的电脑访问。" },
       { q: "与直接使用 Claude Code 或 Codex 有什么区别？", a: "Lenzo 补上了单个智能体会话所缺少的东西：带角色和管理者的团队、每个智能体各自的项目副本、三级审批、集中处理所有问题的收件箱，以及可在会话之间延续的技能和记忆。" },
     ],

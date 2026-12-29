@@ -1,6 +1,6 @@
 # Design der Startseite (lenzo.fun)
 
-Stand 23. Dez. 2026. Ruhig wie DeepSeek Harness, aber mit eigenem Aufbau: wenig Teile, viel Luft, Text links und die App
+Stand 29. Dez. 2026. Ruhig wie DeepSeek Harness, aber mit eigenem Aufbau: wenig Teile, viel Luft, Text links und die App
 rechts. Überschriften der Abschnitte stehen links. Farben, Schrift und Wörter sind die von Lenzo.
 
 ## Aufbau
@@ -14,9 +14,12 @@ rechts. Überschriften der Abschnitte stehen links. Farben, Schrift und Wörter 
    wandert. Am Handy liegt sein heller Kern hinter dem App-Fenster, damit der Text darüber lesbar bleibt. Die App steht in einem Fenster wie auf dem Mac (Titelleiste mit drei Punkten), aus Glas: Seitenleiste
    und Titelleiste lassen den Schein unscharf durch.
 3. **Vier Karten** im 2×2-Raster, je Titel, ein Satz und ein Ausschnitt aus der App.
-4. **Loslegen:** Desktop-App (Download aus den GitHub-Releases) und Terminal (Einzeiler zum Kopieren).
-5. **Open Source:** kurzer Abschluss mit Link zu GitHub.
-6. **Footer:** Datenschutz, Impressum, GitHub.
+4. **Was Lenzo besonders macht:** eine breite Karte fürs Handy (links Text, rechts das Gerät, unten angeschnitten), darunter
+   vier Karten im 2×2-Raster: ein Feld für jeden Auftrag, Schritte, Testen, Businessplan. Unter dem Handy steht immer, dass es eine
+   eigene https-Adresse braucht, solange es keinen öffentlichen Vermittler gibt.
+5. **Loslegen:** Desktop-App (Download aus den GitHub-Releases) und Terminal (Einzeiler zum Kopieren).
+6. **Open Source:** kurzer Abschluss mit Link zu GitHub.
+7. **Footer:** Datenschutz, Impressum, GitHub.
 
 ## App-Ausschnitte: gebaut, nicht fotografiert
 
@@ -42,7 +45,7 @@ Die Desktop-App selbst spricht im Moment Deutsch, das steht in «Loslegen».
 ## Bewegung
 
 Der Titelbereich ist sofort da und wartet nicht auf das Skript. Darunter: Einblenden beim Scrollen (opacity und transform, eine Kurve: cubic-bezier(0.22, 1, 0.36, 1)), die Leiste beim
-Scrollen und das langsame Licht. `prefers-reduced-motion` schaltet alles ab.
+Scrollen und das langsame Licht. Wo ein Agent arbeitet, fallen die Bausteine des Zeichens einzeln an ihren Platz, wie in der App. `prefers-reduced-motion` schaltet alles ab.
 
 ## Texte
 
