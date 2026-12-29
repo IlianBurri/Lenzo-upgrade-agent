@@ -12,5 +12,5 @@
     "types": ["vite/client"]
   },
   "include": ["src", "handy"],
-  "exclude": ["handy/dist"]
+  "exclude": ["handy/dist", "handy/vite.config.ts"]
 }
