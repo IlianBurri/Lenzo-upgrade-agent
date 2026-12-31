@@ -389,7 +389,7 @@ export function createHub(d: HubDeps) {
     linked: () => handys.size > 0,
     nudge: () => { for (const h of handys.values()) h.line.nudge(); },
     /** Adresse der Seite. "": noch nicht eingerichtet. */
-    page, own,
+    page, own, relay,
     setPage: (v: string) => { try { if (v) d.store.setItem(PAGE, v); else d.store.removeItem(PAGE); } catch { /* egal */ } cancel(); },
     pairing: () => pairing, error: () => error,
     list: () => [...handys.values()].map((h) => ({ ...h.meta, online: h.online, open: h.open })),

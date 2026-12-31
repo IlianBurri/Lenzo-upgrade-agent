@@ -89,7 +89,6 @@ export function PhoneConnect() {
       )}
       {hub.error() && <p className="error">{hub.error()}</p>}
       {page && <p className="muted small">{t("Verschlüsselt zwischen Handy und Laptop. Der Vermittler dazwischen kann nichts lesen.")} {!edit && <button className="link-btn" onClick={() => { hub.cancel(); setAddress(hub.own() ? page : ""); setEdit(true); }}>{hub.own() ? t("Adresse ändern") : t("Eigenen Vermittler nutzen")}</button>}</p>}
-      <h4 className="pc-other">{t("Oder über einen Messenger")}</h4>
     </section>
   );
 }

@@ -16,7 +16,7 @@ import { NO_TOKENS, addTokens, formatTokens, turnTokens, type Tokens } from "./t
 import { LIGHT_MODEL, pickModel } from "./route";
 import { leanOn } from "./leanFlag";
 import { ProviderMark } from "./providerLogos";
-import { GraduationCap, Undo2, UserPlus, CalendarDays, Check, CheckCheck, Plus, Send, ChevronDown, ChevronRight, FileText, Folder, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
+import { GraduationCap, Undo2, UserPlus, CalendarDays, Check, CheckCheck, MonitorUp, Plus, Send, ChevronDown, ChevronRight, FileText, Folder, Paperclip, ShieldAlert, ShieldCheck, ShieldX, X } from "lucide-react";
 import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
@@ -25,6 +25,8 @@ import { AGENT_KINDS, agentOf, defaultModel, isAcp, isApi, loadProfiles, savePro
 import { createAcpReader } from "./acpEvents";
 import { choices, labelOf, SETUP } from "./agentSwitch";
 import { AgentPicker } from "./AgentPicker";
+import { MoveDialog } from "./MoveDialog";
+import { fitChat } from "./handover";
 import { TOOLS, WEB_TOOLS, WISSEN_TOOLS, applyEdit, permissionView, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
 import { wissenOn } from "./wissenFlag";
 import { AREAS, BROWSER, LEVELS as PERM_LEVELS, blockedTools, browserCritical, classify, codexFull, codexSandbox, decide, describe, permsOf } from "./permissions";
@@ -118,7 +120,7 @@ const short = (v: unknown) => {
  * Mit `fixedProfile` gehört das Fenster einem Agenten: Profil, Agent und Modell kommen aus dem Profil und werden nicht global gemerkt.
  * `stopRequest` zählt hoch, wenn die laufende Arbeit von aussen (Rechtsklick auf den Agenten) gestoppt werden soll.
  */
-export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusiness = false, talk, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu, onCard, onTaken, onDiscarded, cancelRequest }: { /** Änderungen in der Kopie verworfen */ onDiscarded?: () => void; /** Genau diesen Auftrag zurückziehen (`from`), was sonst wartet, bleibt */ cancelRequest?: { from: string; n: number; /** Er geht an jemand anderen */ moved: boolean }; /** Es gibt einen Businessplan */ hasBusiness?: boolean; /** In diesem Chat läuft das Gespräch zum Businessplan. `only`: der Plan fürs Bauen fehlt noch, der Agent darf nur reden. */ talk?: { only: boolean; note: () => Promise<string>; onPatch: (p: PlanPatch) => Promise<string>; onEnd: () => void }; /** Vorgeschlagene Karte aufs Board (du hast zugestimmt) */ onCard?: (o: CardOffer) => Promise<void>; /** Arbeit aus der Kopie übernommen */ onTaken?: () => void; /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string; /** In der Arbeitskopie liegt etwas, das noch nicht übernommen ist */ pending?: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
+export function Chat({ root, onDone, locked: closed = false, hasBauplan = false, hasBusiness = false, talk, runRequest, fixedProfile, fresh = false, stopRequest = 0, onOpenPlan, onStatus, visible = true, onBrowse, profilesVersion = 0, onRunTaken, onDelegate, onTaskDone, team, manager, onJoinTeam, onItems, where, tools, notice, onHeadMenu, onCard, onTaken, onDiscarded, cancelRequest }: { /** Änderungen in der Kopie verworfen */ onDiscarded?: () => void; /** Genau diesen Auftrag zurückziehen (`from`), was sonst wartet, bleibt */ cancelRequest?: { from: string; n: number; /** Er geht an jemand anderen */ moved: boolean }; /** Es gibt einen Businessplan */ hasBusiness?: boolean; /** In diesem Chat läuft das Gespräch zum Businessplan. `only`: der Plan fürs Bauen fehlt noch, der Agent darf nur reden. */ talk?: { only: boolean; note: () => Promise<string>; onPatch: (p: PlanPatch) => Promise<string>; onEnd: () => void }; /** Vorgeschlagene Karte aufs Board (du hast zugestimmt) */ onCard?: (o: CardOffer) => Promise<void>; /** Arbeit aus der Kopie übernommen */ onTaken?: () => void; /** Hinweis unter dem Kopf */ notice?: ReactNode; /** Name des Projekts im Kopf */ where?: string; /** Knöpfe rechts im Kopf */ tools?: ReactNode; onHeadMenu?: (x: number, y: number) => void; manager?: string | null; onJoinTeam?: (names: string[]) => void; onItems?: (items: { kind: string; text: string; from?: string; open?: boolean }[]) => void; root: string; onDone: () => void; locked?: boolean; hasBauplan?: boolean; runRequest?: RunRequest; onRunTaken?: () => void; onDelegate?: (to: string, task: string) => void; onTaskDone?: (r: { from: string; task: string; result: string; ok: boolean; asked?: boolean; proof?: string; /** In der Arbeitskopie liegt etwas, das noch nicht übernommen ist */ pending?: boolean }) => void; fixedProfile?: string; /** Leer anfangen statt den letzten Chat zu laden */ fresh?: boolean; stopRequest?: number; onOpenPlan?: () => void; onStatus?: (s: ChatStatus) => void; visible?: boolean; onBrowse?: (url: string) => void; profilesVersion?: number; team?: string[] }) {
   const fixed = fixedProfile ? loadProfiles().find((p) => p.id === fixedProfile) : undefined;
   const [mode, setMode] = useState<Mode>("default");
   // Modell je Agent, leer = Standard des CLI. Wird im Speicher der App gemerkt.
@@ -135,6 +137,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   const [gen, setGen] = useState(0);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
+  // Umgezogen auf einen anderen Computer (MoveDialog.tsx): hier nur noch zum Nachlesen, bis du es dir anders überlegst
+  const [moved, setMoved] = useState(""), movedRef = useRef(""), [moving, setMoving] = useState(false);
+  const locked = closed || !!moved || moving;
   const [cost, setCost] = useState(0);
   const [input, setInput] = useState("");
   // Aufklappfeld unter dem Chat-Kopf: Profil, Agent, Modell, Status und Lenzo-Verbindung
@@ -1030,7 +1035,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const st = stateRef.current, list = itemsRef.current;
     if (!st.loaded || !list.some((x) => x.kind === "user")) return;
     try {
-      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, knows: knows.current, busy: st.busy, ...(via.current ? { via: via.current } : {}) });
+      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, knows: knows.current, busy: st.busy, ...(via.current ? { via: via.current } : {}), ...(movedRef.current ? { moved: movedRef.current } : {}) });
     } catch (err) {
       console.warn("Chat speichern:", err);
       if (!saveFailed.current) { saveFailed.current = true; push({ kind: "error", text: t("Dieser Chat konnte nicht gespeichert werden: {err}", { err: String(err) }) }); }
@@ -1047,6 +1052,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     // In diesem Gespräch hast du gewechselt: dabei bleibt es, auch nach dem Schliessen
     if (fixedProfile && (c?.via ?? "") !== via.current) { const a = c?.via && AGENTS.some(([k]) => k === c.via) ? c.via as Agent : profileRef.current ? agentOf(profileRef.current.provider) : agent; if (a !== agent) takeAgent(a); }
     via.current = c?.via ?? "";
+    movedRef.current = c?.moved ?? ""; setMoved(movedRef.current);
     session.current = c?.session ?? null;
     knows.current = c?.knows ?? null;
     apiHistory.current = c?.api ?? [];
@@ -1198,6 +1204,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     onRunTaken?.();
   }, [runRequest?.n]);
   useEffect(() => {
+    // Umgezogen, und es kommt trotzdem ein Auftrag (vom Handy, von einer Routine, vom Team): er beginnt hier ein neues Gespräch, statt still zu warten
+    if (moved && !closed && loaded && !busy && queued.length > 0) {
+      void flushRef.current().then(() => { if (!movedRef.current) return; show(null); push({ kind: "note", cut: true, text: t("Das letzte Gespräch läuft auf {name} weiter. Dieser Auftrag beginnt hier ein neues.", { name: moved }), at: Date.now() }); setMoving(false); setGen((g) => g + 1); });
+      return;
+    }
     if (!ready || !loaded || busy || locked || queued.length === 0 || sid.current === null || budgetHit()) return;
     // Fehlt der Plan fürs Bauen noch, läuft hier nur das Gespräch zum Businessplan. Andere Aufträge warten.
     const next = queued.find((q) => !talk?.only || answersQuestion(q.fromName));
@@ -1205,7 +1216,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     setQueued(queued.filter((q) => q !== next));
     send(next.text, next);
     // `ready`: ein eben geöffnetes Fenster hat den Auftrag schon, bevor die Sitzung steht. `budgetExtra`: freigegebenes Budget startet, was wartet.
-  }, [busy, locked, queued, items, ready, loaded, budgetExtra, talk?.only]);
+  }, [busy, locked, moved, queued, items, ready, loaded, budgetExtra, talk?.only]);
 
   // Ein Eintrag im Verlauf (Nachricht, Schritt, Antwort mit Karten)
   // Übung: deine Lösung prüfen lassen, einen Tipp holen oder die Lösung ansehen
@@ -1388,7 +1399,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   const canSend = loaded && !locked && !busy && sid.current !== null && (input.trim().length > 0 || files.length > 0);
   const efforts = agent === "claude" ? EFFORTS : EFFORTS.slice(0, 1);
   const charge = useCharge(efforts, canSend, (e) => send(undefined, undefined, e.id));
-  const placeholder = useRotatingPlaceholder(locked ? [t("Plan zuerst ausfüllen")] : [
+  const placeholder = useRotatingPlaceholder(closed ? [t("Plan zuerst ausfüllen")] : moved ? [t("Nur zum Nachlesen")] : [
     profile ? t("Schreib {name} einen Auftrag oder eine Frage", { name: profile.name }) : t("Auftrag oder Frage zum Projekt"),
     ...(agent === "claude" ? [t("Senden gedrückt halten: gründlicher nachdenken")] : []),
     t("Dateien oder Ordner hierher ziehen, um sie anzuhängen"),
@@ -1717,7 +1728,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
         ))}
         <div ref={bottom} />
       </div>
-      {locked && (
+      {closed && (
         <p className="chat-lock muted">
           Erst den Plan ausfüllen, dann arbeitet der Agent am Projekt.
           {onOpenPlan && <button className="primary-btn" onClick={onOpenPlan}>{t("Plan ausfüllen")}</button>}
@@ -1741,6 +1752,15 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
         { label: t("Ordner…"), icon: Folder, onClick: () => void pickFiles(true) },
       ]} />, document.body)}
       <div className="chat-input">
+        {moved && <div className="moved-bar"><MonitorUp size={16} aria-hidden="true" /><span>{t("Weiter geht es auf {name}. Hier kannst du alles nachlesen.", { name: moved })}</span><button type="button" onClick={() => { movedRef.current = ""; setMoved(""); void flushRef.current(); }}>{t("Doch hier weiterarbeiten")}</button></div>}
+        {moving && <MoveDialog title={titleOf(items.map((x) => (x.kind === "user" ? { ...x, text: redact(x.text) } : x)))} onClose={() => setMoving(false)} onMoved={(name) => { movedRef.current = name; setMoved(name); void flushRef.current(); }}
+          offer={async () => {
+            const list = itemsRef.current;
+            // Was du geschrieben hast, wird auf dem Weg auch geschwärzt. Der Titel entsteht erst daraus: abgeschnitten wäre ein Schlüssel nicht mehr zu erkennen.
+            const items = packItems(list).map((x) => (x.kind === "user" ? { ...x, text: redact(x.text) } : x));
+            const title = titleOf(items);
+            return { project: root, place: workDir.current, title, chat: fitChat({ version: 1, id: crypto.randomUUID(), agent: slot, title, at: Date.now(), items, cost: 0, session: null, api: [], asks: [], knows: null, busy: false, via: agent } as StoredChat) };
+          }} />}
         <div className={`composer ${dragOver ? "drag" : ""} ${locked ? "locked" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}>
           {dragOver && <div className="drop-hint"><Paperclip size={18} aria-hidden="true" />{t("Dateien oder Ordner loslassen zum Anhängen")}</div>}
           {files.length > 0 && (
@@ -1777,6 +1797,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
             <button type="button" className={`learn-btn${level ? " on" : ""}`} aria-pressed={!!level} disabled={locked} title={level ? t("Lernmodus ausschalten") : t("Lernmodus: Der Agent erklärt einfach und lässt dich den wichtigen Teil selbst schreiben")} onClick={() => setLevel(level ? null : "mittel")}><GraduationCap size={16} aria-hidden="true" />{t("Lernen")}</button>
             {level && <select className="learn-level" aria-label={t("Wie viel Hilfe?")} title={LEVELS.find((l) => l.id === level)?.hint} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>}
             <span className="spacer" />
+            {items.some((x) => x.kind === "user") && <button type="button" className="composer-plus" disabled={busy || queued.length > 0 || locked} title={busy ? t("Umziehen geht, sobald der Agent fertig ist") : t("Auf einem anderen Computer weiterarbeiten")} aria-label={t("Auf einem anderen Computer weiterarbeiten")} onClick={() => setMoving(true)}><MonitorUp size={16} aria-hidden="true" /></button>}
             <AgentPicker agent={agent} found={agentInfo} busy={busy || queued.length > 0 || locked} onPick={switchAgent} onCheck={() => void checkAgents()} />
             <SendButton charge={charge} efforts={efforts} canSend={canSend} streaming={busy} onStop={stop} onClickSend={() => send()} />
           </div>
