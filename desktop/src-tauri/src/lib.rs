@@ -1,3 +1,5 @@
+mod acp;
+mod handover;
 mod agents;
 mod ai;
 mod calendar;
@@ -73,6 +75,7 @@ pub fn run() {
         .manage(dictate::Dictate::default())
         .manage(claude::Sessions::default())
         .manage(codex::Sessions::default())
+        .manage(acp::Sessions::default())
         .manage(term::Terms::default())
         .manage(telegram::Bot::default())
         .manage(discord::Bot::default())
@@ -87,6 +90,7 @@ pub fn run() {
             use tauri::Manager;
             claude::stop_all(&w.state::<claude::Sessions>());
             codex::stop_all(&w.state::<codex::Sessions>());
+            acp::stop_all(&w.state::<acp::Sessions>());
             term::stop_all(&w.state::<term::Terms>());
             // Sonst nähme das Mikrofon weiter auf
             let _ = dictate::dictate_cancel(w.state());
@@ -192,6 +196,8 @@ pub fn run() {
             github::gh_pulls,
             github::gh_pr_diff,
             github::gh_pr_comment,
+            github::gh_pr,
+            github::gh_pr_merge,
             github::gh_checks,
             github::gh_check_log,
             github::gh_issues,
@@ -218,7 +224,9 @@ pub fn run() {
             claude::chat_stop,
             codex::codex_start,
             codex::codex_send,
-            codex::codex_respond, codex::codex_info, codex::codex_stop,
+            codex::codex_respond, codex::codex_info, codex::codex_limits, codex::codex_stop,
+            handover::computer_name, handover::handover_points, handover::handover_pack, handover::handover_piece, handover::handover_find, handover::handover_put, handover::handover_unpack, handover::handover_drop,
+            acp::acp_start, acp::acp_send, acp::acp_respond, acp::acp_stop,
             skills::claude_skills,
             skills::install_claude_skill,
             wissen_tools::wissen_tool,

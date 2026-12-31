@@ -34,7 +34,7 @@ export const Thinking = ({ text }: { text: string }) => <div className="thinking
 
 type Row = LiveRow | (Omit<LiveRow, "type"> & { type: "me" });
 export function Chat({ at, a, name, away }: { at: Extract<Where, { v: "chat" }>; a?: StandAgent; name: string; away: boolean }) {
-  const ctx = useCtx(), { x, s, can } = ctx, [back, setBack] = useState(30), [set, setSet] = useState<"" | "modell" | "staerke" | "weise" | "rechte">("");
+  const ctx = useCtx(), { x, s, can } = ctx, [back, setBack] = useState(30), [set, setSet] = useState<"" | "wer" | "modell" | "staerke" | "weise" | "rechte">("");
   const { v: old } = useSight(can ? { k: "chat", root: at.root, agent: at.id, back } : null, "chat");
   // Beim Nachladen bleibt stehen, was schon da ist
   const kept = useRef(old); if (old) kept.current = old;
@@ -64,20 +64,21 @@ export function Chat({ at, a, name, away }: { at: Extract<Where, { v: "chat" }>;
     {set && kept.current?.set && <Settings which={set} v={kept.current.set} at={at} onClose={() => setSet("")} />}
   </>;
 }
-function Chips({ v, x, open }: { v: ChatSettings; x: Texts; open: (w: "modell" | "staerke" | "weise" | "rechte") => void }) {
+function Chips({ v, x, open }: { v: ChatSettings; x: Texts; open: (w: "wer" | "modell" | "staerke" | "weise" | "rechte") => void }) {
   // Auf dem Knopf nur der Wert. Steht dort «Standard» oder «Automatisch», braucht es das Wort davor.
   const model = v.models.find((m) => m.id === v.model)?.label ?? v.model, effort = v.efforts.find((e) => e.id === v.effort)?.label ?? x.effortAuto;
-  return <><button type="button" aria-label={`${x.model}: ${model}`} onClick={() => open("modell")}>{v.model ? model : `${x.model}: ${model}`}</button>
+  const who = v.whos?.find((w) => w.id === v.who);
+  return <>{who && v.whos!.length > 1 && <button type="button" aria-label={`${x.whoNow}: ${who.label}`} onClick={() => open("wer")}>{who.label}</button>}<button type="button" aria-label={`${x.model}: ${model}`} onClick={() => open("modell")}>{v.model ? model : `${x.model}: ${model}`}</button>
     {v.efforts.length > 0 && <button type="button" aria-label={`${x.effort}: ${effort}`} onClick={() => open("staerke")}>{x.effort}: {effort}</button>}
     <button type="button" onClick={() => open("weise")}>{v.plan ? x.modePlan : x.modeWork}</button><button type="button" onClick={() => open("rechte")}>{x.perms}</button></>;
 }
 function Settings({ which, v, at, onClose }: { which: string; v: ChatSettings; at: { root: string; id: string }; onClose: () => void }) {
   const { x, act } = useCtx();
   if (which === "rechte") return <Sheet label={x.perms} onClose={onClose}><h3>{x.perms}</h3>{v.perms.map((p) => <div key={p.label} className="ln"><span>{p.label}</span><em>{p.level}</em></div>)}<p className="muted">{x.permsNote}</p><button type="button" className="btn" onClick={onClose}>{x.close}</button></Sheet>;
-  const list = which === "modell" ? v.models.map((m) => ({ ...m, on: m.id === v.model, set: { model: m.id } })) : which === "staerke" ? [{ id: "", label: x.effortAuto, note: "", on: !v.effort, set: { effort: "" } }, ...v.efforts.map((e) => ({ ...e, on: e.id === v.effort, set: { effort: e.id } }))]
+  const list = which === "wer" ? (v.whos ?? []).map((w) => ({ ...w, on: w.id === v.who, set: { who: w.id } })) : which === "modell" ? v.models.map((m) => ({ ...m, on: m.id === v.model, set: { model: m.id } })) : which === "staerke" ? [{ id: "", label: x.effortAuto, note: "", on: !v.effort, set: { effort: "" } }, ...v.efforts.map((e) => ({ ...e, on: e.id === v.effort, set: { effort: e.id } }))]
     : [{ id: "a", label: x.modeWork, note: x.modeWorkNote, on: !v.plan, set: { plan: false } }, { id: "p", label: x.modePlan, note: x.modePlanNote, on: v.plan, set: { plan: true } }];
-  const title = which === "modell" ? x.model : which === "staerke" ? x.effort : x.mode;
-  return <Sheet label={title} onClose={onClose}><h3>{title}</h3><div className="pick" role="radiogroup" aria-label={title}>{list.map((o) => <button type="button" key={o.id} role="radio" aria-checked={o.on} onClick={() => { onClose(); if (!o.on) act({ k: "einstellen", root: at.root, agent: at.id, ...o.set }); }}><span>{o.label}{o.note && <small>{o.note}</small>}</span>{o.on && <Icon n="ok" />}</button>)}</div></Sheet>;
+  const title = which === "wer" ? x.whoNext : which === "modell" ? x.model : which === "staerke" ? x.effort : x.mode;
+  return <Sheet label={title} onClose={onClose}><h3>{title}</h3><div className="pick" role="radiogroup" aria-label={title}>{list.map((o) => <button type="button" key={o.id} role="radio" aria-checked={o.on} onClick={() => { onClose(); if (!o.on) act({ k: "einstellen", root: at.root, agent: at.id, ...o.set }); }}><span>{o.label}{o.note && <small>{o.note}</small>}</span>{o.on && <Icon n="ok" />}</button>)}</div>{which === "wer" && <p className="muted">{x.whoNote}</p>}</Sheet>;
 }
 
 function Row({ r }: { r: Row }) {

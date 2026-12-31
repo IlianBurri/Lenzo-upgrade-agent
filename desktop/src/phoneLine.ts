@@ -165,7 +165,7 @@ export interface Stand {
   push: string; pushOn: boolean;
   /** Zuletzt offene Projekte, die gerade zu sind. `at` fehlt bei Einträgen von früher. */
   recent?: { path: string; name: string; at?: number }[];
-  /** Was dieses Lenzo fürs Handy kann. Fehlt es, ist Lenzo älter als die Seite: dann gibt es nur Start und Chats. Ab 2 öffnet es auch Projekte. */
+  /** Was dieses Lenzo fürs Handy kann. Fehlt es, ist Lenzo älter als die Seite: dann gibt es nur Start und Chats. Ab 2 öffnet es auch Projekte, ab 3 zeigt es Pull Requests. */
   can?: number;
 }
 export interface LiveRow { key: string; type: "step" | "text"; title: string; meta: string; state: string; why: string; peek: string; lines: string; out: string; command: string; added: number; removed: number }
@@ -178,11 +178,12 @@ export interface Numbered<T> { n: number; v: T }
 /** Was das Handy gerade zeigen will. Lenzo antwortet in einem einzigen Fach («sicht») und hält es frisch, solange jemand hinschaut. */
 export type Ask =
   | { k: "chat"; root: string; agent: string; /** So viele Zeilen vor deinem letzten Auftrag */ back: number }
-  | { k: "aufgaben" | "projekt" | "git" | "plan" | "gedaechtnis" | "verlauf"; root: string }
+  | { k: "aufgaben" | "projekt" | "git" | "plan" | "gedaechtnis" | "verlauf" | "prs"; root: string }
+  | { k: "pr" | "prdiff"; root: string; n: number }
   | { k: "ordner" | "datei"; root: string; path: string }
   | { k: "suche"; root: string; text: string };
 export interface Choice { id: string; label: string; note?: string }
-export interface ChatSettings { model: string; models: Choice[]; effort: string; efforts: Choice[]; plan: boolean; perms: { label: string; level: string }[]; busy: boolean }
+export interface ChatSettings { model: string; models: Choice[]; effort: string; efforts: Choice[]; plan: boolean; perms: { label: string; level: string }[]; busy: boolean; /** Wer arbeitet, und wer es übernehmen könnte. Fehlt bei einem älteren Lenzo. */ who?: string; whos?: Choice[] }
 export interface TaskCard { name: string; id: string; title: string; status: string; priority: string; who: string; idea: boolean; stand: string; body: string; /** Darf sie nach «Erledigt»? */ done: boolean }
 export interface TaskJob { id: string; title: string; prompt: string; schedule: string; time: string; weekday: number; agent: string; paused: boolean; next: number }
 /** Bild der Projektseite. frage: dieser Befehl braucht zuerst deine Erlaubnis. */
@@ -192,6 +193,11 @@ export type Sight =
   | { k: "aufgaben"; cards: TaskCard[]; jobs: TaskJob[]; agents: { id: string; name: string }[] }
   | { k: "projekt"; git: { files: number; added: number; removed: number; branch: string } | null; page: PageState; plan: boolean; business: boolean; memory: number; log: number }
   | { k: "git"; repo: boolean; state: string; branch: string; /** Hier lädt Lenzo nie direkt hoch, es legt zuerst einen Branch an */ main: boolean; remote: boolean; ahead: number; files: FileLine[]; own: number; secret: string[]; text: string; cut: boolean }
+  | { k: "prs"; list: { n: number; title: string; author: string; branch: string }[] }
+  /** `merge`: was dem Mergen im Weg steht, in Worten. `open`: der Knopf geht. */
+  | { k: "pr"; n: number; title: string; url: string; branch: string; base: string; sha: string; state: string; files: number; added: number; removed: number; own: boolean; watch: boolean;
+      checks: { name: string; state: string }[]; review: { state: string; text: string } | null; open: boolean; merge: string }
+  | { k: "prdiff"; text: string; cut: boolean; files: FileLine[] }
   | { k: "ordner"; list: { name: string; dir: boolean }[] }
   | { k: "datei"; text: string; cut: boolean }
   | { k: "suche"; hits: { path: string; line: number; text: string }[]; cut: boolean }
@@ -234,9 +240,12 @@ export type Cmd =
   | { k: "zeitplan"; root: string; do: "start" | "pause" | "weiter" | "weg"; id: string }
   | { k: "merken"; root: string; do: "neu"; text: string }
   | { k: "merken"; root: string; do: "weg"; id: string }
-  | { k: "einstellen"; root: string; agent: string; model?: string; effort?: string; plan?: boolean }
+  | { k: "einstellen"; root: string; agent: string; who?: string; model?: string; effort?: string; plan?: boolean }
   /** Nur genau der Stand, den das Handy zeigte. `branch`: so heisst der neue, wenn das Projekt auf main ist. */
   | { k: "git"; root: string; do: "speichern" | "hochladen" | "pr"; state: string; message: string; branch: string }
+  /** Mergen: nur genau der Stand (`sha`), den das Handy zeigte */
+  | { k: "pr"; root: string; n: number; do: "mergen" | "pruefen"; sha: string }
+  | { k: "pr"; root: string; n: number; do: "aufpassen"; on: boolean }
   | { k: "vorschlag"; root: string; state: string }
   | { k: "seite"; root: string; allow?: string }
   /** Diktat in Stücken, nie gespeichert. µ-law, 16 kHz, Base64. */

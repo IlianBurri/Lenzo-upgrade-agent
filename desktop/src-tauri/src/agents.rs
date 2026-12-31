@@ -1,4 +1,4 @@
-// Prüft, ob das lokale Claude-Code- oder Codex-CLI installiert ist. Dafür braucht es keinen Schlüssel:
+// Prüft, welche Agenten auf diesem Rechner installiert sind (Claude Code, Codex, GitHub Copilot, OpenCode). Dafür braucht es keinen Schlüssel:
 // die App nutzt die Anmeldung, die der Nutzer im jeweiligen CLI selbst gemacht hat.
 use crate::proc::NoWindow;
 use serde::Serialize;
@@ -30,6 +30,11 @@ fn probe(name: &str, candidates: &[&str]) -> AgentStatus {
 }
 
 #[tauri::command]
-pub fn agent_status() -> Vec<AgentStatus> {
-    vec![probe("claude", &["claude", "claude.cmd"]), probe("codex", &["codex", "codex.cmd"])]
+pub async fn agent_status() -> Vec<AgentStatus> {
+    // Alle zugleich: jedes CLI braucht einen Moment zum Starten
+    let ask = [("claude", ["claude", "claude.cmd"]), ("codex", ["codex", "codex.cmd"]), ("copilot", ["copilot", "copilot.cmd"]), ("opencode", ["opencode", "opencode.cmd"])]
+        .map(|(name, programs)| tauri::async_runtime::spawn_blocking(move || probe(name, &programs)));
+    let mut out = Vec::new();
+    for a in ask { if let Ok(s) = a.await { out.push(s); } }
+    out
 }

@@ -30,6 +30,7 @@ export function Project() {
     {g && g.files > 0 && <section className="box chg"><div><h3>{fill(x.unsaved, { files: countFiles(g.files, x) })}</h3><Counts added={g.added} removed={g.removed} /></div><button type="button" className="btn p" onClick={git}>{x.lookSave}</button></section>}
     <div className="lst">
       {!(g && g.files > 0) && <Line icon="git" title={g ? x.allSaved : x.noGit} end={right} onClick={git} />}
+      {g && (s.stand?.can ?? 0) >= 3 && <Line icon="git" title={x.prs} end={right} onClick={() => go({ v: "prs", root: here })} />}
       <Line icon="file" title={x.filesTab} end={right} onClick={() => go({ v: "ordner", root: here, path: "" })} />
       <Line icon="plan" title={x.docs} end={right} onClick={() => go({ v: "plan", root: here })} />
       <Line icon="book" title={x.memory} end={<>{v.memory > 0 && <em>{v.memory}</em>}{right}</>} onClick={() => go({ v: "gedaechtnis", root: here })} />
@@ -69,9 +70,10 @@ export function Git({ root }: { root: string }) {
     text: [what === "pr" ? x.prAsk : x.upAsk, v.main && fill(x.upBranch, { branch: v.branch, name: branch }), v.secret.length > 0 && fill(x.secretWarn, { files: v.secret.join(", ") })].filter(Boolean).join(" "),
     yes: what === "pr" ? x.yesPr : x.yesUp, calm: !v.secret.length, do: () => void run(what),
   });
-  const link = /https:\/\/github\.com\/[\w./-]+/.exec(said)?.[0];
+  const link = /https:\/\/github\.com\/[\w./-]+/.exec(said)?.[0], pull = (s.stand?.can ?? 0) >= 3 ? Number(/\/pull\/(\d+)$/.exec(link ?? "")?.[1] ?? 0) : 0;
   return <><main>
     {said && <div className="note calm"><small>{link ? said.replace(link, "").trim() : said}</small>{link && <a href={link} target="_blank" rel="noreferrer">{link.replace("https://github.com/", "")}</a>}</div>}
+    {pull > 0 && <div className="lst"><Line icon="git" title={`Pull Request ${pull}`} note={x.prOpenNote} end={<Icon n="right" />} onClick={() => ctx.go({ v: "pr", root, n: pull })} /></div>}
     {!v.files.length && <Empty>{x.allSaved}</Empty>}
     {v.files.length > 0 && <Diffs text={v.text} files={v.files} open={2} />}
     {v.cut && <Empty>{x.cut}</Empty>}

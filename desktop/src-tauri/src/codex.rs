@@ -304,7 +304,7 @@ impl Run {
 
 /// Liegt die Änderung im Projekt? Verknüpfungen aufgelöst, auch das Ziel beim Verschieben. `.git` und `.codex` zählen als
 /// ausserhalb: dort liesse sich etwas ablegen, das später ohne Frage läuft.
-fn locate(dir: &Path, change: &mut Value) {
+pub(crate) fn locate(dir: &Path, change: &mut Value) {
     let Ok(base) = dir.canonicalize() else { return };
     let real = |p: &str| -> Option<PathBuf> {
         let p = dir.join(p);
@@ -315,7 +315,7 @@ fn locate(dir: &Path, change: &mut Value) {
         Some(up.canonicalize().ok()?.join(p.strip_prefix(up).ok()?))
     };
     let inside = |p: &str| real(p).and_then(|r| r.strip_prefix(&base).ok().map(Path::to_path_buf))
-        .filter(|r| !r.components().any(|c| [".git", ".codex"].iter().any(|x| c.as_os_str().eq_ignore_ascii_case(x))));
+        .filter(|r| !r.components().any(|c| [".git", ".codex", ".opencode"].iter().any(|x| c.as_os_str().eq_ignore_ascii_case(x))));
     let rel = change["path"].as_str().and_then(inside);
     let target = change["kind"]["move_path"].as_str().or(change["kind"]["movePath"].as_str()).map(|p| (p.to_string(), inside(p)));
     change["outside"] = (rel.is_none() || target.as_ref().is_some_and(|(_, t)| t.is_none())).into();
@@ -419,6 +419,35 @@ pub fn codex_respond(sessions: State<Sessions>, id: u32, request_id: String, all
     // Inzwischen erledigt (gestoppt oder schon beantwortet): nichts zu tun
     let Some((rid, kind)) = talk.open.remove(&request_id) else { return Ok(()) };
     talk.say(&json!({ "id": rid, "result": answer(kind, allow) })).map_err(|e| e.to_string())
+}
+
+/// Verbrauch des ChatGPT-Abos, wie ihn Codex selbst anzeigt. Kostet keine Token. null: Codex kennt ihn nicht (zum Beispiel mit API-Schlüssel).
+#[tauri::command]
+pub async fn codex_limits() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut child = spawn_codex(&["app-server".into()], &std::env::temp_dir()).map_err(|e| e.to_string())?;
+        let (out, mut talk) = (child.stdout.take().unwrap(), Talk { stdin: child.stdin.take(), open: HashMap::new() });
+        let child = Arc::new(Mutex::new(child));
+        let (c, over) = (child.clone(), Arc::new(AtomicBool::new(false)));
+        let o = over.clone();
+        // Ohne Netz kommt vielleicht nie eine Antwort
+        thread::spawn(move || { for _ in 0..80 { thread::sleep(std::time::Duration::from_millis(250)); if o.load(Ordering::Relaxed) { return; } } let _ = c.lock().unwrap().kill(); });
+        let _ = talk.say(&json!({ "id": 1, "method": "initialize", "params": { "clientInfo": { "name": "lenzo", "title": "Lenzo", "version": env!("CARGO_PKG_VERSION") }, "capabilities": null } }));
+        let mut found = Value::Null;
+        for m in BufReader::new(out).lines().map_while(Result::ok).filter_map(|l| serde_json::from_str::<Value>(&l).ok()) {
+            if m["id"] == 1 {
+                if m["error"].is_object() { break; }
+                let _ = talk.say(&json!({ "method": "initialized" }));
+                let _ = talk.say(&json!({ "id": 2, "method": "account/rateLimits/read", "params": null }));
+            }
+            if m["id"] == 2 { found = m["result"]["rateLimits"].clone(); break; }
+        }
+        over.store(true, Ordering::Relaxed);
+        let mut child = child.lock().unwrap();
+        let _ = child.kill();
+        let _ = child.wait();
+        Ok(found)
+    }).await.map_err(|e| e.to_string())?
 }
 
 /// Der frühere Weg für ein Codex, das nicht nachfragen kann

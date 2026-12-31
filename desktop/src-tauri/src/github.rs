@@ -218,6 +218,77 @@ pub async fn gh_pulls(root: State<'_, Root>, dir: String) -> Result<Vec<Pull>, S
     }).await.map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PullInfo {
+    number: u64, title: String, author: String, branch: String, base: String, url: String, sha: String,
+    /// offen, gemergt oder zu
+    state: &'static str,
+    draft: bool,
+    /// ja, konflikt, gesperrt (GitHub verlangt noch etwas) oder rechnet (GitHub weiss es noch nicht)
+    merge: &'static str,
+    /// Der Branch liegt im selben Repo, nicht in einer fremden Kopie
+    own: bool,
+    files: u64, added: u64, removed: u64,
+    checks: Vec<Check>,
+}
+
+fn pull_from(p: &Value, checks: Vec<Check>) -> PullInfo {
+    let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+    PullInfo {
+        number: p["number"].as_u64().unwrap_or(0), title: s(&p["title"]), author: s(&p["user"]["login"]), branch: s(&p["head"]["ref"]), base: s(&p["base"]["ref"]), url: s(&p["html_url"]), sha: s(&p["head"]["sha"]),
+        state: if p["merged"] == true { "gemergt" } else if p["state"] == "open" { "offen" } else { "zu" },
+        draft: p["draft"] == true,
+        merge: match (p["mergeable"].as_bool(), p["mergeable_state"].as_str()) {
+            (None, _) => "rechnet", (Some(false), _) => "konflikt", (_, Some("blocked")) => "gesperrt", _ => "ja",
+        },
+        own: p["head"]["repo"]["full_name"].is_string() && p["head"]["repo"]["full_name"] == p["base"]["repo"]["full_name"],
+        files: p["changed_files"].as_u64().unwrap_or(0), added: p["additions"].as_u64().unwrap_or(0), removed: p["deletions"].as_u64().unwrap_or(0), checks,
+    }
+}
+
+/// Ein Pull Request mit den Prüfungen genau seines letzten Stands auf GitHub
+#[tauri::command]
+pub async fn gh_pr(root: State<'_, Root>, dir: String, number: u64) -> Result<PullInfo, String> {
+    let dir = root.project(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        let p = api(reqwest::Method::GET, &format!("/repos/{repo}/pulls/{number}"), None)?;
+        let sha = p["head"]["sha"].as_str().unwrap_or("");
+        let runs = api(reqwest::Method::GET, &format!("/repos/{repo}/commits/{sha}/check-runs?per_page=100"), None)?;
+        let status = api(reqwest::Method::GET, &format!("/repos/{repo}/commits/{sha}/status?per_page=100"), None)?;
+        Ok(pull_from(&p, checks_from(&runs, &status)))
+    }).await.map_err(|e| e.to_string())?
+}
+
+const MOVED: &str = "Der Pull Request hat sich inzwischen geändert. Schau ihn dir nochmals an.";
+/// Darf genau dieser Stand hinein? Ok(true): er ist es schon.
+fn may_merge(p: &PullInfo, sha: &str) -> Result<bool, String> {
+    if p.state == "gemergt" { return Ok(true); }
+    if p.state != "offen" { return Err("Dieser Pull Request ist geschlossen.".into()); }
+    if sha.is_empty() || p.sha != sha { return Err(MOVED.into()); }
+    if p.draft { return Err("Dieser Pull Request ist noch ein Entwurf. Gib ihn zuerst auf GitHub frei.".into()); }
+    if p.merge == "konflikt" { return Err("Dieser Pull Request passt nicht mehr zum Haupt-Branch. Lass zuerst die Konflikte lösen.".into()); }
+    Ok(false)
+}
+/// Was das Repo erlaubt. Ein Merge-Commit zuerst: so bleiben die einzelnen Schritte sichtbar.
+fn merge_method(repo: &Value) -> &'static str {
+    if repo["allow_merge_commit"] != false { "merge" } else if repo["allow_squash_merge"] != false { "squash" } else { "rebase" }
+}
+
+/// Mergen, nur auf deinen Knopfdruck und nur genau den Stand, den du gesehen hast (`sha`). GitHub prüft das nochmals.
+#[tauri::command]
+pub async fn gh_pr_merge(root: State<'_, Root>, dir: String, number: u64, sha: String) -> Result<(), String> {
+    let dir = root.project(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = origin_repo(&dir)?;
+        let p = pull_from(&api(reqwest::Method::GET, &format!("/repos/{repo}/pulls/{number}"), None)?, vec![]);
+        if may_merge(&p, &sha)? { return Ok(()); }
+        let method = merge_method(&api(reqwest::Method::GET, &format!("/repos/{repo}"), None)?);
+        api(reqwest::Method::PUT, &format!("/repos/{repo}/pulls/{number}/merge"), Some(json!({ "sha": sha, "merge_method": method }))).map(|_| ())
+    }).await.map_err(|e| e.to_string())?
+}
+
 /// Unterschiede eines Pull Requests als Text (für das Review). Gekürzt auf 150 000 Zeichen.
 #[tauri::command]
 pub async fn gh_pr_diff(root: State<'_, Root>, dir: String, number: u64) -> Result<String, String> {
@@ -345,6 +416,29 @@ mod tests {
         assert!(c[0].log && !c[1].log && c[0].summary == "T" && c[4].summary == "kaputt");
         let i = issues_from(&json!([{ "number": 3, "title": "A", "body": null, "user": { "login": "x" }, "labels": [{ "name": "bug" }] }, { "number": 4, "title": "PR", "pull_request": {} }]));
         assert_eq!((i.len(), i[0].number, i[0].labels.clone()), (1, 3, vec!["bug".to_string()]));
+    }
+
+    #[test]
+    fn merges_only_what_you_saw() {
+        let pr = |change: Value| {
+            let mut p = json!({ "number": 12, "title": "A", "state": "open", "merged": false, "mergeable": true, "mergeable_state": "clean", "head": { "sha": "abc", "ref": "lenzo/a", "repo": { "full_name": "a/b" } }, "base": { "ref": "main", "repo": { "full_name": "a/b" } }, "changed_files": 6, "additions": 184, "deletions": 23 });
+            for (k, v) in change.as_object().unwrap() { p[k] = v.clone(); }
+            pull_from(&p, vec![])
+        };
+        assert_eq!(may_merge(&pr(json!({})), "abc"), Ok(false));
+        assert_eq!(may_merge(&pr(json!({})), "alt"), Err(MOVED.into()));
+        assert_eq!(may_merge(&pr(json!({})), ""), Err(MOVED.into()));
+        // Zweimal getippt: schon erledigt ist kein Fehler
+        assert_eq!(may_merge(&pr(json!({ "state": "closed", "merged": true })), "alt"), Ok(true));
+        assert!(may_merge(&pr(json!({ "state": "closed" })), "abc").is_err());
+        assert!(may_merge(&pr(json!({ "draft": true })), "abc").is_err());
+        assert!(may_merge(&pr(json!({ "mergeable": false })), "abc").is_err());
+        assert_eq!(pr(json!({ "mergeable": null })).merge, "rechnet");
+        assert_eq!(pr(json!({ "mergeable_state": "blocked" })).merge, "gesperrt");
+        assert!(pr(json!({})).own && !pr(json!({ "head": { "sha": "abc", "ref": "x", "repo": { "full_name": "fremd/b" } } })).own && !pr(json!({ "head": { "sha": "abc", "ref": "x", "repo": null } })).own);
+        assert_eq!(merge_method(&json!({})), "merge");
+        assert_eq!(merge_method(&json!({ "allow_merge_commit": false, "allow_squash_merge": true })), "squash");
+        assert_eq!(merge_method(&json!({ "allow_merge_commit": false, "allow_squash_merge": false })), "rebase");
     }
 
     #[test]

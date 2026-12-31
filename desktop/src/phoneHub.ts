@@ -176,7 +176,7 @@ export function createHub(d: HubDeps) {
     try {
       const b = await base();
       for (const h of handys.values()) {
-        const stand = { ...b, done: h.done, push: h.secret.vapid.pub, pushOn: !!h.secret.sub, can: 2 }, text = JSON.stringify(stand);
+        const stand = { ...b, done: h.done, push: h.secret.vapid.pub, pushOn: !!h.secret.sub, can: 3 }, text = JSON.stringify(stand);
         if (h.last.stand !== text) { h.last.stand = text; await put(h, "stand", { ...stand, at: Date.now() } satisfies Stand); }
         if (h.look && h.online && Date.now() < h.look.until) {
           const { root, agent } = h.look, live = { root, agent, rows: clean(await d.live(root, agent)) }, s = JSON.stringify(live);
@@ -389,7 +389,7 @@ export function createHub(d: HubDeps) {
     linked: () => handys.size > 0,
     nudge: () => { for (const h of handys.values()) h.line.nudge(); },
     /** Adresse der Seite. "": noch nicht eingerichtet. */
-    page, own,
+    page, own, relay,
     setPage: (v: string) => { try { if (v) d.store.setItem(PAGE, v); else d.store.removeItem(PAGE); } catch { /* egal */ } cancel(); },
     pairing: () => pairing, error: () => error,
     list: () => [...handys.values()].map((h) => ({ ...h.meta, online: h.online, open: h.open })),
