@@ -26,7 +26,7 @@ export interface ChatLink {
   last(): { text: string; at: number } | null;
   settings(): ChatSettings;
   /** Leerer Text: gemacht. Sonst der Grund, warum nicht. */
-  set(v: { model?: string; effort?: string; plan?: boolean }): string;
+  set(v: { who?: string; model?: string; effort?: string; plan?: boolean }): string;
 }
 const links = new Map<string, ChatLink>();
 const key = (root: string, agent: string) => `${agent}\n${root}`;

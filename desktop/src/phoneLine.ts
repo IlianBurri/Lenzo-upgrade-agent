@@ -183,7 +183,7 @@ export type Ask =
   | { k: "ordner" | "datei"; root: string; path: string }
   | { k: "suche"; root: string; text: string };
 export interface Choice { id: string; label: string; note?: string }
-export interface ChatSettings { model: string; models: Choice[]; effort: string; efforts: Choice[]; plan: boolean; perms: { label: string; level: string }[]; busy: boolean }
+export interface ChatSettings { model: string; models: Choice[]; effort: string; efforts: Choice[]; plan: boolean; perms: { label: string; level: string }[]; busy: boolean; /** Wer arbeitet, und wer es übernehmen könnte. Fehlt bei einem älteren Lenzo. */ who?: string; whos?: Choice[] }
 export interface TaskCard { name: string; id: string; title: string; status: string; priority: string; who: string; idea: boolean; stand: string; body: string; /** Darf sie nach «Erledigt»? */ done: boolean }
 export interface TaskJob { id: string; title: string; prompt: string; schedule: string; time: string; weekday: number; agent: string; paused: boolean; next: number }
 /** Bild der Projektseite. frage: dieser Befehl braucht zuerst deine Erlaubnis. */
@@ -240,7 +240,7 @@ export type Cmd =
   | { k: "zeitplan"; root: string; do: "start" | "pause" | "weiter" | "weg"; id: string }
   | { k: "merken"; root: string; do: "neu"; text: string }
   | { k: "merken"; root: string; do: "weg"; id: string }
-  | { k: "einstellen"; root: string; agent: string; model?: string; effort?: string; plan?: boolean }
+  | { k: "einstellen"; root: string; agent: string; who?: string; model?: string; effort?: string; plan?: boolean }
   /** Nur genau der Stand, den das Handy zeigte. `branch`: so heisst der neue, wenn das Projekt auf main ist. */
   | { k: "git"; root: string; do: "speichern" | "hochladen" | "pr"; state: string; message: string; branch: string }
   /** Mergen: nur genau der Stand (`sha`), den das Handy zeigte */

@@ -21,7 +21,10 @@ import { fileIcon } from "./fileIcons";
 import { AgentAvatar } from "./AgentAvatar";
 import { Markdown } from "./Markdown";
 import { installSkills } from "./skillInstall";
-import { AGENT_KINDS, agentOf, defaultModel, isApi, loadProfiles, saveProfiles, type AgentKind, type AgentProfile } from "./agentProfiles";
+import { AGENT_KINDS, agentOf, defaultModel, isAcp, isApi, loadProfiles, saveProfiles, type AgentKind, type AgentProfile, type CliKind } from "./agentProfiles";
+import { createAcpReader } from "./acpEvents";
+import { choices, labelOf, SETUP } from "./agentSwitch";
+import { AgentPicker } from "./AgentPicker";
 import { TOOLS, WEB_TOOLS, WISSEN_TOOLS, applyEdit, permissionView, resolvePath, runTurn, type ApiProvider, type Msg, type ToolCall } from "./apiAgent";
 import { wissenOn } from "./wissenFlag";
 import { AREAS, BROWSER, LEVELS as PERM_LEVELS, blockedTools, browserCritical, classify, codexFull, codexSandbox, decide, describe, permsOf } from "./permissions";
@@ -74,9 +77,11 @@ const AGENTS = AGENT_KINDS;
 // Pro CLI: Ereignisname und Befehle im Rust-Teil (claude.rs, codex.rs). API-Agenten laufen in apiAgent.ts.
 /** Sitzung bereit, Prozess startet erst mit dem ersten Auftrag (-1 = API-Agent, sonst die Nummer des Prozesses) */
 const IDLE = 0;
-const CMD: Record<"claude" | "codex", { event: string; start: string; send: string; stop: string }> = {
+const CMD: Record<CliKind, { event: string; start: string; send: string; stop: string }> = {
   claude: { event: "claude", start: "chat_start", send: "chat_send", stop: "chat_stop" },
   codex: { event: "codex", start: "codex_start", send: "codex_send", stop: "codex_stop" },
+  copilot: { event: "acp", start: "acp_start", send: "acp_send", stop: "acp_stop" },
+  opencode: { event: "acp", start: "acp_start", send: "acp_send", stop: "acp_stop" },
 };
 /** Vom Buddy vorgeschlagener Auftrag an einen Spezialisten */
 type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verworfen" };
@@ -84,13 +89,13 @@ type Proposal = { to: string; task: string; state: "offen" | "gesendet" | "verwo
 type TeamCard = { names: string[]; reason: string; state: "offen" | "uebernommen" | "verworfen" };
 /** Websuche eines Agenten (rare/WebSearch.tsx): Suchbegriff, gefundene Quellen, IDs der Werkzeug-Aufrufe */
 type SearchCard = { query?: string; sources: WebSource[]; searching: boolean; tools: string[] };
-export type Item = { kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note" | "check"; text: string; /** Werkzeug als Schritt zum Mitverfolgen (steps.ts); `text` bleibt für Protokoll und Live-Team */ step?: StepData; /** Entscheid zu einem Schritt */ link?: StepLink; /** Hinweis von Lenzo, kein Schritt des Agenten */ aside?: boolean; /** Prüfung durch Lenzo */ check?: Proof; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Vorschläge für neue Karten auf dem Board */ offers?: CardOffer[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number; /** Rohtext einer offenen Antwort (nur zum Schwärzen, nicht angezeigt) */ raw?: string };
+export type Item = { /** Trennlinie im Gespräch: ab hier jemand oder etwas anderes */ cut?: boolean; kind: "user" | "assistant" | "tool" | "error" | "granted" | "denied" | "memory" | "search" | "note" | "check"; text: string; /** Werkzeug als Schritt zum Mitverfolgen (steps.ts); `text` bleibt für Protokoll und Live-Team */ step?: StepData; /** Entscheid zu einem Schritt */ link?: StepLink; /** Hinweis von Lenzo, kein Schritt des Agenten */ aside?: boolean; /** Prüfung durch Lenzo */ check?: Proof; search?: SearchCard; open?: boolean; from?: string; proposals?: Proposal[]; team?: TeamCard; /** Kennung des Übernehmens, für «Rückgängig» */ taken?: string; /** Übung im Lernmodus */ exercise?: Exercise; /** Regeln aus deiner Korrektur, die der Agent sich merken möchte */ lessons?: Lesson[]; /** Vorschläge für neue Karten auf dem Board */ offers?: CardOffer[]; /** Zeitpunkt (ms), für Dauer und Zeitmessung im Status */ at?: number; /** Rohtext einer offenen Antwort (nur zum Schwärzen, nicht angezeigt) */ raw?: string };
 /** Auftrag von aussen: Job, Auftrag vom Buddy (`from`, `task`) oder ein Ergebnis, das an den Buddy zurückgeht */
 /** Die neueste Übung im Gespräch, -1 ohne */
 const lastExercise = (items: Item[]) => items.map((x) => !!x.exercise).lastIndexOf(true);
 export type RunRequest = { text: string; n: number; from?: string; fromName?: string; task?: string; /** Kürzerer Text fürs Gespräch, der Agent bekommt `text` */ shown?: string };
 /** Rückfrage von Claude Code, die auf deine Entscheidung wartet */
-type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean; reason?: string; once?: boolean; attached?: boolean; /** Kennung des Schritts, zu dem die Frage gehört */ step?: string; codex?: { sid: number; id: string } };
+type Approval = { requestId: string; tool: string; input: unknown; title: string; detail: string; critical: boolean; reason?: string; once?: boolean; attached?: boolean; /** Kennung des Schritts, zu dem die Frage gehört */ step?: string; codex?: { sid: number; id: string; /** Schritt bei GitHub Copilot und OpenCode */ acp?: string } };
 /** Was der Agent gerade tut. Die Seitenleiste und die Chat-Reiter zeigen es an. */
 export type { ChatStatus } from "./chatStatus";
 export const STATUS_LABEL: Record<ChatStatus, string> = { bereit: t("Bereit"), denkt: t("Denkt nach"), schreibt: t("Schreibt"), arbeitet: t("Arbeitet"), wartet: t("Wartet"), freigabe: t("Wartet auf dich"), fertig: t("Fertig"), fehler: t("Fehler") };
@@ -278,8 +283,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   /** Antwort an den laufenden Agenten (Claude Code oder Codex) */
   const answer = (a: Approval, allow: boolean, message = "") => {
     if (a.codex && !codexOpen.current.delete(a.requestId)) return;
+    if (a.codex?.acp && !allow) acpReader.current.denied(a.codex.acp);
     (a.codex
-      ? invoke("codex_respond", { id: a.codex.sid, requestId: a.codex.id, allow })
+      ? invoke(a.codex.acp ? "acp_respond" : "codex_respond", { id: a.codex.sid, requestId: a.codex.id, allow })
       : invoke("chat_respond", { id: sid.current, requestId: a.requestId, allow, input: a.input, message }))
       .catch((err) => push({ kind: "error", text: String(err) }));
   };
@@ -333,12 +339,14 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   /** Codex fragt vor jedem Schritt. Gleiche Entscheidung wie bei Claude, nur das Lesen erkennt Lenzo selbst. */
   const onCodexAsk = async (m: any) => {
     if (sid.current === null) return;
-    const ask = readAsk(m, (id) => codexFiles.current.get(id), workDir.current);
+    const acp = isAcp(agent) ? acpReader.current.ask(m) : null;
+    for (const e of acp?.events ?? []) handleCodex(JSON.stringify(e));
+    const ask = acp ?? readAsk(m, (id) => codexFiles.current.get(id), workDir.current), itemId = acp?.step ?? m.params?.itemId;
     // Codex kann einen Befehl ohne Absperrung verlangen, und das steht nicht in der Frage. Sind Dateien gesperrt, entscheidest darum du.
     if (ask.tool === "Bash" && permsRef.current.dateien === "aus") ask.force = true;
     const id = JSON.stringify(m.id);
     const a: Approval = {
-      requestId: `codex-${sid.current}-${id}-${crypto.randomUUID()}`, step: m.params?.itemId ? codexStep(m.params.itemId) : undefined, codex: { sid: sid.current, id }, tool: ask.tool, input: ask.input, ...describe(ask.tool, ask.input),
+      requestId: `codex-${sid.current}-${id}-${crypto.randomUUID()}`, step: itemId ? codexStep(itemId) : undefined, codex: { sid: sid.current, id, acp: acp?.step }, tool: ask.tool, input: ask.input, ...describe(ask.tool, ask.input),
       critical: classify(ask.tool, ask.input) === "kritisch", reason: ask.reason && redact(ask.reason), once: ask.force,
     };
     codexOpen.current.set(a.requestId, id);
@@ -716,7 +724,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const item = e.item;
     if (e.type === "thread.started" && typeof e.thread_id === "string") session.current = { provider: "codex", profile: profileIdRef.current, id: e.thread_id };
     // Ein altes Codex meldet Änderungen an Dateien erst am Schluss
-    const ends = e.type === "item.completed" && item?.id && ["command_execution", "file_change", "mcp_tool_call"].includes(item.type);
+    const ends = e.type === "item.completed" && item?.id && ["command_execution", "file_change", "mcp_tool_call", "acp_tool"].includes(item.type);
     if (e.type === "item.started" || (ends && item.type === "file_change" && !codexSeen.current.has(String(item.id)))) {
       if (item?.id) codexSeen.current.add(String(item.id));
       resumes.current = 0;
@@ -724,11 +732,13 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
         item?.type === "command_execution" ? `Bash  ${short(item.command)}` :
         item?.type === "file_change" ? `Edit  ${short((item.changes ?? []).map((c: any) => c.path).join(", "))}` :
         item?.type === "mcp_tool_call" ? `${item.server}.${item.tool}  ${short(item.arguments)}` :
+        item?.type === "acp_tool" ? `${item.tool}  ${short(item.input)}` :
         item?.type === "web_search" ? `WebSearch  ${short(item.query)}` : "";
       const [tool, input] =
         item?.type === "command_execution" ? ["Bash", { command: unwrapShell(String(item.command ?? "")).cmd }] :
         item?.type === "file_change" ? ["Edit", { files: (item.changes ?? []).map((c: any) => ({ ...c, neu: c.neu ?? c.kind === "add", weg: c.weg ?? c.kind === "delete" })) }] :
-        item?.type === "mcp_tool_call" ? [`mcp__${item.server}__${item.tool}`, item.arguments] : ["WebSearch", { query: item?.query }];
+        item?.type === "mcp_tool_call" ? [`mcp__${item.server}__${item.tool}`, item.arguments] :
+        item?.type === "acp_tool" ? [item.tool, item.input] : ["WebSearch", { query: item?.query }];
       if (label) { pushStep(label, item.id && codexStep(item.id), tool as string, input, item.type === "web_search" ? "ok" : undefined); log("werkzeug", label); }
     }
     if (ends) {
@@ -747,6 +757,32 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       push({ kind: "error", text });
     }
   };
+  // GitHub Copilot und OpenCode (acp.rs): gleiche Schritte, der Text kommt in Stücken
+  const acpReader = useRef(createAcpReader("", false));
+  const acpText = useRef("");
+  type AcpMessage = { line?: string; session?: string; lost?: boolean; login?: boolean; old?: boolean; fail?: string; stopped?: string; noModel?: string };
+  const handleAcp = (p: AcpMessage) => {
+    const name = labelOf(agent);
+    const failed = (text: string) => { turnError.current = true; push({ kind: "error", text }); };
+    if (p.session) session.current = { provider: agent, profile: profileIdRef.current, id: p.session };
+    else if (p.lost) lostSession.current = true;
+    else if (p.login) failed(t("{name} ist nicht angemeldet. Gib im Terminal «{cmd}» ein, dann geht es weiter.", { name, cmd: SETUP[agent]?.login ?? "" }));
+    else if (p.old) failed(t("Dein {name} passt nicht zu diesem Lenzo. Aktualisiere {name} und Lenzo.", { name }));
+    else if (p.noModel) failed(t("{name} kennt das Modell «{model}» nicht. Wähl oben ein anderes.", { name, model: p.noModel }));
+    else if (p.fail !== undefined) { turnError.current = true; if (isNetError(p.fail)) codexLost.current = p.fail; else push({ kind: "error", text: p.fail }); }
+    else if (p.stopped) failed(p.stopped === "refusal" ? t("{name} hat den Auftrag abgelehnt.", { name }) : t("{name} hat vorzeitig aufgehört. Schreib «weiter», dann macht es dort weiter.", { name }));
+    if (!p.line) return;
+    let m: any;
+    try { m = JSON.parse(p.line); } catch { return; }
+    if (m.id !== undefined) { closeText(); acpText.current = ""; void onCodexAsk(m); return; }
+    const r = acpReader.current.update(m);
+    if (r.text) { resumes.current = 0; acpText.current += r.text; lastAnswer.current = acpText.current; appendText(r.text); }
+    if (r.events.length) { closeText(); acpText.current = ""; }
+    for (const e of r.events) handleCodex(JSON.stringify(e));
+    // Sicherung: ohne Frage darf nichts geschehen, egal wie der Agent eingestellt ist
+    if (r.rogue) { stopRef.current(); push({ kind: "error", text: t("Lenzo hat {name} gestoppt: Es hat etwas getan, ohne zu fragen ({what}). Schau dir die Änderungen an.", { name, what: redact(r.rogue).slice(0, 200) }) }); log("gesperrt", `${name}: ${redact(r.rogue).slice(0, 200)}`); }
+  };
+  const stopRef = useRef(() => {});
   /** Karten zu Fragen, die Codex nicht mehr stellt (ohne `id`: alle, die Runde ist vorbei) */
   const closeCodexAsks = (id?: string) => {
     const gone = [...codexOpen.current].filter(([, raw]) => id === undefined || raw === id).map(([key]) => key);
@@ -759,6 +795,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   const codexWaits = () => t("Keine Internetverbindung. Codex wartet und macht von selbst weiter.");
   const codexTurnEnd = (ok: boolean) => {
     closeCodexAsks();
+    if (isAcp(agent)) { closeText(); acpText.current = ""; acpReader.current.reset(); }
     codexFiles.current.clear();
     codexSeen.current.clear();
     codexRound.current = crypto.randomUUID();
@@ -768,7 +805,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     setBusy(false);
     if (!ok && lost) { push({ kind: "error", text: lost }); lastAnswer.current ||= lost; }
     finishTurn(ok);
-    if (!ok && !turnError.current) push({ kind: "error", text: t("Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?") });
+    if (!ok && !turnError.current) push({ kind: "error", text: isAcp(agent) ? t("{name} wurde mit einem Fehler beendet. Ist es installiert und angemeldet ({cmd})?", { name: labelOf(agent), cmd: SETUP[agent]?.login ?? "" }) : t("Codex wurde mit einem Fehler beendet. Ist Codex installiert und angemeldet (codex login)?") });
     turnError.current = false;
     onDoneRef.current();
   };
@@ -893,7 +930,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const all = loadProfiles();
     setProfiles(all);
     const p = all.find((x) => x.id === profileId);
-    if (p && fixedProfile) { setModel(p.model); setAgent(agentOf(p.provider)); }
+    if (p && fixedProfile) { via.current = ""; setModel(p.model); setAgent(agentOf(p.provider)); }
   }, [profilesVersion]);
   // Rechte: gehören zum Agenten. Der allgemeine Chat ohne Profil ist dein eigener (OWN_PERMS).
   // Nur reden: keine Dateien ändern, keine Befehle, was auch immer in den Rechten steht
@@ -918,6 +955,22 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   };
   // Fenster eines Agenten: beim Öffnen die Skills ins Projekt legen
   useEffect(() => { if (fixedProfile) chooseProfile(fixedProfile); }, [fixedProfile]);
+  /** Mitten im Gespräch zu einem anderen Agenten. Nur zwischen zwei Aufträgen: sonst ginge laufende Arbeit verloren. */
+  const switchAgent = (a: Agent): boolean => {
+    if (a === agent) return true;
+    if (busy || queued.length) return false;
+    takeAgent(a);
+    via.current = a;
+    if (itemsRef.current.some((x) => x.kind === "user")) push({ kind: "note", cut: true, text: t("Weiter mit {name}. Verlauf und Dateien kommen mit.", { name: labelOf(a) }) });
+    return true;
+  };
+  const via = useRef("");
+  const takeAgent = (a: Agent) => {
+    autoModel.current = "";
+    setAgent(a);
+    setModel(fixedProfile ? (profileRef.current && agentOf(profileRef.current.provider) === a ? profileRef.current.model : "") : localStorage.getItem(`lenzo.model.${a}`) ?? "");
+    if (!fixedProfile) localStorage.setItem("lenzo.agent", a);
+  };
   const stop = () => {
     if (sid.current === null && !busy) return;
     wasBusy.current = false; // gestoppt ist nicht «fertig»
@@ -933,6 +986,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     push({ kind: "tool", text: t("Gestoppt. Mit der nächsten Nachricht geht es hier weiter."), aside: true });
     log("gestoppt", "Arbeit gestoppt");
   };
+  stopRef.current = stop;
   // Ein Auftrag geht an jemand anderen (Loslegen): nur er endet hier, alles andere in der Warteschlange kommt weiter dran
   const cancelled = useRef(new Set<string>());
   useEffect(() => {
@@ -976,7 +1030,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     const st = stateRef.current, list = itemsRef.current;
     if (!st.loaded || !list.some((x) => x.kind === "user")) return;
     try {
-      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, knows: knows.current, busy: st.busy });
+      await saveChat(st.root, { version: 1, id: chatId.current, agent: slot, title: titleOf(list), at: list[list.length - 1].at ?? Date.now(), items: packItems(list), cost: st.cost, session: session.current, api: apiHistory.current, asks: askTexts.current, knows: knows.current, busy: st.busy, ...(via.current ? { via: via.current } : {}) });
     } catch (err) {
       console.warn("Chat speichern:", err);
       if (!saveFailed.current) { saveFailed.current = true; push({ kind: "error", text: t("Dieser Chat konnte nicht gespeichert werden: {err}", { err: String(err) }) }); }
@@ -990,6 +1044,9 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
   const show = (c: StoredChat | null) => {
     withdrawAsks();
     chatId.current = c?.id ?? crypto.randomUUID();
+    // In diesem Gespräch hast du gewechselt: dabei bleibt es, auch nach dem Schliessen
+    if (fixedProfile && (c?.via ?? "") !== via.current) { const a = c?.via && AGENTS.some(([k]) => k === c.via) ? c.via as Agent : profileRef.current ? agentOf(profileRef.current.provider) : agent; if (a !== agent) takeAgent(a); }
+    via.current = c?.via ?? "";
     session.current = c?.session ?? null;
     knows.current = c?.knows ?? null;
     apiHistory.current = c?.api ?? [];
@@ -1069,9 +1126,11 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     let cancelled = false;
     let starting: Promise<number> | null = null;
     const cmd = CMD[agent];
-    const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean; tooOld?: boolean; rules?: CodexRule[] }>(cmd.event, ({ payload: p }) => {
+    if (isAcp(agent)) acpReader.current = createAcpReader(labelOf(agent), navigator.userAgent.includes("Windows"));
+    const unlisten = listen<{ id: number; line?: string; err?: string; closed?: boolean; turnEnd?: boolean; ok?: boolean; tooOld?: boolean; rules?: CodexRule[] } & AcpMessage>(cmd.event, ({ payload: p }) => {
       if (p.id !== id) return;
-      if (p.line) (agent === "codex" ? handleCodex : handleClaude)(p.line);
+      if (isAcp(agent) && !p.turnEnd && p.err === undefined) handleAcp(p);
+      else if (p.line) (agent === "codex" ? handleCodex : handleClaude)(p.line);
       else if (p.turnEnd) {
         // Die Fehlermeldung von Codex kommt über einen zweiten Kanal und manchmal etwas später
         if (p.ok) codexTurnEnd(true);
@@ -1096,7 +1155,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
       else if (p.err) { if (agent === "codex" && /no rollout found/i.test(p.err)) lostSession.current = true; console.warn(`${agent}:`, p.err); }
     });
     // Claude Code bekommt die eigenen MCP-Server, die für diesen Agenten gelten (Einstellungen → MCP-Server)
-    const startArgs = () => agent === "codex"
+    const startArgs = () => isAcp(agent) ? Promise.resolve({ dir: workDir.current, agent, model }) : agent === "codex"
       ? Promise.resolve({ dir: workDir.current, mode, model, web: perms.web === "frei", sandbox: codexSandbox(perms), policy: mode === "plan" ? "never" : "untrusted", full: codexFull(perms, mode === "plan"), effort })
       : invoke<McpServer[]>("mcp_list").catch(() => [] as McpServer[]).then((list) => ({ dir: workDir.current, mode, model: (startedModel.current = model || autoModel.current), lean: leanOn(), project: root, blocked: blockedTools(perms), mcp: serversFor(list, fixedProfile ?? profileId), browser: perms.web !== "aus", wissen: wissenOn(), effort }));
     // Wie in VS Code: die KI läuft erst, wenn man ihr schreibt. Bis dahin startet kein Prozess.
@@ -1232,12 +1291,13 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     last: () => { const x = [...itemsRef.current].reverse().find((i) => (i.kind === "assistant" || i.kind === "user") && i.text.trim()); return x ? { text: x.text, at: x.at ?? 0 } : null; },
     settings: () => ({
       model, models: pickerEntries(agent, model, "").map((m) => ({ id: m.id, label: m.label, note: m.note })), busy,
-      effort, efforts: isApi(agent) ? [] : EFFORT_LEVELS.map((l) => ({ id: l.id, label: l.label, note: l.note })), plan: mode === "plan",
+      effort, who: agent, whos: choices(agent, agentInfo), efforts: isApi(agent) || isAcp(agent) ? [] : EFFORT_LEVELS.map((l) => ({ id: l.id, label: l.label, note: l.note })), plan: mode === "plan",
       perms: AREAS.map((a) => ({ label: a.label, level: PERM_LEVELS.find((l) => l.id === perms[a.id])?.label ?? "" })),
     }),
     // Wechselt das Modell, beginnt der Prozess neu: das bräche laufende Arbeit ab
     set: (v) => {
       if (stateRef.current.busy || queued.length) return t("Das geht, sobald {name} fertig ist.", { name: profileRef.current?.name ?? t("Der allgemeine Chat") });
+      if (v.who !== undefined) { if (!choices(agent, agentInfo).some((c) => c.id === v.who)) return t("Dieser Agent ist auf dem Laptop nicht eingerichtet."); switchAgent(v.who as Agent); return ""; }
       if (v.model !== undefined && pickerEntries(agent, model, "").some((m) => m.id === v.model)) { setModel(v.model); if (!fixedProfile) localStorage.setItem(`lenzo.model.${agent}`, v.model); }
       if (v.effort !== undefined && (!v.effort || EFFORT_LEVELS.some((l) => l.id === v.effort))) { setEffort(v.effort); saveEffort(effortKey, v.effort); }
       if (v.plan !== undefined) setMode(v.plan ? "plan" : "default");
@@ -1261,7 +1321,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
               ? <WebSearch sources={it.search.sources} searching={it.search.searching} query={it.search.query} onOpen={(url) => onBrowseRef.current?.(url)} />
               : it.kind === "assistant"
               ? <Markdown className={`msg assistant md${it.open ? " streaming" : ""}`} text={it.open ? hideDraft(it.text) : it.text} />
-              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? t("Geht, sobald der Agent fertig ist") : t("Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt.")} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
+              : <div className={`msg ${it.kind}${it.open ? " streaming" : ""}${it.cut ? " cut" : ""}`}>{it.text}{it.taken && it.taken === taken && <button type="button" className="note-undo" disabled={undoing || busy} title={busy ? t("Geht, sobald der Agent fertig ist") : t("Nimmt nur diese Änderungen zurück. Was du seither selbst geändert hast, bleibt.")} onClick={() => void undoTake(it.taken!)}><Undo2 size={13} aria-hidden="true" />Rückgängig</button>}</div>}
             {it.exercise && i !== openExercise && exerciseCard(i)}
             {it.offers?.map((o, k) => <BoardOfferCard key={`${o.titel}:${k}`} offer={o} name={profile?.name ?? ""} onTake={(next) => takeOffer(i, k, next)} onDrop={() => setOffer(i, k, { ...o, state: "verworfen" })} />)}
             {it.lessons?.map((l, k) => <LessonCard key={`${l.text}:${k}`} lesson={l} name={profile?.name ?? ""} onKeep={(text, scope) => keepLesson(i, k, text, scope)} onDrop={() => dropLesson(i, k)} />)}
@@ -1382,6 +1442,8 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
     if (hasBauplan) brief.push(`Der Plan dieses Projekts steht in ${BAUPLAN_PATH}. Lies ihn zuerst und halte dich daran.`);
     if (hasBusiness && !talk) brief.push(`Der Businessplan dieses Projekts steht in ${BUSINESS_PATH}. Lies ihn, wenn es um Kunden, Preise oder Ziele geht, und ändere ihn nicht.`);
     // Neue Sitzung in einem alten Chat (Anbieter gewechselt, Sitzung gelöscht): das bisherige Gespräch als Auszug
+    const before = session.current?.provider;
+    if (before && before !== agent && prior.some((x) => x.kind === "user")) brief.push(`Bis hierher hat ${labelOf(before as Agent)} in diesem Ordner gearbeitet, jetzt übernimmst du. Seine Änderungen liegen in den Dateien, auch wenn sie noch nicht eingecheckt sind. Schau zuerst nach, was schon da ist.`);
     brief.push(recap(prior));
     return [...brief.filter(Boolean), text].join("\n\n");
   };
@@ -1549,7 +1611,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
           </label>}
           <label className="panel-row">
             <span>{t("Agent")}</span>
-            <select value={agent} onChange={(e) => { const a = e.target.value as Agent; setAgent(a); if (!fixedProfile) localStorage.setItem("lenzo.agent", a); setModel(fixedProfile ? "" : localStorage.getItem(`lenzo.model.${a}`) ?? ""); }}>
+            <select value={agent} disabled={busy || queued.length > 0} onChange={(e) => switchAgent(e.target.value as Agent)}>
               {AGENTS.map(([a, label]) => <option key={a} value={a}>{label}</option>)}
             </select>
           </label>
@@ -1715,6 +1777,7 @@ export function Chat({ root, onDone, locked = false, hasBauplan = false, hasBusi
             <button type="button" className={`learn-btn${level ? " on" : ""}`} aria-pressed={!!level} disabled={locked} title={level ? t("Lernmodus ausschalten") : t("Lernmodus: Der Agent erklärt einfach und lässt dich den wichtigen Teil selbst schreiben")} onClick={() => setLevel(level ? null : "mittel")}><GraduationCap size={16} aria-hidden="true" />{t("Lernen")}</button>
             {level && <select className="learn-level" aria-label={t("Wie viel Hilfe?")} title={LEVELS.find((l) => l.id === level)?.hint} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>}
             <span className="spacer" />
+            <AgentPicker agent={agent} found={agentInfo} busy={busy || queued.length > 0 || locked} onPick={switchAgent} onCheck={() => void checkAgents()} />
             <SendButton charge={charge} efforts={efforts} canSend={canSend} streaming={busy} onStop={stop} onClickSend={() => send()} />
           </div>
         </div>

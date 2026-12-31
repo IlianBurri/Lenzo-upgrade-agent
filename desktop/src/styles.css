@@ -2364,3 +2364,14 @@ button.bp-head:hover:not(:disabled) { background: none; text-decoration: underli
 /* Pull Request abschliessen */
 .pr-end .plus { color: var(--ok); } .pr-end .minus { color: var(--danger); } .pr-end { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); } .pr-end p { margin: 0; } .pr-hint { flex: 1; min-width: 200px; }
 .pr-watch { display: flex; align-items: center; gap: 12px; cursor: pointer; } .pr-watch b, .pr-watch small { display: block; }
+
+/* Wer macht weiter? (AgentPicker.tsx) */
+.agent-pick { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; white-space: nowrap; } .agent-pick:hover:not(:disabled), .agent-pick[aria-expanded=true] { background: var(--hover); color: var(--text); } .agent-pick:disabled { opacity: .5; }
+.agent-pop { position: fixed; z-index: 60; width: 340px; max-width: calc(100vw - 16px); overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 12px 36px rgba(0, 0, 0, .34); } .agent-pop > p { margin: 6px 8px 8px; color: var(--muted); font-size: 13px; }
+.agent-pop > button, .agent-pop [role=radio] { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; } .agent-pop > button:hover, .agent-pop [role=radio]:hover, .agent-pop > button:focus-visible, .agent-pop [role=radio]:focus-visible { background: var(--hover); }
+.agent-pop button > span:not(.provider-mark) { flex: 1; min-width: 0; } .agent-pop b, .agent-pop small { display: block; } .agent-pop small { color: var(--muted); font-size: 12.5px; } .agent-pop .on { color: var(--ok); } .provider-mark.plus { width: 32px; height: 32px; color: var(--muted); }
+.agent-setup { display: grid; gap: 12px; padding: 6px 8px 8px; } .agent-setup p { margin: 0; color: var(--muted); font-size: 13px; } .agent-setup b { margin-bottom: 4px; font-size: 13px; }
+.agent-cmd { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--text); text-align: left; } .agent-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; } .agent-again { display: inline-flex; align-items: center; gap: 7px; justify-self: start; }
+
+/* Trennlinie im Gespräch: jemand anders macht weiter */
+.msg.note.cut { display: flex; align-items: center; gap: 12px; width: 100%; max-width: none; } .msg.note.cut::before, .msg.note.cut::after { content: ""; flex: 1; min-width: 12px; height: 1px; background: var(--line); }

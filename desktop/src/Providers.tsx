@@ -1,5 +1,7 @@
 // Anbieter: Claude Code und Codex (lokales CLI, keine Schlüssel nötig) und API-Schlüssel für die Anbieter-APIs.
 // Schlüssel werden nur im Schlüsselbund gespeichert. Die Oberfläche bekommt nie den Wert zurück.
+import type { AgentKind } from "./agentProfiles";
+import { SETUP } from "./agentSwitch";
 import { useEffect, useState } from "react";
 import { invoke } from "./invoke";
 import { ProviderMark } from "./providerLogos";
@@ -60,15 +62,15 @@ function ApiKeyRow({ id, label, hint }: { id: "anthropic" | "openai" | "openrout
 export function Providers({ keysOnly = false }: { keysOnly?: boolean }) {
   const [cli, setCli] = useState<CliState[]>([]);
   useEffect(() => { invoke<CliState[]>("agent_status").then(setCli, () => setCli([])); }, []);
-  const cliLabel: Record<string, string> = { claude: "Claude Code (CLI)", codex: "Codex (CLI)" };
+  const cliLabel: Record<string, string> = { claude: "Claude Code (CLI)", codex: "Codex (CLI)", copilot: "GitHub Copilot (CLI)", opencode: "OpenCode (CLI)" };
 
   return (
     <div className="providers">
       {!keysOnly && <p className="muted">{t("Entweder das lokale CLI nutzen, das du schon angemeldet hast, oder einen API-Schlüssel hinterlegen. Beides geht nebeneinander.")}</p>}
       {!keysOnly && cli.map((c) => (
         <div key={c.name} className="prov">
-          <div className="prov-head"><b className="prov-title"><ProviderMark agent={c.name === "codex" ? "codex" : "claude"} size={24} />{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || t("bereit")) : t("nicht gefunden")}</span></div>
-          {!c.installed && <p className="muted">{t("Installiere das CLI und melde dich einmal darin an.")}</p>}
+          <div className="prov-head"><b className="prov-title"><ProviderMark agent={c.name as AgentKind} size={24} />{cliLabel[c.name] ?? c.name}</b><span className={c.installed ? "agent-state ok" : "muted"}>{c.installed ? (c.version || t("bereit")) : t("nicht gefunden")}</span></div>
+          {!c.installed && <p className="muted">{t("Installiere das CLI und melde dich einmal darin an.")} {SETUP[c.name as AgentKind] && <><code>{SETUP[c.name as AgentKind]!.install}</code> <code>{SETUP[c.name as AgentKind]!.login}</code></>}</p>}
         </div>
       ))}
       {API_PROVIDERS.map((p) => <ApiKeyRow key={p.id} id={p.id} label={`${p.label} (API)`} hint={p.hint} />)}

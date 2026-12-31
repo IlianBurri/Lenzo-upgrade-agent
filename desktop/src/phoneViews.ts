@@ -266,7 +266,7 @@ export function createViews(d: ViewDeps) {
         if (next !== list) await d.invoke("write_file", { path: `${c.root}/${MEMORY_PATH}`, content: serializeMemory(next) });
         return c.do === "neu" ? t("Gemerkt.") : t("Gelöscht.");
       }
-      case "einstellen": { const l = await chat(c.root, c.agent); return l ? l.set({ model: c.model, effort: c.effort, plan: c.plan }) : t("Dieser Chat ist gerade nicht geladen."); }
+      case "einstellen": { const l = await chat(c.root, c.agent); return l ? l.set({ who: c.who, model: c.model, effort: c.effort, plan: c.plan }) : t("Dieser Chat ist gerade nicht geladen."); }
       case "git": ready(c.root); return git(c);
       case "pr": {
         project(c.root);

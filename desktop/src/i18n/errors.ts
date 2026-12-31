@@ -225,6 +225,8 @@ export const ERR_EN: Record<string, string> = {
   "Dieser Pull Request ist geschlossen.": "This pull request is closed.",
   "Dieser Pull Request ist noch ein Entwurf. Gib ihn zuerst auf GitHub frei.": "This pull request is still a draft. Mark it ready on GitHub first.",
   "Dieser Pull Request passt nicht mehr zum Haupt-Branch. Lass zuerst die Konflikte lösen.": "This pull request no longer fits the main branch. Have the conflicts resolved first.",
+  "Der Agent arbeitet noch.": "The agent is still working.",
+  "{} konnte nicht gestartet werden: {e}. Ist es installiert und angemeldet ({})?": "{} could not be started: {e}. Is it installed and signed in ({})?",
 };
 
 export const ERR_ZH: Record<string, string> = {
@@ -452,4 +454,6 @@ export const ERR_ZH: Record<string, string> = {
   "Dieser Pull Request ist geschlossen.": "此拉取请求已关闭。",
   "Dieser Pull Request ist noch ein Entwurf. Gib ihn zuerst auf GitHub frei.": "此拉取请求仍是草稿。请先在 GitHub 上标记为可审查。",
   "Dieser Pull Request passt nicht mehr zum Haupt-Branch. Lass zuerst die Konflikte lösen.": "此拉取请求与主分支冲突。请先解决冲突。",
+  "Der Agent arbeitet noch.": "智能体仍在工作。",
+  "{} konnte nicht gestartet werden: {e}. Ist es installiert und angemeldet ({})?": "{} 无法启动：{e}。它是否已安装并登录（{}）？",
 };

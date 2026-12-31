@@ -25,6 +25,8 @@ export interface StoredChat {
   asks: string[];
   /** Was die Sitzung aus dem Gedächtnis schon weiss, null bei Chats von früher */
   knows: Known | null;
+  /** Im Gespräch gewechselter Agent (AgentPicker.tsx). Fehlt: der aus dem Profil. */
+  via?: string;
   /** Lenzo wurde geschlossen, während der Agent arbeitete */
   busy: boolean;
 }
@@ -56,7 +58,7 @@ export function parseChat(text: string): StoredChat | null {
     if (c?.version !== 1 || typeof c.id !== "string" || !Array.isArray(c.items)) return null;
     const s = c.session;
     return {
-      version: 1, id: c.id, agent: String(c.agent ?? ""), title: String(c.title ?? ""), at: Number(c.at) || 0, cost: Number(c.cost) || 0, busy: !!c.busy,
+      version: 1, id: c.id, agent: String(c.agent ?? ""), title: String(c.title ?? ""), at: Number(c.at) || 0, cost: Number(c.cost) || 0, busy: !!c.busy, ...(typeof c.via === "string" && c.via ? { via: c.via } : {}),
       items: c.items.filter((x: unknown) => !!x && typeof (x as Item).kind === "string" && typeof (x as Item).text === "string"),
       session: s && typeof s.id === "string" && typeof s.provider === "string" ? { provider: s.provider, profile: String(s.profile ?? ""), id: s.id } : null,
       knows: c.knows && typeof c.knows === "object" && !Array.isArray(c.knows) ? Object.fromEntries(Object.entries(c.knows).filter((e): e is [string, string] => typeof e[1] === "string")) : null,
