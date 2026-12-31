@@ -367,6 +367,22 @@ export function App() {
     inbox: () => tgRef.current.inbox,
     known: () => recent.filter((r) => !projects.some((p) => p.root === r.path)).map((r) => ({ path: r.path, name: r.draft ? t("Neues Projekt") : r.name, at: r.at })),
     open: (path) => openRoot(path, false),
+    // Umgezogenes Gespräch: gibt es denselben Mitarbeiter hier auch, führt er es weiter, sonst der allgemeine Chat
+    arrive: async (path, agent) => {
+      const known = tgRef.current.profiles.some((p) => p.id === agent) ? agent : "";
+      localStorage.setItem(`lenzo.introSkip:${path}`, "1");
+      if (known) addToTeam(path, known);
+      return known;
+    },
+    show: async (path, agent) => {
+      const root = await openRoot(path, false, agent);
+      setSettingsOpen(false);
+      for (let i = 0; !agent && i < 100; i++) {
+        const p = tgRef.current.projects.find((x) => x.root === root), h = p && handles.current[p.id];
+        if (h) { h.showGeneral(); return; }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    },
     projects: () => tgRef.current.projects.flatMap((p) => {
       const handle = handles.current[p.id], sn = tgRef.current.snaps[p.id];
       return handle ? [{

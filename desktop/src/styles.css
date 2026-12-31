@@ -2375,3 +2375,11 @@ button.bp-head:hover:not(:disabled) { background: none; text-decoration: underli
 
 /* Trennlinie im Gespräch: jemand anders macht weiter */
 .msg.note.cut { display: flex; align-items: center; gap: 12px; width: 100%; max-width: none; } .msg.note.cut::before, .msg.note.cut::after { content: ""; flex: 1; min-width: 12px; height: 1px; background: var(--line); }
+/* Wo soll es weitergehen? (MoveDialog.tsx) */
+.agent-window.move { width: min(480px, calc(100vw - 32px)); height: auto; outline: none; } .move h3 { margin: 0 0 4px; font-size: 18px; } .move p { margin: 0; } .move code { overflow-wrap: anywhere; } .move .wizard-body { display: grid; gap: 10px; }
+.move-row { display: flex; align-items: center; gap: 13px; width: 100%; padding: 11px 12px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text); text-align: left; } button.move-row:hover:not(:disabled) { background: var(--hover); } .move-row[aria-checked=true] { border-color: var(--text); background: var(--raised); } .move-row:disabled { opacity: .55; }
+.move-row > svg { flex: none; color: var(--muted); } .move-row > svg.on { color: var(--ok); } .move-row span { flex: 1; min-width: 0; } .move-row b, .move-row small { display: block; } .move-row small { color: var(--muted); } .move-row em { padding: 3px 9px; border-radius: 99px; background: var(--raised); color: var(--muted); font-size: 12px; font-style: normal; }
+.move-btns { display: flex; gap: 10px; } .move-btns button { flex: 1; justify-content: center; min-height: 38px; }
+.move-state { position: relative; display: flex; align-items: center; gap: 9px; padding: 10px 12px; overflow: hidden; border-radius: 10px; background: var(--raised); font-size: 13px; } .move-state i { position: absolute; bottom: 0; left: 0; height: 2px; background: var(--ok); transition: width .3s; }
+.moved-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; } .moved-bar svg { flex: none; color: var(--muted); } .moved-bar span { flex: 1; }
+.pc-more { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }

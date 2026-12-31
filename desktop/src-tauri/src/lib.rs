@@ -1,4 +1,5 @@
 mod acp;
+mod handover;
 mod agents;
 mod ai;
 mod calendar;
@@ -224,6 +225,7 @@ pub fn run() {
             codex::codex_start,
             codex::codex_send,
             codex::codex_respond, codex::codex_info, codex::codex_limits, codex::codex_stop,
+            handover::computer_name, handover::handover_points, handover::handover_pack, handover::handover_piece, handover::handover_find, handover::handover_put, handover::handover_unpack, handover::handover_drop,
             acp::acp_start, acp::acp_send, acp::acp_respond, acp::acp_stop,
             skills::claude_skills,
             skills::install_claude_skill,
