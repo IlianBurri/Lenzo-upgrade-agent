@@ -221,6 +221,10 @@ export const ERR_EN: Record<string, string> = {
   "Das PDF wurde nicht fertig.": "The PDF was not completed.",
   "Das PDF konnte nicht gespeichert werden: {e}": "The PDF could not be saved: {e}",
   "PDF speichern geht auf diesem System noch nicht.": "Saving a PDF does not work on this system yet.",
+  "Der Pull Request hat sich inzwischen geändert. Schau ihn dir nochmals an.": "The pull request has changed in the meantime. Take another look.",
+  "Dieser Pull Request ist geschlossen.": "This pull request is closed.",
+  "Dieser Pull Request ist noch ein Entwurf. Gib ihn zuerst auf GitHub frei.": "This pull request is still a draft. Mark it ready on GitHub first.",
+  "Dieser Pull Request passt nicht mehr zum Haupt-Branch. Lass zuerst die Konflikte lösen.": "This pull request no longer fits the main branch. Have the conflicts resolved first.",
 };
 
 export const ERR_ZH: Record<string, string> = {
@@ -444,4 +448,8 @@ export const ERR_ZH: Record<string, string> = {
   "Das PDF wurde nicht fertig.": "PDF 未能完成。",
   "Das PDF konnte nicht gespeichert werden: {e}": "无法保存 PDF：{e}",
   "PDF speichern geht auf diesem System noch nicht.": "此系统暂不支持保存 PDF。",
+  "Der Pull Request hat sich inzwischen geändert. Schau ihn dir nochmals an.": "拉取请求在此期间已更改。请再次查看。",
+  "Dieser Pull Request ist geschlossen.": "此拉取请求已关闭。",
+  "Dieser Pull Request ist noch ein Entwurf. Gib ihn zuerst auf GitHub frei.": "此拉取请求仍是草稿。请先在 GitHub 上标记为可审查。",
+  "Dieser Pull Request passt nicht mehr zum Haupt-Branch. Lass zuerst die Konflikte lösen.": "此拉取请求与主分支冲突。请先解决冲突。",
 };

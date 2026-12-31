@@ -2360,3 +2360,7 @@ button.bp-head:hover:not(:disabled) { background: none; text-decoration: underli
 .pc-row > div { flex: 1; min-width: 0; }
 .pc-row b, .pc-row small { display: block; }
 .pc-on { color: var(--ok); }
+
+/* Pull Request abschliessen */
+.pr-end .plus { color: var(--ok); } .pr-end .minus { color: var(--danger); } .pr-end { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); } .pr-end p { margin: 0; } .pr-hint { flex: 1; min-width: 200px; }
+.pr-watch { display: flex; align-items: center; gap: 12px; cursor: pointer; } .pr-watch b, .pr-watch small { display: block; }

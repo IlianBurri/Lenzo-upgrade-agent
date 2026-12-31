@@ -13,7 +13,7 @@ export const client = createClient({ store: localStorage, relay: relayOf((import
 export type Tab = "start" | "chats" | "aufgaben" | "projekt";
 export type Where =
   | { v: "chat"; root: string; id: string } | { v: "card" | "diff"; key: string } | { v: "aufgabe"; root: string; name: string } | { v: "zeitplan"; root: string }
-  | { v: "seite" | "git" | "plan" | "gedaechtnis" | "verlauf"; root: string } | { v: "ordner" | "datei"; root: string; path: string } | { v: "mehr" };
+  | { v: "seite" | "git" | "plan" | "gedaechtnis" | "verlauf"; root: string } | { v: "ordner" | "datei"; root: string; path: string } | { v: "prs"; root: string } | { v: "pr" | "prdiff"; root: string; n: number } | { v: "mehr" };
 export interface Question { text: string; note?: string; yes: string; do: () => void; /** Nichts geht verloren: der Knopf ist nicht rot */ calm?: boolean }
 export interface Ctx {
   x: Texts; lang: string; here: string; s: State;

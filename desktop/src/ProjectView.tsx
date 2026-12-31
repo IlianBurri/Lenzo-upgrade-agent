@@ -665,19 +665,19 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
   /** Chat laden, ohne ihn zu zeigen */
   const wake = (id: string) => { if (id) setChats((c) => (c.includes(id) ? c : [...c, id])); };
   // ---- Dasselbe vom Handy (phone.ts) ----
-  const phoneGive = (id: string, text: string, by: By): Ordered => {
+  const phoneGive = (id: string, text: string, by: By, shown?: string): Ordered => {
     const who = profiles.find((p) => p.id === id);
-    hand(who?.id ?? "", { text, files: [], by }, by, true);
+    hand(who?.id ?? "", { text, files: [], by, ...(shown ? { shown } : {}) }, by, true);
     return { kind: "agent", id: who?.id ?? "", name: who?.name ?? t("Der allgemeine Chat"), by, behind: !!who && (BUSY.includes(statuses[who.id]) || statuses[who.id] === "wartet") };
   };
-  const phoneOrder = async (text: string, single: boolean): Promise<Ordered> => {
+  const phoneOrder = async (text: string, single: boolean, shown?: string): Promise<Ordered> => {
     // Nur ein Plan aufs Mal, auch ein Entwurf am Laptop bleibt stehen
     const taken = () => !!planNow.current && !planDone(planNow.current);
     const alone = single || taken();
     let r = await chooseFor(text, startPeople, alone, modelFor(startPeople));
     if (r && "steps" in r && taken()) r = await chooseFor(text, startPeople, true, modelFor(startPeople));
     if (!r) return { kind: "wahl", people: startPeople.map((p) => ({ id: p.id, name: p.name })) };
-    if ("agent" in r) return phoneGive(r.agent, text, r.by);
+    if ("agent" in r) return phoneGive(r.agent, text, r.by, shown);
     const p = newPlan(text, r.steps, []);
     savePlanNow(p);
     return { kind: "plan", plan: p };
@@ -874,7 +874,7 @@ export const ProjectView = forwardRef<ProjectHandle, Props>(function ProjectView
     ask: (id, text, from) => { wake(id); giveTask(id, { text, fromName: from }); },
     wake,
     order: phoneOrder,
-    give: (id, text) => phoneGive(id, text, "du"),
+    give: (id, text, shown) => phoneGive(id, text, "du", shown),
     plan: () => planNow.current,
     planAct: phoneAct,
     planChange: phoneChange,

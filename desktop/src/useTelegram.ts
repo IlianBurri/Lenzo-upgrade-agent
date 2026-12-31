@@ -9,6 +9,8 @@ import { canShoot, pageState, shoot, shootPage, showOn } from "./phonePicture";
 import { createViews } from "./phoneViews";
 import { listChats } from "./chatStore";
 import { createHub, type Hub } from "./phoneHub";
+import { createWatch, WATCH_EVERY } from "./prWatch";
+import { setWatch } from "./watchStore";
 import { hubNow, setHub } from "./hubStore";
 import { homePage } from "./homePage";
 import { awake } from "./awakeNow";
@@ -77,6 +79,9 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
       old.set(key, { until: Date.now() + 60_000, v });
       return v;
     };
+    const watch = createWatch({ invoke, store: localStorage, projects: () => ref.current.projects(), say: (text) => { announceNote(text); void notify("Lenzo", text); } });
+    setWatch(watch);
+    const watching = setInterval(() => void watch.tick(), WATCH_EVERY);
     const hub: Hub = createHub({
       store: localStorage, phone, approve,
       secret: { get: (room) => invoke("team_secret_get", { room }), save: (room, value) => invoke("team_secret_save", { room, value }), drop: (room) => invoke("team_secret_delete", { room }) },
@@ -85,7 +90,7 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
       recent: async (root, agent) => (await chatLink(root, agent))?.recent() ?? [],
       live: async (root, agent) => (await chatLink(root, agent))?.live() ?? [],
       last,
-      views: createViews({ invoke, projects: () => ref.current.projects(), link: chatLink, page: { state: pageState, shoot: shootPage }, clean: redact }),
+      views: createViews({ invoke, projects: () => ref.current.projects(), link: chatLink, page: { state: pageState, shoot: shootPage }, clean: redact, watch }),
       battery: () => power,
       face: (name) => { const c = profileByName(name)?.avatar; return { seed: `${name}|${c?.icon ?? ""}`, color: resolveAvatar(name, c).color }; },
       lang: getLang,
@@ -148,6 +153,6 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     };
     void battery();
     const beat = setInterval(() => void battery(), 60_000);
-    return () => { off(); offInput(); offAwake(); clearInterval(beat); fills.forEach(clearTimeout); removeEventListener("online", hub.nudge); hub.stop(); showOn(null); if (hubNow() === hub) setHub(null); for (const un of uns) void un.then((f) => f()); };
+    return () => { off(); offInput(); offAwake(); clearInterval(beat); clearInterval(watching); setWatch(null); fills.forEach(clearTimeout); removeEventListener("online", hub.nudge); hub.stop(); showOn(null); if (hubNow() === hub) setHub(null); for (const un of uns) void un.then((f) => f()); };
   }, []);
 }

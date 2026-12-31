@@ -176,7 +176,7 @@ export function createHub(d: HubDeps) {
     try {
       const b = await base();
       for (const h of handys.values()) {
-        const stand = { ...b, done: h.done, push: h.secret.vapid.pub, pushOn: !!h.secret.sub, can: 2 }, text = JSON.stringify(stand);
+        const stand = { ...b, done: h.done, push: h.secret.vapid.pub, pushOn: !!h.secret.sub, can: 3 }, text = JSON.stringify(stand);
         if (h.last.stand !== text) { h.last.stand = text; await put(h, "stand", { ...stand, at: Date.now() } satisfies Stand); }
         if (h.look && h.online && Date.now() < h.look.until) {
           const { root, agent } = h.look, live = { root, agent, rows: clean(await d.live(root, agent)) }, s = JSON.stringify(live);

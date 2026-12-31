@@ -122,3 +122,10 @@ pre { margin: 0; font: 13px/1.65 var(--mono); font-variant-ligatures: none; whit
 
 .ra-look { animation: look 3s ease-in-out infinite alternate; } .ra--ruhig .ra-look, .ra--wartet .ra-look { animation: none; } @keyframes look { from { transform: translateX(-1px); } to { transform: translateX(1px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 3s !important; transition: none !important; } .ra-look, .hear, .now, .think .b, .think .blue { animation: none; } }
+
+/* Pull Request */
+.pr-sum { margin-top: 0; } .ck { width: 22px; flex: none !important; display: grid; place-items: center; color: var(--muted); } .ck.gut { color: var(--ok); } .ck.rot { color: var(--del); } .ln .ck .spin { width: 18px; height: 18px; }
+.ln-more > summary { list-style: none; border: 0; } .ln-more > summary::-webkit-details-marker { display: none; } .ln-more .prose { padding: 4px 0 16px; }
+.sw-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; } .sw-row > div { flex: 1; min-width: 0; } .sw-row b { display: block; } .sw-row input { position: absolute; opacity: 0; }
+.sw-row > i { position: relative; width: 50px; height: 30px; flex: none; border-radius: 99px; background: var(--line2); transition: background .15s; } .sw-row > i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw-row input:checked + i { background: var(--ok); } .sw-row input:checked + i::after { transform: translateX(20px); background: var(--ink); } .sw-row input:focus-visible + i { outline: 2px solid var(--text); outline-offset: 2px; } .sw-row input:disabled + i { opacity: .5; }

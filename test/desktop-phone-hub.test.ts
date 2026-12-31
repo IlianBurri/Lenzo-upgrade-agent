@@ -383,7 +383,7 @@ test("Aufgaben, Zeitpläne, Gedächtnis und Einstellungen vom Handy", async () =
 
 test("Projekt vom Handy öffnen: nur eines, das Lenzo kennt, und danach ist es ausgewählt", async () => {
   const { l, c } = await paired();
-  assert.equal(c.state().stand!.can, 2);
+  assert.equal(c.state().stand!.can, 3);
   assert.deepEqual(c.state().stand!.recent!.map((p) => p.name), ["Lernkarten", "Alt"]);
   const open = (path: string) => c.answer(c.send({ k: "oeffnen", path }), 4000);
   assert.match(await open("/home/geheim") ?? "", /kennt Lenzo nicht mehr/);
@@ -420,7 +420,7 @@ test("Ein älterer gespeicherter Stand ohne die neuen Felder geht weiter", async
   store.setItem("lenzo.link", JSON.stringify({ room: "x".repeat(22), key: "AAAA", relay: "wss://handy.example" }));
   const old = createClient({ store, relay: "wss://handy.example", connect: r.connect, device: "x" });
   assert.equal(old.state().stand!.can, undefined); assert.deepEqual(old.state().sights, {});
-  assert.equal(c.state().stand!.can, 2);
+  assert.equal(c.state().stand!.can, 3);
   end(old, c, l.hub);
 });
 

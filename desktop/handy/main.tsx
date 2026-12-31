@@ -13,6 +13,7 @@ import { Composer } from "./composer";
 import { Loading, NoProject } from "./open";
 import { clock, countFiles, Head, Icon, Idle, Line, Logo, Prose, Sheet, span } from "./parts";
 import { Docs, File, Folder, Git, Log, MemoryList, Page, Project } from "./project";
+import { Pull, PullDiff, Pulls } from "./pull";
 import { NewJob, Task, Tasks, useTasks } from "./tasks";
 import { fill, langOf, textsOf, type Texts } from "./texts";
 
@@ -167,6 +168,9 @@ function Lenzo({ x, lang }: { x: Texts; lang: string }) {
   else if (at?.v === "plan") view = detail(x.docs, "", <Docs root={at.root} />);
   else if (at?.v === "gedaechtnis") view = detail(x.memory, "", <MemoryList root={at.root} />);
   else if (at?.v === "verlauf") view = detail(x.history, "", <Log root={at.root} />);
+  else if (at?.v === "prs") view = detail(x.prs, project?.name ?? "", <Pulls root={at.root} />);
+  else if (at?.v === "pr") view = detail(`Pull Request ${at.n}`, project?.name ?? "", <Pull key={at.n} root={at.root} n={at.n} />);
+  else if (at?.v === "prdiff") view = detail(x.changes, `Pull Request ${at.n}`, <PullDiff root={at.root} n={at.n} />);
   else if (at?.v === "mehr") view = detail(x.settings, "", <More />);
   else {
     const works = (st?.agents ?? []).filter((a) => a.root === here && a.since).length, all = (st?.agents ?? []).filter((a) => a.root === here && a.id).length;

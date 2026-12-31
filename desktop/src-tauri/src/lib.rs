@@ -192,6 +192,8 @@ pub fn run() {
             github::gh_pulls,
             github::gh_pr_diff,
             github::gh_pr_comment,
+            github::gh_pr,
+            github::gh_pr_merge,
             github::gh_checks,
             github::gh_check_log,
             github::gh_issues,
