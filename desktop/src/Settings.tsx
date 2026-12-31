@@ -7,6 +7,7 @@ import { Providers } from "./Providers";
 import { GitHubConnect } from "./GitHubConnect";
 import { Connections } from "./Connections";
 import { PhoneConnect } from "./PhoneConnect";
+import { ComputerConnect } from "./ComputerConnect";
 import { TelegramSettings } from "./TelegramSettings";
 import { DiscordSettings } from "./DiscordSettings";
 import { SlackSettings } from "./SlackSettings";
@@ -111,7 +112,7 @@ export function Settings({ look, onLook, onWelcome, usage, onUsage }: { look: Ap
         {section === "allgemein" && <General onWelcome={onWelcome} usage={usage} onUsage={onUsage} />}
         {section === "aussehen" && <Look look={look} onLook={onLook} />}
         {section === "abo" && <AboLimits />}
-        {section === "handy" && <><PhoneConnect /><TelegramSettings /><DiscordSettings /><SlackSettings /></>}
+        {section === "handy" && <><PhoneConnect /><ComputerConnect /><div className="pc"><h4 className="pc-other">{t("Oder über einen Messenger")}</h4></div><TelegramSettings /><DiscordSettings /><SlackSettings /></>}
         {section === "verbindungen" && <Connections onGoGithub={() => setSection("github")} />}
         {section === "github" && (
           <div className="settings-stack">

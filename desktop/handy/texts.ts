@@ -194,6 +194,9 @@ const de = {
   mergeRuns: "Es laufen noch Prüfungen.",
   yesMerge: "Ja, mergen",
   mergeOnly: "Gemergt wird nur, wenn du tippst. Nie von selbst.",
+  whoNow: "Agent",
+  whoNext: "Wer macht weiter?",
+  whoNote: "Verlauf und Dateien kommen mit.",
 };
 export type Texts = typeof de;
 const en: Texts = {
@@ -390,6 +393,9 @@ const en: Texts = {
   mergeRuns: "Some checks are still running.",
   yesMerge: "Yes, merge",
   mergeOnly: "It only merges when you tap. Never by itself.",
+  whoNow: "Agent",
+  whoNext: "Who continues?",
+  whoNote: "History and files come along.",
 };
 const zh: Texts = {
   connect: "连接到你的电脑", codeHelp: "在电脑上的 Lenzo 中：设置、手机、“显示二维码”。用相机扫描，或在此输入代码。",
@@ -585,6 +591,9 @@ const zh: Texts = {
   mergeRuns: "仍有检查在运行。",
   yesMerge: "是，合并",
   mergeOnly: "只有你点按时才会合并，绝不会自动合并。",
+  whoNow: "智能体",
+  whoNext: "由谁继续？",
+  whoNote: "历史记录和文件会一并带上。",
 };
 const ALL: Record<string, Texts> = { de, en, zh };
 export const langOf = (l: string | undefined) => (ALL[(l ?? "").slice(0, 2)] ? l!.slice(0, 2) : "en");
