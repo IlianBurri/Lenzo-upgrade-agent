@@ -1707,4 +1707,9 @@ export const EN: Record<string, string> = {
   "Gelöscht.": "Deleted.",
   "Dieser Chat ist gerade nicht geladen.": "This chat isn't loaded right now.",
   "Die Aufnahme ist zu lang.": "The recording is too long.",
+  "Laptop bleibt wach": "Laptop stays awake",
+  "Solange ein Handy verbunden ist und Strom da ist, auch zugeklappt. Auf Akku schläft er wie gewohnt.": "While a phone is connected and it's plugged in, even with the lid closed. On battery it sleeps as usual.",
+  "Der Vermittler antwortet nicht. Ist dieser Rechner im Internet?": "The relay isn't answering. Is this computer online?",
+  "Eigenen Vermittler nutzen": "Use your own relay",
+  "https://… (leer: der Vermittler von Lenzo)": "https://… (empty: Lenzo's relay)",
 };

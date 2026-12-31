@@ -38,12 +38,14 @@ export interface HubDeps {
   saw(): void;
   /** Geheimes schwärzen, in jedem Text */
   clean(text: string): string;
+  /** Adresse, die ohne Einrichten gilt (homePage.ts). "": keine. */
+  home?: string;
   connect?: Connect;
 }
 export interface PhoneMeta { room: string; name: string; since: number; relay: string }
 interface Secret { key: string; vapid: Vapid; sub: Sub | null }
 interface Handy { meta: PhoneMeta; secret: Secret; box: Box; line: Line; open: boolean; online: boolean; greeted: boolean; done: [string, string][]; running: Set<string>; look: { root: string; agent: string; until: number } | null; ask: { a: Ask; until: number } | null; asking: boolean; last: Record<string, string>; slots: Map<string, string>; n: number; jobs: Promise<unknown> }
-export interface Pairing { code: string; url: string; until: number; state: "wartet" | "verbunden" | "vorbei"; name: string }
+export interface Pairing { code: string; url: string; until: number; state: "wartet" | "verbunden" | "vorbei"; name: string; /** Seit wann der Vermittler nicht antwortet. 0: Verbindung steht. */ lost: number }
 
 const LIST = "lenzo.handys", CARDS = "lenzo.handyCards", PAGE = "lenzo.handyPage", RELAY = "lenzo.handyRelay";
 const seenKey = (room: string) => `lenzo.handySeen:${room}`;
@@ -304,13 +306,15 @@ export function createHub(d: HubDeps) {
     setTimeout(() => m.close(), 300);
   };
   const cancel = () => { endMeeting(); pairing = null; changed(); };
-  const page = () => { try { return d.store.getItem(PAGE) || ""; } catch { return ""; } };
+  const page = () => { try { return d.store.getItem(PAGE) || d.home || ""; } catch { return d.home || ""; } };
+  /** Eigene Adresse eingetragen? */
+  const own = () => { try { return !!d.store.getItem(PAGE); } catch { return false; } };
   const relay = () => { try { return d.store.getItem(RELAY) || relayOf(page()); } catch { return relayOf(page()); } };
 
   const pair = async () => {
     cancel(); error = "";
-    const code = newCode(), own = d.store.getItem(RELAY);
-    pairing = { code, url: `${page()}/#${code}${own ? `~${encodeURIComponent(own)}` : ""}`, until: Date.now() + CODE_TTL, state: "wartet", name: "" };
+    const code = newCode(), away = d.store.getItem(RELAY);
+    pairing = { code, url: `${page()}/#${code}${away ? `~${encodeURIComponent(away)}` : ""}`, until: Date.now() + CODE_TTL, state: "wartet", name: "", lost: Date.now() };
     changed();
     const { room, secret } = await meeting(code), half = await newHalf(), at = relay();
     if (stopped || pairing?.code !== code) return;
@@ -318,7 +322,7 @@ export function createHub(d: HubDeps) {
     const over = () => { if (pairing?.code === code && pairing.state === "wartet") { pairing = { ...pairing, state: "vorbei" }; endMeeting(); for (const h of [...handys.values()]) if (!h.greeted) void unlink(h.meta.room); changed(); } };
     expire = setTimeout(over, CODE_TTL);
     const line = openLine(`${at}/h/${room}/l`, {
-      state: () => changed(),
+      state: (on) => { if (pairing?.code === code) pairing = { ...pairing, lost: on ? 0 : pairing.lost || Date.now() }; changed(); },
       frame: (f) => void (async () => {
         if (f.t !== "cmd" || !f.id || !f.d) return;
         line.send({ t: "ack", id: f.id });
@@ -385,7 +389,7 @@ export function createHub(d: HubDeps) {
     linked: () => handys.size > 0,
     nudge: () => { for (const h of handys.values()) h.line.nudge(); },
     /** Adresse der Seite. "": noch nicht eingerichtet. */
-    page,
+    page, own,
     setPage: (v: string) => { try { if (v) d.store.setItem(PAGE, v); else d.store.removeItem(PAGE); } catch { /* egal */ } cancel(); },
     pairing: () => pairing, error: () => error,
     list: () => [...handys.values()].map((h) => ({ ...h.meta, online: h.online, open: h.open })),

@@ -10,6 +10,8 @@ import { createViews } from "./phoneViews";
 import { listChats } from "./chatStore";
 import { createHub, type Hub } from "./phoneHub";
 import { hubNow, setHub } from "./hubStore";
+import { homePage } from "./homePage";
+import { awake } from "./awakeNow";
 import { smaller } from "./shrink";
 import { profileByName } from "./agentProfiles";
 import { resolveAvatar } from "./avatar";
@@ -90,8 +92,11 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
       post: (p) => invoke("push_send", { ...p }),
       saw: sawPhone,
       clean: redact,
+      home: homePage(import.meta.env.VITE_LENZO_HANDY as string | undefined),
     });
     setHub(hub);
+    // Am Strom bleibt der Laptop wach, solange ein Handy verbunden ist
+    const offAwake = hub.subscribe(() => awake.phone({ linked: hub.linked() }));
     showOn({ linked: hub.linked, picture: async (act, png) => hub.picture(act, await smaller(png)) });
     void hub.start();
     // Gespeicherte Chats melden sich erst nach und nach an
@@ -133,6 +138,7 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     const battery = async () => {
       const b = await invoke<Battery | null>("battery_status").catch(() => null);
       power = b;
+      awake.phone({ battery: b });
       const s = batteryStep(warned, b);
       warned = s.warned;
       if (!s.warn || !b) return;
@@ -142,6 +148,6 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     };
     void battery();
     const beat = setInterval(() => void battery(), 60_000);
-    return () => { off(); offInput(); clearInterval(beat); fills.forEach(clearTimeout); removeEventListener("online", hub.nudge); hub.stop(); showOn(null); if (hubNow() === hub) setHub(null); for (const un of uns) void un.then((f) => f()); };
+    return () => { off(); offInput(); offAwake(); clearInterval(beat); fills.forEach(clearTimeout); removeEventListener("online", hub.nudge); hub.stop(); showOn(null); if (hubNow() === hub) setHub(null); for (const un of uns) void un.then((f) => f()); };
   }, []);
 }

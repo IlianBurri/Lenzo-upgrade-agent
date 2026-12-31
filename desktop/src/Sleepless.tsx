@@ -6,10 +6,10 @@ import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { notify } from "./notify";
 import { announceNote } from "./remote";
+import { loadSleepless } from "./awake";
+import { awake } from "./awakeNow";
 
-const KEY = "lenzo.sleepless";
 const HOTSPOT = "lenzo.hotspot";
-const loadSleepless = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
 const loadHotspot = () => { try { return localStorage.getItem(HOTSPOT) ?? ""; } catch { return ""; } };
 
 /** Hotspot-Wächter nur, solange Sleepless an ist */
@@ -18,7 +18,7 @@ const applyHotspot = (on: boolean, hotspot: string) => invoke("net_watch_set", {
 /** Beim Start: gemerkte Wahl anwenden. Aus heisst auch: was nach einem Absturz noch verstellt ist, zurückstellen. */
 export const applySleepless = () => {
   void applyHotspot(loadSleepless(), loadHotspot());
-  return invoke("awake_set", { on: loadSleepless() }).catch(() => {});
+  return awake.apply().catch(() => {});
 };
 
 /** Meldet jeden Wechsel als Mitteilung des Systems, auch bei zugeklapptem Laptop sieht man es danach */
@@ -47,8 +47,7 @@ export function SleeplessSetting() {
   const toggle = async () => {
     setError("");
     try {
-      await invoke("awake_set", { on: !on });
-      localStorage.setItem(KEY, on ? "0" : "1");
+      await awake.setSleepless(!on);
       setOn(!on);
       await applyHotspot(!on, hotspot);
     } catch (e) { setError(String(e)); }

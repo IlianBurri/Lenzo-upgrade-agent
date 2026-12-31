@@ -1707,4 +1707,9 @@ export const ZH: Record<string, string> = {
   "Gelöscht.": "已删除。",
   "Dieser Chat ist gerade nicht geladen.": "该对话当前未加载。",
   "Die Aufnahme ist zu lang.": "录音太长。",
+  "Laptop bleibt wach": "电脑保持唤醒",
+  "Solange ein Handy verbunden ist und Strom da ist, auch zugeklappt. Auf Akku schläft er wie gewohnt.": "只要手机已连接且接通电源，合上盖子也不休眠。使用电池时照常休眠。",
+  "Der Vermittler antwortet nicht. Ist dieser Rechner im Internet?": "中转服务没有响应。这台电脑联网了吗？",
+  "Eigenen Vermittler nutzen": "使用自己的中转服务",
+  "https://… (leer: der Vermittler von Lenzo)": "https://…（留空：使用 Lenzo 的中转服务）",
 };
