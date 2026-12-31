@@ -14,6 +14,8 @@ import { addMemory, MEMORY_PATH, parseMemory, serializeMemory, type Memory } fro
 import type { PhoneProject } from "./phone";
 import { asText, askKey, type Ask, type Cmd, type FileLine, type PageState, type Sight } from "./phoneLine";
 import { byPriority, STATUSES, splitFront, type Status } from "./tickets";
+import { sortChecks } from "./ghTasks";
+import { mergeHint, mergeOpen, type PullInfo, type Watch } from "./prWatch";
 import { t } from "./i18n";
 
 export interface ViewDeps {
@@ -23,12 +25,14 @@ export interface ViewDeps {
   /** Bild der Projektseite (phonePicture.ts). Leerer Text: es ist unterwegs zum Handy. */
   page: { state(root: string): Promise<PageState>; shoot(root: string, allow?: string): Promise<string> };
   clean(text: string): string;
+  /** Wächter über Pull Requests. Fehlt er, gibt es am Handy keine. */
+  watch?: Pick<Watch, "on" | "set" | "review" | "reviewOf">;
 }
 interface Unsaved { tree: string; files: FileLine[]; diff: string; cut: boolean }
 
 const MAX_TEXT = 100_000, MAX_CARDS = 150, MAX_LIST = 200, MAX_AUDIO = 1_500_000;
 /** So lange gilt das Gelesene, solange nichts vom Handy dazwischenkommt */
-const FRESH: Record<Ask["k"], number> = { chat: 1500, aufgaben: 3000, projekt: 8000, git: 5000, ordner: 10_000, datei: 10_000, suche: 600_000, plan: 10_000, gedaechtnis: 5000, verlauf: 5000 };
+const FRESH: Record<Ask["k"], number> = { chat: 1500, aufgaben: 3000, projekt: 8000, git: 5000, ordner: 10_000, datei: 10_000, suche: 600_000, plan: 10_000, gedaechtnis: 5000, verlauf: 5000, prs: 20_000, pr: 12_000, prdiff: 60_000 };
 
 /** Pfad im Projekt, oder null: nichts ausserhalb, nichts Verstecktes, keine Schlüssel */
 export function safePath(path: string): string | null {
@@ -112,6 +116,19 @@ export function createViews(d: ViewDeps) {
           k: "git", repo: true, state: un.tree, branch: st.branch, main: PROTECTED_BRANCHES.includes(st.branch), remote: !!st.remote, ahead: st.ahead, files: un.files.slice(0, MAX_LIST),
           own: st.files.filter((f) => f.path.startsWith(".lenzo/")).length, secret: un.files.filter((f) => f.status !== "gelöscht" && secretName(nameOf(f.path))).map((f) => f.path).slice(0, 5), text: text.text, cut: text.cut || un.cut || un.files.length > MAX_LIST,
         };
+      }
+      case "prs": return { k: "prs", list: (await d.invoke<{ number: number; title: string; author: string; branch: string }[]>("gh_pulls", { dir: a.root })).map((x) => ({ n: x.number, title: x.title.slice(0, 200), author: x.author, branch: x.branch })) };
+      case "pr": {
+        const x = await d.invoke<PullInfo>("gh_pr", { dir: a.root, number: a.n }), r = d.watch?.reviewOf(a.root, x);
+        return {
+          k: "pr", n: x.number, title: x.title.slice(0, 200), url: x.url, branch: x.branch, base: x.base, sha: x.sha, state: x.state, files: x.files, added: x.added, removed: x.removed, own: x.own, watch: !!d.watch?.on(a.root, x.number),
+          checks: sortChecks(x.checks).slice(0, 40).map((c) => ({ name: c.name.slice(0, 100), state: c.state })), review: r ? { state: r.state, text: r.text.slice(0, 20_000) } : null, open: mergeOpen(x), merge: mergeHint(x),
+        };
+      }
+      case "prdiff": {
+        const raw = await d.invoke<string>("gh_pr_diff", { dir: a.root, number: a.n }), open = openDiff(raw), c = cutTo(d.clean(open), MAX_TEXT);
+        const files = open.split(/^(?=diff --git )/m).flatMap((part) => { const path = /^diff --git a\/.* b\/(.*)$/m.exec(part)?.[1], n = (s: string) => part.slice(part.indexOf("\n@@")).split("\n").filter((l) => l[0] === s).length; return path ? [{ path, status: "", added: n("+"), removed: n("-") }] : []; });
+        return { k: "prdiff", text: c.text, cut: c.cut || raw.length >= 150_000, files: files.slice(0, MAX_LIST) };
       }
       case "ordner": {
         const path = safePath(a.path);
@@ -249,8 +266,17 @@ export function createViews(d: ViewDeps) {
         if (next !== list) await d.invoke("write_file", { path: `${c.root}/${MEMORY_PATH}`, content: serializeMemory(next) });
         return c.do === "neu" ? t("Gemerkt.") : t("Gelöscht.");
       }
-      case "einstellen": { const l = await chat(c.root, c.agent); return l ? l.set({ model: c.model, effort: c.effort, plan: c.plan }) : t("Dieser Chat ist gerade nicht geladen."); }
+      case "einstellen": { const l = await chat(c.root, c.agent); return l ? l.set({ who: c.who, model: c.model, effort: c.effort, plan: c.plan }) : t("Dieser Chat ist gerade nicht geladen."); }
       case "git": ready(c.root); return git(c);
+      case "pr": {
+        project(c.root);
+        if (!Number.isInteger(c.n) || c.n < 1) return "";
+        if (c.do === "mergen") { await d.invoke("gh_pr_merge", { dir: c.root, number: c.n, sha: c.sha }); return t("Gemergt."); }
+        const x = await d.invoke<PullInfo>("gh_pr", { dir: c.root, number: c.n });
+        if (c.do === "aufpassen") { d.watch?.set(c.root, x, c.on); return !c.on || d.watch?.on(c.root, c.n) ? "" : t("Das geht nur bei offenen Pull Requests aus diesem Repo."); }
+        void d.watch?.review(c.root, x);
+        return "";
+      }
       case "vorschlag": project(c.root); return asText(await describe(c.root, c.state));
       case "seite": project(c.root); return d.page.shoot(c.root, c.allow);
       case "sprache": {

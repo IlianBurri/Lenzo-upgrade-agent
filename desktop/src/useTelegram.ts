@@ -7,9 +7,15 @@ import { announceNote, buttonData, onRemote, parseButton, resolveRemote } from "
 import { createPhone, pieces, type PhoneDeps, type PhoneProject } from "./phone";
 import { canShoot, pageState, shoot, shootPage, showOn } from "./phonePicture";
 import { createViews } from "./phoneViews";
-import { listChats } from "./chatStore";
+import { listChats, parseChat, saveChat } from "./chatStore";
 import { createHub, type Hub } from "./phoneHub";
+import { createWatch, WATCH_EVERY } from "./prWatch";
+import { setWatch } from "./watchStore";
 import { hubNow, setHub } from "./hubStore";
+import { createHandover } from "./handover";
+import { setHandover } from "./moveStore";
+import { homePage } from "./homePage";
+import { awake } from "./awakeNow";
 import { smaller } from "./shrink";
 import { profileByName } from "./agentProfiles";
 import { resolveAvatar } from "./avatar";
@@ -31,7 +37,7 @@ interface Incoming { kind: string; text?: string; to?: string; data?: string; ca
 /** So lange wartet Telegram auf die Antwort zu einem Knopf, dann dreht er sich nicht mehr */
 const PRESS_MAX = 2500;
 
-export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => InboxItem[]; known: () => { path: string; name: string; at?: number }[]; open: (path: string) => Promise<string> }) {
+export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => InboxItem[]; known: () => { path: string; name: string; at?: number }[]; open: (path: string) => Promise<string>; arrive: (path: string, agent: string) => Promise<string>; show: (path: string, agent: string) => Promise<void> }) {
   const ref = useRef(h);
   ref.current = h;
 
@@ -75,6 +81,9 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
       old.set(key, { until: Date.now() + 60_000, v });
       return v;
     };
+    const watch = createWatch({ invoke, store: localStorage, projects: () => ref.current.projects(), say: (text) => { announceNote(text); void notify("Lenzo", text); } });
+    setWatch(watch);
+    const watching = setInterval(() => void watch.tick(), WATCH_EVERY);
     const hub: Hub = createHub({
       store: localStorage, phone, approve,
       secret: { get: (room) => invoke("team_secret_get", { room }), save: (room, value) => invoke("team_secret_save", { room, value }), drop: (room) => invoke("team_secret_delete", { room }) },
@@ -83,15 +92,37 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
       recent: async (root, agent) => (await chatLink(root, agent))?.recent() ?? [],
       live: async (root, agent) => (await chatLink(root, agent))?.live() ?? [],
       last,
-      views: createViews({ invoke, projects: () => ref.current.projects(), link: chatLink, page: { state: pageState, shoot: shootPage }, clean: redact }),
+      views: createViews({ invoke, projects: () => ref.current.projects(), link: chatLink, page: { state: pageState, shoot: shootPage }, clean: redact, watch }),
       battery: () => power,
       face: (name) => { const c = profileByName(name)?.avatar; return { seed: `${name}|${c?.icon ?? ""}`, color: resolveAvatar(name, c).color }; },
       lang: getLang,
       post: (p) => invoke("push_send", { ...p }),
       saw: sawPhone,
       clean: redact,
+      home: homePage(import.meta.env.VITE_LENZO_HANDY as string | undefined),
     });
     setHub(hub);
+    // Deine anderen Computer (handover.ts): derselbe Vermittler, dieselbe Ablage im Schlüsselbund
+    const handover = createHandover({
+      store: localStorage, relay: () => hub.relay(), power: () => power, name: () => invoke<string>("computer_name"),
+      secret: { get: (room) => invoke("team_secret_get", { room }), save: (room, value) => invoke("team_secret_save", { room, value }), drop: (room) => invoke("team_secret_delete", { room }) },
+      points: (project) => invoke("handover_points", { project }), pack: (o) => invoke("handover_pack", { ...o }), piece: (id, n) => invoke("handover_piece", { id, n }),
+      find: (commits) => invoke("handover_find", { paths: [...new Set([...ref.current.projects().map((p) => p.root), ...ref.current.known().map((p) => p.path)])], commits }),
+      put: (id, n, data) => invoke("handover_put", { id, n, data }), unpack: (o) => invoke("handover_unpack", { ...o }), drop: (id) => invoke("handover_drop", { id }),
+      arrive: async (path, text, from) => {
+        const chat = parseChat(text);
+        if (!chat) throw new Error(t("Der Verlauf kam nicht richtig an."));
+        const agent = await ref.current.arrive(path, chat.agent);
+        await saveChat(path, { ...chat, agent, session: null, api: [], knows: null, busy: false, moved: undefined, items: [...chat.items, { kind: "note", cut: true, text: t("Weiter auf diesem Computer. Vorher lief es auf {name}.", { name: from }), at: Date.now() }] });
+        await ref.current.show(path, agent);
+        announceNote(t("«{title}» ist von {name} hierher umgezogen.", { title: chat.title, name: from }));
+      },
+    });
+    setHandover(handover);
+    void handover.start();
+    addEventListener("online", handover.nudge);
+    // Am Strom bleibt der Laptop wach, solange ein Handy verbunden ist
+    const offAwake = hub.subscribe(() => awake.phone({ linked: hub.linked() }));
     showOn({ linked: hub.linked, picture: async (act, png) => hub.picture(act, await smaller(png)) });
     void hub.start();
     // Gespeicherte Chats melden sich erst nach und nach an
@@ -133,6 +164,7 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     const battery = async () => {
       const b = await invoke<Battery | null>("battery_status").catch(() => null);
       power = b;
+      awake.phone({ battery: b });
       const s = batteryStep(warned, b);
       warned = s.warned;
       if (!s.warn || !b) return;
@@ -142,6 +174,6 @@ export function useTelegram(h: { projects: () => PhoneProject[]; inbox: () => In
     };
     void battery();
     const beat = setInterval(() => void battery(), 60_000);
-    return () => { off(); offInput(); clearInterval(beat); fills.forEach(clearTimeout); removeEventListener("online", hub.nudge); hub.stop(); showOn(null); if (hubNow() === hub) setHub(null); for (const un of uns) void un.then((f) => f()); };
+    return () => { off(); offInput(); offAwake(); clearInterval(beat); clearInterval(watching); setWatch(null); fills.forEach(clearTimeout); removeEventListener("online", hub.nudge); removeEventListener("online", handover.nudge); handover.stop(); setHandover(null); hub.stop(); showOn(null); if (hubNow() === hub) setHub(null); for (const un of uns) void un.then((f) => f()); };
   }, []);
 }

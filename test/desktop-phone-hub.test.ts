@@ -45,7 +45,7 @@ function relay() {
 }
 
 const plan = () => newPlan("Reservationen", [{ agent: "mia", title: "Formular", task: "a", after: [] }, { agent: "ben", title: "Speichern", task: "b", after: [0] }], []);
-function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map<string, string>()) {
+function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map<string, string>(), home?: string) {
   const asked: string[] = [], orders: string[] = [], taken: string[] = [], approved: string[] = [], pushed: { endpoint: string }[] = [];
   const st = { plan: null as Plan | null, tree: "t1" as string | null, inbox: [] as InboxItem[], status: "bereit", open: new Set<string>(), pushStatus: 201, slow: 0 };
   const board: Record<string, string> = {}, disk: Record<string, string> = { "src/app.ts": "const a = 1;\n", ".env": "KEY=geheim" };
@@ -90,14 +90,14 @@ function laptop(r: ReturnType<typeof relay>, store = memory(), secrets = new Map
   };
   const phone = createPhone(deps);
   const hd: HubDeps = {
-    store, phone, projects, connect: r.connect, clean: redact, saw: () => {}, lang: () => "de", face: (n) => ({ seed: n, color: "#fff" }), battery: () => ({ percent: 82, discharging: true }),
+    store, phone, projects, home, connect: r.connect, clean: redact, saw: () => {}, lang: () => "de", face: (n) => ({ seed: n, color: "#fff" }), battery: () => ({ percent: 82, discharging: true }),
     secret: { get: async (k) => secrets.get(k) ?? null, save: async (k, v) => void secrets.set(k, v), drop: async (k) => void secrets.delete(k) },
     approve: (data) => { const m = /^(ok|no):(.+)$/.exec(data); if (!m) return null; if (!st.open.delete(m[2])) return "Schon entschieden oder abgelaufen."; approved.push(data); hub.withdraw(m[2]); return "Erlaubt"; },
     known: () => recents, open: async (path) => { if (path === "/weg") throw "fehlt"; opened.push(path); setTimeout(() => shut.delete(path), 80); return path; }, last: async () => ({ text: "Fertig.", at: 5 }), views: createViews({ invoke, projects, link: async (_r, a) => (a === "mia" ? link : null), page: { state: async () => ({ state: "bereit" }), shoot: async (root) => { await hub.picture(pageSlot(root), "data:image/jpeg;base64,BBBB"); return ""; } }, clean: redact }),
     recent: async () => link.recent(), live: async () => link.live(), post: async (p) => { pushed.push(p); return st.pushStatus; },
   };
   const hub = createHub(hd);
-  hub.setPage("https://handy.example");
+  if (!home) hub.setPage("https://handy.example");
   return { board, disk, git, photos, opened, hub, phone, st, asked, orders, taken, approved, pushed, store, secrets };
 }
 const phoneOf = (r: ReturnType<typeof relay>, store = memory()) => createClient({ store, relay: "wss://handy.example", connect: r.connect, device: "iPhone" });
@@ -150,6 +150,20 @@ test("Live-Schritte kommen nur, solange jemand hinschaut", async () => {
   c.look(null);
   assert.equal(c.state().live, null);
   end(c, l.hub);
+});
+
+test("Eingebauter Vermittler: ohne Adresse verbinden, eigene Adresse geht vor und lässt sich wieder löschen", async () => {
+  const r = relay(), l = laptop(r, memory(), new Map(), "https://lenzo.example"), c = phoneOf(r);
+  assert.equal(l.hub.page(), "https://lenzo.example"); assert.equal(l.hub.own(), false);
+  r.off(); void l.hub.pair(); await until(() => l.hub.pairing()?.lost, "Vermittler weg"); r.on();
+  await until(() => l.hub.pairing()?.lost === 0, "Vermittler da");
+  assert.match(l.hub.pairing()!.url, /^https:\/\/lenzo\.example\/#/);
+  assert.equal(await c.pair(l.hub.pairing()!.code), "ok");
+  await until(() => l.hub.linked());
+  // Wechselt die Adresse, bleibt ein verbundenes Handy bei seinem Vermittler
+  l.hub.setPage("https://eigen.example"); assert.ok(l.hub.own()); assert.equal(l.hub.list()[0].relay, "wss://lenzo.example");
+  l.hub.setPage(""); assert.equal(l.hub.page(), "https://lenzo.example");
+  end(l.hub, c);
 });
 
 test("Ein Code gilt einmal: das zweite Handy, ein falscher und ein alter Code kommen nicht hinein", async () => {
@@ -369,7 +383,7 @@ test("Aufgaben, Zeitpläne, Gedächtnis und Einstellungen vom Handy", async () =
 
 test("Projekt vom Handy öffnen: nur eines, das Lenzo kennt, und danach ist es ausgewählt", async () => {
   const { l, c } = await paired();
-  assert.equal(c.state().stand!.can, 2);
+  assert.equal(c.state().stand!.can, 3);
   assert.deepEqual(c.state().stand!.recent!.map((p) => p.name), ["Lernkarten", "Alt"]);
   const open = (path: string) => c.answer(c.send({ k: "oeffnen", path }), 4000);
   assert.match(await open("/home/geheim") ?? "", /kennt Lenzo nicht mehr/);
@@ -406,7 +420,7 @@ test("Ein älterer gespeicherter Stand ohne die neuen Felder geht weiter", async
   store.setItem("lenzo.link", JSON.stringify({ room: "x".repeat(22), key: "AAAA", relay: "wss://handy.example" }));
   const old = createClient({ store, relay: "wss://handy.example", connect: r.connect, device: "x" });
   assert.equal(old.state().stand!.can, undefined); assert.deepEqual(old.state().sights, {});
-  assert.equal(c.state().stand!.can, 2);
+  assert.equal(c.state().stand!.can, 3);
   end(old, c, l.hub);
 });
 

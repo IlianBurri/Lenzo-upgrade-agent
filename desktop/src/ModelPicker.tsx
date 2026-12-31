@@ -23,7 +23,7 @@ const OPTIONS: Record<Agent, Option[]> = {
     { value: "opus", label: "Opus", note: t("Am gründlichsten, teurer"), speed: 2, depth: 5 },
     { value: "haiku", label: "Haiku", note: t("Schnell und günstig"), speed: 5, depth: 2 },
   ],
-  codex: [],
+  codex: [], copilot: [], opencode: [],
   anthropic: [
     { value: "claude-opus-5-5", label: "Opus 5.5", note: t("Am gründlichsten, teurer"), speed: 2, depth: 5 },
     { value: "claude-sonnet-5-5", label: "Sonnet 5.5", note: t("Ausgewogen, für den Alltag"), speed: 4, depth: 4 },
@@ -33,11 +33,11 @@ const OPTIONS: Record<Agent, Option[]> = {
   openai: [], openrouter: [], gemini: [], ollama: [],
 };
 const PROVIDER: Record<Agent, string> = {
-  claude: "Claude Code", codex: "Codex", anthropic: "Anthropic (API)", openai: "OpenAI (API)",
+  claude: "Claude Code", codex: "Codex", copilot: "GitHub Copilot", opencode: "OpenCode", anthropic: "Anthropic (API)", openai: "OpenAI (API)",
   openrouter: "OpenRouter (API)", gemini: "Gemini (API)", ollama: "Ollama (lokal)",
 };
 const CUSTOM_HINT: Partial<Record<Agent, string>> = {
-  openrouter: "z. B. anthropic/claude-sonnet-5.5", ollama: "z. B. qwen3", gemini: "z. B. gemini-2.5-pro", openai: "z. B. gpt-5",
+  opencode: "z. B. anthropic/claude-sonnet-5-5", openrouter: "z. B. anthropic/claude-sonnet-5.5", ollama: "z. B. qwen3", gemini: "z. B. gemini-2.5-pro", openai: "z. B. gpt-5",
 };
 
 /** Eintrag in der Liste: `id` ist der Modellwert ("" = Standard des Anbieters) */

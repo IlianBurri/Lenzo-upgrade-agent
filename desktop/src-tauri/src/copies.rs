@@ -32,7 +32,7 @@ pub(crate) const PAGES: [&str; 2] = ["index.html", "public/index.html"];
 /// So lange darf eine Prüfung dauern
 const CHECK_LIMIT: Duration = Duration::from_secs(600);
 
-struct Failed { code: i32, out: String, err: String }
+pub(crate) struct Failed { code: i32, out: String, err: String }
 impl From<Failed> for String {
     fn from(f: Failed) -> Self {
         if f.err.is_empty() { format!("git ist mit einem Fehler beendet ({}).", f.code) } else { f.err }
@@ -40,7 +40,7 @@ impl From<Failed> for String {
 }
 
 /// git ohne Hooks (ein Auschecken in der Kopie soll nichts im Projekt auslösen), mit eigenem Namen für die Sicherungen
-fn run(dir: &Path, args: &[&str], index: Option<&Path>, stdin: Option<&[u8]>) -> Result<Vec<u8>, Failed> {
+pub(crate) fn run(dir: &Path, args: &[&str], index: Option<&Path>, stdin: Option<&[u8]>) -> Result<Vec<u8>, Failed> {
     let fail = |e: std::io::Error| Failed { code: -1, out: String::new(), err: format!("git konnte nicht gestartet werden: {e}. Ist Git installiert?") };
     let mut cmd = Command::new("git");
     cmd.args(["-c", "core.hooksPath=.lenzo-keine-hooks", "-c", "core.quotepath=false", "-c", "gc.auto=0", "-c", "core.fsmonitor=false", "-c", "advice.detachedHead=false"])
@@ -57,7 +57,7 @@ fn run(dir: &Path, args: &[&str], index: Option<&Path>, stdin: Option<&[u8]>) ->
     if out.status.success() { return Ok(out.stdout); }
     Err(Failed { code: out.status.code().unwrap_or(-1), out: String::from_utf8_lossy(&out.stdout).into_owned(), err: String::from_utf8_lossy(&out.stderr).trim().to_string() })
 }
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> { Ok(String::from_utf8_lossy(&run(dir, args, None, None)?).trim().to_string()) }
+pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> { Ok(String::from_utf8_lossy(&run(dir, args, None, None)?).trim().to_string()) }
 
 fn valid(agent: &str) -> Result<(), String> {
     let ok = !agent.is_empty() && agent.len() <= 64 && !agent.starts_with('-') && agent.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
@@ -65,7 +65,7 @@ fn valid(agent: &str) -> Result<(), String> {
 }
 
 /// Geht es in diesem Projekt mit Arbeitskopien? Sonst der Grund, in Worten für den Nutzer.
-fn available(project: &Path) -> Result<(), String> {
+pub(crate) fn available(project: &Path) -> Result<(), String> {
     let top = git(project, &["rev-parse", "--show-toplevel"]).map_err(|_| "Das Projekt ist kein Git-Repository.".to_string())?;
     if PathBuf::from(&top).canonicalize().ok() != project.canonicalize().ok() { return Err("Das Projekt ist nur ein Teil eines Git-Repositorys.".into()); }
     if git(project, &["rev-parse", "--verify", "-q", "HEAD"]).is_err() { return Err("Das Projekt hat noch keinen Commit.".into()); }
@@ -74,7 +74,7 @@ fn available(project: &Path) -> Result<(), String> {
 }
 
 /// Aktueller Stand eines Ordners als Git-Baum, mit nicht committeten und neuen Dateien. Der echte Index bleibt, wie er ist.
-fn snapshot(dir: &Path) -> Result<String, String> {
+pub(crate) fn snapshot(dir: &Path) -> Result<String, String> {
     let n = TEMP.fetch_add(1, Ordering::Relaxed);
     let index = std::env::temp_dir().join(format!("lenzo-index-{}-{n}", std::process::id()));
     let real = dir.join(git(dir, &["rev-parse", "--git-path", "index"])?);
@@ -97,9 +97,31 @@ fn snapshot(dir: &Path) -> Result<String, String> {
     let _ = fs::remove_file(index.with_extension("lock"));
     tree
 }
-fn commit(dir: &Path, tree: &str, parent: &str, message: &str) -> Result<String, String> { git(dir, &["commit-tree", tree, "-p", parent, "-m", message]) }
+pub(crate) fn commit(dir: &Path, tree: &str, parent: &str, message: &str) -> Result<String, String> { git(dir, &["commit-tree", tree, "-p", parent, "-m", message]) }
+fn merge_from(project: &Path, base: &str, ours: &str, theirs: &str) -> Result<Merged, String> {
+    match run(project, &["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", &format!("--merge-base={base}"), ours, theirs], None, None) {
+        Ok(out) => Ok(Merged { tree: String::from_utf8_lossy(&out).split('\0').next().unwrap_or("").trim().to_string(), conflicts: vec![] }),
+        Err(f) if f.code == 1 => {
+            let mut p = f.out.split('\0').map(String::from).filter(|s| !s.is_empty());
+            let tree = p.next().unwrap_or_default();
+            let mut conflicts: Vec<String> = p.collect();
+            conflicts.dedup();
+            Ok(Merged { tree, conflicts })
+        }
+        Err(f) if f.err.contains("merge-base") || f.err.contains("usage") => Err("Dafür braucht es Git 2.40 oder neuer.".into()),
+        Err(f) => Err(f.into()),
+    }
+}
+/// Der Stand, von dem aus ein Agent in seiner Kopie arbeitet
+pub(crate) fn base_ref(agent: &str) -> String { format!("refs/lenzo/{}/stand", agent) }
+pub(crate) fn base_of(project: &Path, agent: &str) -> Result<String, String> { git(project, &["rev-parse", "--verify", "-q", &base_ref(agent)]).map_err(|_| "Die Arbeitskopie hat keinen Ausgangsstand.".to_string()) }
+/// Beide Stände zusammengeführt, oder die Dateien, die sich nicht vertragen. Ändert keinen Ordner.
+pub(crate) fn merge_trees(project: &Path, base: &str, ours: &str, theirs: &str) -> Result<Result<String, Vec<String>>, String> {
+    let m = merge_from(project, base, ours, theirs)?;
+    Ok(if m.conflicts.is_empty() { Ok(m.tree) } else { Err(m.conflicts) })
+}
 /// Stand des Projekts als Commit (hängt an keinem Branch)
-fn project_commit(project: &Path) -> Result<String, String> { commit(project, &snapshot(project)?, "HEAD", "Lenzo: Stand des Projekts") }
+pub(crate) fn project_commit(project: &Path) -> Result<String, String> { commit(project, &snapshot(project)?, "HEAD", "Lenzo: Stand des Projekts") }
 fn tree_of(dir: &Path, rev: &str) -> Result<String, String> { git(dir, &["rev-parse", &format!("{rev}^{{tree}}")]) }
 
 /// Geänderte Dateien zwischen zwei Ständen, mit der Zahl der Zeilen
@@ -119,8 +141,8 @@ fn compare(dir: &Path, base: &str, tree: &str) -> Result<Vec<Change>, String> {
 pub(crate) struct Copy { pub(crate) project: PathBuf, path: PathBuf, agent: String }
 
 impl Copy {
-    fn base_ref(&self) -> String { format!("refs/lenzo/{}/stand", self.agent) }
-    fn base(&self) -> Result<String, String> { git(&self.project, &["rev-parse", "--verify", "-q", &self.base_ref()]).map_err(|_| "Die Arbeitskopie hat keinen Ausgangsstand.".to_string()) }
+    fn base_ref(&self) -> String { base_ref(&self.agent) }
+    fn base(&self) -> Result<String, String> { base_of(&self.project, &self.agent) }
     fn set_base(&self, rev: &str) -> Result<(), String> { git(&self.project, &["update-ref", &self.base_ref(), rev]).map(|_| ()) }
 
     /// Legt ein Bild vom Test (tester.rs) nach .lenzo/testbilder und gibt den Pfad in der Kopie zurück
@@ -247,20 +269,7 @@ impl Copy {
 
     /// Die Änderungen des Agenten mit dem jetzigen Stand des Projekts zusammenführen, nur in der Datenbank von git
     fn merge(&self, ours: &str, theirs: &str) -> Result<Merged, String> { self.merge_from(&self.base()?, ours, theirs) }
-    fn merge_from(&self, base: &str, ours: &str, theirs: &str) -> Result<Merged, String> {
-        match run(&self.project, &["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", &format!("--merge-base={base}"), ours, theirs], None, None) {
-            Ok(out) => Ok(Merged { tree: String::from_utf8_lossy(&out).split('\0').next().unwrap_or("").trim().to_string(), conflicts: vec![] }),
-            Err(f) if f.code == 1 => {
-                let mut p = f.out.split('\0').map(String::from).filter(|s| !s.is_empty());
-                let tree = p.next().unwrap_or_default();
-                let mut conflicts: Vec<String> = p.collect();
-                conflicts.dedup();
-                Ok(Merged { tree, conflicts })
-            }
-            Err(f) if f.err.contains("merge-base") || f.err.contains("usage") => Err("Dafür braucht es Git 2.40 oder neuer.".into()),
-            Err(f) => Err(f.into()),
-        }
-    }
+    fn merge_from(&self, base: &str, ours: &str, theirs: &str) -> Result<Merged, String> { merge_from(&self.project, base, ours, theirs) }
 
     /// Änderungen ins Projekt übernehmen. `seen` ist der Stand, den der Nutzer geprüft hat. Bei Konflikten passiert nichts.
     fn take(&self, seen: &str) -> Result<Vec<String>, String> {

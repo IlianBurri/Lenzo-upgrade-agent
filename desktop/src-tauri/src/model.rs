@@ -33,7 +33,7 @@ pub fn codex_effort(e: &str) -> Option<&'static str> {
 pub fn session(id: Option<&str>) -> Result<Option<&str>, String> {
     match id {
         None | Some("") => Ok(None),
-        Some(s) if s.len() <= 64 && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => Ok(Some(s)),
+        Some(s) if s.len() <= 64 && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') => Ok(Some(s)),
         _ => Err("Ungültige Sitzung.".into()),
     }
 }
@@ -64,6 +64,7 @@ mod tests {
     #[test]
     fn session_ids_cannot_be_options() {
         assert_eq!(super::session(Some("0199-ab")).unwrap(), Some("0199-ab"));
+        assert_eq!(super::session(Some("ses_12ab")).unwrap(), Some("ses_12ab"));
         assert_eq!(super::session(Some("")).unwrap(), None);
         for bad in ["--dangerously-skip-permissions", "a b", "a;b"] { assert!(super::session(Some(bad)).is_err()); }
     }

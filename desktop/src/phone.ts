@@ -31,8 +31,8 @@ export interface PhoneHandle {
   ask(agentId: string, text: string, from: string): void;
   stop(id: string): void;
   /** Auftrag vergeben wie auf «Loslegen». `single`: nicht aufteilen. */
-  order(text: string, single: boolean): Promise<Ordered>;
-  give(agentId: string, text: string): Ordered;
+  order(text: string, single: boolean, /** Kurz, für den Verlauf */ shown?: string): Promise<Ordered>;
+  give(agentId: string, text: string, shown?: string): Ordered;
   plan(): Plan | null;
   planAct(id: string, what: "start" | "ende" | { again: number }): boolean;
   planChange(id: string, wish: string): Promise<Plan | "alt" | null>;
